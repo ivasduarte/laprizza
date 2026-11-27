@@ -8,7 +8,10 @@ import '../../shared/ui/entity/entity.css';
 
 export default function MyCustomerPage() {
   const { t } = useTranslation();
-  const me = useGetCustomersMe();
+  const hasData = (query) => query.state.data !== undefined;
+  const me = useGetCustomersMe({
+    query: { refetchOnWindowFocus: hasData, refetchOnReconnect: hasData },
+  });
   const canCreate = useCan('customers:write:own');
   // A Customer account without a customer record creates its own (once).
   const noProfile =

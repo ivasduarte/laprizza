@@ -16,12 +16,19 @@ const TABS = ['forecasts', 'suppliers', 'execution', 'results'];
 export default function AiPage() {
   const { t } = useTranslation();
   const [tab, setTab] = useState('forecasts');
+
+  const [visited, setVisited] = useState(() => new Set(['forecasts']));
+  const show = (id) => {
+    setTab(id);
+    setVisited((prev) => (preset.has(id) ? prev : new Set(prev).add(id)));
+  };
+
   const [preset, setPreset] = useState(null); // { forecastId, key }
   const [openRunId, setOpenRunId] = useState(null);
   const tabRefs = useRef({});
 
   const select = (id) => {
-    setTab(id);
+    show(id);
     tabRefs.current[id]?.focus();
   };
 
@@ -42,11 +49,11 @@ export default function AiPage() {
 
   const runWith = (forecast) => {
     setPreset({ forecastId: forecast.id, key: `${forecast.id}-${Date.now()}` });
-    setTab('execution');
+    show('execution');
   };
   const openRun = (runId) => {
     setOpenRunId(runId);
-    setTab('results');
+    show('results');
   };
 
   return (
@@ -74,21 +81,37 @@ export default function AiPage() {
             aria-selected={tab === id}
             aria-controls={`panel-${id}`}
             tabIndex={tab === id ? 0 : -1}
-            onClick={() => setTab(id)}
+            onClick={() => show(id)}
           >
             {t(`ai.tabs.${id}`)}
           </button>
         ))}
       </div>
 
-      <section role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === 'forecasts' && <ForecastsPanel onRun={runWith} />}
-        {tab === 'suppliers' && <SuppliersPanel />}
-        {tab === 'execution' && (
-          <PlanningPanel key={preset?.key ?? 'default'} preset={preset} onOpenRun={openRun} />
-        )}
-        {tab === 'results' && <RunsPanel key={openRunId ?? 'none'} openRunId={openRunId} />}
-      </section>
+      {TABS.map((id) => (
+        <section
+          key={id}
+          role="tabpanel"
+          id={`panel-${id}`}
+          aria-labelledby={`tab-${id}`}
+          hidden={tab !== id}
+        >
+          {visited.has(id) && id === 'forecasts' && (
+            <ForecastsPanel onRun={runWith} />
+          )}
+          {visited.has(id) && id === 'suppliers' && <SuppliersPanel />}
+          {visited.has(id) && id === 'execution' && (
+            <PlanningPanel
+              key={preset?.key ?? 'default'}
+              preset={preset}
+              onOpenRun={openRun}
+            />
+          )}
+          {visited.has(id) && id === 'results' && (
+            <RunsPanel key={openRunId ?? 'none'} openRunId={openRunId} />
+          )}
+        </section>
+      ))}
     </>
   );
 }
