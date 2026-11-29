@@ -147,6 +147,8 @@ export const PUBLIC_ENTRY_POINTS = Object.freeze([
   ['POST', '/auth/refresh'],
   ['POST', '/auth/password/forgot'],
   ['POST', '/auth/password/reset'],
+  // Local sign-up: a Guest creates their own (inactive) Customer account.
+  ['POST', '/auth/register'],
   // AA07: the account is not active yet, so activation cannot require a session.
   ['POST', '/auth/activation/inspect'],
   ['POST', '/auth/activation/local'],

@@ -236,6 +236,39 @@ test('forgotPassword always answers 202 with the same body', async () => {
 });
 
 /**
+ * Unit test (non-enumeration): the local sign-up always answers 202 with the same body, and a
+ * failure after the response is only logged.
+ */
+test('register always answers 202 with the same body', async () => {
+  const usersService = { registerCustomer: mock.fn(async () => {}) };
+  const securityLogger = { log: mock.fn() };
+  const controller = createAuthController({
+    authService: createAuthServiceMock(),
+    usersService,
+    securityLogger,
+    config: CONFIG,
+  });
+
+  const { res } = await run(controller.register, createRequest({ body: { email: 'x@y.pt' } }));
+
+  assert.equal(res.statusCode, 202);
+  assert.deepEqual(res.body, { code: 'REGISTRATION_REQUESTED' });
+  assert.equal(usersService.registerCustomer.mock.callCount(), 1);
+  assert.deepEqual(usersService.registerCustomer.mock.calls[0].arguments[0], { email: 'x@y.pt' });
+
+  usersService.registerCustomer.mock.mockImplementation(async () => {
+    throw new Error('db down');
+  });
+  const { res: failed } = await run(
+    controller.register,
+    createRequest({ body: { email: 'x@y.pt' } }),
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(failed.statusCode, 202);
+  assert.equal(securityLogger.log.mock.calls.at(-1).arguments[0], 'SELF_REGISTRATION_ERROR');
+});
+
+/**
  * Unit test (security): changePassword uses the userId/sessionId of the session, never those of the body.
  */
 test('changePassword takes the user and session from req.user, not from the body', async () => {

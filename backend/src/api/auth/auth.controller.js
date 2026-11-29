@@ -1,12 +1,19 @@
-import { GUEST_PERMISSIONS } from "../../domain/auth/permissions.domain.js";
+import { GUEST_PERMISSIONS } from '../../domain/auth/permissions.domain.js';
 
 /**
  * Auth controller: HTTP <-> use cases. Manages the refresh token cookie;
  * the refresh token never goes in the response body.
  *
- * @param {{authService: object, activationService?: object, config: object}} deps
+ * @param {{authService: object, activationService?: object, usersService?: object,
+ *    securityLogger?: object, config: object}} deps
  */
-export function createAuthController({ authService, activationService, config }) {
+export function createAuthController({
+  authService,
+  activationService,
+  usersService,
+  securityLogger,
+  config,
+}) {
   // The cookie is scoped to the auth path of the API version that issued it
   // (e.g. /api/v2/auth), so each version refreshes its own session cookie.
   const cookieOptionsFor = (req) => ({
@@ -16,8 +23,12 @@ export function createAuthController({ authService, activationService, config })
     path: req.baseUrl || config.cookie.path,
   });
   const setRefreshCookie = (req, res, token, expiresAt) =>
-    res.cookie(config.cookie.name, token, { ...cookieOptionsFor(req), expires: new Date(expiresAt) });
-  const clearRefreshCookie = (req, res) => res.clearCookie(config.cookie.name, cookieOptionsFor(req));
+    res.cookie(config.cookie.name, token, {
+      ...cookieOptionsFor(req),
+      expires: new Date(expiresAt),
+    });
+  const clearRefreshCookie = (req, res) =>
+    res.clearCookie(config.cookie.name, cookieOptionsFor(req));
   const contextOf = (req) => ({ ip: req.ip, userAgent: req.get('user-agent') });
 
   const sessionBody = (result) => ({
@@ -52,13 +63,13 @@ export function createAuthController({ authService, activationService, config })
     async logout(req, res, next) {
       try {
         if (req.user) {
-           await authService.logout(req.user, contextOf(req));
+          await authService.logout(req.user, contextOf(req));
         }
 
         clearRefreshCookie(req, res);
         res.status(204).end();
       } catch (error) {
-        next(error); 
+        next(error);
       }
     },
 
@@ -76,6 +87,19 @@ export function createAuthController({ authService, activationService, config })
       authService.requestPasswordReset(req.body, contextOf(req));
       // Always the same body, whether or not the account exists.
       res.status(202).json({ code: 'PASSWORD_RESET_REQUESTED' });
+    },
+
+    // Local sign-up: the work runs after the response and the body is always the same, so the
+    // answer does not reveal whether the e-mail is already used.
+    register(req, res) {
+      const context = contextOf(req);
+      usersService.registerCustomer(req.body, context).catch((error) =>
+        securityLogger?.log('SELF_REGISTRATION_ERROR', {
+          ip: context.ip,
+          reason: error?.message,
+        }),
+      );
+      res.status(202).json({ code: 'REGISTRATION_REQUESTED' });
     },
 
     async resetPassword(req, res, next) {

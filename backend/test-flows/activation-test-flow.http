@@ -7,6 +7,7 @@
 @newPassword = LaPrizzaAtiv_013DI!
 @localEmail = aa07_{{$timestamp}}@laprizza.pt
 @replacedEmail = aa07_rep_{{$timestamp}}@laprizza.pt
+@signupEmail = signup_{{$timestamp}}@laprizza.pt
 
 ### ==========================================
 ### 1: PREPARAÇÃO (AA06 cria a conta inativa e envia o convite)
@@ -268,3 +269,84 @@ Content-Type: application/json
 }
 
 ?? status == 204
+
+
+### ==========================================
+### 5: REGISTO LOCAL (o próprio utilizador cria a conta e ativa-a com o link)
+### ==========================================
+
+### 5.1 Registo com email inválido (400 Bad Request - VALIDATION_FAILED)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "nao-e-um-email"
+}
+
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_FAILED
+
+### 5.2 Registo com um email novo (202 Accepted - conta CUSTOMER inativa, link enviado; roles enviadas são ignoradas)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{signupEmail}}",
+  "roles": ["ADMINISTRATOR"]
+}
+
+?? status == 202
+?? js response.parsedBody.code == REGISTRATION_REQUESTED
+
+### 5.3 Registo com um email já usado por uma conta ativa (202 Accepted - resposta igual ao 5.2, nada é enviado)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{managerEmail}}"
+}
+
+?? status == 202
+?? js response.parsedBody.code == REGISTRATION_REQUESTED
+
+### 5.4 Email de ativação do registo no Mailpit (200 OK - o envio é feito depois da resposta)
+# @sleep 1000
+# @name signupSearch
+GET {{mailpitUrl}}/api/v1/search?query=to:{{signupEmail}}
+
+?? status == 200
+?? js response.parsedBody.messages.length >= 1
+
+### 5.5 Ler o email do registo (200 OK - tem o link de ativação)
+# @name signupMail
+GET {{mailpitUrl}}/api/v1/message/{{signupSearch.messages[0].ID}}
+
+?? status == 200
+?? js response.parsedBody.Text.includes('/activate#token=') == true
+
+### Extração do token do registo
+@signupToken = {{signupMail.Text.match(/#token=([A-Za-z0-9_-]{43})/)[1]}}
+
+### 5.6 Ativar a conta registada com a password escolhida (204 No Content)
+POST {{baseUrl}}/auth/activation/local
+Content-Type: application/json
+
+{
+  "token": "{{signupToken}}",
+  "newPassword": "{{newPassword}}"
+}
+
+?? status == 204
+
+### 5.7 Login da conta registada (200 OK - só CUSTOMER)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{signupEmail}}",
+  "password": "{{newPassword}}"
+}
+
+?? status == 200
+?? js response.parsedBody.user.roles.length == 1
+?? js response.parsedBody.user.roles.includes('CUSTOMER') == true

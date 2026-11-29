@@ -23,6 +23,7 @@ const token = Joi.string()
 const schemas = {
   login: Joi.object({ email, password }),
   forgot: Joi.object({ email }),
+  register: Joi.object({ email }),
   reset: Joi.object({ token, newPassword: password }),
   change: Joi.object({ currentPassword: password, newPassword: password }),
   activationInspect: Joi.object({ token }),
@@ -78,11 +79,18 @@ export default function authRouterFactory({
   authService,
   externalAuthService,
   activationService,
+  usersService,
   config,
   securityLogger,
 }) {
   const router = Router();
-  const controller = createAuthController({ authService, activationService, config });
+  const controller = createAuthController({
+    authService,
+    activationService,
+    usersService,
+    securityLogger,
+    config,
+  });
   const { rateLimit } = config;
 
   const loginLimiter = rateLimit.enabled
@@ -98,6 +106,15 @@ export default function authRouterFactory({
   const forgotLimiter = rateLimit.enabled
     ? createRateLimiter({
         name: 'forgot',
+        windowMs: rateLimit.forgotWindowMs,
+        limit: rateLimit.forgotMax,
+        securityLogger,
+      })
+    : passThrough;
+  // Local sign-up: same limits as the recovery request (each request can send an e-mail).
+  const registerLimiter = rateLimit.enabled
+    ? createRateLimiter({
+        name: 'register',
         windowMs: rateLimit.forgotWindowMs,
         limit: rateLimit.forgotMax,
         securityLogger,
@@ -148,6 +165,10 @@ export default function authRouterFactory({
     controller.forgotPassword,
   );
   router.post('/password/reset', validateBody(schemas.reset), controller.resetPassword);
+  // Local sign-up (public): creates an inactive Customer account and sends the activation link.
+  if (usersService) {
+    router.post('/register', registerLimiter, validateBody(schemas.register), controller.register);
+  }
   router.post(
     '/password/change',
     loginLimiter, // Limita tentativas de login em massa com token válido

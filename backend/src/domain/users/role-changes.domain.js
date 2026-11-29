@@ -24,6 +24,8 @@ export const SystemProcess = Object.freeze({
   MIGRATION_AA06: 'migration-aa06',
   /** AA02/AA06: activation invitation of an account created by its first external login. */
   EXTERNAL_FIRST_LOGIN: 'external-first-login',
+  /** Account created by its owner on the registration page (local sign-up). */
+  SELF_REGISTRATION: 'self-registration',
 });
 
 const KNOWN_PROCESSES = new Set(Object.values(SystemProcess));

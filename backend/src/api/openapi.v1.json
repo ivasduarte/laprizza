@@ -455,6 +455,71 @@
         "deprecated": true
       }
     },
+    "/auth/register": {
+      "post": {
+        "summary": "Create a local account (public sign-up)",
+        "description": "Creates an inactive account with the Customer role only and sends the activation link (AA06/AA07) to the e-mail: the owner sets the password on the activation page and then logs in. If the e-mail belongs to an account still waiting for activation, a new link is sent (the previous one stops working); for any other existing account nothing is sent. The answer is always the same, so it does not reveal whether the e-mail is used. Never cached.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 254
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Request accepted (always the same body)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "example": "REGISTRATION_REQUESTED"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: missing or invalid e-mail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: too many requests from this address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true
+      }
+    },
     "/auth/activation/inspect": {
       "post": {
         "summary": "Check an activation link before activating (public, the link is not used)",
