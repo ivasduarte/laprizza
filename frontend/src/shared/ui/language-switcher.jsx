@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LANGUAGES } from '../i18n/language.js';
+import { chooseLanguage } from '../i18n/i18n.js';
 import { GlobeIcon } from './icons.jsx';
 
 /**
@@ -34,7 +35,7 @@ export default function LanguageSwitcher() {
               name={name}
               value={code}
               checked={i18n.resolvedLanguage === code}
-              onChange={() => i18n.changeLanguage(code)}
+              onChange={() => chooseLanguage(code)}
             />
             <span aria-hidden="true">{code.toUpperCase()}</span>
             <span className="visually-hidden" lang={code}>
