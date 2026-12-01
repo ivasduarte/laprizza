@@ -69,8 +69,8 @@ export default function RunsPanel({ openRunId = null }) {
 
         {runs.isPending ? (
           <Loading />
-        ) : (runs.data ?? []).length === 0 && !runs.error ? (
-          <p className="message">{t('ai.run.empty')}</p>
+        ) : (runs.data ?? []).length === 0 ? (
+          !runs.error && <p className="message">{t('ai.run.empty')}</p>
         ) : (
           <div className="ai-scroll">
             <table className="ai-table">
