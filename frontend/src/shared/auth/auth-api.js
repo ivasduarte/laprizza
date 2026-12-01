@@ -68,6 +68,11 @@ export const authApi = {
     }
   },
 
+  // Local sign-up: always 202 with the same body (the activation link goes to the e-mail).
+  register(email) {
+    return api.post('/auth/register', { email }, { auth: false });
+  },
+
   forgotPassword(email) {
     return api.post('/auth/password/forgot', { email }, { auth: false });
   },

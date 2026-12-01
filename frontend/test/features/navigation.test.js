@@ -150,6 +150,7 @@ describe('Dynamic navigation menu (WEB03)', () => {
     }).map((feature) => feature.id);
     for (const hidden of [
       'login',
+      'register',
       'forgot-password',
       'reset-password',
       'change-password',

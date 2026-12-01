@@ -83,7 +83,7 @@ All paths are under `/api/v2` (current version). `/api/v1` is a deprecated alias
 | `/shared-resources` | `resources:read` | `resources:write` |
 | `/users` | `users:read` | `users:create`, `users:manage`, `users:invite`, `roles:assign:<role>` |
 | `/auth/me`, `/auth/logout`, `/auth/logout-all`, `/auth/password/change` | any authenticated user (`requireAuthenticated`) | |
-| `/health`, `/version`, `/openapi.json`, `/auth/guest-permissions`, `/auth/login`, `/auth/refresh`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/activation/*`, `/auth/external/*` | public entry points | |
+| `/health`, `/version`, `/openapi.json`, `/auth/guest-permissions`, `/auth/login`, `/auth/refresh`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/register`, `/auth/activation/*`, `/auth/external/*` | public entry points | |
 
 ## Business rules shown in the diagrams
 

@@ -3,7 +3,10 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { authApi } from '../../shared/auth/auth-api.js';
 import { useSession } from '../../shared/auth/use-session.js';
-import { afterLoginPath, safeRedirectPath } from '../../shared/auth/redirect.js';
+import {
+  afterLoginPath,
+  safeRedirectPath,
+} from '../../shared/auth/redirect.js';
 import { sessionStore } from '../../shared/auth/session-store.js';
 import { useSubmit } from '../../shared/forms/use-submit.js';
 import { useFieldErrors } from '../../shared/forms/use-field-errors.js';
@@ -48,7 +51,9 @@ export default function LoginPage() {
     const result = await submit(() => authApi.login(email, password));
     if (result.ok) {
       // A customer without customer data goes to My data to complete it.
-      navigate(afterLoginPath(sessionStore.getState().user, target), { replace: true });
+      navigate(afterLoginPath(sessionStore.getState().user, target), {
+        replace: true,
+      });
     } else if (result.error) {
       fromApi(result.error);
       setPassword(''); // the e-mail is kept; a rejected password is never kept
@@ -138,6 +143,10 @@ export default function LoginPage() {
 
         <p>
           <Link to="/forgot-password">{t('auth.forgotLink')}</Link>
+        </p>
+        <p>
+          {t('auth.registerPrompt')}{' '}
+          <Link to="/register">{t('auth.registerLink')}</Link>
         </p>
       </div>
     </section>

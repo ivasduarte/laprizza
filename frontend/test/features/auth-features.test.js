@@ -6,6 +6,8 @@ const AUTH_PAGES = {
   login: '/login',
   'change-password': '/change-password',
   'forgot-password': '/forgot-password',
+  // Local sign-up (the account is activated through /activate)
+  register: '/register',
   'reset-password': '/reset-password',
   // AA07: link of the activation invitation ({APP_BASE_URL}/activate#token=...)
   'activate-account': '/activate',

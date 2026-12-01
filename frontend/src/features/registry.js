@@ -47,6 +47,14 @@ export const features = [
     load: () => import('./change-password/change-password-page.jsx'),
   },
   {
+    // Local sign-up: the account is activated through the e-mail link (/activate).
+    id: 'register',
+    path: '/register',
+    labelKey: 'nav.register',
+    showInNav: false,
+    load: () => import('./register/register-page.jsx'),
+  },
+  {
     id: 'forgot-password',
     path: '/forgot-password',
     labelKey: 'nav.forgotPassword',

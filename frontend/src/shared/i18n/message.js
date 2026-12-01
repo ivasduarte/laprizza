@@ -32,6 +32,7 @@ const baseMessages = {
       login: 'Login',
       changePassword: 'Change password',
       forgotPassword: 'Forgot password',
+      register: 'Create account',
       resetPassword: 'Reset password',
       kitchenConfig: 'Kitchen Configuration',
       sharedResources: 'Shared resources',
@@ -66,6 +67,14 @@ const baseMessages = {
       loginTitle: 'Login',
       loginSubmit: 'Login',
       loginSubtitle: 'Log in to manage the restaurant',
+      registerPrompt: "Don't have an account?",
+      registerLink: 'Create one',
+      registerTitle: 'Create an account',
+      registerIntro:
+        'Enter your email and choose a password. You will receive an activation link by email.',
+      registerSubmit: 'Create account',
+      registerSent:
+        'If the email is valid, an activation link was sent. Check your inbox.',
       forgotLink: 'Forgot your password?',
       forgotTitle: 'Recover password',
       forgotIntro:
@@ -223,7 +232,8 @@ const baseMessages = {
           'Use only letters. Words may be separated by one space, apostrophe or hyphen; no digits or symbols.',
         place_name:
           'Use only letters. Words may be separated by spaces, apostrophes, hyphens or dots; no digits.',
-        string_pattern_name: 'Use only letters, without digits or symbols at the start or end.',
+        string_pattern_name:
+          'Use only letters, without digits or symbols at the start or end.',
         password_uppercase: 'Include at least one uppercase letter.',
         password_symbol:
           'Include at least one of these symbols: ! @ # $ % ^ & * . , - _ ?',
@@ -591,6 +601,7 @@ const baseMessages = {
       login: 'Iniciar sessão',
       changePassword: 'Alterar palavra-passe',
       forgotPassword: 'Recuperar palavra-passe',
+      register: 'Criar conta',
       resetPassword: 'Redefinir palavra-passe',
       kitchenConfig: 'Configuração da Cozinha',
       sharedResources: 'Recursos partilhados',
@@ -625,6 +636,14 @@ const baseMessages = {
       loginTitle: 'Iniciar sessão',
       loginSubtitle: 'Introduza as suas credenciais',
       loginSubmit: 'Entrar',
+      registerPrompt: 'Não tem uma conta?',
+      registerLink: 'Criar conta',
+      registerTitle: 'Criar uma conta',
+      registerIntro:
+        'Indique o email e escolha uma palavra-passe. Receberá um link de ativação por email.',
+      registerSubmit: 'Criar conta',
+      registerSent:
+        'Se o email for válido, foi enviado um link de ativação. Verifique a sua caixa de correio.',
       forgotLink: 'Esqueceu-se da palavra-passe?',
       forgotTitle: 'Recuperar palavra-passe',
       forgotIntro:
@@ -785,7 +804,8 @@ const baseMessages = {
           'Use apenas letras. As palavras podem ser separadas por um espaço, apóstrofo ou hífen; sem números nem símbolos.',
         place_name:
           'Use apenas letras. As palavras podem ser separadas por espaços, apóstrofos, hífens ou pontos; sem números.',
-        string_pattern_name: 'Use apenas letras, sem números nem símbolos no início ou no fim.',
+        string_pattern_name:
+          'Use apenas letras, sem números nem símbolos no início ou no fim.',
         password_uppercase: 'Inclua pelo menos uma letra maiúscula.',
         password_symbol:
           'Inclua pelo menos um destes símbolos: ! @ # $ % ^ & * . , - _ ?',

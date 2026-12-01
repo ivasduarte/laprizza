@@ -35,6 +35,7 @@ const SESSION_ONLY = ['change-password', 'complete-profile'];
 const PUBLIC = [
   'home',
   'login',
+  'register',
   'forgot-password',
   'reset-password',
   'auth-callback',
