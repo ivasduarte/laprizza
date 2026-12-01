@@ -694,7 +694,7 @@ test.describe('WEB07 AI page', () => {
     await expect(row).toContainText('Not feasible');
 
     await page
-      .getByLabel('Forecast')
+      .getByLabel('Forecast', { exact: true })
       .selectOption({ label: 'Semana demo · v1' });
     await expect
       .poll(() => listQueries.at(-1))

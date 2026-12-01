@@ -13,7 +13,7 @@
 
 ## Description
 
-Only the two spotlight folders, "Spotlight (kitchen)" and "Spotlight (assembly line)", have the "Cutoff angle (°)" and "Penumbra" sliders. The cutoff angle goes from 5° to 90° in steps of 1° and the penumbra from 0 to 1 in steps of 0.01. Both spotlights start at 60°; the penumbra starts at 0.6 for the kitchen spotlight and 0.7 for the assembly line spotlight.
+Only the two spotlight folders, "Spotlight (kitchen)" and "Spotlight (assembly line)", have the "Cutoff angle (°)" and "Penumbra" sliders. The cutoff angle goes from 5° to 90° in steps of 1° and the penumbra from 0 to 1 in steps of 0.01. Both spotlights start at 60°; the penumbra starts at 0.3 for the kitchen spotlight and 0.7 for the assembly line spotlight.
 
 The panel works in degrees. `SceneLighting` converts the value with `degToRad` before giving it to the Three.js `spotLight` as `angle`, and passes the penumbra as it is. As in the other controls, every change is sent to `KitchenScene` through `gui.onChange(emit)` and `setLighting`. The spotlight keeps its position and target, which are fixed by VIS05, so only the width and the softness of the cone change.
 

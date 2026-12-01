@@ -20,7 +20,7 @@ export default function AiPage() {
   const [visited, setVisited] = useState(() => new Set(['forecasts']));
   const show = (id) => {
     setTab(id);
-    setVisited((prev) => (preset.has(id) ? prev : new Set(prev).add(id)));
+    setVisited((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
   };
 
   const [preset, setPreset] = useState(null); // { forecastId, key }

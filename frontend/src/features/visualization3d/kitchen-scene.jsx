@@ -75,14 +75,28 @@ const VIS03_MODELS = {
 const level = (light) => (light.enabled ? light.intensity : 0);
 
 /**
+ * Height of the kitchen spotlight: above the room centre, high enough for the fully lit
+ * part of its default cone (cutoff angle minus penumbra) to reach the floor corners, so
+ * the whole kitchen gets the same light instead of a bright disc in the middle. Never
+ * below the room height.
+ */
+function kitchenSpotHeight(width, length, height) {
+  const { angle, penumbra } = DEFAULT_LIGHTING.spotlight;
+  const innerAngle = degToRad(angle * (1 - penumbra));
+  const halfDiagonal = Math.hypot(width, length) / 2;
+  return Math.max(height * 0.95, halfDiagonal / Math.tan(innerAngle));
+}
+
+/**
  * VIS05/VIS06: scene lighting. Positions are fixed in world space and derived only from
  * the kitchen dimensions and the assembly line placement, so the look does not depend
  * on the camera, zoom or angle. Colour, intensity, on/off and spotlight angle/penumbra
  * come from `lighting` (edited through the VIS06 GUI).
- * - ambient + hemisphere: base visibility from any angle (no pitch-black faces);
+ * - ambient + hemisphere (sky and ground colours): base visibility from any angle (no
+ *   pitch-black faces);
  * - directional "sun" (shadows): volume and contours for the whole kitchen;
- * - spotlight (shadows) above the kitchen: focal light and extra depth;
- * - spotlight over the assembly line (no shadows).
+ * - spotlight (shadows) straight above the room centre, covering the whole floor evenly;
+ * - spotlight (shadows) over the assembly line: focal light on the line.
  */
 function SceneLighting({ width, length, height, lineFocus, lighting }) {
   const spotTarget = useMemo(() => new Object3D(), []);
@@ -93,6 +107,8 @@ function SceneLighting({ width, length, height, lineFocus, lighting }) {
   const sunPos = [width * 0.6, height * 3, length * 0.6];
   const sunFar = Math.hypot(...sunPos) + Math.hypot(width, length) / 2 + 1;
 
+  const spotHeight = kitchenSpotHeight(width, length, height);
+
   const { ambient, hemisphere, directional, spotlight, lineSpotlight } =
     lighting;
 
@@ -100,8 +116,8 @@ function SceneLighting({ width, length, height, lineFocus, lighting }) {
     <>
       <ambientLight color={ambient.color} intensity={level(ambient)} />
       <hemisphereLight
-        color={hemisphere.color}
-        groundColor="#3a2a22"
+        color={hemisphere.skyColor}
+        groundColor={hemisphere.groundColor}
         intensity={level(hemisphere)}
       />
 
@@ -125,7 +141,7 @@ function SceneLighting({ width, length, height, lineFocus, lighting }) {
       <primitive object={spotTarget} position={[0, 0, 0]} />
       <spotLight
         color={spotlight.color}
-        position={[0, height * 0.95, length * 0.25]}
+        position={[0, spotHeight, 0]}
         target={spotTarget}
         angle={degToRad(spotlight.angle)}
         penumbra={spotlight.penumbra}
@@ -147,6 +163,11 @@ function SceneLighting({ width, length, height, lineFocus, lighting }) {
         penumbra={lineSpotlight.penumbra}
         intensity={level(lineSpotlight)}
         decay={0}
+        castShadow
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.03}
       />
     </>
   );

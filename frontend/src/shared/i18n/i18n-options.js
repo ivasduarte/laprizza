@@ -1,4 +1,9 @@
-import { DEFAULT_LANGUAGE, LANGUAGES, STORAGE_KEY } from './language.js';
+import {
+  BROWSER_DETECTOR,
+  DEFAULT_LANGUAGE,
+  LANGUAGES,
+  STORAGE_KEY,
+} from './language.js';
 import { messages } from './message.js';
 
 export const i18nOptions = {
@@ -11,9 +16,12 @@ export const i18nOptions = {
   fallbackLng: DEFAULT_LANGUAGE,
   initAsync: false,
   interpolation: { escapeValue: false },
+  // The language chosen in the switcher wins; otherwise the browser language. The detected
+  // language is not saved (caches: []), so the site keeps following the browser until the
+  // user chooses a language.
   detection: {
-    order: ['localStorage', 'navigator'],
-    caches: ['localStorage'],
+    order: ['localStorage', BROWSER_DETECTOR],
+    caches: [],
     lookupLocalStorage: STORAGE_KEY,
   },
 };
