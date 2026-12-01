@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { createAuthService } from '../../src/application/auth/auth.service.js';
 
-// AA02 (contact phone) and AA04 (inactivity) rules of the auth service. The token service and
+// Customer permissions at login and AA04 (inactivity) rules of the auth service. The token service and
 // the password hasher are mocks, so this file runs without the native dependencies.
 
 const USER_ID = 'abcdef000000000000000001';
@@ -17,7 +17,6 @@ const activeCustomer = (data = {}) => ({
   status: 'active',
   roles: ['CUSTOMER'],
   customerId: null,
-  phoneNumber: null,
   tokenVersion: 0,
   ...data,
 });
@@ -63,57 +62,25 @@ const sessionUsedAgo = (ms) => ({
   lastUsedAt: new Date(NOW.getTime() - ms),
 });
 
-// ---------- AA02: contact phone ----------
+// ---------- Phone only in My data ----------
 
-test('AA02: a Customer without phone gets phoneRequired and no customer permissions', async () => {
+test('a Customer without phone or customer record gets the customer permissions at login', async () => {
   const { service } = build();
   const me = await service.getCurrentUser(USER_ID);
-  assert.equal(me.phoneRequired, true);
-  assert.ok(!me.permissions.includes('customers:read:own'));
+  assert.ok(me.permissions.includes('customers:read:own'));
+  assert.ok(me.permissions.includes('customers:write:own'));
+  assert.equal('phoneRequired' in me, false);
 });
 
-test('AA02: the same rule applies to every request (authenticated principal)', async () => {
+test('the same applies to every request (authenticated principal)', async () => {
   const { service } = build({ session: sessionUsedAgo(0) });
   const principal = await service.authenticateAccessToken('at');
-  assert.ok(!principal.permissions.includes('customers:read:own'));
+  assert.ok(principal.permissions.includes('customers:read:own'));
 });
 
-test('AA02: setContactPhone stores the normalized number and unlocks the customer features', async () => {
-  const { service, usersRepository, securityLogger } = build();
-  const me = await service.setContactPhone({ userId: USER_ID, phoneNumber: '+351 912 345 678' });
-  assert.deepEqual(usersRepository.update.mock.calls[0].arguments, [
-    USER_ID,
-    { phoneNumber: '912345678' },
-  ]);
-  assert.equal(me.phoneRequired, false);
-  assert.ok(me.permissions.includes('customers:read:own'));
-  assert.ok(!JSON.stringify(securityLogger.log.mock.calls).includes('912345678')); // no PII in logs
-});
-
-test('AA02: an invalid phone is refused with PHONE_INVALID and nothing is written', async () => {
-  const { service, usersRepository } = build();
-  for (const phoneNumber of ['123', '812345678', 'abc', '']) {
-    await assert.rejects(service.setContactPhone({ userId: USER_ID, phoneNumber }), {
-      status: 400,
-      code: 'PHONE_INVALID',
-    });
-  }
-  assert.equal(usersRepository.update.mock.callCount(), 0);
-});
-
-test('AA02: a disabled account cannot set the phone', async () => {
-  const { service } = build({ user: activeCustomer({ status: 'disabled' }) });
-  await assert.rejects(service.setContactPhone({ userId: USER_ID, phoneNumber: '912345678' }), {
-    status: 401,
-    code: 'SESSION_REVOKED',
-  });
-});
-
-test('AA02: a linked Customer record or a non-customer account never asks for the phone', async () => {
-  const linked = build({ user: activeCustomer({ customerId: 'c1' }) });
-  assert.equal((await linked.service.getCurrentUser(USER_ID)).phoneRequired, false);
-  const staff = build({ user: activeCustomer({ roles: ['EMPLOYEE'] }) });
-  assert.equal((await staff.service.getCurrentUser(USER_ID)).phoneRequired, false);
+test('the session no longer offers a way to store a phone in the account', () => {
+  const { service } = build();
+  assert.equal(service.setContactPhone, undefined);
 });
 
 // ---------- AA04: inactivity ----------

@@ -200,7 +200,6 @@ test('login returns tokens and creates a session storing only the refresh token 
     roles: ['EMPLOYEE'],
     permissions: ['catalogue:read', 'kitchen:read', 'products:read', 'resources:read', 'stock:read'],
     customerId: null,
-    phoneRequired: false,
   });
 
   assert.equal(ctx.sessionsRepository.create.mock.callCount(), 1);
@@ -1087,7 +1086,6 @@ test('getCurrentUser returns the session DTO read from the database', async () =
     roles: ['CUSTOMER'],
     permissions: ['catalogue:read', 'customers:read:own', 'customers:write:own', 'resources:read'],
     customerId: '65231abcd345678901234567',
-    phoneRequired: false,
   });
   assert.equal(ctx.usersRepository.findById.mock.calls[0].arguments[0], USER_ID);
 });

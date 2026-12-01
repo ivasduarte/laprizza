@@ -25,7 +25,6 @@ const ADMINISTRATOR_ONLY = [ADMINISTRATOR];
 export const AUTHORIZATION_MATRIX = Object.freeze([
   // Session (any authenticated user, whatever the roles)
   ['GET', '/auth/me', AUTHENTICATED],
-  ['PUT', '/auth/me/phone', AUTHENTICATED],
   ['POST', '/auth/logout', AUTHENTICATED],
   ['POST', '/auth/logout-all', AUTHENTICATED],
   ['POST', '/auth/password/change', AUTHENTICATED],

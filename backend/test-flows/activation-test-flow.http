@@ -338,7 +338,8 @@ Content-Type: application/json
 
 ?? status == 204
 
-### 5.7 Login da conta registada (200 OK - só CUSTOMER)
+### 5.7 Login da conta registada (200 OK - só CUSTOMER, sem telefone pedido no login)
+# @name signupLogin
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -350,3 +351,47 @@ Content-Type: application/json
 ?? status == 200
 ?? js response.parsedBody.user.roles.length == 1
 ?? js response.parsedBody.user.roles.includes('CUSTOMER') == true
+?? js response.parsedBody.user.permissions.includes('customers:write:own') == true
+?? js response.parsedBody.user.phoneRequired === undefined == true
+
+### Token da conta registada
+@signupAccess = {{signupLogin.accessToken}}
+
+### 5.8 Criar os dados de cliente sem telefone (400 Bad Request - o telefone só é pedido aqui e é obrigatório)
+POST {{baseUrl}}/customers/me
+Authorization: Bearer {{signupAccess}}
+Content-Type: application/json
+
+{
+  "name": "Cliente Registado",
+  "address": {
+    "street": "Rua Principal",
+    "houseNumber": "10",
+    "postalCode": "4460-123",
+    "city": "Senhora da Hora",
+    "district": "Porto"
+  }
+}
+
+?? status == 400
+
+### 5.9 Criar os dados de cliente com telefone (201 Created - ligados à conta, email da conta)
+POST {{baseUrl}}/customers/me
+Authorization: Bearer {{signupAccess}}
+Content-Type: application/json
+
+{
+  "name": "Cliente Registado",
+  "phoneNumber": "91{{$randomInt 1000000 9999999}}",
+  "address": {
+    "street": "Rua Principal",
+    "houseNumber": "10",
+    "postalCode": "4460-123",
+    "city": "Senhora da Hora",
+    "district": "Porto"
+  }
+}
+
+?? status == 201
+?? js response.parsedBody.email == {{signupEmail}}
+?? js response.parsedBody.phoneNumber.length == 9

@@ -1,10 +1,4 @@
-import {
-  AccountStatus,
-  normalizeEmail,
-  activeRoles,
-  isContactPhoneMissing,
-} from '../../domain/users/users.domain.js';
-import { normalizePhoneNumber } from '../../domain/customers/customers.domain.js';
+import { AccountStatus, normalizeEmail, activeRoles } from '../../domain/users/users.domain.js';
 import {
   evaluateAuthentication,
   computeLockoutDelayMs,
@@ -20,16 +14,13 @@ import { permissionsFor } from '../../domain/auth/permissions.domain.js';
 
 /** Data of the authenticated user returned to the SPA (no secrets). */
 function toSessionUserDto(user, roles) {
-  const contactPhoneMissing = isContactPhoneMissing(user, roles);
   return {
     id: String(user._id ?? user.id),
     email: user.email,
     status: user.status,
     roles,
-    permissions: permissionsFor(roles, { contactPhoneMissing }),
+    permissions: permissionsFor(roles),
     customerId: user.customerId ? String(user.customerId) : null,
-    // AA02: the SPA asks for the phone before showing the customer features.
-    phoneRequired: contactPhoneMissing,
   };
 }
 
@@ -186,7 +177,6 @@ export function createAuthService({
       user: toSessionUserDto(user, roles),
     };
   }
-  
 
   /** Local login (email + password). */
   async function login({ email, password }, context = {}) {
@@ -343,9 +333,7 @@ export function createAuthService({
     return {
       userId: String(user._id),
       roles,
-      permissions: permissionsFor(roles, {
-        contactPhoneMissing: isContactPhoneMissing(user, roles),
-      }),
+      permissions: permissionsFor(roles),
       customerId: user.customerId ? String(user.customerId) : null,
       sessionId: String(session._id),
     };
@@ -467,28 +455,8 @@ export function createAuthService({
     return toSessionUserDto(user, await resolveRoles(user));
   }
 
-  /**
-   * AA02: stores the contact phone of the signed-in account (asked after the first external
-   * login, because the providers do not supply it). Unlocks the customer features.
-   *
-   * @throws {AppError} 400 PHONE_INVALID; 401 SESSION_REVOKED if the account is no longer usable.
-   */
-  async function setContactPhone({ userId, phoneNumber }, context = {}) {
-    const normalized = normalizePhoneNumber(phoneNumber);
-    if (!normalized) throw authError(AuthErrorCode.PHONE_INVALID, 400);
-
-    const user = await usersRepository.findById(userId);
-    if (!user || !evaluateAuthentication(user).allowed) {
-      throw authError(AuthErrorCode.SESSION_REVOKED, 401);
-    }
-    const updated = await usersRepository.update(user._id, { phoneNumber: normalized });
-    securityLogger.log('CONTACT_PHONE_SET', { userId: String(user._id), ip: context.ip });
-    return toSessionUserDto(updated, await resolveRoles(updated));
-  }
-
   return {
     establishSession,
-    setContactPhone,
     login,
     refresh,
     authenticateAccessToken,

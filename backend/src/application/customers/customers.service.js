@@ -138,7 +138,7 @@ export const OwnCustomerError = Object.freeze({
  * (same rule as the external login, AA02): the answer asks the user to contact LaPrizza.
  *
  * @param {{userId: string, customerId?: string|null}} principal - The session principal.
- * @param {{name: string, phoneNumber?: string, address: object, dietaryRestrictions?: string[]}} data
+ * @param {{name: string, phoneNumber: string, address: object, dietaryRestrictions?: string[]}} data
  * @param {{customersRepository?: object, usersRepository: object, postalCodeValidator: object}} deps
  * @returns {Promise<Object>} The created customer DTO.
  * @throws {AppError} 409 CUSTOMER_PROFILE_EXISTS / CUSTOMER_EMAIL_IN_USE / PHONE_IN_USE,
@@ -163,7 +163,7 @@ export async function createOwnCustomer(
   if (user.customerId) throw exists();
 
   await assertValidAddress(data.address, postalCodeValidator);
-  const phoneNumber = normalizePhoneNumber(data.phoneNumber ?? user.phoneNumber ?? '');
+  const phoneNumber = normalizePhoneNumber(data.phoneNumber);
   if (!phoneNumber) {
     throw new AppError(
       'Invalid phone number format.',

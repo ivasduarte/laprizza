@@ -124,13 +124,21 @@ export function createExternalAuthService({
   function providerOf(name) {
     const provider = Object.hasOwn(config.providers, name) ? config.providers[name] : undefined;
     if (!provider) {
-      throw externalError(ExternalAuthCode.PROVIDER_NOT_FOUND, 404, 'Unknown authentication provider.');
+      throw externalError(
+        ExternalAuthCode.PROVIDER_NOT_FOUND,
+        404,
+        'Unknown authentication provider.',
+      );
     }
     return provider;
   }
 
   const deny = (provider, context, reason, status) => {
-    securityLogger.log('EXTERNAL_LOGIN_DENIED', { provider: provider.name, ip: context.ip, reason });
+    securityLogger.log('EXTERNAL_LOGIN_DENIED', {
+      provider: provider.name,
+      ip: context.ip,
+      reason,
+    });
     return externalError(reason, status);
   };
 
@@ -143,7 +151,8 @@ export function createExternalAuthService({
     /** Starts the login: returns the IdP URL and the transaction to keep in the browser cookie. */
     async startLogin(providerName) {
       const provider = providerOf(providerName);
-      const { authorizationUrl, transaction } = await oidcClient.createAuthorizationRequest(provider);
+      const { authorizationUrl, transaction } =
+        await oidcClient.createAuthorizationRequest(provider);
       return { authorizationUrl, transaction: { ...transaction, provider: provider.name } };
     },
 
@@ -162,7 +171,8 @@ export function createExternalAuthService({
         context,
       );
       const provider = providerOf(providerName);
-      const { authorizationUrl, transaction } = await oidcClient.createAuthorizationRequest(provider);
+      const { authorizationUrl, transaction } =
+        await oidcClient.createAuthorizationRequest(provider);
       return {
         authorizationUrl,
         transaction: {
@@ -179,8 +189,8 @@ export function createExternalAuthService({
      * - Linked identity: creates a session through authService.establishSession
      *   (inactive/disabled accounts are refused there).
      * - Unknown identity with a verified, unused e-mail: creates an ACTIVE account with the
-     *   CUSTOMER role and opens the session (AA02). The contact phone is asked next
-     *   (session user `phoneRequired`).
+     *   CUSTOMER role and opens the session (AA02). The phone is only asked when the
+     *   user creates the customer data (My data).
      *
      * @returns {Promise<{outcome: string, session?: object}>}
      * @throws {AppError} with a stable `code`.

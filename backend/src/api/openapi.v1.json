@@ -170,70 +170,6 @@
         "deprecated": true
       }
     },
-    "/auth/me/phone": {
-      "put": {
-        "summary": "Sets the contact phone of the current account (AA02)",
-        "description": "Asked after the first external login, because the identity providers do not supply it. While `phoneRequired` is true the customer permissions (e.g. customers:read:own) are withheld.",
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "phoneNumber"
-                ],
-                "properties": {
-                  "phoneNumber": {
-                    "type": "string",
-                    "maxLength": 20,
-                    "example": "912345678"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The updated session user.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionUser"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "VALIDATION_FAILED or PHONE_INVALID (not a Portuguese number)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No valid session",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "deprecated": true
-      }
-    },
     "/auth/guest-permissions": {
       "get": {
         "summary": "Permissions of a visitor without a session (public)",
@@ -1914,7 +1850,7 @@
       },
       "post": {
         "summary": "Create the own customer record of a Customer account that has none (self-service)",
-        "description": "The e-mail is the one of the account (an email in the body is ignored) and the record is linked to the account. Without phoneNumber the contact phone of the account is used. Allowed once per account.",
+        "description": "The e-mail is the one of the account (an email in the body is ignored) and the record is linked to the account. The phone number is required: it is only asked here, never at login. Allowed once per account.",
         "security": [
           {
             "BearerAuth": []
@@ -1928,6 +1864,7 @@
                 "type": "object",
                 "required": [
                   "name",
+                  "phoneNumber",
                   "address"
                 ],
                 "properties": {
@@ -1987,7 +1924,7 @@
             }
           },
           "403": {
-            "description": "Missing permission customers:write:own (FORBIDDEN; also while the contact phone is missing)",
+            "description": "Missing permission customers:write:own (FORBIDDEN)",
             "content": {
               "application/json": {
                 "schema": {
@@ -8601,10 +8538,6 @@
           "customerId": {
             "type": "string",
             "nullable": true
-          },
-          "phoneRequired": {
-            "type": "boolean",
-            "description": "AA02: Customer without a contact phone; customer features are withheld."
           }
         }
       },
