@@ -4,14 +4,19 @@
  */
 export const DEFAULT_LIGHTING = {
   ambient: { enabled: true, color: '#ffffff', intensity: 0.35 },
-  hemisphere: { enabled: true, color: '#ffffff', intensity: 0.45 },
+  hemisphere: {
+    enabled: true,
+    skyColor: '#ffffff',
+    groundColor: '#ffffff',
+    intensity: 0.6,
+  },
   directional: { enabled: true, color: '#ffffff', intensity: 1.1 },
   spotlight: {
     enabled: true,
     color: '#ffffff',
-    intensity: 3,
+    intensity: 1.5,
     angle: 60,
-    penumbra: 0.6,
+    penumbra: 0.3,
   },
   lineSpotlight: {
     enabled: true,

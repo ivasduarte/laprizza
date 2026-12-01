@@ -13,9 +13,9 @@
 
 ## Description
 
-Every folder has a "Color" picker and an "Intensity" slider bound to the `color` and `intensity` of its light. The slider limits depend on the light, with a step of 0.01: ambient and hemisphere 0 to 2, directional 0 to 3, kitchen and assembly line spotlights 0 to 10. The defaults are those of `DEFAULT_LIGHTING` (0.35, 0.45, 1.1, 3 and 2, all `#ffffff`).
+Every folder has a "Color" picker and an "Intensity" slider bound to the `color` and `intensity` of its light, except the hemisphere light, which has two pickers, "Sky color" and "Ground color", bound to `skyColor` and `groundColor` (the colour from above and from below). The slider limits depend on the light, with a step of 0.01: ambient and hemisphere 0 to 2, directional 0 to 3, kitchen and assembly line spotlights 0 to 10. The defaults are those of `DEFAULT_LIGHTING` (0.35, 0.6, 1.1, 1.5 and 2, all `#ffffff`, including both hemisphere colours).
 
-Each change updates the panel state and is sent to the scene at once: `gui.onChange(emit)` calls `setLighting(structuredClone(state))` on `KitchenScene`, and `SceneLighting` passes the new `color` and `intensity` (through `level(light)`) to the Three.js light. The renderer shows the change on the next frame. Only colour and intensity change: the position, target and shadow settings of the light stay as defined in VIS05.
+Each change updates the panel state and is sent to the scene at once: `gui.onChange(emit)` calls `setLighting(structuredClone(state))` on `KitchenScene`, and `SceneLighting` passes the new colour (`color`, or `skyColor` and `groundColor` for the hemisphere light) and `intensity` (through `level(light)`) to the Three.js light. The renderer shows the change on the next frame. Only colour and intensity change: the position, target and shadow settings of the light stay as defined in VIS05.
 
 ## Diagram
 

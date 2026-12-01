@@ -17,7 +17,7 @@ The Manager opens the 3D Visualization page (`Visualization3dPage`) or the Kitch
 
 With a configuration, `KitchenScene` creates the React Three Fiber `Canvas` with `shadows` enabled, a pixel ratio between 1 and 2, a perspective camera (field of view 50) placed by `computeCameraSetup` from the kitchen dimensions (VIS07) and the background `#2a1512`. It keeps the lighting in state, starting from `DEFAULT_LIGHTING`, and renders:
 
-1. `SceneLighting`: the ambient light (0.35), the hemisphere light (0.45, ground `#3a2a22`), the directional light (1.1) at `[width × 0.6, height × 3, length × 0.6]` with a 2048 shadow map and a frustum fitted to the room, the kitchen spotlight (3, 60°, penumbra 0.6) at `[0, height × 0.95, length × 0.25]` aimed at the origin with a 1024 shadow map, and the assembly line spotlight (2, 60°, penumbra 0.7) above the line placement, without shadows. All positions come from the kitchen dimensions and the line placement.
+1. `SceneLighting`: the ambient light (0.35), the hemisphere light (0.6, sky `#ffffff`, ground `#ffffff`), the directional light (1.1) at `[width × 0.6, height × 3, length × 0.6]` with a 2048 shadow map and a frustum fitted to the room, the kitchen spotlight (1.5, 60°, penumbra 0.3) straight above the room centre at height `max(height × 0.95, half floor diagonal / tan(60° × (1 − 0.3)))`, aimed at the origin with a 1024 shadow map so the whole floor is lit evenly, and the assembly line spotlight (2, 60°, penumbra 0.7) above the line placement, with a 1024 shadow map. All positions come from the kitchen dimensions and the line placement.
 2. `CameraControls` (Three.js `OrbitControls`) with the target at the centre of the floor `[0, 0, 0]` and distance, angle and pan limits derived from the kitchen dimensions (see [Camera Interaction](../camera-interaction/README.md), VIS07).
 3. The floor, which receives shadows, and the kitchen elements and the assembly line inside `ShadowGroup`.
 
@@ -62,10 +62,10 @@ sequenceDiagram
       scene->>scene: lighting = DEFAULT_LIGHTING, Canvas shadows, dpr [1, 2], camera from computeCameraSetup(dimensions)
       scene->>lighting: SceneLighting(width, length, height, lineFocus, lighting)
       activate lighting
-      lighting->>lighting: Ambient 0.35 and hemisphere 0.45 (base light)
+      lighting->>lighting: Ambient 0.35 and hemisphere 0.6, sky and ground colours (base light)
       lighting->>lighting: Directional 1.1 with shadows (2048 map, frustum fitted to the room)
-      lighting->>lighting: Kitchen spotlight 3, 60°, with shadows (1024 map)
-      lighting->>lighting: Assembly line spotlight 2, 60°, aimed at the line (room centre if none), no shadows
+      lighting->>lighting: Kitchen spotlight 1.5, 60°, above the room centre, with shadows (1024 map)
+      lighting->>lighting: Assembly line spotlight 2, 60°, aimed at the line (room centre if none), with shadows (1024 map)
       deactivate lighting
       scene->>orbit: CameraControls(setup): target [0, 0, 0], limits from the kitchen dimensions (VIS07)
       scene->>shadows: Floor (receiveShadow), elements and assembly line inside ShadowGroup

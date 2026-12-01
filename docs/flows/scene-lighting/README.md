@@ -1,6 +1,6 @@
 # Scene Lighting - Design Diagrams (Mermaid)
 
-The scene lighting (VIS05) makes the 3D kitchen visible and easy to read: five light sources at fixed positions, shadows from two of them, the same look from any zoom level or camera angle. The lighting controls (VIS06) add a lil-gui panel to switch each light on and off and change its colour, intensity and, for spotlights, cutoff angle and penumbra. Both are client-side only: everything happens in the browser, in the **3D Visualization** module embedded in the **Web Application**. They call no endpoint of their own; the kitchen layout comes from the active kitchen configuration ([WEB06 UC3](../kitchen-configuration/get-active-kitchen-configuration.md)).
+The scene lighting (VIS05) makes the 3D kitchen visible and easy to read: five light sources at fixed positions, shadows from three of them, an even light over the whole kitchen, the same look from any zoom level or camera angle. The lighting controls (VIS06) add a lil-gui panel to switch each light on and off and change its colour, intensity and, for spotlights, cutoff angle and penumbra. Both are client-side only: everything happens in the browser, in the **3D Visualization** module embedded in the **Web Application**. They call no endpoint of their own; the kitchen layout comes from the active kitchen configuration ([WEB06 UC3](../kitchen-configuration/get-active-kitchen-configuration.md)).
 
 Process View (SAD), Level 3, documented as C4 dynamic diagrams of the **Web Application** and **3D Visualization** containers.
 
@@ -53,10 +53,10 @@ Defined by `SceneLighting` (`kitchen-scene.jsx`) with the values of `DEFAULT_LIG
 | Light | Three.js | Position and target | Shadows | Default colour and intensity | Role |
 |---|---|---|---|---|---|
 | Ambient light | `ambientLight` | - | No | `#ffffff`, 0.35 | Base visibility from any angle |
-| Hemisphere light | `hemisphereLight`, ground colour `#3a2a22` | - | No | `#ffffff`, 0.45 | Base visibility, no pitch-black faces |
+| Hemisphere light | `hemisphereLight` (sky and ground colours) | - | No | sky `#ffffff`, ground `#ffffff`, 0.6 | Base visibility, no pitch-black faces |
 | Directional light ("sun") | `directionalLight` | `[width × 0.6, height × 3, length × 0.6]`, aimed at the origin | Yes: 2048 × 2048 map, orthographic frustum ±`max(width, length) × 0.75`, near 0.5, far = distance to the origin + half the floor diagonal + 1, bias −0.0005, normal bias 0.03 | `#ffffff`, 1.1 | Volume and contours of the whole kitchen |
-| Spotlight (kitchen) | `spotLight`, decay 0 | `[0, height × 0.95, length × 0.25]`, target `[0, 0, 0]` | Yes: 1024 × 1024 map, bias −0.0005, normal bias 0.03 | `#ffffff`, 3, cutoff angle 60°, penumbra 0.6 | Focal light and extra depth |
-| Spotlight (assembly line) | `spotLight`, decay 0 | `[x, height × 0.95, z + 1]`, target = assembly line placement `[x, y, z]` (room centre when there is no line) | No | `#ffffff`, 2, cutoff angle 60°, penumbra 0.7 | Highlights the assembly line at a lower cost |
+| Spotlight (kitchen) | `spotLight`, decay 0 | `[0, max(height × 0.95, half floor diagonal / tan(60° × (1 − 0.3))), 0]` (straight above the room centre, never below the room height), target `[0, 0, 0]` | Yes: 1024 × 1024 map, bias −0.0005, normal bias 0.03 | `#ffffff`, 1.5, cutoff angle 60°, penumbra 0.3 | Even top light: the fully lit part of the default cone reaches the floor corners, so there is no bright disc in the middle |
+| Spotlight (assembly line) | `spotLight`, decay 0 | `[x, height × 0.95, z + 1]`, target = assembly line placement `[x, y, z]` (room centre when there is no line) | Yes: 1024 × 1024 map, bias −0.0005, normal bias 0.03 | `#ffffff`, 2, cutoff angle 60°, penumbra 0.7 | Highlights the assembly line; its components cast shadows on the line and the floor |
 
 The background is `#2a1512` and the floor receives shadows.
 
@@ -67,7 +67,7 @@ Defined by `LightingControls` (`lighting-controls.jsx`), a lil-gui panel (`three
 | Folder | Controls | Intensity | Cutoff angle | Penumbra |
 |---|---|---|---|---|
 | Ambient light | On, Color, Intensity | 0 to 2, step 0.01 | - | - |
-| Hemisphere light | On, Color, Intensity | 0 to 2, step 0.01 | - | - |
+| Hemisphere light | On, Sky color, Ground color, Intensity | 0 to 2, step 0.01 | - | - |
 | Directional light | On, Color, Intensity | 0 to 3, step 0.01 | - | - |
 | Spotlight (kitchen) | On, Color, Intensity, Cutoff angle (°), Penumbra | 0 to 10, step 0.01 | 5° to 90°, step 1 | 0 to 1, step 0.01 |
 | Spotlight (assembly line) | On, Color, Intensity, Cutoff angle (°), Penumbra | 0 to 10, step 0.01 | 5° to 90°, step 1 | 0 to 1, step 0.01 |
@@ -78,8 +78,8 @@ Data flow: a control changes the panel's own state object (a copy of `DEFAULT_LI
 ## Business rules shown in the diagrams
 
 - **Ambient light and at least one spotlight:** the scene has an ambient light, a hemisphere light, a directional light and two spotlights.
-- **Depth without overexposure or excessive darkness:** a weak base light (ambient 0.35, hemisphere 0.45 with a dark ground colour) keeps every face visible, while the directional light and the spotlights shape volume and contours.
-- **Shadows without significant performance degradation:** only two lights cast shadows (2048 and 1024 maps), the canvas pixel ratio is capped at 2 (`dpr={[1, 2]}`) and `ShadowGroup` marks each mesh once (`userData.shadowsSet`), checking the group every 30 frames. The check is periodic because meshes can be remounted when their textures finish loading (VIS04). No frame rate measurement is documented.
+- **Depth without overexposure or excessive darkness:** a base light (ambient 0.35, hemisphere 0.6 with white sky and ground colours) keeps every face visible, while the directional light and the spotlights shape volume and contours.
+- **Shadows without significant performance degradation:** only three lights cast shadows (one 2048 and two 1024 maps), the canvas pixel ratio is capped at 2 (`dpr={[1, 2]}`) and `ShadowGroup` marks each mesh once (`userData.shadowsSet`), checking the group every 30 frames. The check is periodic because meshes can be remounted when their textures finish loading (VIS04). No frame rate measurement is documented.
 - **Consistent across zoom levels and camera angles:** light positions are derived from the room, not from the camera. The shadow frustum covers the whole floor. The camera controls (VIS07, [Camera Interaction](../camera-interaction/README.md)) keep the camera within distance, angle and pan limits derived from the kitchen dimensions, always above the floor.
 - **No active configuration:** `KitchenViewer` shows "No active kitchen configuration to display." and no scene is created (WEB06, [ADR-0030](../../adr/0030-active-configuration-endpoint-and-no-fallback-policy.md)). If only the assembly line cannot be loaded, the kitchen is shown with a warning and the line spotlight aims at the room centre.
 - **Access:** the viewer is shown on `/visualization3d` and `/kitchen-configurations`, which both require the `kitchen:read` permission (Manager and Employee).
@@ -95,7 +95,7 @@ Data flow: a control changes the panel's own state object (a copy of `DEFAULT_LI
 | [ADR-0007](../../adr/0007-web-application-%28spa%29-technology-and-structure.md) | Web Application (SPA) technology and structure | Accepted |
 | [ADR-0030](../../adr/0030-active-configuration-endpoint-and-no-fallback-policy.md) | Active configuration endpoint and no-fallback policy | Accepted |
 | [ADR-0039](../../adr/0039-adoption-of-r3f-for-3d-module-integration.md) | Adoption of R3F for 3D module integration | Accepted |
-| [ADR-0044](../../adr/0044-scene-lighting-setup.md) | Scene lighting setup: fixed world-space lights, two shadow casters | Accepted |
+| [ADR-0044](../../adr/0044-scene-lighting-setup.md) | Scene lighting setup: fixed world-space lights, three shadow casters | Accepted |
 | [ADR-0045](../../adr/0045-lighting-controls-with-lil-gui.md) | Lighting controls with the lil-gui bundled in Three.js, state lifted to the scene | Accepted |
 | [ADR-0050](../../adr/0050-perspective-camera-controls-with-limits-derived-from-the-kitchen.md) | Perspective camera controls with limits derived from the kitchen (VIS07) | Accepted |
 | [ADR-0019](../../adr/0019-internationalization-of-the-web-application-%28english-and-portuguese%29.md) | Internationalization of the Web Application (English and Portuguese) | Accepted |

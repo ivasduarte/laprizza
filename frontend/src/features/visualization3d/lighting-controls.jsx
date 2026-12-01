@@ -2,10 +2,24 @@ import { useEffect, useRef } from 'react';
 import GUI from 'three/examples/jsm/libs/lil-gui.module.min.js';
 import { DEFAULT_LIGHTING } from './lighting-defaults.js';
 
-/** One folder per light source: title, max intensity and whether it is a spotlight. */
+/** Colour picker of a light that has a single colour. */
+const SINGLE_COLOR = [['color', 'Color']];
+
+/**
+ * One folder per light source: title, max intensity, colour pickers and whether it is a
+ * spotlight. The hemisphere light has two colours: sky (from above) and ground (from below).
+ */
 const LIGHTS = [
   { key: 'ambient', title: 'Ambient light', maxIntensity: 2 },
-  { key: 'hemisphere', title: 'Hemisphere light', maxIntensity: 2 },
+  {
+    key: 'hemisphere',
+    title: 'Hemisphere light',
+    maxIntensity: 2,
+    colors: [
+      ['skyColor', 'Sky color'],
+      ['groundColor', 'Ground color'],
+    ],
+  },
   { key: 'directional', title: 'Directional light', maxIntensity: 3 },
   {
     key: 'spotlight',
@@ -23,7 +37,7 @@ const LIGHTS = [
 
 /**
  * Lighting controls (VIS06). The light positions stay fixed (VIS05); the manager can
- * only switch each light on/off and change its colour and intensity, plus cutoff angle
+ * only switch each light on/off and change its colour(s) and intensity, plus cutoff angle
  * (degrees) and penumbra for the spotlights.
  *
  * Renders the lil-gui panel (open by default) in the top-right corner of the nearest
@@ -48,13 +62,21 @@ export default function LightingControls({ onChange }) {
     const emit = () => onChangeRef.current?.(structuredClone(state));
 
     // When a light is off, its other controls are disabled.
-    const addLight = ({ key, title, maxIntensity, spot }) => {
+    const addLight = ({
+      key,
+      title,
+      maxIntensity,
+      spot,
+      colors = SINGLE_COLOR,
+    }) => {
       const light = state[key];
       const folder = gui.addFolder(title);
 
       const enabled = folder.add(light, 'enabled').name('On');
       const controls = [
-        folder.addColor(light, 'color').name('Color'),
+        ...colors.map(([prop, name]) =>
+          folder.addColor(light, prop).name(name)
+        ),
         folder.add(light, 'intensity', 0, maxIntensity, 0.01).name('Intensity'),
       ];
       if (spot) {
