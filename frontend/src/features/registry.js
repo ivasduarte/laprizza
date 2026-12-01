@@ -2,7 +2,6 @@
  * requiresAuth: needs a session (any user)
  * permission: needs this permission, granted by backend
  * navGroup: section of the ☰ menu (features/navigation.js NAV_GROUPS); none = top of the menu
- * requiresContactPhone: customer page; asks for the phone first when the account has none (AA02)
  * Pages without either of the above are public.
  */
 
@@ -196,17 +195,7 @@ export const features = [
     labelKey: 'nav.myData',
     navGroup: 'customers',
     requiresAuth: true,
-    requiresContactPhone: true,
     permission: 'customers:read:own',
     load: () => import('./customers/my-customer-page.jsx'),
-  },
-  {
-    // AA02: asked once after the first external login (providers do not supply the phone).
-    id: 'complete-profile',
-    path: '/complete-profile',
-    labelKey: 'nav.completeProfile',
-    showInNav: false,
-    requiresAuth: true,
-    load: () => import('./complete-profile/complete-profile-page.jsx'),
   },
 ];

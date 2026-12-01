@@ -43,7 +43,8 @@ describe('afterLoginPath', () => {
 
   it('sends a customer without customer data to My data', () => {
     assert.equal(afterLoginPath({ customerId: null, permissions: CUSTOMER }), '/my-data');
-    assert.equal(afterLoginPath({ customerId: null, phoneRequired: true, permissions: ['catalogue:read', 'resources:read'] }), '/my-data');
+    // Without the own-data permission there is nothing to complete there
+    assert.equal(afterLoginPath({ customerId: null, permissions: ['catalogue:read', 'resources:read'] }), '/');
   });
 
   it('keeps the requested page and the home page otherwise', () => {

@@ -36,21 +36,24 @@ describe('callbackTarget', () => {
   });
 
   it('goes home once authenticated, or to the customer data on a first external login', () => {
-    assert.equal(callbackTarget(success, 'authenticated', { phoneRequired: false }), '/');
-    // A new customer account: My data asks for the phone first, then for the customer data.
+    assert.equal(callbackTarget(success, 'authenticated', { customerId: 'c1', permissions: [] }), '/');
+    // A new customer account goes to My data, which asks for the phone with the customer data.
     assert.equal(
-      callbackTarget(success, 'authenticated', { phoneRequired: true, customerId: null, permissions: ['catalogue:read'] }),
+      callbackTarget(success, 'authenticated', {
+        customerId: null,
+        permissions: ['catalogue:read', 'customers:read:own', 'customers:write:own'],
+      }),
       '/my-data',
     );
-    // Staff without a phone (phone gate) still goes to the phone form.
+    // Staff never goes to My data and is never asked for a phone.
     assert.equal(
-      callbackTarget(success, 'authenticated', { phoneRequired: true, permissions: ['catalogue:read', 'stock:read'] }),
-      '/complete-profile',
+      callbackTarget(success, 'authenticated', { customerId: null, permissions: ['catalogue:read', 'stock:read'] }),
+      '/',
     );
   });
 
   it('never leaves an error, an activation or a refused session', () => {
-    const authenticated = { phoneRequired: false };
+    const authenticated = { customerId: 'c1', permissions: [] };
     assert.equal(callbackTarget({ status: 'error', code: 'AUTH_FAILED' }, 'authenticated', authenticated), null);
     assert.equal(callbackTarget({ status: 'activated', code: null }, 'authenticated', authenticated), null);
     assert.equal(callbackTarget(success, 'anonymous', null), null);

@@ -584,9 +584,8 @@ export const web05Messages = {
       noProfile: 'Your account does not have customer data yet.',
       createTitle: 'Complete your customer data',
       createIntro:
-        'Your account does not have customer data yet. Fill in your name and address to use the customer features.',
+        'Your account does not have customer data yet. Fill in your name, phone number and address to use the customer features.',
       emailFromAccount: '(the e-mail of your account)',
-      phoneHint: 'Leave empty to use the phone number of your account.',
       created: 'Your customer data was saved.',
       errors: {
         emailInUse:
@@ -1181,9 +1180,8 @@ export const web05Messages = {
       noProfile: 'A sua conta ainda não tem dados de cliente associados.',
       createTitle: 'Complete os seus dados de cliente',
       createIntro:
-        'A sua conta ainda não tem dados de cliente. Indique o seu nome e a sua morada para usar as funcionalidades de cliente.',
+        'A sua conta ainda não tem dados de cliente. Indique o seu nome, o seu telefone e a sua morada para usar as funcionalidades de cliente.',
       emailFromAccount: '(o email da sua conta)',
-      phoneHint: 'Deixe vazio para usar o telefone da sua conta.',
       created: 'Os seus dados de cliente foram guardados.',
       errors: {
         emailInUse:

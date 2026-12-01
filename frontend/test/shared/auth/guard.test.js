@@ -16,12 +16,9 @@ describe('Route guard decision (AA04)', () => {
     assert.equal(resolveGuard('loading'), 'wait');
   });
 
-  it('AA02: sends a customer page to the phone form while the account has no phone', () => {
-    const page = { requiresContactPhone: true, allowed: false };
-    assert.equal(resolveGuard('authenticated', { ...page, phoneRequired: true }), 'phone');
-    assert.equal(resolveGuard('authenticated', { ...page, phoneRequired: false }), 'denied');
-    assert.equal(resolveGuard('anonymous', { ...page, phoneRequired: true }), 'login');
-    assert.equal(resolveGuard('authenticated', { phoneRequired: true }), 'allow'); // other pages
+  it('never asks for the phone: a missing permission is only denied', () => {
+    assert.equal(resolveGuard('authenticated', { allowed: false }), 'denied');
+    assert.equal(resolveGuard('authenticated', { allowed: true }), 'allow');
   });
 
   it('fails closed for any unexpected status', () => {

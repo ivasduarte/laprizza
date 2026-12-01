@@ -12,17 +12,14 @@ export const NAV_GROUPS = Object.freeze([
 ]);
 
 /**
- * @param {{permissions: string[], authenticated: boolean, phoneRequired?: boolean}} options
- *   phoneRequired (AA02): the back end withholds the customer permissions until the account has
- *   a contact phone; the customer pages stay in the menu so the guard can ask for it.
+ * @param {{permissions: string[], authenticated: boolean}} options
  */
-export function visibleFeatures(features, { permissions, authenticated, phoneRequired = false }) {
+export function visibleFeatures(features, { permissions, authenticated }) {
   return features.filter(
     (feature) =>
       feature.showInNav !== false &&
       (!feature.requiresAuth || authenticated) &&
-      (can(permissions, feature.permission) ||
-        (authenticated && phoneRequired && Boolean(feature.requiresContactPhone)))
+      can(permissions, feature.permission)
   );
 }
 
