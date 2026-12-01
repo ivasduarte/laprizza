@@ -23,7 +23,7 @@ When the ID token is valid, the back end identifies the user by `(issuer, sub)`:
 * **Known identity and account never activated** (left `inactive` by the flow used before 2026-11-21): the successful login validates it (AA07 clarification). `activateAccount` sets it `active` atomically and the session is created.
 * **Known identity and account deactivated after activation, or disabled:** no session, `ACCOUNT_INACTIVE` or `ACCOUNT_DISABLED` (a login never reactivates it, AA03).
 * **Unknown identity with a verified e-mail that no user has:** an `active` account with the role `CUSTOMER` is created and linked to the identity, and the session is created (AA02 clarification). No invitation is sent. If the identity link fails, the new account is deleted, so the e-mail is never left blocked.
-* **Contact phone:** the providers do not supply it. While a `CUSTOMER` account has neither a phone nor a Customer record, the session user has `phoneRequired: true` and the customer permissions (`CUSTOMER_CONTACT_PERMISSIONS`, today `customers:read:own`) are withheld by the back end. The SPA sends the user to `/complete-profile`, which calls `PUT /auth/me/phone`.
+* **Phone number:** the providers do not supply it, and it is not asked at login. A new `CUSTOMER` account goes to My data, where the phone is required together with the customer data (`POST /customers/me`). Until then the account has all the `CUSTOMER` permissions.
 * **Unknown identity whose e-mail belongs to another user:** refused (`ACCOUNT_LINK_REQUIRED`). There is no automatic linking by e-mail ([ADR 0057](../../adr/0057-external-identity-model-and-account-resolution.md)).
 
 A cancelled or failed login never creates a session. Logout is the existing `POST /auth/logout`.
@@ -205,8 +205,6 @@ flowchart TD
     P -- no --> G{"Account active?"}
     G -- no --> D4["DENY ACCOUNT_INACTIVE or ACCOUNT_DISABLED"]
     G -- yes --> OK["Session created"]
-    OK --> PH{"CUSTOMER without phone?"}
-    PH -- yes --> CP["phoneRequired: SPA asks the phone, customer permissions withheld"]
 ```
 
 ### Landing page in the SPA
@@ -229,8 +227,8 @@ sequenceDiagram
         spa->>api: POST /auth/refresh (cookie lp_rt)
         alt Session restored
             api-->>spa: Access token and session user (kept in memory)
-            alt phoneRequired (first external login)
-                spa-->>user: Redirect to /complete-profile
+            alt CUSTOMER without customer data (first external login)
+                spa-->>user: Redirect to /my-data (the phone is asked there)
             else
                 spa-->>user: Redirect to the home page
             end
@@ -245,9 +243,9 @@ Any status or code that is not on the closed list is shown as `AUTH_FAILED`.
 
 One effect issues every navigation of the callback page (`callbackTarget` in `external-auth.js`): cleaning the URL and leaving the page could otherwise race when the session is already restored when the page mounts, and leave a blank page.
 
-### Contact phone after the first external login
+### Phone number (only in My data)
 
-The providers do not supply the phone number. While a `CUSTOMER` account has neither a phone nor a Customer record, `/auth/me` answers `phoneRequired: true` and the back end withholds `CUSTOMER_CONTACT_PERMISSIONS`. `/complete-profile` sends `PUT /auth/me/phone`; the number follows the customer rule (Portuguese, 9 digits) and is stored normalized on the account (`Users.phoneNumber`). Customer pages (`requiresContactPhone` in the registry) send the user to the form until then.
+The providers do not supply the phone number, and the login never asks for it (changed on 2026-12-01: before, a `/complete-profile` step asked for it and withheld the customer permissions). The phone is required only when the customer data is created in My data (`POST /customers/me`); it follows the customer rule (Portuguese, 9 digits) and is stored normalized in the Customer record. The account itself no longer stores a phone (`aa02-optional-contact-phone` migration removes `Users.phoneNumber`).
 
 ## Error codes
 
@@ -328,8 +326,8 @@ No new variable. The SPA uses `VITE_API_BASE_URL` to reach the API. The button l
 | The user can choose an external provider in addition to local authentication | Buttons on the login page, from `GET /auth/external/providers`, shown only for enabled providers | `external-login-buttons.jsx`, flow 1.1 in `external-auth-test-flow.http` |
 | OpenID Connect with OAuth 2.0 | Authorization Code with PKCE, `state` and `nonce` ([ADR 0056](../../adr/0056-external-authentication-with-openid-connect.md)) | `oidc-client.js`, `oidc-transaction.test.js` |
 | The user is sent to the provider and returned to the application | `GET /login` redirects (302), `GET /callback` redirects to the SPA | `external-auth.controller.test.js`, flows 1.4 to 1.6 |
-| A verified identity exists before protected functionality is available | ID token validated by the library. The identity is `(issuer, sub)`. The session is only created after that validation; customer features also need the contact phone | `external-auth.service.test.js`, `external-identity.domain.test.js` |
-| (Clarification) The account is created active after a successful external login; a missing phone is asked before the customer features | `active` account and session on the first login; `phoneRequired` + `PUT /auth/me/phone`; `/complete-profile` in the SPA | `external-auth.service.test.js`, `auth.session-policy.test.js`, `guard.test.js` |
+| A verified identity exists before protected functionality is available | ID token validated by the library. The identity is `(issuer, sub)`. The session is only created after that validation | `external-auth.service.test.js`, `external-identity.domain.test.js` |
+| (Clarification) The account is created active after a successful external login | `active` account and session on the first login; the phone is only asked in My data, with the customer data | `external-auth.service.test.js`, `auth.session-policy.test.js`, `external-auth.test.js` (front end) |
 | The application does not collect or store the provider password | The password is typed at the provider. Only `iss`, `sub` and the e-mail are kept | `external-identity.model.js` |
 | Cancelled or failed authentication gives feedback and no access | Closed list of codes, translated in the SPA. No session or cookie is created | `external-auth.controller.test.js`, `external-auth.test.js` (front end), flows 1.5 and 1.6 |
 | The user can log out of the application | The session is the same `AuthSession`: `POST /auth/logout` | [Session Handling](./session-handling.md), `auth.service.test.js` |
@@ -342,7 +340,7 @@ No new variable. The SPA uses `VITE_API_BASE_URL` to reach the API. The button l
 | Infrastructure | `oidc.config.test.js` | Provider enabling, HTTPS rule, Microsoft tenant, redirect URI per API version |
 | Infrastructure | `oidc-transaction.test.js` | Signature, expiry, tampering and foreign secret of the cookie |
 | Application | `external-auth.service.test.js` | Linked login, new active `CUSTOMER` account with session, activation of a pending account, cleanup of a failed link, refused logins, failed exchange, no e-mail in logs |
-| Application | `auth.session-policy.test.js` | `phoneRequired`, withheld customer permissions, `setContactPhone` |
+| Application | `auth.session-policy.test.js` | A `CUSTOMER` without phone keeps the customer permissions; no phone step at login |
 | API | `external-auth.controller.test.js` | Cookies, redirects, cancelled login, forged or missing cookie, no token or message in the URL |
 | API | `external-auth.openapi.test.js` | The three endpoints are documented |
 | Front end | `external-auth.test.js` | Login URL, callback parameters, texts in English and Portuguese, route not in the menu |
@@ -356,10 +354,10 @@ The full login needs a consent screen, so it is validated by hand. The team reco
 
 | Step | Expected | Result |
 |---|---|---|
-| 1. Click "Continue with Google" with an unknown account | Provider login, return to `/auth/callback`, then `/complete-profile` with a session (cookie `lp_rt` present) | |
-| 2. In the database | One `active` user with role `CUSTOMER`, `phoneNumber: null`, and one `External Identities` document; no invitation | |
-| 3. Open `/my-data` before saving the phone | Redirected to `/complete-profile`; `GET /customers/me` answers 403 | |
-| 4. Save a valid phone (e.g. 912345678) | Back to the requested page; `phoneRequired` is false | |
+| 1. Click "Continue with Google" with an unknown account | Provider login, return to `/auth/callback`, then `/my-data` with a session (cookie `lp_rt` present); no phone is asked | |
+| 2. In the database | One `active` user with role `CUSTOMER` (no phone), and one `External Identities` document; no invitation | |
+| 3. In My data, save the customer data without a phone | The form refuses it (the phone is required) | |
+| 4. Save it with a valid phone (e.g. 912345678) | Customer record created with the phone and linked to the account | |
 | 5. Logout | Session ended, the old access token gets 401 | |
 | 6. Cancel at the provider | Message `ACCESS_DENIED`, no cookie | |
 | 7. Existing local user's e-mail | Message `ACCOUNT_LINK_REQUIRED` | |

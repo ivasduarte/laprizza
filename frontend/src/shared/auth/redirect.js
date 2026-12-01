@@ -15,7 +15,8 @@ const hasControlCharacter = (value) =>
 export function safeRedirectPath(candidate, fallback = '/') {
   if (typeof candidate !== 'string') return fallback;
   if (!candidate.startsWith('/') || candidate.startsWith('//')) return fallback;
-  if (candidate.includes('\\') || hasControlCharacter(candidate)) return fallback;
+  if (candidate.includes('\\') || hasControlCharacter(candidate))
+    return fallback;
   if (/^\/login(?:[/?#]|$)/.test(candidate)) return fallback;
   return candidate;
 }
@@ -30,17 +31,20 @@ const CUSTOMER_ONLY_PERMISSIONS = new Set([
 
 /**
  * Where to go after a login. A customer account that has no customer record yet goes to My data,
- * where it completes its data (and first its contact phone, AA02); accounts with other
+ * where it completes its data (phone included); accounts with other
  * responsibilities (staff, administration) are never redirected. Otherwise the requested page.
  *
- * @param {{customerId?: string|null, phoneRequired?: boolean, permissions?: string[]}|null} user
+ * @param {{customerId?: string|null, permissions?: string[]}|null} user
  * @param {string} [requested='/'] - Already checked with safeRedirectPath.
  * @returns {string}
  */
 export function afterLoginPath(user, requested = '/') {
   const permissions = Array.isArray(user?.permissions) ? user.permissions : [];
-  const customerOnly = permissions.every((permission) => CUSTOMER_ONLY_PERMISSIONS.has(permission));
-  const ownData = user?.phoneRequired || permissions.includes('customers:write:own');
-  if (user && !user.customerId && ownData && customerOnly && requested === '/') return '/my-data';
+  const customerOnly = permissions.every((permission) =>
+    CUSTOMER_ONLY_PERMISSIONS.has(permission)
+  );
+  const ownData = permissions.includes('customers:write:own');
+  if (user && !user.customerId && ownData && customerOnly && requested === '/')
+    return '/my-data';
   return requested;
 }

@@ -60,17 +60,15 @@ export function parseCallbackParams(params) {
 
 /**
  * Where the callback page sends the user once the session is known (AA02), or null to stay
- * (still loading, failure, activation message).
- * A first external login without a phone goes to /complete-profile.
+ * (still loading, failure, activation message). The phone is never asked here: only in My data.
  *
  * @param {{status: string}} result - parseCallbackParams result.
  * @param {string} sessionStatus - 'unknown' | 'loading' | 'authenticated' | 'anonymous'.
- * @param {{phoneRequired?: boolean}|null} user
+ * @param {{customerId?: string|null, permissions?: string[]}|null} user
  * @returns {string|null}
  */
 export function callbackTarget(result, sessionStatus, user) {
   if (result.status !== 'success' || sessionStatus !== 'authenticated')
     return null;
-  if (user?.phoneRequired) return afterLoginPath(user) === '/my-data' ? '/my-data' : '/complete-profile';
   return afterLoginPath(user);
 }

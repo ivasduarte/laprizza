@@ -93,22 +93,14 @@ export const ROLE_PERMISSIONS = Object.freeze({
 });
 
 /**
- * AA02: customer features withheld while the account has no contact phone. Add here every new
- * permission that only a Customer uses (e.g. placing orders).
- */
-export const CUSTOMER_CONTACT_PERMISSIONS = Object.freeze([P.CUSTOMERS_READ_OWN, P.CUSTOMERS_WRITE_OWN]);
-
-/**
  * @param {string[]} [roles=[]]
- * @param {{contactPhoneMissing?: boolean}} [options] - true withholds CUSTOMER_CONTACT_PERMISSIONS.
  * @returns {string[]}
  */
-export function permissionsFor(roles = [], { contactPhoneMissing = false } = {}) {
+export function permissionsFor(roles = []) {
   const granted = new Set(GUEST_PERMISSIONS);
   for (const role of Array.isArray(roles) ? roles : []) {
     for (const permission of ROLE_PERMISSIONS[role] ?? []) granted.add(permission);
   }
-  if (contactPhoneMissing) CUSTOMER_CONTACT_PERMISSIONS.forEach((p) => granted.delete(p));
   return [...granted].sort(); // .sort() serve para obter um /auth/me estável.
 }
 

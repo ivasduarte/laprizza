@@ -34,6 +34,7 @@ Process View (SAD), Level 3, documented as C4 dynamic diagrams. The BCK01 diagra
 | [UC3 - Request Password Recovery (AA01)](./request-password-recovery.md) | `POST /auth/password/forgot` | Public (Guest) | 202 Accepted (always the same) | - |
 | [UC4 - Reset Password (AA01)](./reset-password.md) | `POST /auth/password/reset` | Public (Guest) | 204 No Content | - |
 | [UC5 - Change Password (AA01)](./change-password.md) | `POST /auth/password/change` | Authenticated | 204 No Content | - |
+| [UC6 - Create a Local Account (Sign-up)](./create-local-account.md) | `POST /auth/register` | Public (Guest) | 202 Accepted (always the same) | - |
 
 ## Business rules shown in the diagrams
 
@@ -43,6 +44,7 @@ Process View (SAD), Level 3, documented as C4 dynamic diagrams. The BCK01 diagra
 - A successful login creates an `Auth Session` and returns a 60-minute access token, kept only in memory by the SPA, plus a 7-day rotating refresh token in the `HttpOnly`, `Secure`, `SameSite=Strict` cookie `lp_rt`.
 - Logout revokes the current session; logout on all devices also increments `tokenVersion`. A revoked session is refused on the next request, even before the access token expires.
 - Password recovery always answers `202` with the same body and does the work afterwards. Only active accounts receive the e-mail, with a single-use link valid for 30 minutes; only the SHA-256 of the token is stored and the token travels in the URL fragment. A reset ends every session of the user and opens none.
+- A Guest can create a local account with only an e-mail (`POST /auth/register`). The answer is always `202` with the same body. A new e-mail gets an inactive account with the role `CUSTOMER` only and the activation invitation, where the owner chooses the password; an account still waiting for activation gets a new link; an active or disabled account gets nothing.
 - A password change requires the current password, keeps the current session and ends every other one. The same password policy applies everywhere a password is chosen (8 to 64 characters, one uppercase letter, one special character).
 - Registering a user (BCK01 diagram) was restricted to Manager, with a password. Since AA06 `POST /users` belongs to the Administrator, accepts no password and creates an inactive account with an invitation; a duplicated e-mail or username still results in 409.
 - External login is public and uses OpenID Connect (Authorization Code with PKCE). The user is identified by `(issuer, sub)`, never by e-mail alone.

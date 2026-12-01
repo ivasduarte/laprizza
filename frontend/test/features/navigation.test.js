@@ -150,6 +150,7 @@ describe('Dynamic navigation menu (WEB03)', () => {
     }).map((feature) => feature.id);
     for (const hidden of [
       'login',
+      'register',
       'forgot-password',
       'reset-password',
       'change-password',
@@ -181,12 +182,11 @@ describe('Dynamic navigation menu (WEB03)', () => {
     );
   });
 
-  it('AA02: My data stays in the menu while the contact phone is missing (the guard asks for it)', () => {
-    const withheld = ['catalogue:read', 'resources:read']; // customer without a phone
-    const shown = (options) => visibleFeatures(features, options).map((f) => f.id);
-    assert.ok(shown({ permissions: withheld, authenticated: true, phoneRequired: true }).includes('my-data'));
-    assert.ok(!shown({ permissions: withheld, authenticated: true }).includes('my-data'));
-    assert.ok(!shown({ permissions: withheld, authenticated: false, phoneRequired: true }).includes('my-data'));
+  it('My data is shown by its permission only (the phone is asked inside My data)', () => {
+    const shown = (permissions) =>
+      visibleFeatures(features, { permissions, authenticated: true }).map((f) => f.id);
+    assert.ok(shown(['catalogue:read', 'customers:read:own']).includes('my-data'));
+    assert.ok(!shown(['catalogue:read', 'resources:read']).includes('my-data'));
   });
 
   it('fails closed with an empty or invalid permission list (only public pages)', () => {

@@ -68,6 +68,11 @@ export const authApi = {
     }
   },
 
+  // Local sign-up: always 202 with the same body (the activation link goes to the e-mail).
+  register(email) {
+    return api.post('/auth/register', { email }, { auth: false });
+  },
+
   forgotPassword(email) {
     return api.post('/auth/password/forgot', { email }, { auth: false });
   },
@@ -101,13 +106,6 @@ export const authApi = {
   /** AA07: full-page form POST; the back end redirects to the account's identity provider. */
   startExternalActivation(token) {
     submitForm(externalActivationForm(getApiBaseUrl(), token));
-  },
-
-  /** AA02: contact phone asked after the first external login; refreshes the session user. */
-  async setContactPhone(phoneNumber) {
-    const user = await api.put('/auth/me/phone', { phoneNumber });
-    sessionStore.updateUser(user);
-    return user;
   },
 
   changePassword(currentPassword, newPassword) {

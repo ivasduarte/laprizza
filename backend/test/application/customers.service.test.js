@@ -320,9 +320,9 @@ const OWN_ADDRESS = {
   district: 'Porto',
 };
 
-/** Dependencies of createOwnCustomer: an account without a customer record and with a phone. */
+/** Dependencies of createOwnCustomer: an account without a customer record. */
 const ownDeps = ({ user = {}, link = true, create } = {}) => {
-  const account = { _id: USER_ID, email: 'ana@laprizza.pt', phoneNumber: '912345678', customerId: null, ...user };
+  const account = { _id: USER_ID, email: 'ana@laprizza.pt', customerId: null, ...user };
   return {
     customersRepository: {
       create: create ?? mock.fn(async (data) => ({ _id: CUSTOMER_ID, isActive: true, ...data })),
@@ -342,24 +342,24 @@ const rejectsWithCode = (promise, status, code) =>
     return true;
   });
 
-test('createOwnCustomer creates the record with the account e-mail and phone, and links it', async () => {
+test('createOwnCustomer creates the record with the account e-mail and the phone given, and links it', async () => {
   const deps = ownDeps();
 
   const created = await createOwnCustomer(
     { userId: USER_ID, customerId: null },
-    { name: 'Ana Costa', email: 'other@x.pt', address: OWN_ADDRESS },
+    { name: 'Ana Costa', email: 'other@x.pt', phoneNumber: '912345678', address: OWN_ADDRESS },
     deps,
   );
 
   assert.equal(created.id, CUSTOMER_ID);
   const [saved] = deps.customersRepository.create.mock.calls[0].arguments;
   assert.equal(saved.email, 'ana@laprizza.pt'); // never from the body
-  assert.equal(saved.phoneNumber, '912345678'); // the contact phone of the account
+  assert.equal(saved.phoneNumber, '912345678');
   assert.deepEqual(saved.dietaryRestrictions, []);
   assert.deepEqual(deps.usersRepository.linkCustomerIfUnlinked.mock.calls[0].arguments, [USER_ID, CUSTOMER_ID]);
 });
 
-test('createOwnCustomer uses the phone of the body when given, normalized', async () => {
+test('createOwnCustomer normalizes the phone', async () => {
   const deps = ownDeps();
   await createOwnCustomer(
     { userId: USER_ID },
@@ -389,7 +389,7 @@ test('createOwnCustomer refuses an account that already has a customer record (4
 test('createOwnCustomer never links an existing record by e-mail (409 CUSTOMER_EMAIL_IN_USE)', async () => {
   const deps = ownDeps({ create: mock.fn(async () => Promise.reject(duplicateKeyError('email'))) });
   await rejectsWithCode(
-    createOwnCustomer({ userId: USER_ID }, { name: 'Ana Costa', address: OWN_ADDRESS }, deps),
+    createOwnCustomer({ userId: USER_ID }, { name: 'Ana Costa', phoneNumber: '912345678', address: OWN_ADDRESS }, deps),
     409,
     'CUSTOMER_EMAIL_IN_USE',
   );
@@ -399,7 +399,7 @@ test('createOwnCustomer never links an existing record by e-mail (409 CUSTOMER_E
 test('createOwnCustomer reports a phone used by another customer on the phone field', async () => {
   const deps = ownDeps({ create: mock.fn(async () => Promise.reject(duplicateKeyError('phoneNumber'))) });
   await assert.rejects(
-    createOwnCustomer({ userId: USER_ID }, { name: 'Ana Costa', address: OWN_ADDRESS }, deps),
+    createOwnCustomer({ userId: USER_ID }, { name: 'Ana Costa', phoneNumber: '912345678', address: OWN_ADDRESS }, deps),
     (err) => {
       assert.equal(err.status, 409);
       assert.equal(err.code, 'PHONE_IN_USE');
@@ -410,9 +410,16 @@ test('createOwnCustomer reports a phone used by another customer on the phone fi
 });
 
 test('createOwnCustomer validates the phone and the address before saving', async () => {
-  const deps = ownDeps({ user: { phoneNumber: null } });
+  const deps = ownDeps();
   await rejectsWithCode(
     createOwnCustomer({ userId: USER_ID }, { name: 'Ana Costa', address: OWN_ADDRESS }, deps),
+    400,
+    'PHONE_INVALID',
+  );
+  // A phone left in the account by the old login step is never used (only My data asks for it)
+  const legacy = ownDeps({ user: { phoneNumber: '912345678' } });
+  await rejectsWithCode(
+    createOwnCustomer({ userId: USER_ID }, { name: 'Ana Costa', address: OWN_ADDRESS }, legacy),
     400,
     'PHONE_INVALID',
   );
@@ -423,13 +430,14 @@ test('createOwnCustomer validates the phone and the address before saving', asyn
     (err) => err instanceof AppError && err.status === 400,
   );
   assert.equal(deps.customersRepository.create.mock.callCount(), 0);
+  assert.equal(legacy.customersRepository.create.mock.callCount(), 0);
   assert.equal(badAddress.customersRepository.create.mock.callCount(), 0);
 });
 
 test('createOwnCustomer undoes the creation when another request linked a record first', async () => {
   const deps = ownDeps({ link: false });
   await rejectsWithCode(
-    createOwnCustomer({ userId: USER_ID }, { name: 'Ana Costa', address: OWN_ADDRESS }, deps),
+    createOwnCustomer({ userId: USER_ID }, { name: 'Ana Costa', phoneNumber: '912345678', address: OWN_ADDRESS }, deps),
     409,
     'CUSTOMER_PROFILE_EXISTS',
   );

@@ -9,7 +9,6 @@ import {
   ROLE_PERMISSIONS,
   RoleChangeDenial,
   permissionsFor,
-  CUSTOMER_CONTACT_PERMISSIONS,
   hasPermission,
   roleAssignmentPermission,
   evaluateRoleChange,
@@ -254,15 +253,8 @@ test('AA06: a Manager cannot grant ADMINISTRATOR (no administrative role without
   });
 });
 
-test('AA02: without a contact phone the customer permissions are withheld, the rest kept', () => {
-  const full = permissionsFor([Roles.CUSTOMER]);
-  const gated = permissionsFor([Roles.CUSTOMER], { contactPhoneMissing: true });
-  for (const p of CUSTOMER_CONTACT_PERMISSIONS) {
-    assert.ok(full.includes(p));
-    assert.ok(!gated.includes(p));
-  }
-  assert.deepEqual(
-    gated,
-    full.filter((p) => !CUSTOMER_CONTACT_PERMISSIONS.includes(p)),
-  );
+test('a Customer always gets the own-data permissions: the phone is only asked in My data', () => {
+  const permissions = permissionsFor([Roles.CUSTOMER]);
+  assert.ok(permissions.includes(Permission.CUSTOMERS_READ_OWN));
+  assert.ok(permissions.includes(Permission.CUSTOMERS_WRITE_OWN));
 });

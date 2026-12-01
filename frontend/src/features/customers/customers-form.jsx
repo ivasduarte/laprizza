@@ -65,15 +65,12 @@ const SCHEMA = {
   ],
 };
 /**
- * Self-service (My data): the e-mail is the one of the account and is not edited; the phone is
- * optional and, when empty, the contact phone of the account is used.
+ * Self-service (My data): the e-mail is the one of the account and is not edited. The phone is
+ * required here, because it is the only place where it is asked (never at login).
  */
-const SELF_SCHEMA = {
-  ...Object.fromEntries(
-    Object.entries(SCHEMA).filter(([field]) => field !== 'email' && field !== 'phoneNumber')
-  ),
-  phoneNumber: [portuguesePhone()],
-};
+const SELF_SCHEMA = Object.fromEntries(
+  Object.entries(SCHEMA).filter(([field]) => field !== 'email')
+);
 
 const ADDRESS_FIELDS = [
   'street',
@@ -105,8 +102,11 @@ function toPayload(values, self = false) {
     if (value) address[field] = value;
   });
   if (self) {
-    const phoneNumber = values.phoneNumber.trim();
-    return { name: values.name.trim(), ...(phoneNumber ? { phoneNumber } : {}), address };
+    return {
+      name: values.name.trim(),
+      phoneNumber: values.phoneNumber.trim(),
+      address,
+    };
   }
   return {
     name: values.name.trim(),
@@ -119,8 +119,10 @@ function toPayload(values, self = false) {
 
 /** Field errors of the self-service creation (POST /customers/me), from the error code. */
 function selfFieldErrors(error) {
-  if (error.code === 'PHONE_IN_USE') return { phoneNumber: { type: 'customer.phoneTaken' } };
-  if (error.code === 'PHONE_INVALID') return { phoneNumber: { type: 'customer.phone' } };
+  if (error.code === 'PHONE_IN_USE')
+    return { phoneNumber: { type: 'customer.phoneTaken' } };
+  if (error.code === 'PHONE_INVALID')
+    return { phoneNumber: { type: 'customer.phone' } };
   if (error.status === 400 && error.fieldErrors.length === 0) {
     const mismatch = { type: 'customer.postalCodeCity' };
     return { 'address.postalCode': mismatch, 'address.city': mismatch };
@@ -132,7 +134,12 @@ function selfFieldErrors(error) {
  * @param {{customer?: object, onSaved: Function, onCancel?: Function, self?: boolean}} props
  *   `self`: the signed-in Customer creates their own record (My data).
  */
-export default function CustomerForm({ customer, onSaved, onCancel, self = false }) {
+export default function CustomerForm({
+  customer,
+  onSaved,
+  onCancel,
+  self = false,
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const formRef = useRef(null);
@@ -310,8 +317,7 @@ export default function CustomerForm({ customer, onSaved, onCancel, self = false
         {textField('phoneNumber', {
           type: 'tel',
           autoComplete: self ? 'tel' : 'off',
-          requiredField: !self,
-          hint: self ? t('myData.phoneHint') : t('customers.form.phoneHint'),
+          hint: t('customers.form.phoneHint'),
         })}
       </fieldset>
 

@@ -145,36 +145,6 @@ const baseSpec = {
         },
       },
     },
-    '/auth/me/phone': {
-      put: {
-        summary: 'Sets the contact phone of the current account (AA02)',
-        description:
-          'Asked after the first external login, because the identity providers do not supply it. While `phoneRequired` is true the customer permissions (e.g. customers:read:own) are withheld.',
-        security: [{ BearerAuth: [] }],
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['phoneNumber'],
-                properties: { phoneNumber: { type: 'string', maxLength: 20, example: '912345678' } },
-              },
-            },
-          },
-        },
-        responses: {
-          200: {
-            description: 'The updated session user.',
-            content: {
-              'application/json': { schema: { $ref: '#/components/schemas/SessionUser' } },
-            },
-          },
-          400: errorResponse('VALIDATION_FAILED or PHONE_INVALID (not a Portuguese number)'),
-          401: errorResponse('No valid session'),
-        },
-      },
-    },
     '/auth/guest-permissions': {
       get: {
         summary: 'Permissions of a visitor without a session (public)',
@@ -372,7 +342,7 @@ const baseSpec = {
         summary: 'Create the own customer record of a Customer account that has none (self-service)',
         description:
           'The e-mail is the one of the account (an email in the body is ignored) and the record is linked to the account. ' +
-          'Without phoneNumber the contact phone of the account is used. Allowed once per account.',
+          'The phone number is required: it is only asked here, never at login. Allowed once per account.',
         security: [{ BearerAuth: [] }],
         requestBody: {
           required: true,
@@ -380,7 +350,7 @@ const baseSpec = {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['name', 'address'],
+                required: ['name', 'phoneNumber', 'address'],
                 properties: {
                   name: { type: 'string', example: 'Ana Costa' },
                   phoneNumber: { type: 'string', example: '912345678' },
@@ -402,7 +372,7 @@ const baseSpec = {
           },
           400: errorResponse('Validation failed, invalid address or PHONE_INVALID'),
           401: errorResponse('No valid session'),
-          403: errorResponse('Missing permission customers:write:own (FORBIDDEN; also while the contact phone is missing)'),
+          403: errorResponse('Missing permission customers:write:own (FORBIDDEN)'),
           409: errorResponse(
             'CUSTOMER_PROFILE_EXISTS (already linked), CUSTOMER_EMAIL_IN_USE (a record already uses the e-mail of the account) or PHONE_IN_USE',
           ),
@@ -2414,10 +2384,6 @@ const baseSpec = {
           },
           permissions: { type: 'array', items: { type: 'string' } },
           customerId: { type: 'string', nullable: true },
-          phoneRequired: {
-            type: 'boolean',
-            description: 'AA02: Customer without a contact phone; customer features are withheld.',
-          },
         },
       },
       Address: {

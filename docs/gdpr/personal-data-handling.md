@@ -21,7 +21,7 @@ The personal data falls into four groups.
 
 | Group | Data | Where it is stored | Status |
 |---|---|---|---|
-| **Identification** | Name, e-mail, mobile phone number, postal address | `Customers` collection; e-mail and contact phone of the account in `Users` | Implemented |
+| **Identification** | Name, e-mail, mobile phone number, postal address | `Customers` collection; e-mail of the account in `Users` (the account phone was removed on 2026-12-01: the phone is only kept in the customer record) | Implemented |
 | **Health** (special category, GDPR art. 9) | Dietary restrictions: allergies and intolerances, recorded as references to the allergens the customer must avoid | `Customers.dietaryRestrictions` | Implemented; the record of the explicit consent is planned (section 3) |
 | **Security** | Password, stored only as an irreversible argon2 hash; or, with an external sign-in, only the identification of the provider (issuer and subject) and the e-mail it confirmed. Session, token and role-change records | `Users`, `External Identities`, `Auth Sessions`, `Password Reset Tokens`, `Activation Invitations`, `Role Changes`, `Login Throttles` | Implemented |
 | **Marketing** | Consent to receive marketing communications by e-mail or SMS, always optional, with its date | Customer record | Planned |
@@ -35,7 +35,6 @@ Detail of the stored data:
 | Customer | Name, e-mail, phone number, postal address | `Customers` | Identify and contact the customer; delivery address (orders, planned) | While the customer record exists; erased at the customer's request (section 4) |
 | Customer | Dietary restrictions (allergens to avoid) | `Customers.dietaryRestrictions` | Detect incompatible allergens in the products | As above; removed when the consent is withdrawn |
 | User (any role) | E-mail, password hash (argon2), roles, account status, activation date, failed-login counter | `Users` | Authentication and authorization (AA01, AA03) | While the account exists |
-| User with the Customer role | Contact phone, until a customer record exists | `Users.phoneNumber` | Contact before using the customer features (AA02) | While the account exists |
 | User (external sign-in) | Provider, issuer and subject (`sub`) of the identity; the e-mail the provider confirmed | `External Identities` | Link the provider identity to the account (AA02). The provider password is never received | While the account exists |
 | User | Session: refresh-token hash, user agent, creation, last use and expiry dates | `Auth Sessions` | Keep the session (AA04) | Deleted automatically at expiry (max. 7 days, TTL index) |
 | User | Hash of the e-mail used in failed logins | `Login Throttles` | Slow down password guessing (AA01) | Deleted automatically at expiry (TTL index) |

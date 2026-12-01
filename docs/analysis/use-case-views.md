@@ -624,7 +624,7 @@ The REST API summary, the business rules and the element catalogue of the featur
 
 ### AA02: External Identity Provider Integration
 
-A user can sign in with Google or Microsoft (OpenID Connect, Authorization Code with PKCE) besides the local login. The first external login of a verified e-mail creates an active account with the `CUSTOMER` role and opens the session; a returning identity signs in to its account. The provider password never reaches LaPrizza, and an e-mail that already belongs to another account is never linked automatically. When the provider does not supply a phone number, it is asked before the customer features are available.
+A user can sign in with Google or Microsoft (OpenID Connect, Authorization Code with PKCE) besides the local login. The first external login of a verified e-mail creates an active account with the `CUSTOMER` role and opens the session; a returning identity signs in to its account. The provider password never reaches LaPrizza, and an e-mail that already belongs to another account is never linked automatically. The phone number is not asked at login: a customer gives it in My data, with the customer data.
 
 ```mermaid
 flowchart LR
@@ -634,13 +634,10 @@ flowchart LR
     subgraph AA02 [AA02: External Identity Provider Integration]
         direction TB
         UC1([UC1: Sign In with an External Provider])
-        UC2([UC2: Complete the Contact Phone])
     end
 
     User --> UC1
-    User --> UC2
     UC1 -->|<< authenticates at >>| IdP
-    UC2 -.->|<< extend: first login without phone >>| UC1
 ```
 
 #### Use Case Descriptions
@@ -648,14 +645,12 @@ flowchart LR
 | Use Case                                   | Primary Actor | Description                                                                                                 | Main Rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | ADRs                                                                                                                                                                                                                                 |
 | :----------------------------------------- | :------------ | :---------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **UC1: Sign In with an External Provider** | System User   | Presses "Continue with <provider>", authenticates at the provider and returns to the application signed in. | Only enabled providers are shown. `state`, `nonce` and PKCE in a signed transaction cookie; the ID token is validated by the library; the identity is `(issuer, sub)`. New identity: a verified, unused e-mail creates an active `CUSTOMER` account (if the identity link fails, the account is removed); an e-mail of another account is refused (`ACCOUNT_LINK_REQUIRED`). A never-activated linked account is activated by the login; disabled accounts are refused. Cancelled or failed logins show a translated code and grant nothing. The session is the same as the local one (AA04). | [ADR-0056](../adr/0056-external-authentication-with-openid-connect.md), [ADR-0057](../adr/0057-external-identity-model-and-account-resolution.md), [ADR-0052](../adr/0052-account-activation-method-session-and-oidc-transaction.md) |
-| **UC2: Complete the Contact Phone**        | System User   | After the first external login, enters the phone number before using the customer pages.                    | `phoneRequired` in the session user while a `CUSTOMER` has neither a phone nor a Customer record; the back end withholds the customer permissions until then. Portuguese number, stored normalized (`PUT /auth/me/phone`).                                                                                                                                                                                                                                                                                                                                                                    | [ADR-0057](../adr/0057-external-identity-model-and-account-resolution.md)                                                                                                                                                            |
 
 #### Flow Mapping
 
 | User Story | Use Case                               | Primary Actor | Flow Document (SAD)                                                                                                                        |
 | :--------- | :------------------------------------- | :------------ | :----------------------------------------------------------------------------------------------------------------------------------------- |
 | **AA02**   | UC1: Sign In with an External Provider | System User   | [External Authentication](../flows/authentication/external-authentication.md#diagrams)                                                     |
-| **AA02**   | UC2: Complete the Contact Phone        | System User   | [External Authentication - Contact phone](../flows/authentication/external-authentication.md#contact-phone-after-the-first-external-login) |
 
 ### AA03: Internal Role Resolution
 

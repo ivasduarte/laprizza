@@ -23,12 +23,11 @@ const token = Joi.string()
 const schemas = {
   login: Joi.object({ email, password }),
   forgot: Joi.object({ email }),
+  register: Joi.object({ email }),
   reset: Joi.object({ token, newPassword: password }),
   change: Joi.object({ currentPassword: password, newPassword: password }),
   activationInspect: Joi.object({ token }),
   activationLocal: Joi.object({ token, newPassword: password }),
-  // Format only; the Portuguese numbering rules are checked by the domain (PHONE_INVALID).
-  contactPhone: Joi.object({ phoneNumber: Joi.string().trim().max(20).required() }),
 };
 
 /** Joi validation with a stable code. Joi messages do not include the values sent. */
@@ -78,11 +77,18 @@ export default function authRouterFactory({
   authService,
   externalAuthService,
   activationService,
+  usersService,
   config,
   securityLogger,
 }) {
   const router = Router();
-  const controller = createAuthController({ authService, activationService, config });
+  const controller = createAuthController({
+    authService,
+    activationService,
+    usersService,
+    securityLogger,
+    config,
+  });
   const { rateLimit } = config;
 
   const loginLimiter = rateLimit.enabled
@@ -103,6 +109,15 @@ export default function authRouterFactory({
         securityLogger,
       })
     : passThrough;
+  // Local sign-up: same limits as the recovery request (each request can send an e-mail).
+  const registerLimiter = rateLimit.enabled
+    ? createRateLimiter({
+        name: 'register',
+        windowMs: rateLimit.forgotWindowMs,
+        limit: rateLimit.forgotMax,
+        securityLogger,
+      })
+    : passThrough;
   // AA07: only failed attempts count (unknown, used or expired links), so a user who opens
   // the link and then activates is never blocked.
   const activationLimiter = rateLimit.enabled
@@ -116,14 +131,6 @@ export default function authRouterFactory({
     : passThrough;
 
   router.get('/me', noStore, requireAuthenticated, controller.me);
-  // AA02: contact phone asked after the first external login (before the customer features).
-  router.put(
-    '/me/phone',
-    noStore,
-    requireAuthenticated,
-    validateBody(schemas.contactPhone),
-    controller.setContactPhone,
-  );
   router.get('/guest-permissions', controller.guestPermissions);
 
   // Only /login and /password/change use the login limiter (see the routes below); applying it
@@ -148,6 +155,10 @@ export default function authRouterFactory({
     controller.forgotPassword,
   );
   router.post('/password/reset', validateBody(schemas.reset), controller.resetPassword);
+  // Local sign-up (public): creates an inactive Customer account and sends the activation link.
+  if (usersService) {
+    router.post('/register', registerLimiter, validateBody(schemas.register), controller.register);
+  }
   router.post(
     '/password/change',
     loginLimiter, // Limita tentativas de login em massa com token válido

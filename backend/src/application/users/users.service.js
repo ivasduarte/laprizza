@@ -7,7 +7,12 @@ import {
   evaluateStatusChange,
 } from '../../domain/users/users.domain.js';
 import { evaluateRoleChange, assignableRoles } from '../../domain/auth/permissions.domain.js';
-import { RoleChangeAction, userActor } from '../../domain/users/role-changes.domain.js';
+import {
+  RoleChangeAction,
+  userActor,
+  SystemProcess,
+  systemActor,
+} from '../../domain/users/role-changes.domain.js';
 import { assertPasswordPolicy } from '../auth/password-policy.js';
 import { AppError } from '../app-error.js';
 
@@ -156,6 +161,104 @@ export function createUsersService({
   }
 
   /**
+   * Local sign-up: a Guest creates their own account with an e-mail. The account is created
+   * INACTIVE with the CUSTOMER role only (AA03) and receives the AA06 activation invitation,
+   * the owner proves the e-mail and sets the password on the activation page (AA07).
+   *
+   * Never reveals whether the e-mail is already used (the caller always answers the same):
+   * - new e-mail: creates the account and sends the invitation;
+   * - account still waiting for activation: sends a new invitation (the previous link stops
+   *   working), so a lost e-mail can be requested again;
+   * - active or disabled account: nothing is sent.
+   *
+   * @param {{email: string}} input
+   * @param {{ip?: string}} [context]
+   * @returns {Promise<void>}
+   */
+  async function registerCustomer({ email }, context = {}) {
+    const normalizedEmail = normalizeEmail(email);
+    if (!normalizedEmail) return;
+    const actor = systemActor(SystemProcess.SELF_REGISTRATION);
+
+    const existing = await usersRepository.findByEmail(normalizedEmail);
+    if (existing) {
+      await reissueForPendingAccount(existing, actor, context);
+      return;
+    }
+
+    let user;
+    try {
+      user = await usersRepository.create({
+        email: normalizedEmail,
+        roles: withInitialCustomerRole([]),
+        status: AccountStatus.INACTIVE,
+        activatedAt: null,
+        failedLoginCount: 0,
+        lockedUntil: null,
+        tokenVersion: 0,
+      });
+    } catch (error) {
+      // Two registrations with the same e-mail at the same time: the other one won.
+      if (error?.code === 11000) {
+        securityLogger.log('SELF_REGISTRATION_IGNORED', {
+          ip: context.ip,
+          reason: 'EMAIL_IN_USE',
+        });
+        return;
+      }
+      throw error;
+    }
+
+    try {
+      await roleChangeRecorder.recordInitialRoles(user, actor);
+    } catch (error) {
+      securityLogger.log('ROLE_CHANGE_RECORD_FAILED', {
+        userId: String(user._id),
+        operation: 'self-registration',
+        reason: error?.name ?? 'Error',
+      });
+      await usersRepository.deleteById(user._id);
+      throw roleRecordUnavailable();
+    }
+
+    const invitation = await issueInvitationSafely(user, actor);
+    securityLogger.log('USER_SELF_REGISTERED', {
+      userId: String(user._id),
+      ip: context.ip,
+      invitationSent: invitation.sent,
+    });
+  }
+
+  async function reissueForPendingAccount(user, actor, context) {
+    if (user.status !== AccountStatus.INACTIVE || user.activatedAt) {
+      securityLogger.log('SELF_REGISTRATION_IGNORED', {
+        userId: String(user._id),
+        ip: context.ip,
+        reason: 'ACCOUNT_EXISTS',
+      });
+      return;
+    }
+    const invitation = await issueInvitationSafely(user, actor);
+    securityLogger.log('SELF_REGISTRATION_INVITATION_REISSUED', {
+      userId: String(user._id),
+      ip: context.ip,
+      invitationSent: invitation.sent,
+    });
+  }
+
+  async function issueInvitationSafely(user, actor) {
+    try {
+      return await invitationService.issue(user, { issuedBy: actor });
+    } catch (error) {
+      securityLogger.log('ACTIVATION_INVITATION_FAILED', {
+        userId: String(user._id),
+        reason: error?.code ?? error?.name ?? 'Error',
+      });
+      return { expiresAt: null, sent: false };
+    }
+  }
+
+  /**
    * Status and password changes. Disabling ends the sessions and the pending invitations;
    * an account that was never activated cannot be enabled here (AA06/AA07).
    */
@@ -298,6 +401,7 @@ export function createUsersService({
     listUsers,
     getUserById,
     createUser,
+    registerCustomer,
     updateUser,
     addRole,
     removeRole,

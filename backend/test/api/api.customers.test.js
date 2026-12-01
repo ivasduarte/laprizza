@@ -22,8 +22,7 @@ const USERS = [
   {
     _id: 'abcdef000000000000000004',
     email: 'unlinked@laprizza.pt',
-    roles: ['CUSTOMER'],
-    phoneNumber: '933333333', // AA02: contact phone given, so the own-data permission applies
+    roles: ['CUSTOMER'], // no phone: it is only asked in My data
   },
 ].map((user) => ({
   ...user,
@@ -568,8 +567,13 @@ test('API POST /customers/me: a Customer account without a record creates its ow
   assert.equal(invalid.status, 400);
   assert.equal(customersRepo.create.mock.callCount(), 0);
 
-  // Created with the e-mail and the phone of the account; an e-mail in the body is ignored
-  const created = await unlinked({ name: 'Ana Costa', email: 'other@x.pt', address });
+  // The phone is required here (it is not asked at login)
+  const withoutPhone = await unlinked({ name: 'Ana Costa', address });
+  assert.equal(withoutPhone.status, 400);
+  assert.equal(customersRepo.create.mock.callCount(), 0);
+
+  // Created with the e-mail of the account and the phone given; an e-mail in the body is ignored
+  const created = await unlinked({ name: 'Ana Costa', email: 'other@x.pt', phoneNumber: '933333333', address });
   assert.equal(created.status, 201);
   assert.equal(created.headers.get('cache-control'), 'no-store');
   const saved = customersRepo.create.mock.calls[0].arguments[0];
@@ -578,7 +582,7 @@ test('API POST /customers/me: a Customer account without a record creates its ow
 
   // An account that already has a record cannot create another one
   const linked = await loginAs('customer@laprizza.pt');
-  const again = await linked({ name: 'Other Name', address });
+  const again = await linked({ name: 'Other Name', phoneNumber: '944444444', address });
   assert.equal(again.status, 409);
   assert.equal((await again.json()).error.code, 'CUSTOMER_PROFILE_EXISTS');
 

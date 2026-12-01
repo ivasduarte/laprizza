@@ -12,7 +12,7 @@ const PROTECTED = [
   'change-password',
   'users',
 ];
-const PUBLIC = ['home', 'login', 'forgot-password', 'reset-password'];
+const PUBLIC = ['home', 'login', 'register', 'forgot-password', 'reset-password'];
 
 const byId = (id) => features.find((feature) => feature.id === id);
 

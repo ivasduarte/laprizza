@@ -47,6 +47,7 @@ function build(user = storedUser()) {
     findById: mock.fn(async (id) =>
       current && String(id) === String(current._id) ? current : null,
     ),
+    findByEmail: mock.fn(async (email) => (current && current.email === email ? current : null)),
     create: mock.fn(async (data) => ({ _id: 'abcdef0000000000000000ce', ...data })),
     deleteById: mock.fn(async () => ({ deletedCount: 1 })),
     update: mock.fn(async (_id, data) => ({ ...current, ...data })),
@@ -403,4 +404,94 @@ test('AA06: assignable roles follow the actor permissions', () => {
   ]);
   assert.deepEqual(service.listAssignableRoles(MANAGER), []);
   assert.deepEqual(service.listAssignableRoles(undefined), []);
+});
+
+/* --------------------------------------------------------------------- */
+/* Local sign-up (registerCustomer)                                      */
+/* --------------------------------------------------------------------- */
+
+test('registerCustomer creates an inactive Customer account and sends the activation link', async () => {
+  const { service, usersRepository, roleChangeRecorder, invitationService, securityLogger } =
+    build(null);
+
+  await service.registerCustomer({ email: '  New.Client@LaPrizza.pt ' }, { ip: '10.0.0.1' });
+
+  assert.equal(usersRepository.create.mock.callCount(), 1);
+  const created = usersRepository.create.mock.calls[0].arguments[0];
+  assert.equal(created.email, 'new.client@laprizza.pt');
+  assert.deepEqual(created.roles, ['CUSTOMER']);
+  assert.equal(created.status, 'inactive');
+  assert.equal(created.activatedAt, null);
+  assert.equal('passwordHash' in created, false);
+
+  const [, actor] = roleChangeRecorder.recordInitialRoles.mock.calls[0].arguments;
+  assert.deepEqual(actor, { kind: 'SYSTEM', process: 'self-registration' });
+  assert.equal(invitationService.issue.mock.callCount(), 1);
+  assert.deepEqual(invitationService.issue.mock.calls[0].arguments[1], { issuedBy: actor });
+  assert.ok(loggedEvents(securityLogger).includes('USER_SELF_REGISTERED'));
+});
+
+test('registerCustomer sends nothing for an active account (no enumeration, no new account)', async () => {
+  const { service, usersRepository, invitationService, securityLogger } = build();
+
+  await service.registerCustomer({ email: 'user@laprizza.pt' });
+
+  assert.equal(usersRepository.create.mock.callCount(), 0);
+  assert.equal(invitationService.issue.mock.callCount(), 0);
+  assert.ok(loggedEvents(securityLogger).includes('SELF_REGISTRATION_IGNORED'));
+});
+
+test('registerCustomer sends nothing for a disabled account', async () => {
+  const { service, invitationService } = build(storedUser({ status: 'disabled' }));
+
+  await service.registerCustomer({ email: 'user@laprizza.pt' });
+
+  assert.equal(invitationService.issue.mock.callCount(), 0);
+});
+
+test('registerCustomer sends a new link to an account still waiting for activation', async () => {
+  const pending = storedUser({ status: 'inactive', activatedAt: null, passwordHash: undefined });
+  const { service, usersRepository, invitationService, securityLogger } = build(pending);
+
+  await service.registerCustomer({ email: 'user@laprizza.pt' });
+
+  assert.equal(usersRepository.create.mock.callCount(), 0);
+  assert.equal(invitationService.issue.mock.callCount(), 1);
+  assert.equal(invitationService.issue.mock.calls[0].arguments[0], pending);
+  assert.ok(loggedEvents(securityLogger).includes('SELF_REGISTRATION_INVITATION_REISSUED'));
+});
+
+test('registerCustomer ignores a concurrent registration of the same e-mail (duplicate key)', async () => {
+  const { service, usersRepository, invitationService } = build(null);
+  usersRepository.create.mock.mockImplementation(async () => {
+    throw Object.assign(new Error('E11000'), { code: 11000 });
+  });
+
+  await service.registerCustomer({ email: 'race@laprizza.pt' });
+
+  assert.equal(invitationService.issue.mock.callCount(), 0);
+});
+
+test('registerCustomer removes the account when the role record cannot be written', async () => {
+  const { service, usersRepository, roleChangeRecorder, invitationService } = build(null);
+  roleChangeRecorder.recordInitialRoles.mock.mockImplementation(async () => {
+    throw new Error('db down');
+  });
+
+  await rejectsWith(service.registerCustomer({ email: 'x@laprizza.pt' }), 503);
+
+  assert.equal(usersRepository.deleteById.mock.callCount(), 1);
+  assert.equal(invitationService.issue.mock.callCount(), 0);
+});
+
+test('registerCustomer keeps the account when the e-mail cannot be sent', async () => {
+  const { service, usersRepository, invitationService, securityLogger } = build(null);
+  invitationService.issue.mock.mockImplementation(async () => {
+    throw new Error('smtp down');
+  });
+
+  await service.registerCustomer({ email: 'x@laprizza.pt' });
+
+  assert.equal(usersRepository.deleteById.mock.callCount(), 0);
+  assert.ok(loggedEvents(securityLogger).includes('ACTIVATION_INVITATION_FAILED'));
 });

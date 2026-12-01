@@ -42,6 +42,9 @@ function storeUsers({ usersRepository, sessionsRepository }, users) {
   usersRepository.findByEmailWithPasswordHash.mock.mockImplementation(
     async (email) => users.find((u) => u.email === email) ?? null,
   );
+  usersRepository.findByEmail.mock.mockImplementation(
+    async (email) => users.find((u) => u.email === email) ?? null,
+  );
   usersRepository.listUsers.mock.mockImplementation(async () => users);
   usersRepository.update.mock.mockImplementation(async (id, data) =>
     byId(id) ? { ...byId(id), ...data } : null,
@@ -86,6 +89,7 @@ async function setupTestServer() {
     usersRepository: {
       findById: mock.fn(),
       findByEmailWithPasswordHash: mock.fn(),
+      findByEmail: mock.fn(),
       listUsers: mock.fn(),
       create: mock.fn(async (data) => ({ _id: TARGET_ID, ...data })),
       update: mock.fn(),
@@ -683,7 +687,6 @@ test('API GET /auth/me returns the current user without secrets', async (t) => {
     'email',
     'id',
     'permissions',
-    'phoneRequired',
     'roles',
     'status',
   ]);
@@ -799,4 +802,55 @@ test('API AA06 /users/:id/invitation, /users/:id/role-history and /users/assigna
   const roles = await call('GET', '/users/assignable-roles', adminToken);
   assert.equal(roles.status, 200);
   assert.deepEqual((await roles.json()).roles.sort(), ['ADMINISTRATOR', 'CUSTOMER', 'EMPLOYEE', 'MANAGER']);
+});
+
+/** Waits until the work done after a 202 (local sign-up) has happened. */
+async function eventually(check, attempts = 50) {
+  for (let i = 0; i < attempts; i += 1) {
+    if (check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.fail('condition not reached');
+}
+
+test('API POST /auth/register: public local sign-up, same answer for new and existing e-mails', async (t) => {
+  const { server, port, usersRepository, emailService, roleChangesRepository } =
+    await setupTestServer();
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  const register = (body) =>
+    fetch(`http://127.0.0.1:${port}/api/v2/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  // 400: the e-mail is required and must be valid
+  const invalid = await register({ email: 'not-an-email' });
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).error.code, 'VALIDATION_FAILED');
+
+  // 202: new e-mail -> inactive Customer account and activation e-mail
+  const created = await register({ email: 'New.Client@LaPrizza.pt', roles: ['ADMINISTRATOR'] });
+  assert.equal(created.status, 202);
+  assert.equal(created.headers.get('cache-control'), 'no-store');
+  const createdBody = await created.json();
+  assert.deepEqual(createdBody, { code: 'REGISTRATION_REQUESTED' });
+  await eventually(() => emailService.send.mock.callCount() === 1);
+  const account = usersRepository.create.mock.calls[0].arguments[0];
+  assert.equal(account.email, 'new.client@laprizza.pt');
+  assert.deepEqual(account.roles, ['CUSTOMER']); // extra fields such as roles are ignored
+  assert.equal(account.status, 'inactive');
+  assert.equal(roleChangesRepository.insertMany.mock.callCount(), 1);
+  assert.match(emailService.send.mock.calls[0].arguments[0].text, /activate#token=/);
+
+  // 202: existing active account -> the same answer, no account and no e-mail
+  const existing = await register({ email: 'admin@laprizza.pt' });
+  assert.equal(existing.status, 202);
+  assert.deepEqual(await existing.json(), createdBody);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(usersRepository.create.mock.callCount(), 1);
+  assert.equal(emailService.send.mock.callCount(), 1);
 });

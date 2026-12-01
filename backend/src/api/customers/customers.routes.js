@@ -155,7 +155,7 @@ export default function customersRouterFactory(
   // The e-mail comes from the account, so it is not accepted in the body.
   const createOwnCustomerSchema = Joi.object({
     name: personName().required(),
-    phoneNumber: Joi.string().max(LIMITS.phoneNumber).optional(),
+    phoneNumber: Joi.string().max(LIMITS.phoneNumber).required(),
     address: addressSchema.required(),
     dietaryRestrictions: Joi.array()
       .items(

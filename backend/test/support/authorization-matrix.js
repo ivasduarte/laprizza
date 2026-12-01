@@ -25,7 +25,6 @@ const ADMINISTRATOR_ONLY = [ADMINISTRATOR];
 export const AUTHORIZATION_MATRIX = Object.freeze([
   // Session (any authenticated user, whatever the roles)
   ['GET', '/auth/me', AUTHENTICATED],
-  ['PUT', '/auth/me/phone', AUTHENTICATED],
   ['POST', '/auth/logout', AUTHENTICATED],
   ['POST', '/auth/logout-all', AUTHENTICATED],
   ['POST', '/auth/password/change', AUTHENTICATED],
@@ -147,6 +146,8 @@ export const PUBLIC_ENTRY_POINTS = Object.freeze([
   ['POST', '/auth/refresh'],
   ['POST', '/auth/password/forgot'],
   ['POST', '/auth/password/reset'],
+  // Local sign-up: a Guest creates their own (inactive) Customer account.
+  ['POST', '/auth/register'],
   // AA07: the account is not active yet, so activation cannot require a session.
   ['POST', '/auth/activation/inspect'],
   ['POST', '/auth/activation/local'],
