@@ -143,6 +143,22 @@ Content-Type: application/json
 }
 ?? status == 400
 
+### 3.4b Dry-run com dimensões fora dos limites (400 Bad Request - > 0; largura e comprimento <= 50 m, altura <= 5 m)
+POST {{baseUrl}}/kitchen-configurations/validate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "content": {
+    "dimensions": { "width": 0, "length": 50.5, "height": 5.5 },
+    "elements": []
+  }
+}
+?? status == 400
+?? js response.parsedBody.error.message.includes('.dimensions.width should be > 0')
+?? js response.parsedBody.error.message.includes('.dimensions.length should be <= 50')
+?? js response.parsedBody.error.message.includes('.dimensions.height should be <= 5')
+
 ### 3.5 Falha Domínio: modelReference relativo (400 Bad Request, com paths em details)
 POST {{baseUrl}}/kitchen-configurations
 Authorization: Bearer {{adminToken}}

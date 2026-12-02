@@ -24,9 +24,9 @@ classDiagram
         elements : Element[] [required]
     }
     class Dimensions {
-        width : number, greater than 0 [required]
-        length : number, greater than 0 [required]
-        height : number, greater than 0 [required]
+        width : number, greater than 0, at most 50 [required]
+        length : number, greater than 0, at most 50 [required]
+        height : number, greater than 0, at most 5 [required]
     }
     class Floor {
         material : Material [required by the domain]
@@ -72,7 +72,7 @@ classDiagram
 
 | Property | Type | Rule |
 |---|---|---|
-| `dimensions.width`, `length`, `height` | number | Required, strictly greater than 0 (metres) |
+| `dimensions.width`, `length`, `height` | number | Required, strictly greater than 0 (metres); `width` and `length` at most 50, `height` at most 5 |
 | `floor.material` | Material | Required with textures (domain rule, VIS04/WEB04) |
 | `assemblyLine.configurationId` | string | 24-hex ObjectId of an assembly line configuration (WEB06) |
 | `assemblyLine.position` | `{x, y, z}` | Inside the kitchen (domain rule, see below) |
@@ -157,7 +157,7 @@ Invalid content is rejected with `400` and the list of violations in `details`. 
 
 | Step | Example violation |
 |---|---|
-| Schema | `.dimensions.width should be > 0` (the wording and path form come from Ajv 6) |
+| Schema | `.dimensions.width should be > 0`, `.dimensions.length should be <= 50` (the wording and path form come from Ajv 6) |
 | Duplicate id | `/elements/1/id duplicate element id 'oven-01'` |
 | Asset reference | `/elements/0/modelReference must be an absolute http(s) URL or a root-relative path` |
 | Missing textures | `/elements/0/material is required: every object needs textures (...)` |

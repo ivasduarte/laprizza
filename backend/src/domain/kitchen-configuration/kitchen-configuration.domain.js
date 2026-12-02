@@ -38,7 +38,8 @@ function contentError(violations) {
  * @throws {DomainError} If schema or business rule validations fail (`details` lists every violation).
  */
 export function validateKitchenConfigurationContent(content) {
-  // 1. Schema validation (structure, types, required fields, non-positive dimensions/scales)
+  // 1. Schema validation (structure, types, required fields, non-positive dimensions/scales,
+  //    width/length above 50 m, height above 5 m)
   const isValid = validateSchema(content);
   if (!isValid) {
     const violations = validateSchema.errors.map((err) =>

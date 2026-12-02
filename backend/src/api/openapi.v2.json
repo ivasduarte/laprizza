@@ -8823,6 +8823,38 @@
             "type": "object",
             "description": "JSON object defining kitchen dimensions and elements.",
             "properties": {
+              "dimensions": {
+                "type": "object",
+                "description": "Kitchen size in metres: each value greater than 0; width and length at most 50, height at most 5.",
+                "required": [
+                  "width",
+                  "length",
+                  "height"
+                ],
+                "properties": {
+                  "width": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 50,
+                    "example": 10
+                  },
+                  "length": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 50,
+                    "example": 15
+                  },
+                  "height": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 5,
+                    "example": 3
+                  }
+                }
+              },
               "floor": {
                 "type": "object",
                 "description": "Kitchen floor (VIS04).",

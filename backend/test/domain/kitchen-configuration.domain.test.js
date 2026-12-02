@@ -43,6 +43,49 @@ test('validateKitchenConfigurationContent rejects negative scales (schema valida
   );
 });
 
+/** The valid standard layout with other kitchen dimensions. */
+const withDimensions = (dimensions) => ({
+  ...validStandardLayout,
+  dimensions: { ...validStandardLayout.dimensions, ...dimensions },
+});
+
+test('validateKitchenConfigurationContent rejects kitchen dimensions <= 0', () => {
+  for (const value of [0, -5]) {
+    for (const side of ['width', 'length', 'height']) {
+      assert.throws(
+        () => validateKitchenConfigurationContent(withDimensions({ [side]: value })),
+        (err) => {
+          assert.ok(err instanceof DomainError);
+          assert.deepEqual(err.details, [`.dimensions.${side} should be > 0`]);
+          return true;
+        },
+        `${side} = ${value}`,
+      );
+    }
+  }
+});
+
+test('validateKitchenConfigurationContent rejects width/length above 50 m and height above 5 m, all at once', () => {
+  assert.throws(
+    () => validateKitchenConfigurationContent(withDimensions({ width: 50.1, length: 60, height: 5.1 })),
+    (err) => {
+      assert.ok(err instanceof DomainError);
+      assert.deepEqual(err.details, [
+        '.dimensions.width should be <= 50',
+        '.dimensions.length should be <= 50',
+        '.dimensions.height should be <= 5',
+      ]);
+      return true;
+    },
+  );
+});
+
+test('validateKitchenConfigurationContent accepts the maximum dimensions (50 x 50 x 5 m)', () => {
+  assert.doesNotThrow(() =>
+    validateKitchenConfigurationContent(withDimensions({ width: 50, length: 50, height: 5 })),
+  );
+});
+
 test('validateKitchenConfigurationContent rejects duplicate element IDs (domain validation)', () => {
   assert.throws(
     () => validateKitchenConfigurationContent(invalidDuplicateIds),
