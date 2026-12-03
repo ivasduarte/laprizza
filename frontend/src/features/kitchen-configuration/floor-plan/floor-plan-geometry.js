@@ -1,0 +1,145 @@
+/**
+ * Geometry of the 2D floor plan (WEB06 correction): the kitchen seen from above.
+ *
+ * The plan uses the kitchen frame of the 3D viewer and of the back end (bounds.domain.js):
+ * origin at the centre of the floor, x from -width/2 to width/2 and z from -length/2 to
+ * length/2. On screen, x goes right and z goes down. Only the rotation around y matters
+ * from above; it is in degrees, like in the JSON.
+ */
+
+/** Grid of the plan, in meters. Elements snap their outline to the grid. */
+export const GRID_STEP = 0.5;
+
+/** Below this (meters), two outlines that only touch do not overlap. */
+export const MIN_DISTANCE = 1e-6;
+
+/**
+ * Size (metres) of the procedural shapes that are built at unit scale and then scaled
+ * (kitchen-scene.jsx): the oven base is 2 x 2 m, the conveyor 1 x 0.9 m. Kitchen furniture
+ * with a `model` is built at the size given by `scale`, like any other element.
+ */
+const UNIT_FOOTPRINT = Object.freeze({
+  equipment: { x: 2, z: 2 },
+  'assembly-line': { x: 1, z: 0.9 },
+});
+
+const positive = (value, fallback) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : fallback;
+const finite = (value) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : 0;
+
+/** Width (x) and depth (z) of an element without rotation, in meters. */
+export function footprint(element) {
+  const unit = element?.model
+    ? { x: 1, z: 1 }
+    : (UNIT_FOOTPRINT[element?.type] ?? { x: 1, z: 1 });
+  return {
+    width: unit.x * positive(element?.scale?.x, 1),
+    depth: unit.z * positive(element?.scale?.z, 1),
+  };
+}
+
+/** Rotation around y in degrees, normalised to [0, 360). */
+export function yRotation(element) {
+  const degrees = finite(element?.rotation?.y) % 360;
+  return degrees < 0 ? degrees + 360 : degrees;
+}
+
+/** Width and depth of the box that contains the rotated footprint (any angle). */
+export function rotatedExtent({ width, depth }, degrees) {
+  const radians = (degrees * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(radians));
+  const sin = Math.abs(Math.sin(radians));
+  return { width: width * cos + depth * sin, depth: width * sin + depth * cos };
+}
+
+/** Outline seen from above (axis-aligned box) of an element at a centre (x, z). */
+export function outlineAt(element, center, degrees = yRotation(element)) {
+  const { width, depth } = rotatedExtent(footprint(element), degrees);
+  return {
+    minX: center.x - width / 2,
+    maxX: center.x + width / 2,
+    minZ: center.z - depth / 2,
+    maxZ: center.z + depth / 2,
+  };
+}
+
+/** Outline of an element where it is now. */
+export function outline(element) {
+  return outlineAt(element, {
+    x: finite(element?.position?.x),
+    z: finite(element?.position?.z),
+  });
+}
+
+/** The floor of the kitchen as an outline */
+export function kitchenOutline({ width, length }) {
+  return {
+    minX: -width / 2,
+    maxX: width / 2,
+    minZ: -length / 2,
+    maxZ: length / 2,
+  };
+}
+
+const round = (value) => Math.round(value * 1000) / 1000;
+
+/** Centre that puts the outline corner of the element on the grid (counted from the kitchen corner),
+ * so elements line up with the walls and with each other.
+ */
+export function snapCenter(
+  element,
+  center,
+  dimensions,
+  degrees = yRotation(element)
+) {
+  const { width, depth } = rotatedExtent(footprint(element), degrees);
+  const kitchen = kitchenOutline(dimensions);
+  const snap = (value, size, origin) =>
+    round(
+      origin +
+        Math.round((value - size / 2 - origin) / GRID_STEP) * GRID_STEP +
+        size / 2
+    );
+  return {
+    x: snap(center.x, width, kitchen.minX),
+    z: snap(center.z, depth, kitchen.minZ),
+  };
+}
+
+const inside = (box, arena) =>
+  box.minX >= arena.minX - MIN_DISTANCE &&
+  box.maxX <= arena.maxX + MIN_DISTANCE &&
+  box.minZ >= arena.minZ - MIN_DISTANCE &&
+  box.maxZ <= arena.maxZ + MIN_DISTANCE;
+
+const overlaps = (a, b) =>
+  a.minX < b.maxX - MIN_DISTANCE &&
+  a.maxX > b.minX + MIN_DISTANCE &&
+  a.minZ < b.maxZ - MIN_DISTANCE &&
+  a.maxZ > b.minZ + MIN_DISTANCE;
+
+/** Result of a placement: green ghost ('ok') or red ghost ('outside' / 'overlap'). */
+export const Placement = Object.freeze({
+  OK: 'ok',
+  OUTSIDE: 'outside',
+  OVERLAP: 'overlap',
+});
+
+/**
+ * Whether an outline fits: inside the kitchen and over no other element.
+ *
+ * @param {{minX: number, maxX: number, minZ: number, maxZ: number}} box
+ * @param {object[]} elements - every element of the kitchen.
+ * @param {{width: number, length: number}} dimensions
+ * @param {number} [ignoreIndex] - the element being moved (not compared with itself).
+ */
+export function placementOf(box, elements, dimensions, ignoreIndex = -1) {
+  if (!inside(box, kitchenOutline(dimensions))) return Placement.OUTSIDE;
+  const hit = elements.some(
+    (other, index) => index !== ignoreIndex && overlaps(box, outline(other))
+  );
+  return hit ? Placement.OVERLAP : Placement.OK;
+}

@@ -5,6 +5,7 @@ import {
   getKitchenConfigErrorKey,
 } from './kitchen-configuration-api.js';
 import AssemblyLinePicker from '../assembly-line-configuration/assembly-line-picker.jsx';
+import FloorPlanEditor from './floor-plan/floor-plan-editor.jsx';
 import { useSubmit } from '../../shared/forms/use-submit.js';
 import { useFieldErrors } from '../../shared/forms/use-field-errors.js';
 import { fieldProps } from '../../shared/forms/field-props.js';
@@ -174,10 +175,9 @@ export function ConfigurationForm({
         ),
       }
     : null;
-  const errorLines = [
-    ...located.map(({ line }) => line),
-    syntaxLine,
-  ].filter(Boolean);
+  const errorLines = [...located.map(({ line }) => line), syntaxLine].filter(
+    Boolean
+  );
 
   return (
     <form
@@ -292,7 +292,12 @@ export default function KitchenConfigurationForm({
       getErrorKey={getKitchenConfigErrorKey}
       defaultContent={DEFAULT_KITCHEN_CONTENT}
       idPrefix="config"
-      renderContentTools={(tools) => <AssemblyLinePicker {...tools} />}
+      renderContentTools={(tools) => (
+        <>
+          <AssemblyLinePicker {...tools} />
+          <FloorPlanEditor {...tools} />
+        </>
+      )}
     />
   );
 }

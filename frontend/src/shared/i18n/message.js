@@ -2,6 +2,7 @@ import { mergeMessages, web07Messages } from './web07-messages.js';
 import { web05Messages } from './web05-messages.js';
 import { aa06Messages } from './aa06-messages.js';
 import { aa02Messages } from './aa02-messages.js';
+import { web06PlanMessages } from './web06-plan-messages.js';
 
 const baseMessages = {
   en: {
@@ -1146,7 +1147,13 @@ const baseMessages = {
 export const messages = Object.fromEntries(
   Object.entries(baseMessages).map(([language, dictionary]) => [
     language,
-    [web07Messages, web05Messages, aa06Messages, aa02Messages].reduce(
+    [
+      web07Messages,
+      web05Messages,
+      aa06Messages,
+      aa02Messages,
+      web06PlanMessages,
+    ].reduce(
       (merged, extra) => mergeMessages(merged, extra[language] ?? {}),
       dictionary
     ),
