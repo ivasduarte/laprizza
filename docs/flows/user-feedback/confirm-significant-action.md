@@ -44,7 +44,7 @@ sequenceDiagram
         participant feedback as FeedbackStore / ToastRegion<br/>[Component: JS store, React]
     end
     box rgba(120,150,200,0.15) Back-end API [Container: Node.js, Express]
-        participant route as Route (Joi & Permissions)<br/>[Component: customers.routes.js]
+        participant route as Route (Joi & Permissions)<br/>[Component: Express Router]
         participant service as CustomersService<br/>[Component: Service]
     end
     participant db as Database<br/>[Container: MongoDB]

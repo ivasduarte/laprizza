@@ -37,10 +37,12 @@ This system follows a **modular**, **web-based architecture** to support the ope
 | Level 2 Development View     | Which container may use which?                                                                | Container dependency diagram      | [Level 2 Development View](./views.md#level-2-development-view)                    |
 | Level 2 Physical View        | Where do the containers run?                                                                  | Deployment diagram (C4 style)     | [Level 2 Physical View](./views.md#level-2-physical-view)                          |
 | Level 3 Logical View         | Which components make up the Back-End Application and how do they relate to other containers? | Component diagram (C4 style)      | [Level 3 Logical View](./views.md#level-3-logical-view)                            |
+| Level 3 Logical View - Web Application | Which components make up the Web Application, including the 3D viewer? | Component diagram (C4 style) | [Level 3 Logical View - Web Application](./views.md#level-3-logical-view---web-application) |
 | Level 3 Logical View - AI Scheduling Module | Which components make up the AI Scheduling Module and how does the back end use them? | Component diagram (C4 style) | [Level 3 Logical View - AI Scheduling Module](./views.md#level-3-logical-view---ai-scheduling-module) |
 | Level 3 Development View     | How is the code decomposed into modules, and which module may use which?                      | Package diagram                   | [Level 3 Development View](./views.md#level-3-development-view)                    |
+| Level 3 Development View - Web Application | How is the code of the SPA decomposed into modules, and which module may use which? | Package diagram | [Level 3 Development View - Web Application](./views.md#level-3-development-view---web-application) |
 | Level 3 Process View         | How do the components of the containers interact in each use case?                            | Sequence diagram (C4 dynamic)     | [Level 3 Process View](./views.md#level-3-process-view)                            |
-| Component and Connector View | Which interfaces do the components provide and require?                                       | Component and connector diagram   | [Component and Connector View](./views.md#high-level-component-and-connector-view) |
+| Level 3 Component and Connector View | Which interfaces do the components of the back end provide and require? | Component and connector diagram | [Level 3 Component and Connector View](./views.md#level-3-component-and-connector-view) |
 
 ## Diagram Conventions
 

@@ -56,7 +56,7 @@ sequenceDiagram
         participant runs as PlanningRunRepository<br/>[Component: Repository, MongoDB/mock]
     end
     box rgba(170,130,190,0.15) AI Scheduling Module [Container: SWI-Prolog]
-        participant ai as AI service<br/>[Component: server.pl, requirements.pl]
+        participant ai as AI service<br/>[Component: SWI-Prolog HTTP server and Prolog rules]
     end
 
     activate manager

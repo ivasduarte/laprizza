@@ -41,8 +41,8 @@ sequenceDiagram
     autonumber
     actor client as Manager (direct call)<br/>[Person]
     box rgba(170,130,190,0.15) AI Scheduling Module [Container: SWI-Prolog]
-        participant server as AI HTTP Server<br/>[Component: server.pl]
-        participant kb as Knowledge Base<br/>[Component: kb.pl]
+        participant server as AI HTTP Server<br/>[Component: SWI-Prolog HTTP server]
+        participant kb as Knowledge Base<br/>[Component: Prolog fact base]
     end
     box rgba(120,150,200,0.15) Back-end API [Container: Node.js, Express]
         participant route as Route (Joi & Permissions)<br/>[Component: Router and middleware]

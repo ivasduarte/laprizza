@@ -35,11 +35,11 @@ sequenceDiagram
     actor user as Guest or System User<br/>[Person]
     participant files as Static file server<br/>[Component: nginx or Vite]
     box rgba(150,180,120,0.15) Web Application [Container: React, Vite]
-        participant boot as Bootstrap<br/>[Component: main.jsx]
-        participant routes as App routes and Layout<br/>[Component: app.jsx, layout.jsx]
-        participant guard as Route guard<br/>[Component: require-auth.jsx]
+        participant boot as Bootstrap<br/>[Component: React entry point]
+        participant routes as App routes and Layout<br/>[Component: React Router and layout]
+        participant guard as Route guard<br/>[Component: React route guard]
         participant page as Feature page<br/>[Component: React, TanStack Query]
-        participant client as API client<br/>[Component: shared/api]
+        participant client as API client<br/>[Component: HTTP client]
     end
     participant be as Back-end API<br/>[Container: Node.js, Express]
 
@@ -54,7 +54,7 @@ sequenceDiagram
     boot->>boot: Theme, i18next (chosen or browser language), session sync between tabs
     boot->>be: POST /auth/refresh (cookie) and GET /auth/guest-permissions
     Note over boot,be: Session restore and Guest permissions, see WEB03 UC1
-    be-->>boot: Session user with permissions, or 401 (Guest); Guest permissions
+    be-->>boot: Session user with permissions, or 401 (Guest), and the Guest permissions
     boot->>routes: Render the router
     deactivate boot
     activate routes

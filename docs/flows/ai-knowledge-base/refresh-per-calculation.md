@@ -39,8 +39,8 @@ sequenceDiagram
         participant client as AiServiceClient<br/>[Component: HTTP client, fetch]
     end
     box rgba(170,130,190,0.15) AI Scheduling Module [Container: SWI-Prolog]
-        participant server as AI HTTP Server<br/>[Component: server.pl]
-        participant kb as Knowledge Base<br/>[Component: kb.pl]
+        participant server as AI HTTP Server<br/>[Component: SWI-Prolog HTTP server]
+        participant kb as Knowledge Base<br/>[Component: Prolog fact base]
     end
 
     activate manager
