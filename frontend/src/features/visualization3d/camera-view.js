@@ -277,6 +277,28 @@ export function focusPose(
   return orbitPose(target, distance, polar, azimuth);
 }
 
+/**
+ * Pose that moves the camera itself over a floor point (a click on the mini-map), keeping
+ * its height and the direction it looks in: the target moves by the same offset, kept
+ * inside the pan bounds of VIS07.
+ *
+ * @param {{position: object, target: object}} current - current camera pose.
+ * @param {{x: number, z: number}} point - floor point where the camera goes.
+ */
+export function cameraAtPose(current, point, setup) {
+  const bounds = setup.panBounds;
+  const dx = current.target.x - current.position.x;
+  const dz = current.target.z - current.position.z;
+  return {
+    target: {
+      x: clamp(point.x + dx, bounds.minX, bounds.maxX),
+      y: current.target.y,
+      z: clamp(point.z + dz, bounds.minZ, bounds.maxZ),
+    },
+    position: { x: point.x, y: current.position.y, z: point.z },
+  };
+}
+
 /** Smooth start and end of a camera move (t from 0 to 1). */
 export const easeInOut = (t) =>
   t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;

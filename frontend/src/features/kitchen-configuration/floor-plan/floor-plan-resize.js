@@ -62,29 +62,94 @@ const shiftPoint = (point, sx, sz) => ({
   z: round((Number(point?.z) || 0) + sz),
 });
 
-/** A wall around the floor rebuilt on the new edges, keeping its thickness, height and material. */
-function perimeterWall(wall, width, length) {
-  const x = round(width / 2 + wall.thickness / 2);
-  const z = round(length / 2 + wall.thickness / 2);
+const isPerimeter = (wall) =>
+  PERIMETER_IDS.includes(wall?.id) && wall.thickness > 0;
+
+/**
+ * A wall around the floor rebuilt on the edges of `box` (inner face on the edge), keeping
+ * its thickness, height and material.
+ */
+function perimeterWall(wall, box) {
+  const half = wall.thickness / 2;
+  const [x1, x2] = [round(box.minX - half), round(box.maxX + half)];
+  const [z1, z2] = [round(box.minZ - half), round(box.maxZ + half)];
   const ends = {
     'wall-back': [
-      { x: -x, z: -z },
-      { x, z: -z },
+      { x: x1, z: z1 },
+      { x: x2, z: z1 },
     ],
     'wall-right': [
-      { x, z: -z },
-      { x, z },
+      { x: x2, z: z1 },
+      { x: x2, z: z2 },
     ],
     'wall-front': [
-      { x, z },
-      { x: -x, z },
+      { x: x2, z: z2 },
+      { x: x1, z: z2 },
     ],
     'wall-left': [
-      { x: -x, z },
-      { x: -x, z: -z },
+      { x: x1, z: z2 },
+      { x: x1, z: z1 },
     ],
   }[wall.id];
   return { ...wall, start: ends[0], end: ends[1] };
+}
+
+const centredBox = ({ width, length }) => ({
+  minX: -width / 2,
+  maxX: width / 2,
+  minZ: -length / 2,
+  maxZ: length / 2,
+});
+
+/**
+ * The walls with the four walls around the floor moved to the edges of `outline` (same
+ * frame), for drawing them while a side is dragged. Other walls do not change.
+ */
+export function wallsAround(walls, outline) {
+  return (walls ?? []).map((wall) =>
+    isPerimeter(wall) ? perimeterWall(wall, outline) : wall
+  );
+}
+
+const close = (a, b) => Math.abs(a - b) < 1e-3;
+const samePoint = (a, b) =>
+  close(Number(a?.x), b.x) && close(Number(a?.z), b.z);
+
+/**
+ * After the dimensions were typed in the JSON: the four walls around the floor that still
+ * stood around the previous floor follow the new size, centred like the floor, and the
+ * ones as high as the previous kitchen follow its new height. Walls moved by hand are
+ * left alone. Returns the new content, or null when nothing has to change.
+ *
+ * @param {object} content - content with the new dimensions.
+ * @param {{width: number, length: number, height: number}} previous - dimensions before.
+ */
+export function followDimensions(content, previous) {
+  const now = content.dimensions;
+  if (!Array.isArray(content.walls) || !previous) return null;
+  const before = centredBox(previous);
+  const after = centredBox(now);
+  let changed = false;
+  const walls = content.walls.map((wall) => {
+    if (!isPerimeter(wall)) return wall;
+    const old = perimeterWall(wall, before);
+    if (!samePoint(wall.start, old.start) || !samePoint(wall.end, old.end))
+      return wall;
+    const moved = perimeterWall(wall, after);
+    const height =
+      close(wall.height, previous.height) && now.height > 0
+        ? now.height
+        : wall.height;
+    if (
+      !samePoint(wall.start, moved.start) ||
+      !samePoint(wall.end, moved.end) ||
+      height !== wall.height
+    ) {
+      changed = true;
+    }
+    return { ...moved, height };
+  });
+  return changed ? { ...content, walls } : null;
 }
 
 /**
@@ -108,8 +173,8 @@ export function resizeKitchen(content, outline) {
   };
   if (Array.isArray(content.walls)) {
     next.walls = content.walls.map((wall) =>
-      PERIMETER_IDS.includes(wall?.id) && wall.thickness > 0
-        ? perimeterWall(wall, width, length)
+      isPerimeter(wall)
+        ? perimeterWall(wall, centredBox({ width, length }))
         : {
             ...wall,
             start: shiftPoint(wall.start, sx, sz),

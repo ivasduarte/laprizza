@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   Edge,
   MAX_SIDE,
+  followDimensions,
+  wallsAround,
   MIN_SIDE,
   outlineChanged,
   resizeKitchen,
@@ -110,6 +112,50 @@ describe('resizing the kitchen by its walls', () => {
       outlineChanged(dims, resizedOutline(dims, [Edge.FRONT], 0, 0.5)),
       true
     );
+  });
+});
+
+describe('walls following the size of the kitchen', () => {
+  it('draws the walls around the dragged outline while a side is dragged', () => {
+    const walls = wallsAround(
+      kitchen().walls,
+      resizedOutline(dims, [Edge.RIGHT], 2, 0)
+    );
+    assert.equal(walls.find((w) => w.id === 'wall-right').start.x, 7.1);
+    assert.equal(walls.find((w) => w.id === 'wall-left').start.x, -5.1);
+    assert.deepEqual(
+      walls.find((w) => w.id === 'partition'),
+      kitchen().walls[4]
+    );
+  });
+
+  it('moves the walls around the floor when the dimensions are typed in the JSON', () => {
+    const typed = {
+      ...kitchen(),
+      dimensions: { width: 12, length: 8, height: 4 },
+    };
+    const next = followDimensions(typed, dims);
+    const right = next.walls.find((w) => w.id === 'wall-right');
+    assert.equal(right.start.x, 6.1);
+    assert.equal(right.height, 4); // was as high as the kitchen
+    assert.deepEqual(next.walls[4], typed.walls[4]); // the partition stays
+    assert.equal(followDimensions(kitchen(), dims), null); // nothing changed
+  });
+
+  it('leaves alone a wall around the floor that was moved by hand', () => {
+    const content = kitchen();
+    content.walls[1] = {
+      ...content.walls[1],
+      start: { x: 3, z: -4.1 },
+      end: { x: 3, z: 4.1 },
+    };
+    const typed = {
+      ...content,
+      dimensions: { width: 12, length: 8, height: 3 },
+    };
+    const next = followDimensions(typed, dims);
+    assert.deepEqual(next.walls[1], content.walls[1]);
+    assert.equal(next.walls[0].end.x, 6.1);
   });
 });
 

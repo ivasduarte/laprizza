@@ -10,6 +10,7 @@ import {
 } from '../../src/features/visualization3d/kitchen-walls.js';
 import {
   CameraView,
+  cameraAtPose,
   computeCameraSetup,
   constrainPan,
   easeInOut,
@@ -309,6 +310,19 @@ describe('camera quick views (VIS07 limits)', () => {
         .target.y,
       0
     );
+  });
+
+  it('moves the camera itself to a point of the mini-map, keeping its height and direction', () => {
+    const current = {
+      position: { x: 0, y: 6, z: 12 },
+      target: { x: 0, y: 0, z: 2 },
+    };
+    const pose = cameraAtPose(current, { x: 3, z: 1 }, setup);
+    assert.deepEqual(pose.position, { x: 3, y: 6, z: 1 });
+    // The target moved by the same offset, but stays inside the pan bounds.
+    assert.equal(pose.target.x, 3);
+    assert.ok(pose.target.z >= setup.panBounds.minZ);
+    assert.equal(pose.target.y, 0);
   });
 
   it('eases in and out', () => {

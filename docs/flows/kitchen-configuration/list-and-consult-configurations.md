@@ -1,15 +1,15 @@
 # UC4 - List and Consult Configurations
 
-| Attribute | Value |
-|---|---|
-| C4 view | Dynamic diagram, Level 3 (Component) |
-| SAD view | Process View, Level 3 |
-| Containers | Web Application, Back-end API, Database |
-| Endpoints | `GET /kitchen-configurations`, `GET /kitchen-configurations/{id}` |
-| Allowed roles | MANAGER, EMPLOYEE |
-| Success response | 200 OK |
-| Error handling | 400 (invalid id format), 401/403 (no valid token or role not allowed), 404 (not found) |
-| ADRs | [ADR-0030](../../adr/0030-active-configuration-endpoint-and-no-fallback-policy.md) |
+| Attribute        | Value                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| C4 view          | Dynamic diagram, Level 3 (Component)                                                   |
+| SAD view         | Process View, Level 3                                                                  |
+| Containers       | Web Application, Back-end API, Database                                                |
+| Endpoints        | `GET /kitchen-configurations`, `GET /kitchen-configurations/{id}`                      |
+| Allowed roles    | MANAGER, EMPLOYEE                                                                      |
+| Success response | 200 OK                                                                                 |
+| Error handling   | 400 (invalid id format), 401/403 (no valid token or role not allowed), 404 (not found) |
+| ADRs             | [ADR-0030](../../adr/0030-active-configuration-endpoint-and-no-fallback-policy.md)     |
 
 ## Description
 
@@ -37,7 +37,7 @@ sequenceDiagram
     activate user
     user->>page: Accesses the configurations page or clicks "View"
     activate page
-    
+
     alt List Configurations
         page->>route: GET /kitchen-configurations
         activate route
@@ -75,7 +75,7 @@ sequenceDiagram
         deactivate controller
         deactivate route
     end
-    
+
     page-->>user: Displays the configurations list or JSON details
     deactivate page
     deactivate user

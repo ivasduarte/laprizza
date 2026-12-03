@@ -12,7 +12,12 @@ import {
 } from './floor-plan-geometry.js';
 import { newElement } from './floor-plan-content.js';
 import ElementArt from './floor-plan-art.jsx';
-import { Edge, outlineChanged, resizedOutline } from './floor-plan-resize.js';
+import {
+  Edge,
+  outlineChanged,
+  resizedOutline,
+  wallsAround,
+} from './floor-plan-resize.js';
 import {
   fullView,
   panBy,
@@ -649,6 +654,12 @@ export default function FloorPlan({
         endGesture(event);
       }}
       onPointerDown={(event) => {
+        // A pick (mini-map) takes any point, objects included.
+        if (readOnly && onPick) {
+          const point = pointAt(event);
+          if (point) onPick(point);
+          return;
+        }
         // Objects, handles and buttons handle their own pointers.
         if (
           event.target.closest?.(
@@ -656,11 +667,6 @@ export default function FloorPlan({
           )
         )
           return;
-        if (readOnly && onPick) {
-          const point = pointAt(event);
-          if (point) onPick(point);
-          return;
-        }
         if (!readOnly) onSelect?.(-1);
         startGesture(event);
       }}
@@ -739,18 +745,20 @@ export default function FloorPlan({
       {!readOnly && <GridLines width={width} length={length} />}
 
       {/* Walls of the JSON (VIS04), seen from above with their textures */}
-      {walls.map((wall, index) => (
-        <polygon
-          key={`${wall.id}-${index}`}
-          className="floor-plan-wall"
-          points={wallCorners(wall)
-            .map((corner) => `${corner.x},${corner.z}`)
-            .join(' ')}
-          fill={`url(#${wallPatternId(prefix, wall)})`}
-        >
-          <title>{wall.id}</title>
-        </polygon>
-      ))}
+      {(resize ? wallsAround(walls, resize.outline) : walls).map(
+        (wall, index) => (
+          <polygon
+            key={`${wall.id}-${index}`}
+            className="floor-plan-wall"
+            points={wallCorners(wall)
+              .map((corner) => `${corner.x},${corner.z}`)
+              .join(' ')}
+            fill={`url(#${wallPatternId(prefix, wall)})`}
+          >
+            <title>{wall.id}</title>
+          </polygon>
+        )
+      )}
 
       {line && (
         <polygon

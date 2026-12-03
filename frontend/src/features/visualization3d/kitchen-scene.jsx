@@ -19,6 +19,7 @@ import CameraControls from './camera-controls.jsx';
 import {
   CAMERA_BLOCKER,
   CAMERA_FOV,
+  cameraAtPose,
   computeCameraSetup,
   focusPose,
   viewPose,
@@ -425,7 +426,11 @@ export default function KitchenScene({ config, assemblyLine }) {
 
   // Mini-map: camera pose, throttled.
   const [pose, setPose] = useState(null);
-  const lastPose = useRef(0);
+  const lastPose = useRef({ at: 0, timer: null });
+  useEffect(() => {
+    const pending = lastPose.current;
+    return () => clearTimeout(pending.timer);
+  }, []);
 
   const content = config?.content;
   const dimensions = content?.dimensions;
@@ -527,22 +532,16 @@ export default function KitchenScene({ config, assemblyLine }) {
   const showView = (view) =>
     flyTo(viewPose(view, cameraSetup, { x: lineFocus[0], z: lineFocus[2] }));
 
+  // A click on the mini-map takes the camera there (its dot lands where the click was).
   const pickOnMap = (point) => {
     const current = cameraControlsRef.current?.getPose();
-    if (!current) return;
-    // Frame a 4 m piece of floor around the clicked point.
-    const object = {
-      center: { x: point.x, y: 0, z: point.z },
-      size: { x: 4, y: 0, z: 4 },
-    };
-    flyTo(focusPose(current, object, cameraSetup, current.aspect));
+    if (current) flyTo(cameraAtPose(current, point, cameraSetup));
   };
 
+  // Throttled, but the last pose is always sent: with the on-demand frame loop no frame
+  // follows the end of a move, so a dropped update would leave the dot behind.
   const onPoseChange = (camera) => {
     if (!panels.map) return;
-    const now = performance.now();
-    if (now - lastPose.current < POSE_INTERVAL) return;
-    lastPose.current = now;
     // The camera usually stands outside the kitchen: keep its mark on the mini-map edge.
     const limitX = safeWidth / 2 + 0.5;
     const limitZ = safeLength / 2 + 0.5;
@@ -550,13 +549,22 @@ export default function KitchenScene({ config, assemblyLine }) {
       x: Math.max(-limitX, Math.min(limitX, camera.x)),
       z: Math.max(-limitZ, Math.min(limitZ, camera.z)),
     };
-    setPose((old) =>
-      old && Math.abs(old.x - next.x) < 0.01 && Math.abs(old.z - next.z) < 0.01
-        ? old
-        : next
-    );
+    const flush = () => {
+      lastPose.current.at = performance.now();
+      lastPose.current.timer = null;
+      setPose((old) =>
+        old &&
+        Math.abs(old.x - next.x) < 0.01 &&
+        Math.abs(old.z - next.z) < 0.01
+          ? old
+          : next
+      );
+    };
+    clearTimeout(lastPose.current.timer);
+    const wait = POSE_INTERVAL - (performance.now() - lastPose.current.at);
+    if (wait <= 0) flush();
+    else lastPose.current.timer = setTimeout(flush, wait);
   };
-
   const selectable = (id, child) => (
     <Selectable
       key={id}

@@ -24,7 +24,7 @@ Like the wall modes of The Sims, the toolbar offers:
 
 - Reset view (VIS07), Top, Front, Left, Right and, when the kitchen has one, Assembly line. Every view is computed by `viewPose` inside the polar, azimuth and distance limits of VIS07 (the back of the kitchen is not a view, because VIS07 limits the azimuth to 135°).
 - Camera moves are animated (0.7 s, eased); with "reduce motion" in the operating system they are immediate.
-- The mini-map is the 2D floor plan of the configuration with the assembly line (its footprint from the line configuration and its placement) and the camera position (cyan dot); a click on it moves the camera there.
+- The mini-map is the 2D floor plan of the configuration with the assembly line (its footprint from the line configuration and its placement) and the camera position (cyan dot). A click on it, objects included, moves the camera itself to that point (`cameraAtPose`): it keeps its height and the direction it looks in, the target moves by the same offset inside the VIS07 pan bounds, so the dot lands where the click was. The dot is updated at most every 120 ms, always including the end of a move.
 
 ## Look
 

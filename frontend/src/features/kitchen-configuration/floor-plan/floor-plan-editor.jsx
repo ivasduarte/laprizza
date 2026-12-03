@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import FloorPlan from './floor-plan.jsx';
 import { CATALOG } from './floor-plan-catalog.js';
-import { resizeKitchen } from './floor-plan-resize.js';
+import { followDimensions, resizeKitchen } from './floor-plan-resize.js';
 import { useElementLabel } from './use-element-label.js';
 import './floor-plan.css';
 import {
@@ -41,6 +41,16 @@ export default function FloorPlanEditor({
   const [selected, setSelected] = useState(-1);
   const [dragging, setDragging] = useState(null);
   const [announcement, setAnnouncement] = useState('');
+
+  // Dimensions typed in the JSON: the walls around the floor follow them, like when the
+  // kitchen is resized on the plan (walls moved by hand are left alone).
+  const previousDimensions = useRef(plan?.dimensions ?? null);
+  useEffect(() => {
+    if (!plan) return;
+    const followed = followDimensions(plan, previousDimensions.current);
+    previousDimensions.current = plan.dimensions;
+    if (followed) onContentChange(JSON.stringify(followed, null, 2));
+  }, [plan, onContentChange]);
 
   if (!plan) {
     return (
