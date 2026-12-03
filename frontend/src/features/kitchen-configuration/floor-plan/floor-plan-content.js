@@ -113,7 +113,7 @@ export function addElement(content, item, center) {
 
 /**
  * The element turned around its centre, then snapped again to the grid (a turned rectangle has other outline corners).
- * Return the content and whether it fits.
+ * Returns the content and whether it fits.
  */
 export function tryRotate(content, index, step = 90) {
   const turned = rotateElement(content, index, step);
@@ -125,7 +125,8 @@ export function tryRotate(content, index, step = 90) {
       outlineAt(element, center),
       turned.elements,
       content.dimensions,
-      index
+      index,
+      content.walls
     ),
   };
 }
@@ -140,7 +141,8 @@ export function tryMove(content, index, dx, dz) {
       outlineAt(element, center),
       content.elements,
       content.dimensions,
-      index
+      index,
+      content.walls
     ),
   };
 }
@@ -172,7 +174,9 @@ export function firstFreeSpot(content, item) {
         placementOf(
           outlineAt(probe, center),
           content.elements,
-          content.dimensions
+          content.dimensions,
+          -1,
+          content.walls
         ) === Placement.OK
       ) {
         return center;

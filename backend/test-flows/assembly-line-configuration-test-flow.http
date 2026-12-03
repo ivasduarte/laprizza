@@ -464,6 +464,12 @@ Content-Type: application/json
 {
   "content": {
     "dimensions": { "width": 20, "length": 40, "height": 4 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -10.1, "z": -20.1 }, "end": { "x": 10.1, "z": -20.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 10.1, "z": -20.1 }, "end": { "x": 10.1, "z": 20.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 10.1, "z": 20.1 }, "end": { "x": -10.1, "z": 20.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -10.1, "z": 20.1 }, "end": { "x": -10.1, "z": -20.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
     "elements": [],
     "assemblyLine": {
       "configurationId": "not-an-id",
@@ -482,6 +488,12 @@ Content-Type: application/json
 {
   "content": {
     "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 5.1, "z": -7.6 }, "end": { "x": 5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 5.1, "z": 7.6 }, "end": { "x": -5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -5.1, "z": 7.6 }, "end": { "x": -5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
     "elements": [],
     "floor": {
       "material": {
@@ -506,6 +518,12 @@ Content-Type: application/json
   "name": "Kitchen With Line {{dynamicSuffix}}",
   "content": {
     "dimensions": { "width": 20, "length": 40, "height": 4 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -10.1, "z": -20.1 }, "end": { "x": 10.1, "z": -20.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 10.1, "z": -20.1 }, "end": { "x": 10.1, "z": 20.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 10.1, "z": 20.1 }, "end": { "x": -10.1, "z": 20.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -10.1, "z": 20.1 }, "end": { "x": -10.1, "z": -20.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
     "elements": [],
     "assemblyLine": {
       "configurationId": "{{configB_Id}}",

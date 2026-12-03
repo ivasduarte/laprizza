@@ -1,15 +1,15 @@
 # VIS04 UC1 - View Textured Models
 
-| Attribute | Value |
-|---|---|
-| C4 view | Dynamic diagram, Level 3 (Component) |
-| SAD view | Process View, Level 3 |
-| Containers | Web Application, 3D Visualization, asset host (static files) |
-| Endpoints | None of its own. The materials come in the JSON of `GET /kitchen-configurations/active` and `GET /assembly-line-configurations/{id}` ([VIS03 UC1](../assembly-line/view-assembly-line.md)); the texture files are read from the URLs in that JSON (`/textures/<name>/…` served with the SPA, or an absolute `http(s)` URL) |
-| Allowed roles | Users with the `kitchen:read` permission (MANAGER, EMPLOYEE) |
-| Success response | n/a (every object is drawn with its textured material) |
-| Error handling | While a texture loads: the object is drawn with its plain material (colour and properties of the JSON). A texture that cannot be loaded: the plain material stays and a warning is written to the console; the rest of the scene is not affected. Invalid materials never reach the viewer: the back end refuses them when the configuration is saved |
-| ADRs | [ADR-0026](../../adr/0026-asset-references-strategy.md), [ADR-0039](../../adr/0039-adoption-of-r3f-for-3d-module-integration.md), [ADR-0055](../../adr/0055-ui-consistency-and-input-validation-after-the-sprint-2-review.md) |
+| Attribute        | Value                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C4 view          | Dynamic diagram, Level 3 (Component)                                                                                                                                                                                                                                                                                                                  |
+| SAD view         | Process View, Level 3                                                                                                                                                                                                                                                                                                                                 |
+| Containers       | Web Application, 3D Visualization, asset host (static files)                                                                                                                                                                                                                                                                                          |
+| Endpoints        | None of its own. The materials come in the JSON of `GET /kitchen-configurations/active` and `GET /assembly-line-configurations/{id}` ([VIS03 UC1](../assembly-line/view-assembly-line.md)); the texture files are read from the URLs in that JSON (`/textures/<name>/…` served with the SPA, or an absolute `http(s)` URL)                            |
+| Allowed roles    | Users with the `kitchen:read` permission (MANAGER, EMPLOYEE)                                                                                                                                                                                                                                                                                          |
+| Success response | n/a (every object is drawn with its textured material)                                                                                                                                                                                                                                                                                                |
+| Error handling   | While a texture loads: the object is drawn with its plain material (colour and properties of the JSON). A texture that cannot be loaded: the plain material stays and a warning is written to the console; the rest of the scene is not affected. Invalid materials never reach the viewer: the back end refuses them when the configuration is saved |
+| ADRs             | [ADR-0026](../../adr/0026-asset-references-strategy.md), [ADR-0039](../../adr/0039-adoption-of-r3f-for-3d-module-integration.md), [ADR-0055](../../adr/0055-ui-consistency-and-input-validation-after-the-sprint-2-review.md)                                                                                                                         |
 
 ## Description
 
@@ -45,7 +45,7 @@ sequenceDiagram
     Note over staff,scene: Configuration and assembly line already loaded, see VIS03 UC1
     activate scene
     loop Floor, walls, kitchen elements and assembly line elements
-      scene->>textures: elementMaterial(element) / floorMaterial / kitchenWalls
+      scene->>textures: elementMaterial(element) / floorMaterial / wall material of the JSON
       activate textures
       textures-->>scene: JSON material (has colorMap), or the texture of the model or type with the JSON properties
       deactivate textures

@@ -3,6 +3,15 @@
   "title": "Kitchen Configuration",
   "type": "object",
   "definitions": {
+    "floorPoint": {
+      "type": "object",
+      "properties": {
+        "x": { "type": "number" },
+        "z": { "type": "number" }
+      },
+      "required": ["x", "z"],
+      "additionalProperties": false
+    },
     "material": {
       "description": "Textures and material properties of a 3D object (VIS04). Texture maps are absolute http(s) URLs or root-relative paths; a textured material needs a colorMap and at least one of roughnessMap, bumpMap or normalMap.",
       "type": "object",
@@ -90,6 +99,24 @@
         "required": ["id", "type", "position", "rotation", "scale"]
       }
     },
+    "walls": {
+      "description": "Walls of the kitchen (VIS04): straight segments seen from above, from start to end along their centre line, built in 3D with their thickness and height.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "start": { "$ref": "#/definitions/floorPoint" },
+          "end": { "$ref": "#/definitions/floorPoint" },
+          "thickness": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+          "height": { "type": "number", "exclusiveMinimum": 0 },
+          "material": { "$ref": "#/definitions/material" }
+        },
+        "required": ["id", "start", "end", "thickness", "height"],
+        "additionalProperties": false
+      }
+    },
     "floor": {
       "description": "Kitchen floor (VIS04).",
       "type": "object",
@@ -126,5 +153,5 @@
       "additionalProperties": false
     }
   },
-  "required": ["dimensions", "elements"]
+  "required": ["dimensions", "elements", "walls"]
 }

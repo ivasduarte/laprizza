@@ -1,3 +1,8 @@
+import {
+  isDrawableWall,
+  wallCorners,
+} from '../../visualization3d/kitchen-walls.js';
+
 /**
  * Geometry of the 2D floor plan (WEB06 correction): the kitchen seen from above.
  *
@@ -7,14 +12,14 @@
  * from above; it is in degrees, like in the JSON.
  */
 
-/** Grid of the plan, in meters. Elements snap their outline to the grid. */
+/** Grid of the plan, in meters. Elements snap their outline to it (Sims-like building). */
 export const GRID_STEP = 0.5;
 
 /** Below this (meters), two outlines that only touch do not overlap. */
-export const MIN_DISTANCE = 1e-6;
+const EPSILON = 1e-6;
 
 /**
- * Size (metres) of the procedural shapes that are built at unit scale and then scaled
+ * Size (meters) of the procedural shapes that are built at unit scale and then scaled
  * (kitchen-scene.jsx): the oven base is 2 x 2 m, the conveyor 1 x 0.9 m. Kitchen furniture
  * with a `model` is built at the size given by `scale`, like any other element.
  */
@@ -74,7 +79,7 @@ export function outline(element) {
   });
 }
 
-/** The floor of the kitchen as an outline */
+/** The floor of the kitchen as an outline. */
 export function kitchenOutline({ width, length }) {
   return {
     minX: -width / 2,
@@ -86,8 +91,9 @@ export function kitchenOutline({ width, length }) {
 
 const round = (value) => Math.round(value * 1000) / 1000;
 
-/** Centre that puts the outline corner of the element on the grid (counted from the kitchen corner),
- * so elements line up with the walls and with each other.
+/**
+ * Centre that puts the outline corner of the element on the grid (counted from the kitchen
+ * corner), so elements line up with the walls and with each other.
  */
 export function snapCenter(
   element,
@@ -109,17 +115,17 @@ export function snapCenter(
   };
 }
 
-const inside = (box, arena) =>
-  box.minX >= arena.minX - MIN_DISTANCE &&
-  box.maxX <= arena.maxX + MIN_DISTANCE &&
-  box.minZ >= arena.minZ - MIN_DISTANCE &&
-  box.maxZ <= arena.maxZ + MIN_DISTANCE;
+const inside = (box, area) =>
+  box.minX >= area.minX - EPSILON &&
+  box.maxX <= area.maxX + EPSILON &&
+  box.minZ >= area.minZ - EPSILON &&
+  box.maxZ <= area.maxZ + EPSILON;
 
 const overlaps = (a, b) =>
-  a.minX < b.maxX - MIN_DISTANCE &&
-  a.maxX > b.minX + MIN_DISTANCE &&
-  a.minZ < b.maxZ - MIN_DISTANCE &&
-  a.maxZ > b.minZ + MIN_DISTANCE;
+  a.minX < b.maxX - EPSILON &&
+  b.minX < a.maxX - EPSILON &&
+  a.minZ < b.maxZ - EPSILON &&
+  b.minZ < a.maxZ - EPSILON;
 
 /** Result of a placement: green ghost ('ok') or red ghost ('outside' / 'overlap'). */
 export const Placement = Object.freeze({
@@ -128,18 +134,42 @@ export const Placement = Object.freeze({
   OVERLAP: 'overlap',
 });
 
+/** Box seen from above around a JSON wall (exact for walls along x or z). */
+export function wallOutline(wall) {
+  if (!isDrawableWall(wall)) return null;
+  const corners = wallCorners(wall);
+  return {
+    minX: Math.min(...corners.map((c) => c.x)),
+    maxX: Math.max(...corners.map((c) => c.x)),
+    minZ: Math.min(...corners.map((c) => c.z)),
+    maxZ: Math.max(...corners.map((c) => c.z)),
+  };
+}
+
 /**
- * Whether an outline fits: inside the kitchen and over no other element.
+ * Whether an outline fits: inside the kitchen, over no other element and over no wall.
  *
  * @param {{minX: number, maxX: number, minZ: number, maxZ: number}} box
  * @param {object[]} elements - every element of the kitchen.
  * @param {{width: number, length: number}} dimensions
  * @param {number} [ignoreIndex] - the element being moved (not compared with itself).
+ * @param {object[]} [walls] - JSON walls of the kitchen.
  */
-export function placementOf(box, elements, dimensions, ignoreIndex = -1) {
+export function placementOf(
+  box,
+  elements,
+  dimensions,
+  ignoreIndex = -1,
+  walls = []
+) {
   if (!inside(box, kitchenOutline(dimensions))) return Placement.OUTSIDE;
-  const hit = elements.some(
-    (other, index) => index !== ignoreIndex && overlaps(box, outline(other))
-  );
+  const hit =
+    elements.some(
+      (other, index) => index !== ignoreIndex && overlaps(box, outline(other))
+    ) ||
+    (walls ?? []).some((wall) => {
+      const area = wallOutline(wall);
+      return area !== null && overlaps(box, area);
+    });
   return hit ? Placement.OVERLAP : Placement.OK;
 }

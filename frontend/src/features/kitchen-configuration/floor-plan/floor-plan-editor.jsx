@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import FloorPlan from './floor-plan.jsx';
 import { CATALOG } from './floor-plan-catalog.js';
 import { useElementLabel } from './use-element-label.js';
+import './floor-plan.css';
 import {
   addElement,
   firstFreeSpot,

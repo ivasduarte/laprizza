@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DomainError } from '../../src/domain/domain-error.js';
 import { validateKitchenConfigurationContent } from '../../src/domain/kitchen-configuration/kitchen-configuration.domain.js';
+import { perimeterWalls } from '../support/kitchen-walls.js';
 
 // --- Assembly line placement (VIS03 / WEB06: resolvable back-end reference) ---
 
 const buildKitchen = (assemblyLine) => ({
   dimensions: { width: 12, length: 30, height: 4 },
+  walls: perimeterWalls({ width: 12, length: 30, height: 4 }),
   floor: { material: { colorMap: '/textures/tiled_floor_001/diffuse.jpg', normalMap: '/textures/tiled_floor_001/normal.jpg' } },
   elements: [],
   ...(assemblyLine !== undefined && { assemblyLine }),

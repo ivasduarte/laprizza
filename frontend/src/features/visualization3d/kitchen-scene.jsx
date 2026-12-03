@@ -1,8 +1,8 @@
-import { Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { useGLTF } from '@react-three/drei';
-import { Object3D } from 'three';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { ContactShadows, useGLTF } from '@react-three/drei';
+import { ACESFilmicToneMapping, Object3D, Vector3 } from 'three';
 import {
   CounterModel,
   ReceivingPlatformModel,
@@ -20,12 +20,31 @@ import {
   CAMERA_BLOCKER,
   CAMERA_FOV,
   computeCameraSetup,
+  focusPose,
+  viewPose,
 } from './camera-view.js';
+import SceneWalls, { WallMode } from './scene-walls.jsx';
+import SceneEnvironment from './scene-environment.jsx';
+import { HighlightBox, InfoCard, Selectable } from './scene-selection.jsx';
+import { boxOf } from './selection-box.js';
 import {
-  elementMaterial,
-  floorMaterial,
-  kitchenWalls,
-} from './scene-textures.js';
+  ViewerHelp,
+  ViewerLoading,
+  ViewerObjectList,
+  ViewerToolbar,
+} from './viewer-overlays.jsx';
+import { useFullscreen } from './use-fullscreen.js';
+import ViewerMinimap from './viewer-minimap.jsx';
+import {
+  QUALITY_SETTINGS,
+  Quality,
+  effectiveQuality,
+  initialSampler,
+  sampleFrame,
+} from './adaptive-quality.js';
+import { useElementLabel } from '../kitchen-configuration/floor-plan/use-element-label.js';
+import './viewer.css';
+import { elementMaterial, floorMaterial } from './scene-textures.js';
 
 function Model({ url, position, rotation, scale }) {
   const { scene } = useGLTF(url);
@@ -179,10 +198,10 @@ function SceneLighting({ width, length, height, lineFocus, lighting }) {
  */
 function ShadowGroup({ children }) {
   const ref = useRef();
-  const frame = useRef(0);
-
+  // Every rendered frame: with the on-demand frame loop, frames are rare and a mesh that
+  // was remounted after its textures loaded must not wait for the next 30th frame.
   useFrame(() => {
-    if (frame.current++ % 30 !== 0 || !ref.current) return;
+    if (!ref.current) return;
     ref.current.traverse((o) => {
       if (o.isMesh && !o.userData.shadowsSet) {
         o.castShadow = true;
@@ -310,32 +329,6 @@ function SceneElementModel({ element, material }) {
 }
 
 /**
- * Kitchen walls (VIS04): textured planes as high as the kitchen, facing the room.
- * Not camera blockers: the camera looks at the kitchen from outside, like a dollhouse.
- */
-function KitchenWalls({ width, length, height }) {
-  const walls = useMemo(
-    () => kitchenWalls({ width, length, height }),
-    [width, length, height]
-  );
-  return walls.map((wall) => (
-    <WithMaterial key={wall.key} spec={wall.material} fallbackColor="#d9cbb5">
-      {(material) => (
-        <mesh
-          name={`wall-${wall.key}`}
-          position={wall.position}
-          rotation={wall.rotation}
-          receiveShadow
-        >
-          <planeGeometry args={wall.size} />
-          <Surface material={material} color="#d9cbb5" />
-        </mesh>
-      )}
-    </WithMaterial>
-  ));
-}
-
-/**
  * Assembly line (VIS03) placed in the kitchen by `content.assemblyLine`: a group at the
  * placement position/rotation (degrees, like the elements), with the line elements in
  * the line's local coordinates. Named so Sprint 3 animations can find it in the scene.
@@ -358,16 +351,84 @@ function AssemblyLine({ line }) {
   );
 }
 
+/** Background of the viewer: the canvas is transparent over this gradient (see viewer.css). */
+const FOG_COLOR = '#2b1d1a';
+
+/** How often (ms) the camera pose is sent to the mini-map. */
+const POSE_INTERVAL = 120;
+
+const HELP_KEY = 'laprizza.viewer.helpClosed';
+const readHelpClosed = () => {
+  try {
+    return window.localStorage.getItem(HELP_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const storeHelpClosed = () => {
+  try {
+    window.localStorage.setItem(HELP_KEY, '1');
+  } catch {
+    // Storage blocked (private mode): the help simply shows again next time.
+  }
+};
+
+/** Measures the frame rate while the camera moves and reports the level "auto" should use. */
+function QualityProbe({ current, onChange }) {
+  const sampler = useRef(initialSampler());
+  useFrame((_, delta) => {
+    const next = sampleFrame(sampler.current, delta, current);
+    if (next !== current) onChange(next);
+  });
+  return null;
+}
+
+/** Re-renders once when the lighting changes (on-demand frame loop). */
+function InvalidateOn({ value }) {
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => invalidate(), [value, invalidate]);
+  return null;
+}
+
 export default function KitchenScene({ config, assemblyLine }) {
   const { t } = useTranslation();
+  const labelFor = useElementLabel();
+  const containerRef = useRef(null);
 
   // VIS06: light settings edited through the lil-gui panel.
   const [lighting, setLighting] = useState(DEFAULT_LIGHTING);
 
-  // VIS07: exposes reset() of the camera controls to the "Reset View" button.
+  // VIS07: exposes reset(), flyTo() and getPose() of the camera controls.
   const cameraControlsRef = useRef(null);
 
-  const dimensions = config?.content?.dimensions;
+  const [wallMode, setWallMode] = useState(WallMode.CUTAWAY);
+  const [qualityChoice, setQualityChoice] = useState(Quality.AUTO);
+  const [measuredQuality, setMeasuredQuality] = useState(Quality.HIGH);
+  const quality = effectiveQuality(qualityChoice, measuredQuality);
+  const settings = QUALITY_SETTINGS[quality];
+
+  const [panels, setPanels] = useState(() => ({
+    list: false,
+    map: true,
+    help: !readHelpClosed(),
+  }));
+  const togglePanel = (panel) =>
+    setPanels((current) => ({ ...current, [panel]: !current[panel] }));
+  const [fullscreen, toggleFullscreen] = useFullscreen(containerRef);
+
+  // Selection (hover outline, info card, focus). Objects register themselves by id.
+  const objects = useRef(new Map()).current;
+  const [hoveredId, setHoveredId] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [hoveredBox, setHoveredBox] = useState(null);
+  const [selectedBox, setSelectedBox] = useState(null);
+
+  // Mini-map: camera pose, throttled.
+  const [pose, setPose] = useState(null);
+  const lastPose = useRef(0);
+
+  const content = config?.content;
+  const dimensions = content?.dimensions;
 
   const safeWidth = Number(dimensions?.width) || 10;
   const safeLength = Number(dimensions?.length) || 10;
@@ -383,27 +444,143 @@ export default function KitchenScene({ config, assemblyLine }) {
     [safeWidth, safeLength, safeHeight]
   );
 
-  const floorSpec = config?.content?.floor?.material;
+  const floorSpec = content?.floor?.material;
   const floorTexture = useMemo(
     () => floorMaterial(floorSpec, { width: safeWidth, length: safeLength }),
     [floorSpec, safeWidth, safeLength]
   );
 
-  if (!dimensions) return null;
+  const elements = useMemo(() => content?.elements || [], [content]);
+  const lineId = assemblyLine ? `line:${assemblyLine.id}` : null;
 
-  const elements = config.content.elements || [];
+  // Objects of the list and of the info card: kitchen elements and the assembly line.
+  const items = useMemo(() => {
+    const list = elements
+      .filter((element) => element?.id)
+      .map((element) => ({
+        id: element.id,
+        name: labelFor(element),
+        kind: t(`kitchenConfig.viewer.types.${element.type}`, {
+          defaultValue: element.type,
+        }),
+      }));
+    if (lineId) {
+      list.push({
+        id: lineId,
+        name: assemblyLine.name,
+        kind: t('assemblyLine.viewer.showing'),
+      });
+    }
+    return list;
+  }, [elements, lineId, assemblyLine, labelFor, t]);
+  const infoOf = (id) => items.find((item) => item.id === id) ?? null;
+
+  if (!dimensions) return null;
 
   // Fixed focus of the line spotlight: the assembly line placement (room center if none).
   const lineFocus = toPosition(assemblyLine?.placement?.position);
-
   const { position, near, far } = cameraSetup;
 
+  const flyTo = (pose) => cameraControlsRef.current?.flyTo(pose);
+
+  const focusOn = (id) => {
+    const box = boxOf(objects.get(id));
+    const current = cameraControlsRef.current?.getPose();
+    if (!box || !current) return;
+    const center = box.getCenter(new Vector3());
+    const size = box.getSize(new Vector3());
+    flyTo(
+      focusPose(current, center, Math.max(size.x, size.y, size.z), cameraSetup)
+    );
+  };
+
+  const select = (id) => {
+    const same = id === selectedId;
+    setSelectedId(same ? null : id);
+    setSelectedBox(same ? null : boxOf(objects.get(id)));
+  };
+
+  const chooseFromList = (id) => {
+    setSelectedId(id);
+    setSelectedBox(boxOf(objects.get(id)));
+    focusOn(id);
+  };
+
+  const hover = (id) => {
+    setHoveredId(id);
+    setHoveredBox(id ? boxOf(objects.get(id)) : null);
+    const canvas = containerRef.current?.querySelector('canvas');
+    if (canvas) canvas.style.cursor = id ? 'pointer' : '';
+  };
+
+  const showView = (view) =>
+    flyTo(viewPose(view, cameraSetup, { x: lineFocus[0], z: lineFocus[2] }));
+
+  const pickOnMap = (point) => {
+    const current = cameraControlsRef.current?.getPose();
+    if (current) flyTo(focusPose(current, point, 4, cameraSetup));
+  };
+
+  const onPoseChange = (camera, target) => {
+    if (!panels.map) return;
+    const now = performance.now();
+    if (now - lastPose.current < POSE_INTERVAL) return;
+    lastPose.current = now;
+    // The camera usually stands outside the kitchen: keep its mark on the mini-map edge.
+    const limitX = safeWidth / 2 + 0.5;
+    const limitZ = safeLength / 2 + 0.5;
+    const next = {
+      x: Math.max(-limitX, Math.min(limitX, camera.x)),
+      z: Math.max(-limitZ, Math.min(limitZ, camera.z)),
+      targetX: target.x,
+      targetZ: target.z,
+    };
+    setPose((old) =>
+      old &&
+      Math.abs(old.x - next.x) < 0.01 &&
+      Math.abs(old.z - next.z) < 0.01 &&
+      Math.abs(old.targetX - next.targetX) < 0.01 &&
+      Math.abs(old.targetZ - next.targetZ) < 0.01
+        ? old
+        : next
+    );
+  };
+
+  const selectable = (id, child) => (
+    <Selectable
+      key={id}
+      id={id}
+      objects={objects}
+      onHover={hover}
+      onSelect={select}
+      onFocus={focusOn}
+    >
+      {child}
+    </Selectable>
+  );
+
+  const selectedInfo = selectedId ? infoOf(selectedId) : null;
+
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-      {/* Camera positioning according to kitchen size */}
+    <div
+      ref={containerRef}
+      className={`viewer${fullscreen ? ' viewer-fullscreen' : ''}`}
+    >
       <Canvas
         shadows
-        dpr={[1, 2]}
+        frameloop="demand"
+        dpr={settings.dpr}
+        gl={{ alpha: true, antialias: true }}
+        onCreated={({ gl }) => {
+          // R3F already uses ACES filmic tone mapping and sRGB output; a little more
+          // exposure keeps the textures from looking dull.
+          gl.toneMapping = ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.1;
+        }}
+        onPointerMissed={() => {
+          setSelectedId(null);
+          setSelectedBox(null);
+        }}
         camera={{
           position: [position.x, position.y, position.z],
           fov: CAMERA_FOV,
@@ -411,8 +588,9 @@ export default function KitchenScene({ config, assemblyLine }) {
           far,
         }}
       >
-        {/* Base background color */}
-        <color attach="background" args={['#2a1512']} />
+        {/* Distant fog: depth on large kitchens, matching the background gradient */}
+        <fog attach="fog" args={[FOG_COLOR, far * 0.7, far * 1.4]} />
+        <InvalidateOn value={lighting} />
 
         {/* VIS05: fixed scene lighting */}
         <SceneLighting
@@ -422,9 +600,20 @@ export default function KitchenScene({ config, assemblyLine }) {
           lineFocus={lineFocus}
           lighting={lighting}
         />
+        {settings.environment && <SceneEnvironment />}
 
         {/* VIS07: left drag pans, right drag orbits, wheel dollies (limited to the kitchen) */}
-        <CameraControls ref={cameraControlsRef} setup={cameraSetup} />
+        <CameraControls
+          ref={cameraControlsRef}
+          setup={cameraSetup}
+          onPoseChange={onPoseChange}
+        />
+        {qualityChoice === Quality.AUTO && (
+          <QualityProbe
+            current={measuredQuality}
+            onChange={setMeasuredQuality}
+          />
+        )}
 
         {/* Kitchen floor (VIS04: material in content.floor, textured by default) */}
         <WithMaterial spec={floorTexture} fallbackColor="#e6d5bd">
@@ -440,42 +629,102 @@ export default function KitchenScene({ config, assemblyLine }) {
           )}
         </WithMaterial>
 
-        {/* Kitchen walls (VIS04) */}
-        <KitchenWalls
-          width={safeWidth}
-          length={safeLength}
-          height={safeHeight}
+        {/* Soft contact shadows under the objects (high quality only) */}
+        {settings.contactShadows && (
+          <ContactShadows
+            position={[0, 0.004, 0]}
+            width={safeWidth}
+            height={safeLength}
+            resolution={512}
+            far={Math.min(2, safeHeight)}
+            blur={2.2}
+            opacity={0.55}
+            color="#1b0f0c"
+          />
+        )}
+
+        {/* Kitchen walls from the JSON (VIS04), cut away like in The Sims */}
+        <SceneWalls
+          walls={content.walls}
+          mode={wallMode}
+          getTarget={() => cameraControlsRef.current?.getTarget()}
         />
 
-        <Suspense
-          fallback={
-            <mesh position={[0, 1, 0]}>
-              <boxGeometry args={[1, 1, 1]} />
-              <meshBasicMaterial color="yellow" wireframe />
-            </mesh>
-          }
-        >
+        <Suspense fallback={null}>
           <ShadowGroup>
-            {elements.map((element, index) => (
-              <SceneElement
-                key={element?.id || `fallback-id-${index}`}
-                element={element}
-              />
-            ))}
+            {elements.map((element, index) =>
+              selectable(
+                element?.id || `fallback-id-${index}`,
+                <SceneElement element={element} />
+              )
+            )}
 
-            {assemblyLine && <AssemblyLine line={assemblyLine} />}
+            {assemblyLine &&
+              selectable(lineId, <AssemblyLine line={assemblyLine} />)}
           </ShadowGroup>
         </Suspense>
+
+        {hoveredId && hoveredId !== selectedId && (
+          <HighlightBox box={hoveredBox} color="#ffffff" />
+        )}
+        {selectedId && <HighlightBox box={selectedBox} color="#7cf0ff" />}
+        {selectedInfo && (
+          <InfoCard
+            box={selectedBox}
+            info={selectedInfo}
+            labels={{
+              close: t('kitchenConfig.viewer.close'),
+              kind: t('kitchenConfig.viewer.kind'),
+              size: t('kitchenConfig.viewer.size'),
+              position: t('kitchenConfig.viewer.position'),
+              focus: t('kitchenConfig.viewer.focus'),
+            }}
+            onClose={() => {
+              setSelectedId(null);
+              setSelectedBox(null);
+            }}
+            onFocus={() => focusOn(selectedId)}
+          />
+        )}
       </Canvas>
 
-      <button
-        type="button"
-        className="secondary"
-        onClick={() => cameraControlsRef.current?.reset()}
-        style={{ position: 'absolute', top: 8, left: 8, zIndex: 1 }}
-      >
-        {t('kitchenConfig.viewer.resetView')}
-      </button>
+      <ViewerToolbar
+        hasLine={Boolean(assemblyLine)}
+        onReset={() => cameraControlsRef.current?.reset()}
+        onView={showView}
+        wallMode={wallMode}
+        onWallMode={setWallMode}
+        quality={qualityChoice}
+        onQuality={setQualityChoice}
+        panels={panels}
+        onTogglePanel={togglePanel}
+        fullscreen={fullscreen}
+        onFullscreen={toggleFullscreen}
+      />
+
+      {panels.list && (
+        <ViewerObjectList
+          items={items}
+          selectedId={selectedId}
+          onChoose={chooseFromList}
+          onClose={() => togglePanel('list')}
+        />
+      )}
+
+      {panels.map && (
+        <ViewerMinimap content={content} pose={pose} onPick={pickOnMap} />
+      )}
+
+      {panels.help && (
+        <ViewerHelp
+          onClose={() => {
+            storeHelpClosed();
+            togglePanel('help');
+          }}
+        />
+      )}
+
+      <ViewerLoading />
 
       {/* VIS06: lighting controls (lil-gui, open by default) */}
       <LightingControls onChange={setLighting} />

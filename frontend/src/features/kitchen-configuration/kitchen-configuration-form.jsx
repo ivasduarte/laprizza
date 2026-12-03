@@ -6,6 +6,7 @@ import {
 } from './kitchen-configuration-api.js';
 import AssemblyLinePicker from '../assembly-line-configuration/assembly-line-picker.jsx';
 import FloorPlanEditor from './floor-plan/floor-plan-editor.jsx';
+import { perimeterWalls } from '../visualization3d/kitchen-walls.js';
 import { useSubmit } from '../../shared/forms/use-submit.js';
 import { useFieldErrors } from '../../shared/forms/use-field-errors.js';
 import { fieldProps } from '../../shared/forms/field-props.js';
@@ -28,9 +29,13 @@ import {
 const SCHEMA = { name: [required()], content: [required()] };
 
 // VIS04/WEB04: the floor is textured from the start (every object needs textures).
+const DEFAULT_DIMENSIONS = { width: 10, length: 15, height: 3 };
+
+// VIS04: the walls come from the JSON; a new kitchen starts with the four walls around it.
 const DEFAULT_KITCHEN_CONTENT = JSON.stringify(
   {
-    dimensions: { width: 10, length: 15, height: 3 },
+    dimensions: DEFAULT_DIMENSIONS,
+    walls: perimeterWalls(DEFAULT_DIMENSIONS),
     floor: {
       material: {
         colorMap: '/textures/tiled_floor_001/diffuse.jpg',

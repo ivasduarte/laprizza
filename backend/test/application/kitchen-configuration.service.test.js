@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AppError } from '../../src/application/app-error.js';
 import * as service from '../../src/application/kitchen-configuration/kitchen-configuration.service.js';
+import { perimeterWalls } from '../support/kitchen-walls.js';
 
 // Objeto de mock básico do repositório
 const mockRepo = {
@@ -16,6 +17,7 @@ const mockRepo = {
 
 const validContent = {
   dimensions: { width: 10, length: 10, height: 3 },
+  walls: perimeterWalls({ width: 10, length: 10, height: 3 }),
   floor: { material: { colorMap: '/textures/tiled_floor_001/diffuse.jpg', normalMap: '/textures/tiled_floor_001/normal.jpg' } },
   elements: [],
 };
@@ -173,6 +175,7 @@ test('activateConfiguration is idempotent for an already active configuration', 
 test('createConfiguration forwards the property paths as AppError details (400)', async () => {
   const badContent = {
         dimensions: { width: 10, length: 10, height: 3 },
+        walls: perimeterWalls({ width: 10, length: 10, height: 3 }),
         floor: { material: { colorMap: '/textures/tiled_floor_001/diffuse.jpg', normalMap: '/textures/tiled_floor_001/normal.jpg' } },
         elements: [],
       };
@@ -211,4 +214,4 @@ test('activateConfiguration successfully returns activated configuration', async
 
   const dto = await service.activateConfiguration('123', mockRepo);
   assert.equal(dto.isActive, true);
-});
+});

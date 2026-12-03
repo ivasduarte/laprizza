@@ -7,7 +7,6 @@ import {
   WALL_TEXTURE,
   elementMaterial,
   floorMaterial,
-  kitchenWalls,
 } from '../../src/features/visualization3d/scene-textures.js';
 import { isCameraPositionAllowed } from '../../src/features/visualization3d/camera-view.js';
 
@@ -55,27 +54,6 @@ describe('scene textures (VIS04)', () => {
     const spec = floorMaterial(undefined, { width: 10, length: 15 });
     assert.equal(spec.colorMap, '/textures/tiled_floor_001/diffuse.jpg');
     assert.deepEqual(spec.repeat, { x: 6.67, y: 10 });
-  });
-
-  it('draws four textured walls as high as the kitchen, facing the room', () => {
-    const walls = kitchenWalls({ width: 10, length: 15, height: 3 });
-    assert.equal(walls.length, 4);
-    for (const wall of walls) {
-      assert.equal(wall.size[1], 3);
-      assert.equal(wall.position[1], 1.5);
-      assert.equal(
-        wall.material.colorMap,
-        `/textures/${WALL_TEXTURE}/diffuse.jpg`
-      );
-      // The plane normal (0, 0, 1) rotated by y must point to the room centre.
-      const ry = wall.rotation[1];
-      const normal = [Math.sin(ry), Math.cos(ry)];
-      const toCentre = [-wall.position[0], -wall.position[2]];
-      assert.ok(
-        normal[0] * toCentre[0] + normal[1] * toCentre[1] > 0,
-        wall.key
-      );
-    }
   });
 
   it('only uses textures downloaded by the download script', () => {

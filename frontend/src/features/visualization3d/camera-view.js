@@ -137,3 +137,100 @@ export function isCameraPositionAllowed(
       position.z <= max.z
   );
 }
+
+/** Quick views of the viewer toolbar (the initial view is "perspective", like Reset). */
+export const CameraView = Object.freeze({
+  PERSPECTIVE: 'perspective',
+  TOP: 'top',
+  FRONT: 'front',
+  LEFT: 'left',
+  RIGHT: 'right',
+  LINE: 'line',
+});
+
+/** Polar angle of the front and side views (looking slightly down, inside the VIS07 limits). */
+const SIDE_POLAR = (65 * Math.PI) / 180;
+
+/**
+ * Camera pose from spherical coordinates around a target on the floor, with the azimuth
+ * measured like OrbitControls (0 = camera on +z, positive towards +x).
+ */
+export function orbitPose(target, distance, polar, azimuth) {
+  return {
+    target: { x: target.x, y: 0, z: target.z },
+    position: {
+      x: target.x + distance * Math.sin(polar) * Math.sin(azimuth),
+      y: distance * Math.cos(polar),
+      z: target.z + distance * Math.sin(polar) * Math.cos(azimuth),
+    },
+  };
+}
+
+/**
+ * Target and position of a quick view, always inside the VIS07 limits of `setup`
+ * (polar and azimuth ranges, distance range). `focus` is the floor point of the
+ * assembly line, used by the "line" view.
+ */
+export function viewPose(view, setup, focus = { x: 0, z: 0 }) {
+  const start = setup.position;
+  const initialDistance = Math.hypot(
+    start.x - setup.target.x,
+    start.y,
+    start.z - setup.target.z
+  );
+  const side = clamp(SIDE_POLAR, setup.minPolarAngle, setup.maxPolarAngle);
+  const centre = setup.target;
+  switch (view) {
+    case CameraView.TOP:
+      return orbitPose(centre, initialDistance, setup.minPolarAngle, 0);
+    case CameraView.FRONT:
+      return orbitPose(centre, initialDistance, side, 0);
+    case CameraView.LEFT:
+      return orbitPose(centre, initialDistance, side, -Math.PI / 2);
+    case CameraView.RIGHT:
+      return orbitPose(centre, initialDistance, side, Math.PI / 2);
+    case CameraView.LINE:
+      return orbitPose(
+        focus,
+        clamp(initialDistance * 0.45, setup.minDistance, setup.maxDistance),
+        clamp(INITIAL_POLAR_ANGLE, setup.minPolarAngle, setup.maxPolarAngle),
+        0
+      );
+    default:
+      return { target: { ...setup.target }, position: { ...setup.position } };
+  }
+}
+
+/**
+ * Pose that brings an object to the centre of the view: same viewing direction as now,
+ * target on the floor under the object and a distance that fits its size (within the
+ * VIS07 distance limits).
+ *
+ * @param {{position: object, target: object}} current - current camera pose.
+ * @param {{x: number, z: number}} center - object centre on the floor.
+ * @param {number} size - largest side of the object (metres).
+ */
+export function focusPose(current, center, size, setup) {
+  const dx = current.position.x - current.target.x;
+  const dy = current.position.y - current.target.y;
+  const dz = current.position.z - current.target.z;
+  const now = Math.hypot(dx, dy, dz) || 1;
+  const distance = clamp(
+    Math.max(size * 2.2, 2.5),
+    setup.minDistance,
+    setup.maxDistance
+  );
+  const scale = distance / now;
+  return {
+    target: { x: center.x, y: 0, z: center.z },
+    position: {
+      x: center.x + dx * scale,
+      y: dy * scale,
+      z: center.z + dz * scale,
+    },
+  };
+}
+
+/** Smooth start and end of a camera move (t from 0 to 1). */
+export const easeInOut = (t) =>
+  t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;

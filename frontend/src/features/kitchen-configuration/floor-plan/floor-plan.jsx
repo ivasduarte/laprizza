@@ -11,12 +11,37 @@ import {
 } from './floor-plan-geometry.js';
 import { newElement } from './floor-plan-content.js';
 import ElementArt from './floor-plan-art.jsx';
-import { elementPatternId, planPatterns } from './floor-plan-textures.js';
+import './floor-plan.css';
+import {
+  elementPatternId,
+  planPatterns,
+  wallPatternId,
+} from './floor-plan-textures.js';
+import {
+  isDrawableWall,
+  wallCorners,
+} from '../../visualization3d/kitchen-walls.js';
 
-/** Thickness of the walls drawn around the floor (metres). */
-const WALL = 0.25;
-/** Space around the walls, so the floating buttons are not cut at the edges. */
+/** Space around the floor and the walls, so the floating buttons are not cut at the edges. */
 const MARGIN = 0.6;
+
+/** Drawing area: the floor and every wall (walls may stand half a thickness outside it). */
+function planBounds({ width, length }, walls) {
+  const xs = [-width / 2, width / 2];
+  const zs = [-length / 2, length / 2];
+  for (const wall of walls) {
+    for (const corner of wallCorners(wall)) {
+      xs.push(corner.x);
+      zs.push(corner.z);
+    }
+  }
+  return {
+    minX: Math.min(...xs) - MARGIN,
+    minZ: Math.min(...zs) - MARGIN,
+    width: Math.max(...xs) - Math.min(...xs) + 2 * MARGIN,
+    length: Math.max(...zs) - Math.min(...zs) + 2 * MARGIN,
+  };
+}
 
 const KEY_COMMANDS = Object.freeze({
   ArrowLeft: 'left',
@@ -228,6 +253,8 @@ export default function FloorPlan({
   labelFor,
   ariaLabel,
   actionLabels = {},
+  onPick,
+  children,
 }) {
   const svgRef = useRef(null);
   const prefix = `fp${useId().replace(/[^A-Za-z0-9]/g, '')}`;
@@ -235,6 +262,10 @@ export default function FloorPlan({
   const [ghost, setGhost] = useState(null); // { center, placement } of the catalogue item
 
   const { dimensions, elements } = content;
+  const walls = useMemo(
+    () => (content.walls ?? []).filter(isDrawableWall),
+    [content.walls]
+  );
   const { width, length } = dimensions;
   const patterns = useMemo(
     () => planPatterns(prefix, content),
@@ -284,7 +315,8 @@ export default function FloorPlan({
         outlineAt(element, center),
         elements,
         dimensions,
-        drag.index
+        drag.index,
+        walls
       ),
     });
   };
@@ -308,7 +340,13 @@ export default function FloorPlan({
     const center = snapCenter(probe, point, dimensions);
     return {
       center,
-      placement: placementOf(outlineAt(probe, center), elements, dimensions),
+      placement: placementOf(
+        outlineAt(probe, center),
+        elements,
+        dimensions,
+        -1,
+        walls
+      ),
     };
   };
 
@@ -337,8 +375,8 @@ export default function FloorPlan({
     onCommand?.(index, command);
   };
 
-  const outer = WALL + MARGIN;
-  const view = `${-width / 2 - outer} ${-length / 2 - outer} ${width + 2 * outer} ${length + 2 * outer}`;
+  const bounds = planBounds(dimensions, walls);
+  const view = `${bounds.minX} ${bounds.minZ} ${bounds.width} ${bounds.length}`;
   const assemblyLine = content.assemblyLine?.position;
   const ghostElement =
     ghost && dropItem ? newElement(dropItem, elements, ghost.center) : null;
@@ -356,7 +394,12 @@ export default function FloorPlan({
       onPointerUp={endDrag}
       onPointerCancel={() => setDrag(null)}
       onPointerDown={(event) => {
-        if (!readOnly && event.target === event.currentTarget) onSelect?.(-1);
+        if (readOnly) {
+          const point = onPick && pointAt(event);
+          if (point) onPick(point);
+          return;
+        }
+        if (event.target === event.currentTarget) onSelect?.(-1);
       }}
       onDragOver={dragOver}
       onDragLeave={(event) => {
@@ -368,7 +411,6 @@ export default function FloorPlan({
     >
       <defs>
         <TexturePattern pattern={patterns.floor} />
-        <TexturePattern pattern={patterns.wall} />
         {[...patterns.elements.values()].map((pattern) => (
           <TexturePattern key={pattern.id} pattern={pattern} />
         ))}
@@ -409,16 +451,6 @@ export default function FloorPlan({
         </filter>
       </defs>
 
-      {/* Walls: a textured band around the floor, with a dark top edge */}
-      <rect
-        className="floor-plan-walls"
-        x={-width / 2 - WALL}
-        y={-length / 2 - WALL}
-        width={width + 2 * WALL}
-        height={length + 2 * WALL}
-        rx={0.08}
-        fill={`url(#${patterns.wall.id})`}
-      />
       <rect
         className="floor-plan-floor"
         x={-width / 2}
@@ -436,6 +468,20 @@ export default function FloorPlan({
         height={length}
       />
       {!readOnly && <GridLines width={width} length={length} />}
+
+      {/* Walls of the JSON (VIS04), seen from above with their textures */}
+      {walls.map((wall, index) => (
+        <polygon
+          key={`${wall.id}-${index}`}
+          className="floor-plan-wall"
+          points={wallCorners(wall)
+            .map((corner) => `${corner.x},${corner.z}`)
+            .join(' ')}
+          fill={`url(#${wallPatternId(prefix, wall)})`}
+        >
+          <title>{wall.id}</title>
+        </polygon>
+      ))}
 
       {assemblyLine && (
         <g className="floor-plan-line-marker" aria-hidden="true">
@@ -463,7 +509,8 @@ export default function FloorPlan({
           outline(element),
           elements,
           dimensions,
-          index
+          index,
+          walls
         );
         const label = labelFor?.(element) ?? element.id;
         const classes = [
@@ -529,6 +576,7 @@ export default function FloorPlan({
           onRemove={() => onCommand?.(selectedIndex, 'remove')}
         />
       )}
+      {children}
     </svg>
   );
 }

@@ -4,6 +4,12 @@
     "length": 15.0,
     "height": 3.2
   },
+  "walls": [
+    { "id": "wall-back", "start": { "x": -5.35, "z": -7.6 }, "end": { "x": 5.35, "z": -7.6 }, "thickness": 0.2, "height": 3.2, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+    { "id": "wall-right", "start": { "x": 5.35, "z": -7.6 }, "end": { "x": 5.35, "z": 7.6 }, "thickness": 0.2, "height": 3.2, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+    { "id": "wall-front", "start": { "x": 5.35, "z": 7.6 }, "end": { "x": -5.35, "z": 7.6 }, "thickness": 0.2, "height": 3.2, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+    { "id": "wall-left", "start": { "x": -5.35, "z": 7.6 }, "end": { "x": -5.35, "z": -7.6 }, "thickness": 0.2, "height": 3.2, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+  ],
   "elements": [
     {
       "id": "oven-01",

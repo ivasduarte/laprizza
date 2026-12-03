@@ -4,8 +4,8 @@
  * (Poly Haven, CC0; downloaded by scripts/download-polyhaven-textures.mjs).
  *
  * The material in the configuration JSON always wins. These textures are only used
- * for what the JSON does not texture: an element or floor without `colorMap`, and the
- * kitchen walls (the configuration has no walls).
+ * for what the JSON does not texture: an element or floor without `colorMap`. The walls
+ * come from the JSON (kitchen-walls.js); WALL_TEXTURE is the one proposed for new walls.
  */
 
 /** Texture of each element type, used when its JSON material has no `colorMap`. */
@@ -38,7 +38,6 @@ export const WALL_TEXTURE = 'beige_wall_001';
 
 /** Real size (metres) of one repetition of the floor and wall textures. */
 const FLOOR_TILE = 1.5;
-const WALL_TILE = 3; // beige_wall_001 is a 3 m tall scan
 
 const round2 = (value) => Math.round(value * 100) / 100;
 
@@ -77,29 +76,4 @@ export function floorMaterial(floorSpec, { width, length }) {
     x: round2(width / FLOOR_TILE),
     y: round2(length / FLOOR_TILE),
   });
-}
-
-/**
- * The four kitchen walls, as high as the kitchen, along the floor edges. Each plane faces
- * the inside of the room (rotation y), so the wall between the camera and the room is
- * not drawn and the kitchen is seen like a dollhouse.
- */
-export function kitchenWalls({ width, length, height }) {
-  const wall = (key, size, position, rotationY) => ({
-    key,
-    size: [size, height],
-    position,
-    rotation: [0, rotationY, 0],
-    material: textureMaterial(WALL_TEXTURE, {
-      x: round2(size / WALL_TILE),
-      y: round2(height / WALL_TILE),
-    }),
-  });
-  const y = height / 2;
-  return [
-    wall('back', width, [0, y, -length / 2], 0),
-    wall('front', width, [0, y, length / 2], Math.PI),
-    wall('left', length, [-width / 2, y, 0], Math.PI / 2),
-    wall('right', length, [width / 2, y, 0], -Math.PI / 2),
-  ];
 }

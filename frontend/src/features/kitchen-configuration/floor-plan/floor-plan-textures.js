@@ -5,7 +5,11 @@ import {
   textureMaterial,
 } from '../../visualization3d/scene-textures.js';
 
-/** Size (metres) of one repetition of a texture on the plan. */
+/** Color map of a JSON wall (the default wall texture when it has none). */
+const wallHref = (wall) =>
+  wall?.material?.colorMap ?? textureMaterial(WALL_TEXTURE).colorMap;
+
+/** Size (meters) of one repetition of a texture on the plan. */
 const OBJECT_TILE = 1;
 const WALL_TILE = 1.5;
 const FLOOR_TILE = 1.5;
@@ -16,10 +20,10 @@ export const patternId = (prefix, url) =>
 
 /**
  * Texture patterns of the plan: the floor of the configuration (with its repeat), the
- * walls of the 3D viewer and the colour map of every element (from its JSON material,
+ * color map of every JSON wall and of every element (from its JSON material,
  * or the texture the 3D viewer would use).
  *
- * @returns {{floor: object, wall: object, elements: Map<string, object>}} each with the
+ * @returns {{floor: object, elements: Map<string, object>}} each with the
  *   pattern `id`, the image `href` and the `size` of one repetition.
  */
 export function planPatterns(prefix, content) {
@@ -35,15 +39,18 @@ export function planPatterns(prefix, content) {
     width: repeatX > 0 ? width / repeatX : FLOOR_TILE,
     height: repeatY > 0 ? length / repeatY : FLOOR_TILE,
   };
-  const wallHref = textureMaterial(WALL_TEXTURE).colorMap;
-  const wall = {
-    id: `${prefix}-wall`,
-    href: wallHref,
-    width: WALL_TILE,
-    height: WALL_TILE,
-  };
-
   const elements = new Map();
+  for (const wall of content.walls ?? []) {
+    const href = wallHref(wall);
+    if (!elements.has(href)) {
+      elements.set(href, {
+        id: patternId(prefix, href),
+        href,
+        width: WALL_TILE,
+        height: WALL_TILE,
+      });
+    }
+  }
   for (const element of content.elements) {
     const href = elementMaterial(element)?.colorMap;
     if (href && !elements.has(href)) {
@@ -55,7 +62,7 @@ export function planPatterns(prefix, content) {
       });
     }
   }
-  return { floor, wall, elements };
+  return { floor, elements };
 }
 
 /** Pattern id of the texture of an element (see planPatterns), or null. */
@@ -63,3 +70,7 @@ export function elementPatternId(prefix, element) {
   const href = elementMaterial(element)?.colorMap;
   return href ? patternId(prefix, href) : null;
 }
+
+/** Pattern id of the texture of a JSON wall (see planPatterns). */
+export const wallPatternId = (prefix, wall) =>
+  patternId(prefix, wallHref(wall));

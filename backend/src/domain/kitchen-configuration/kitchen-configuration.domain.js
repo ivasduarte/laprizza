@@ -31,6 +31,45 @@ function contentError(violations) {
   return error;
 }
 
+const round = (value) => Math.round(value * 1000) / 1000;
+
+/**
+ * Domain rules of the walls (the schema already checked their structure): unique ids, a
+ * length greater than 0, both ends on the kitchen floor or at most half the wall thickness
+ * outside it (so the inner face of a wall can follow the floor edge), at most as high as
+ * the kitchen, and textures like every other object (VIS04).
+ * @param {Object[]} walls
+ * @param {{width: number, length: number, height: number}} dimensions
+ * @returns {string[]} Violations, each prefixed by its property path.
+ */
+export function collectWallViolations(walls, dimensions) {
+  const violations = [];
+  const ids = new Set();
+  walls.forEach((wall, index) => {
+    const path = `/walls/${index}`;
+    if (ids.has(wall.id)) violations.push(`${path}/id duplicate wall id '${wall.id}'`);
+    ids.add(wall.id);
+
+    if (wall.start.x === wall.end.x && wall.start.z === wall.end.z) {
+      violations.push(`${path}/end must be different from start (the wall needs a length)`);
+    }
+    const reach = {
+      ...dimensions,
+      width: dimensions.width + wall.thickness,
+      length: dimensions.length + wall.thickness,
+    };
+    violations.push(...collectPlacementViolations(wall.start, reach, `${path}/start`));
+    violations.push(...collectPlacementViolations(wall.end, reach, `${path}/end`));
+    if (wall.height > dimensions.height) {
+      violations.push(
+        `${path}/height must be at most ${round(dimensions.height)} (the height of the kitchen)`,
+      );
+    }
+    violations.push(...collectRequiredTextureViolations(wall.material, `${path}/material`));
+  });
+  return violations;
+}
+
 /**
  * Validates the parsed JSON content against the schema and domain business rules.
  * @param {Object} content - The parsed JSON configuration.
@@ -38,8 +77,8 @@ function contentError(violations) {
  * @throws {DomainError} If schema or business rule validations fail (`details` lists every violation).
  */
 export function validateKitchenConfigurationContent(content) {
-  // 1. Schema validation (structure, types, required fields, non-positive dimensions/scales,
-  //    width/length above 50 m, height above 5 m)
+  // 1. Schema validation (structure, types, required fields such as the walls,
+  //    non-positive dimensions/scales, width/length above 50 m, height above 5 m)
   const isValid = validateSchema(content);
   if (!isValid) {
     const violations = validateSchema.errors.map((err) =>
@@ -76,7 +115,10 @@ export function validateKitchenConfigurationContent(content) {
   // 2.4 Floor textures (VIS04/WEB04)
   violations.push(...collectRequiredTextureViolations(content.floor?.material, '/floor/material'));
 
-  // 2.5 Positions and sizes inside the kitchen (WEB04), assembly line placed inside it
+  // 2.5 Walls (VIS04): built from the JSON, inside the kitchen and not higher than it
+  violations.push(...collectWallViolations(content.walls, content.dimensions));
+
+  // 2.6 Positions and sizes inside the kitchen (WEB04), assembly line placed inside it
   violations.push(
     ...collectElementBoundsViolations(content.elements, content.dimensions, Frame.KITCHEN),
   );
