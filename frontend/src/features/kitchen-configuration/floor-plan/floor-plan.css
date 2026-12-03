@@ -307,3 +307,42 @@
   stroke: #8cbcf2;
   stroke-width: 0.06;
 }
+
+/* Resizing an object and its size in the status bar */
+.floor-plan-obj-handle {
+  fill: #ffffff;
+  stroke: #0b6f80;
+  stroke-width: 0.03;
+  cursor: grab;
+}
+
+.floor-plan-obj-handle.corner {
+  fill: #7cf0ff;
+}
+
+.floor-plan-obj-handle:hover {
+  fill: #f6b92a;
+}
+
+.floor-plan-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.floor-plan-size label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.floor-plan-size input {
+  width: 4.5rem;
+  padding: 0.1rem 0.3rem;
+  color-scheme: dark;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+}

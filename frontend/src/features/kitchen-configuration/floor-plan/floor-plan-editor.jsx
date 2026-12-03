@@ -8,7 +8,8 @@ import './floor-plan.css';
 import {
   addElement,
   firstFreeSpot,
-  moveElement,
+  moveWithStack,
+  replaceWithStack,
   readPlanContent,
   removeElement,
   tryMove,
@@ -16,12 +17,62 @@ import {
 } from './floor-plan-content.js';
 import { GRID_STEP, Placement, footprint } from './floor-plan-geometry.js';
 import CatalogIcon from './catalog-icon.jsx';
+import { levelOf, sizeOf, snapStepOf } from './floor-plan-stacking.js';
+import { MIN_SIZE, SIZE_STEP, withHeight } from './floor-plan-object-resize.js';
 
+const metres = (value) => Math.round(value * 100) / 100;
+
+/**
+ * Size of the selected object (width and depth change by dragging its handles on the plan)
+ * and a field for its height, which a top view cannot show.
+ */
+function ObjectSize({ element, kitchenHeight, disabled, onHeight }) {
+  const { t } = useTranslation();
+  const { width, depth, height } = sizeOf(element);
+  const [value, setValue] = useState(String(metres(height)));
+  useEffect(() => setValue(String(metres(height))), [height]);
+  const apply = () => {
+    const next = Number(value.replace(',', '.'));
+    if (Number.isFinite(next) && Math.abs(next - height) > 1e-6) onHeight(next);
+    else setValue(String(metres(height)));
+  };
+  return (
+    <span className="floor-plan-size">
+      {t('kitchenConfig.plan.objectSize', {
+        width: metres(width),
+        depth: metres(depth),
+      })}
+      <label>
+        {t('kitchenConfig.plan.height')}
+        <input
+          type="number"
+          inputMode="decimal"
+          min={MIN_SIZE}
+          max={kitchenHeight}
+          step={SIZE_STEP}
+          value={value}
+          disabled={disabled}
+          onChange={(event) => setValue(event.target.value)}
+          onBlur={apply}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              apply();
+            }
+          }}
+        />
+        m
+      </label>
+    </span>
+  );
+}
+
+/** Directions of the arrow keys (in grid steps). */
 const MOVES = Object.freeze({
-  left: [-GRID_STEP, 0],
-  right: [GRID_STEP, 0],
-  up: [0, -GRID_STEP],
-  down: [0, GRID_STEP],
+  left: [-1, 0],
+  right: [1, 0],
+  up: [0, -1],
+  down: [0, 1],
 });
 
 /**
@@ -95,14 +146,15 @@ export default function FloorPlanEditor({
     }
     if (name === 'rotate') return apply(tryRotate(plan, index));
     const [dx, dz] = MOVES[name];
-    apply(tryMove(plan, index, dx, dz));
+    const step = snapStepOf(plan.elements[index], GRID_STEP);
+    apply(tryMove(plan, index, dx * step, dz * step));
   };
 
-  const add = (item, center) => {
+  const add = (item, center, y = 0) => {
     if (disabled) return;
     const spot = center ?? firstFreeSpot(plan, item);
     if (!spot) return setAnnouncement(t('kitchenConfig.plan.noRoom'));
-    write(addElement(plan, item, spot));
+    write(addElement(plan, item, spot, y));
     setSelected(plan.elements.length);
     setAnnouncement(t('kitchenConfig.plan.added', { name: t(item.labelKey) }));
   };
@@ -128,15 +180,19 @@ export default function FloorPlanEditor({
           readOnly={disabled}
           selectedIndex={selectedIndex}
           onSelect={setSelected}
-          onMove={(index, center) => {
+          onMove={(index, center, y) => {
             setAnnouncement('');
-            write(moveElement(plan, index, center));
+            write(moveWithStack(plan, index, center, y));
+          }}
+          onResizeElement={(index, element) => {
+            setAnnouncement('');
+            write(replaceWithStack(plan, index, element));
           }}
           onCommand={command}
           dropItem={dragging}
-          onDropItem={(item, center) => {
+          onDropItem={(item, center, y) => {
             setDragging(null);
-            add(item, center);
+            add(item, center, y);
           }}
           labelFor={labelFor}
           ariaLabel={t('kitchenConfig.plan.ariaLabel', {
@@ -159,6 +215,7 @@ export default function FloorPlanEditor({
             back: t('kitchenConfig.plan.resize.back'),
             front: t('kitchenConfig.plan.resize.front'),
             corner: t('kitchenConfig.plan.resize.corner'),
+            object: t('kitchenConfig.plan.resize.object'),
           }}
           actionLabels={{
             rotate: t('kitchenConfig.plan.rotate'),
@@ -173,6 +230,34 @@ export default function FloorPlanEditor({
                 })
               : t('kitchenConfig.plan.noSelection')}
           </span>
+          {selectedElement && (
+            <ObjectSize
+              element={selectedElement}
+              kitchenHeight={plan.dimensions.height}
+              disabled={disabled}
+              onHeight={(height) => {
+                const level = levelOf(selectedElement);
+                if (
+                  !(height > 0) ||
+                  level + height > plan.dimensions.height + 1e-6
+                ) {
+                  return setAnnouncement(
+                    t('kitchenConfig.plan.tooHigh', {
+                      height: plan.dimensions.height,
+                    })
+                  );
+                }
+                setAnnouncement('');
+                write(
+                  replaceWithStack(
+                    plan,
+                    selectedIndex,
+                    withHeight(selectedElement, height)
+                  )
+                );
+              }}
+            />
+          )}
           <span className="floor-plan-status" role="status" aria-live="polite">
             {announcement}
           </span>

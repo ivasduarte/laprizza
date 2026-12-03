@@ -99,15 +99,14 @@ export function snapCenter(
   element,
   center,
   dimensions,
-  degrees = yRotation(element)
+  degrees = yRotation(element),
+  step = GRID_STEP
 ) {
   const { width, depth } = rotatedExtent(footprint(element), degrees);
   const kitchen = kitchenOutline(dimensions);
   const snap = (value, size, origin) =>
     round(
-      origin +
-        Math.round((value - size / 2 - origin) / GRID_STEP) * GRID_STEP +
-        size / 2
+      origin + Math.round((value - size / 2 - origin) / step) * step + size / 2
     );
   return {
     x: snap(center.x, width, kitchen.minX),
@@ -115,13 +114,13 @@ export function snapCenter(
   };
 }
 
-const inside = (box, area) =>
+export const boxInside = (box, area) =>
   box.minX >= area.minX - EPSILON &&
   box.maxX <= area.maxX + EPSILON &&
   box.minZ >= area.minZ - EPSILON &&
   box.maxZ <= area.maxZ + EPSILON;
 
-const overlaps = (a, b) =>
+export const boxesOverlap = (a, b) =>
   a.minX < b.maxX - EPSILON &&
   b.minX < a.maxX - EPSILON &&
   a.minZ < b.maxZ - EPSILON &&
@@ -162,14 +161,15 @@ export function placementOf(
   ignoreIndex = -1,
   walls = []
 ) {
-  if (!inside(box, kitchenOutline(dimensions))) return Placement.OUTSIDE;
+  if (!boxInside(box, kitchenOutline(dimensions))) return Placement.OUTSIDE;
   const hit =
     elements.some(
-      (other, index) => index !== ignoreIndex && overlaps(box, outline(other))
+      (other, index) =>
+        index !== ignoreIndex && boxesOverlap(box, outline(other))
     ) ||
     (walls ?? []).some((wall) => {
       const area = wallOutline(wall);
-      return area !== null && overlaps(box, area);
+      return area !== null && boxesOverlap(box, area);
     });
   return hit ? Placement.OVERLAP : Placement.OK;
 }

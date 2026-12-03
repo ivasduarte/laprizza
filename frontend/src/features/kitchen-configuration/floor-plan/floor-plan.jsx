@@ -6,12 +6,18 @@ import {
   lineCorners,
   outline,
   outlineAt,
-  placementOf,
   snapCenter,
   yRotation,
 } from './floor-plan-geometry.js';
 import { newElement } from './floor-plan-content.js';
 import ElementArt from './floor-plan-art.jsx';
+import { levelOf, placementAt, snapStepOf } from './floor-plan-stacking.js';
+import {
+  objectHandles,
+  resizedFootprint,
+  toLocal,
+  withFootprint,
+} from './floor-plan-object-resize.js';
 import {
   Edge,
   outlineChanged,
@@ -369,6 +375,7 @@ export default function FloorPlan({
   onPick,
   onResize,
   resizeLabels,
+  onResizeElement,
   line = null,
   zoomable = true,
   children,
@@ -378,6 +385,7 @@ export default function FloorPlan({
   const [drag, setDrag] = useState(null); // { index, offset, center, placement }
   const [ghost, setGhost] = useState(null); // { center, placement } of the catalogue item
   const [resize, setResize] = useState(null); // { edges, start, outline } while a wall is dragged
+  const [objectResize, setObjectResize] = useState(null); // { index, sides, start, candidate, placement }
   const [zoom, setZoom] = useState(null); // { zoom, cx, cz }; null = whole drawing
   const pointers = useRef(new Map()); // background pointers (pan with one, pinch with two)
   const gesture = useRef(null);
@@ -426,20 +434,12 @@ export default function FloorPlan({
     const center = snapCenter(
       element,
       { x: point.x - drag.offset.x, z: point.z - drag.offset.z },
-      dimensions
+      dimensions,
+      undefined,
+      snapStepOf(element, GRID_STEP)
     );
-    setDrag({
-      ...drag,
-      center,
-      moved: true,
-      placement: placementOf(
-        outlineAt(element, center),
-        elements,
-        dimensions,
-        drag.index,
-        walls
-      ),
-    });
+    const { placement, y } = placementAt(content, element, center, drag.index);
+    setDrag({ ...drag, center, moved: true, placement, y });
   };
 
   const endDrag = () => {
@@ -448,8 +448,66 @@ export default function FloorPlan({
     const changed =
       drag.center.x !== position.x || drag.center.z !== position.z;
     if (changed && drag.placement === Placement.OK)
-      onMove?.(drag.index, drag.center);
+      onMove?.(drag.index, drag.center, drag.y);
     setDrag(null);
+  };
+
+  // ---------- resizing an object (dragging its sides, in its own frame) ----------
+
+  const canResizeObjects = !readOnly && Boolean(onResizeElement);
+
+  const startObjectResize = (event, index, sides) => {
+    if (!canResizeObjects || event.button > 0) return;
+    const point = pointAt(event);
+    if (!point) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const element = elements[index];
+    setObjectResize({
+      index,
+      sides,
+      start: toLocal(element, point),
+      candidate: element,
+      placement: Placement.OK,
+      y: levelOf(element),
+    });
+  };
+
+  const continueObjectResize = (event) => {
+    const point = pointAt(event);
+    if (!point) return;
+    const element = elements[objectResize.index];
+    const local = toLocal(element, point);
+    const size = resizedFootprint(
+      element,
+      objectResize.sides,
+      local.u - objectResize.start.u,
+      local.v - objectResize.start.v
+    );
+    const candidate = withFootprint(element, size);
+    const { placement, y } = placementAt(
+      content,
+      candidate,
+      size.center,
+      objectResize.index
+    );
+    setObjectResize({ ...objectResize, candidate, placement, y });
+  };
+
+  const endObjectResize = () => {
+    const { index, candidate, placement, y } = objectResize;
+    const before = elements[index];
+    const changed =
+      candidate.scale.x !== before.scale?.x ||
+      candidate.scale.z !== before.scale?.z;
+    if (changed && placement === Placement.OK) {
+      onResizeElement(index, {
+        ...candidate,
+        position: { ...candidate.position, y },
+      });
+    }
+    setObjectResize(null);
   };
 
   // ---------- resizing the kitchen (dragging a side or a corner of the floor) ----------
@@ -587,17 +645,15 @@ export default function FloorPlan({
     const point = pointAt(event);
     if (!point || !dropItem) return null;
     const probe = newElement(dropItem, elements, point);
-    const center = snapCenter(probe, point, dimensions);
-    return {
-      center,
-      placement: placementOf(
-        outlineAt(probe, center),
-        elements,
-        dimensions,
-        -1,
-        walls
-      ),
-    };
+    const center = snapCenter(
+      probe,
+      point,
+      dimensions,
+      undefined,
+      snapStepOf(probe, GRID_STEP)
+    );
+    const { placement, y } = placementAt(content, probe, center);
+    return { center, placement, y };
   };
 
   const dragOver = (event) => {
@@ -613,7 +669,7 @@ export default function FloorPlan({
     const target = ghostFor(event);
     setGhost(null);
     if (target?.placement === Placement.OK)
-      onDropItem?.(dropItem, target.center);
+      onDropItem?.(dropItem, target.center, target.y);
   };
 
   // ---------- keyboard ----------
@@ -628,7 +684,12 @@ export default function FloorPlan({
   const assemblyLine = content.assemblyLine?.position;
   const ghostElement =
     ghost && dropItem ? newElement(dropItem, elements, ghost.center) : null;
-  const selected = !readOnly && !drag ? elements[selectedIndex] : null;
+  // Objects on a table are drawn after it (higher bases last).
+  const drawOrder = elements
+    .map((element, index) => ({ element, index }))
+    .sort((a, b) => levelOf(a.element) - levelOf(b.element));
+  const selected =
+    !readOnly && !drag && !objectResize ? elements[selectedIndex] : null;
   const selectedBox = selected ? outline(selected) : null;
 
   return (
@@ -640,17 +701,20 @@ export default function FloorPlan({
       aria-label={ariaLabel}
       onPointerMove={(event) => {
         if (resize) continueResize(event);
+        else if (objectResize) continueObjectResize(event);
         else if (drag) continueDrag(event);
         else continueGesture(event);
       }}
       onPointerUp={(event) => {
         if (resize) endResize();
+        else if (objectResize) endObjectResize();
         else if (drag) endDrag();
         endGesture(event);
       }}
       onPointerCancel={(event) => {
         setDrag(null);
         setResize(null);
+        setObjectResize(null);
         endGesture(event);
       }}
       onPointerDown={(event) => {
@@ -663,7 +727,7 @@ export default function FloorPlan({
         // Objects, handles and buttons handle their own pointers.
         if (
           event.target.closest?.(
-            '.floor-plan-element, .floor-plan-handle, .floor-plan-fab'
+            '.floor-plan-element, .floor-plan-handle, .floor-plan-fab, .floor-plan-obj-handle'
           )
         )
           return;
@@ -790,15 +854,15 @@ export default function FloorPlan({
         />
       )}
 
-      {elements.map((element, index) => {
+      {drawOrder.map(({ element, index }) => {
         if (drag?.moved && drag.index === index) return null;
-        const placement = placementOf(
-          outline(element),
-          elements,
-          dimensions,
-          index,
-          walls
-        );
+        if (objectResize?.index === index) return null;
+        const placement = placementAt(
+          content,
+          element,
+          { x: element.position?.x ?? 0, z: element.position?.z ?? 0 },
+          index
+        ).placement;
         const label = labelFor?.(element) ?? element.id;
         const classes = [
           'floor-plan-element',
@@ -852,6 +916,44 @@ export default function FloorPlan({
         />
       )}
 
+      {objectResize && (
+        <>
+          <Footprint
+            box={outlineAt(
+              objectResize.candidate,
+              objectResize.candidate.position
+            )}
+            placement={objectResize.placement}
+          />
+          <PlacedElement
+            element={objectResize.candidate}
+            center={objectResize.candidate.position}
+            texture={textureOf(objectResize.candidate)}
+            className={`floor-plan-ghost ${objectResize.placement}`}
+            filter={`url(#${prefix}-lift)`}
+          />
+        </>
+      )}
+      {selected && canResizeObjects && (
+        <g className="floor-plan-obj-handles">
+          {objectHandles(selected).map((handle) => (
+            <rect
+              key={handle.sides.join('-')}
+              className={`floor-plan-obj-handle${handle.sides.length === 2 ? ' corner' : ''}`}
+              x={handle.point.x - unit * 0.35}
+              y={handle.point.z - unit * 0.35}
+              width={unit * 0.7}
+              height={unit * 0.7}
+              rx={unit * 0.12}
+              onPointerDown={(event) =>
+                startObjectResize(event, selectedIndex, handle.sides)
+              }
+            >
+              <title>{resizeLabels?.object}</title>
+            </rect>
+          ))}
+        </g>
+      )}
       {selected && selectedBox && (
         <SelectionControls
           box={selectedBox}
