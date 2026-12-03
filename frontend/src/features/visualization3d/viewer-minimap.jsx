@@ -23,6 +23,7 @@ export default function ViewerMinimap({ content, pose, onPick }) {
         readOnly
         labelFor={labelFor}
         onPick={onPick}
+        zoomable={false}
         ariaLabel={t('kitchenConfig.viewer.minimapLabel')}
       >
         {pose && (

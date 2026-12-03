@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   GRID_STEP,
   Placement,
@@ -11,6 +11,14 @@ import {
 } from './floor-plan-geometry.js';
 import { newElement } from './floor-plan-content.js';
 import ElementArt from './floor-plan-art.jsx';
+import { Edge, outlineChanged, resizedOutline } from './floor-plan-resize.js';
+import {
+  fullView,
+  panBy,
+  wheelFactor,
+  zoomAt,
+  zoomView,
+} from './floor-plan-zoom.js';
 import './floor-plan.css';
 import {
   elementPatternId,
@@ -177,6 +185,105 @@ function FloatingButton({ x, z, r, label, symbol, tone, onActivate }) {
   );
 }
 
+/** Draggable sides and corners of the floor: [edges, cursor] for each handle. */
+const HANDLES = Object.freeze([
+  { id: 'left', edges: [Edge.LEFT], cursor: 'ew-resize' },
+  { id: 'right', edges: [Edge.RIGHT], cursor: 'ew-resize' },
+  { id: 'back', edges: [Edge.BACK], cursor: 'ns-resize' },
+  { id: 'front', edges: [Edge.FRONT], cursor: 'ns-resize' },
+  { id: 'back-left', edges: [Edge.BACK, Edge.LEFT], cursor: 'nwse-resize' },
+  { id: 'front-right', edges: [Edge.FRONT, Edge.RIGHT], cursor: 'nwse-resize' },
+  { id: 'back-right', edges: [Edge.BACK, Edge.RIGHT], cursor: 'nesw-resize' },
+  { id: 'front-left', edges: [Edge.FRONT, Edge.LEFT], cursor: 'nesw-resize' },
+]);
+
+/** Thickness (metres) of the grab area of a side, mostly outside the floor (on the wall). */
+const GRAB_IN = 0.12;
+const GRAB_OUT = 0.4;
+
+/** Grab area of a handle on the floor `box`, as an SVG rect. */
+function handleRect(handle, box) {
+  const has = (edge) => handle.edges.includes(edge);
+  const span = (min, max, low, high) =>
+    low
+      ? [min - GRAB_OUT, min + GRAB_IN]
+      : high
+        ? [max - GRAB_IN, max + GRAB_OUT]
+        : [min + GRAB_IN, max - GRAB_IN];
+  const [x1, x2] = span(box.minX, box.maxX, has(Edge.LEFT), has(Edge.RIGHT));
+  const [z1, z2] = span(box.minZ, box.maxZ, has(Edge.BACK), has(Edge.FRONT));
+  return { x: x1, y: z1, width: x2 - x1, height: z2 - z1 };
+}
+
+/** Arrow keys on a focused handle move its sides by one grid step. */
+const KEY_STEPS = Object.freeze({
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+});
+
+/**
+ * Sides and corners of the floor that resize the kitchen when dragged, like the edges of
+ * an app window (the opposite side stays where it is).
+ */
+function ResizeHandles({ box, labels, onStart, onKeyResize }) {
+  return (
+    <g className="floor-plan-handles">
+      {HANDLES.map((handle) => (
+        <rect
+          key={handle.id}
+          className={`floor-plan-handle ${handle.edges.length === 2 ? 'corner' : 'side'}`}
+          {...handleRect(handle, box)}
+          style={{ cursor: handle.cursor }}
+          tabIndex={handle.edges.length === 1 ? 0 : -1}
+          role="button"
+          aria-label={
+            labels?.[handle.edges.length === 1 ? handle.id : 'corner']
+          }
+          onPointerDown={(event) => onStart(event, handle.edges)}
+          onKeyDown={(event) => {
+            const step = KEY_STEPS[event.key];
+            if (!step) return;
+            event.preventDefault();
+            onKeyResize(handle.edges, step[0] * GRID_STEP, step[1] * GRID_STEP);
+          }}
+        >
+          <title>
+            {labels?.[handle.edges.length === 1 ? handle.id : 'corner']}
+          </title>
+        </rect>
+      ))}
+    </g>
+  );
+}
+
+/** New floor outline while a side is dragged, with its size. */
+function ResizePreview({ box, unit }) {
+  const width = Math.round((box.maxX - box.minX) * 100) / 100;
+  const length = Math.round((box.maxZ - box.minZ) * 100) / 100;
+  return (
+    <g className="floor-plan-resize-preview" aria-hidden="true">
+      <rect
+        x={box.minX}
+        y={box.minZ}
+        width={box.maxX - box.minX}
+        height={box.maxZ - box.minZ}
+      />
+      <text
+        className="floor-plan-tag"
+        x={(box.minX + box.maxX) / 2}
+        y={(box.minZ + box.maxZ) / 2}
+        textAnchor="middle"
+        dominantBaseline="central"
+        style={{ fontSize: unit * 2 }}
+      >
+        {`${width} × ${length} m`}
+      </text>
+    </g>
+  );
+}
+
 /**
  * Name tag and the turn/remove buttons of the selected element. They go on the side of
  * the element with more room (right or left, above or below), so they never cover the
@@ -254,12 +361,19 @@ export default function FloorPlan({
   ariaLabel,
   actionLabels = {},
   onPick,
+  onResize,
+  resizeLabels,
+  zoomable = true,
   children,
 }) {
   const svgRef = useRef(null);
   const prefix = `fp${useId().replace(/[^A-Za-z0-9]/g, '')}`;
   const [drag, setDrag] = useState(null); // { index, offset, center, placement }
   const [ghost, setGhost] = useState(null); // { center, placement } of the catalogue item
+  const [resize, setResize] = useState(null); // { edges, start, outline } while a wall is dragged
+  const [zoom, setZoom] = useState(null); // { zoom, cx, cz }; null = whole drawing
+  const pointers = useRef(new Map()); // background pointers (pan with one, pinch with two)
+  const gesture = useRef(null);
 
   const { dimensions, elements } = content;
   const walls = useMemo(
@@ -331,6 +445,135 @@ export default function FloorPlan({
     setDrag(null);
   };
 
+  // ---------- resizing the kitchen (dragging a side or a corner of the floor) ----------
+
+  const canResize = !readOnly && Boolean(onResize);
+
+  const startResize = (event, edges) => {
+    if (!canResize || event.button > 0) return;
+    const point = pointAt(event);
+    if (!point) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    setResize({
+      edges,
+      start: point,
+      outline: resizedOutline(dimensions, edges, 0, 0),
+    });
+  };
+
+  const continueResize = (event) => {
+    const point = pointAt(event);
+    if (!point) return;
+    setResize({
+      ...resize,
+      outline: resizedOutline(
+        dimensions,
+        resize.edges,
+        point.x - resize.start.x,
+        point.z - resize.start.z
+      ),
+    });
+  };
+
+  const endResize = () => {
+    if (outlineChanged(dimensions, resize.outline)) onResize(resize.outline);
+    setResize(null);
+  };
+
+  const keyResize = (edges, dx, dz) => {
+    const next = resizedOutline(dimensions, edges, dx, dz);
+    if (outlineChanged(dimensions, next)) onResize(next);
+  };
+
+  // ---------- zoom (wheel, pinch) and pan (dragging the empty floor) ----------
+
+  const bounds = planBounds(dimensions, walls);
+  const view = zoom
+    ? zoomView(bounds, zoom.zoom, zoom.cx, zoom.cz)
+    : fullView(bounds);
+  const latest = useRef({ bounds, view });
+  latest.current = { bounds, view };
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || !zoomable) return undefined;
+    const onWheel = (event) => {
+      const point = toPlanPoint(svg, event.clientX, event.clientY);
+      if (!point) return;
+      event.preventDefault(); // zoom the plan, not the page
+      const { bounds: area, view: current } = latest.current;
+      setZoom(zoomAt(area, current, wheelFactor(event.deltaY), point));
+    };
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', onWheel);
+  }, [zoomable]);
+
+  /** Metres of the plan per screen pixel (the same on both axes). */
+  const metresPerPixel = () => {
+    const rect = svgRef.current?.getBoundingClientRect();
+    return rect?.width ? view.width / rect.width : 0;
+  };
+
+  const startGesture = (event) => {
+    if (!zoomable || (event.pointerType === 'mouse' && event.button !== 0))
+      return false;
+    pointers.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+    svgRef.current?.setPointerCapture?.(event.pointerId);
+    gesture.current = null;
+    return true;
+  };
+
+  const continueGesture = (event) => {
+    if (!pointers.current.has(event.pointerId)) return false;
+    const previous = new Map(pointers.current);
+    pointers.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+    const scale = metresPerPixel();
+    if (!scale) return true;
+    const { bounds: area, view: current } = latest.current;
+    if (pointers.current.size >= 2) {
+      // Pinch: zoom by the change of the distance between the two fingers, around their middle.
+      const [a, b] = [...pointers.current.values()];
+      const [pa, pb] = [...pointers.current.keys()].map((id) =>
+        previous.get(id)
+      );
+      const now = Math.hypot(a.x - b.x, a.y - b.y);
+      const before = pa && pb ? Math.hypot(pa.x - pb.x, pa.y - pb.y) : now;
+      const middle = toPlanPoint(
+        svgRef.current,
+        (a.x + b.x) / 2,
+        (a.y + b.y) / 2
+      );
+      if (before > 0 && middle)
+        setZoom(zoomAt(area, current, now / before, middle));
+      gesture.current = 'pinch';
+    } else if (current.zoom > 1 && gesture.current !== 'pinch') {
+      const before = previous.get(event.pointerId);
+      setZoom(
+        panBy(
+          area,
+          current,
+          (event.clientX - before.x) * scale,
+          (event.clientY - before.y) * scale
+        )
+      );
+      gesture.current = 'pan';
+    }
+    return true;
+  };
+
+  const endGesture = (event) => {
+    pointers.current.delete(event.pointerId);
+    if (pointers.current.size === 0) gesture.current = null;
+  };
+
   // ---------- dropping a catalogue item (HTML drag and drop) ----------
 
   const ghostFor = (event) => {
@@ -375,8 +618,6 @@ export default function FloorPlan({
     onCommand?.(index, command);
   };
 
-  const bounds = planBounds(dimensions, walls);
-  const view = `${bounds.minX} ${bounds.minZ} ${bounds.width} ${bounds.length}`;
   const assemblyLine = content.assemblyLine?.position;
   const ghostElement =
     ghost && dropItem ? newElement(dropItem, elements, ghost.center) : null;
@@ -386,20 +627,47 @@ export default function FloorPlan({
   return (
     <svg
       ref={svgRef}
-      className={`floor-plan${readOnly ? ' floor-plan-readonly' : ''}${drag ? ' dragging' : ''}`}
-      viewBox={view}
+      className={`floor-plan${readOnly ? ' floor-plan-readonly' : ''}${drag ? ' dragging' : ''}${zoomable && view.zoom > 1 ? ' zoomed' : ''}`}
+      viewBox={`${view.minX} ${view.minZ} ${view.width} ${view.length}`}
       role="group"
       aria-label={ariaLabel}
-      onPointerMove={continueDrag}
-      onPointerUp={endDrag}
-      onPointerCancel={() => setDrag(null)}
+      onPointerMove={(event) => {
+        if (resize) continueResize(event);
+        else if (drag) continueDrag(event);
+        else continueGesture(event);
+      }}
+      onPointerUp={(event) => {
+        if (resize) endResize();
+        else if (drag) endDrag();
+        endGesture(event);
+      }}
+      onPointerCancel={(event) => {
+        setDrag(null);
+        setResize(null);
+        endGesture(event);
+      }}
       onPointerDown={(event) => {
-        if (readOnly) {
-          const point = onPick && pointAt(event);
+        // Objects, handles and buttons handle their own pointers.
+        if (
+          event.target.closest?.(
+            '.floor-plan-element, .floor-plan-handle, .floor-plan-fab'
+          )
+        )
+          return;
+        if (readOnly && onPick) {
+          const point = pointAt(event);
           if (point) onPick(point);
           return;
         }
-        if (event.target === event.currentTarget) onSelect?.(-1);
+        if (!readOnly) onSelect?.(-1);
+        startGesture(event);
+      }}
+      onDoubleClick={(event) => {
+        if (
+          zoomable &&
+          !event.target.closest?.('.floor-plan-element, .floor-plan-handle')
+        )
+          setZoom(null);
       }}
       onDragOver={dragOver}
       onDragLeave={(event) => {
@@ -458,7 +726,6 @@ export default function FloorPlan({
         width={width}
         height={length}
         fill={`url(#${patterns.floor.id})`}
-        onPointerDown={() => !readOnly && onSelect?.(-1)}
       />
       <rect
         className="floor-plan-floor-shade"
@@ -576,6 +843,20 @@ export default function FloorPlan({
           onRemove={() => onCommand?.(selectedIndex, 'remove')}
         />
       )}
+      {canResize && !drag && (
+        <ResizeHandles
+          box={{
+            minX: -width / 2,
+            maxX: width / 2,
+            minZ: -length / 2,
+            maxZ: length / 2,
+          }}
+          labels={resizeLabels}
+          onStart={startResize}
+          onKeyResize={keyResize}
+        />
+      )}
+      {resize && <ResizePreview box={resize.outline} unit={unit} />}
       {children}
     </svg>
   );

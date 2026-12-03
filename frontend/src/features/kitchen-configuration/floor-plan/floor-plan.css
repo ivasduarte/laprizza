@@ -265,3 +265,38 @@
     transition: none;
   }
 }
+
+/* Resizing the kitchen by its walls (like a window) and zoom */
+.floor-plan-handle {
+  fill: transparent;
+  outline: none;
+}
+
+.floor-plan-handle.side:hover,
+.floor-plan-handle:focus-visible {
+  fill: rgba(124, 240, 255, 0.35);
+}
+
+.floor-plan-handle.corner {
+  fill: rgba(255, 255, 255, 0);
+}
+
+.floor-plan-handle.corner:hover {
+  fill: rgba(124, 240, 255, 0.55);
+}
+
+.floor-plan-resize-preview rect {
+  fill: rgba(124, 240, 255, 0.12);
+  stroke: #7cf0ff;
+  stroke-width: 0.08;
+  stroke-dasharray: 0.3 0.15;
+  pointer-events: none;
+}
+
+.floor-plan.zoomed {
+  cursor: grab;
+}
+
+.floor-plan.zoomed:active {
+  cursor: grabbing;
+}

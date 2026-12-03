@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import FloorPlan from './floor-plan.jsx';
 import { CATALOG } from './floor-plan-catalog.js';
+import { resizeKitchen } from './floor-plan-resize.js';
 import { useElementLabel } from './use-element-label.js';
 import './floor-plan.css';
 import {
@@ -132,6 +133,23 @@ export default function FloorPlanEditor({
             width: plan.dimensions.width,
             length: plan.dimensions.length,
           })}
+          onResize={(outline) => {
+            const next = resizeKitchen(plan, outline);
+            write(next);
+            setAnnouncement(
+              t('kitchenConfig.plan.resized', {
+                width: next.dimensions.width,
+                length: next.dimensions.length,
+              })
+            );
+          }}
+          resizeLabels={{
+            left: t('kitchenConfig.plan.resize.left'),
+            right: t('kitchenConfig.plan.resize.right'),
+            back: t('kitchenConfig.plan.resize.back'),
+            front: t('kitchenConfig.plan.resize.front'),
+            corner: t('kitchenConfig.plan.resize.corner'),
+          }}
           actionLabels={{
             rotate: t('kitchenConfig.plan.rotate'),
             remove: t('kitchenConfig.plan.remove'),
