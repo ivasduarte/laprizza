@@ -215,10 +215,9 @@ export default function CameraControls({ setup, ref, onPoseChange }) {
         return {
           position: controls.object.position.clone(),
           target: controls.target.clone(),
+          aspect: controls.object.aspect,
         };
       },
-      /** Point of the floor the camera looks at. */
-      getTarget: () => controlsRef.current?.target ?? null,
     }),
     [setup, invalidate]
   );

@@ -12,6 +12,8 @@
   );
   color: #f3e6d8;
   font-size: 0.85rem;
+  /* Native controls (the quality list) drawn for a dark background in every theme */
+  color-scheme: dark;
 }
 
 .viewer-fullscreen {
@@ -73,7 +75,8 @@
 }
 
 .viewer-group select option {
-  color: #2a1512;
+  background: #2b1d1a;
+  color: #f3e6d8;
 }
 
 .viewer-tool:hover {
@@ -193,19 +196,10 @@
   display: none;
 }
 
-.viewer-minimap-camera line {
-  stroke: #7cf0ff;
-  stroke-linecap: round;
-}
-
-.viewer-minimap-camera circle {
+.viewer-minimap-camera {
   fill: #7cf0ff;
   stroke: #0b1a1f;
-  stroke-width: 0.05;
-}
-
-.viewer-minimap-camera circle.target {
-  fill: #f6b92a;
+  stroke-width: 0.08;
 }
 
 /* Loading */

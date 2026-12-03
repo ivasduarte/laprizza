@@ -483,14 +483,25 @@ export default function KitchenScene({ config, assemblyLine }) {
 
   const flyTo = (pose) => cameraControlsRef.current?.flyTo(pose);
 
+  // Azimuth of the front of an object (+z of its model turned by its rotation), if known.
+  const facingOf = (id) => {
+    const degrees =
+      id === lineId
+        ? assemblyLine?.placement?.rotation?.y
+        : elements.find((element) => element?.id === id)?.rotation?.y;
+    return typeof degrees === 'number' ? (degrees * Math.PI) / 180 : null;
+  };
+
   const focusOn = (id) => {
     const box = boxOf(objects.get(id));
     const current = cameraControlsRef.current?.getPose();
     if (!box || !current) return;
-    const center = box.getCenter(new Vector3());
-    const size = box.getSize(new Vector3());
+    const object = {
+      center: box.getCenter(new Vector3()),
+      size: box.getSize(new Vector3()),
+    };
     flyTo(
-      focusPose(current, center, Math.max(size.x, size.y, size.z), cameraSetup)
+      focusPose(current, object, cameraSetup, current.aspect, facingOf(id))
     );
   };
 
@@ -518,10 +529,16 @@ export default function KitchenScene({ config, assemblyLine }) {
 
   const pickOnMap = (point) => {
     const current = cameraControlsRef.current?.getPose();
-    if (current) flyTo(focusPose(current, point, 4, cameraSetup));
+    if (!current) return;
+    // Frame a 4 m piece of floor around the clicked point.
+    const object = {
+      center: { x: point.x, y: 0, z: point.z },
+      size: { x: 4, y: 0, z: 4 },
+    };
+    flyTo(focusPose(current, object, cameraSetup, current.aspect));
   };
 
-  const onPoseChange = (camera, target) => {
+  const onPoseChange = (camera) => {
     if (!panels.map) return;
     const now = performance.now();
     if (now - lastPose.current < POSE_INTERVAL) return;
@@ -532,15 +549,9 @@ export default function KitchenScene({ config, assemblyLine }) {
     const next = {
       x: Math.max(-limitX, Math.min(limitX, camera.x)),
       z: Math.max(-limitZ, Math.min(limitZ, camera.z)),
-      targetX: target.x,
-      targetZ: target.z,
     };
     setPose((old) =>
-      old &&
-      Math.abs(old.x - next.x) < 0.01 &&
-      Math.abs(old.z - next.z) < 0.01 &&
-      Math.abs(old.targetX - next.targetX) < 0.01 &&
-      Math.abs(old.targetZ - next.targetZ) < 0.01
+      old && Math.abs(old.x - next.x) < 0.01 && Math.abs(old.z - next.z) < 0.01
         ? old
         : next
     );
@@ -644,11 +655,7 @@ export default function KitchenScene({ config, assemblyLine }) {
         )}
 
         {/* Kitchen walls from the JSON (VIS04), cut away like in The Sims */}
-        <SceneWalls
-          walls={content.walls}
-          mode={wallMode}
-          getTarget={() => cameraControlsRef.current?.getTarget()}
-        />
+        <SceneWalls walls={content.walls} mode={wallMode} />
 
         <Suspense fallback={null}>
           <ShadowGroup>
@@ -712,7 +719,12 @@ export default function KitchenScene({ config, assemblyLine }) {
       )}
 
       {panels.map && (
-        <ViewerMinimap content={content} pose={pose} onPick={pickOnMap} />
+        <ViewerMinimap
+          content={content}
+          line={assemblyLine}
+          pose={pose}
+          onPick={pickOnMap}
+        />
       )}
 
       {panels.help && (

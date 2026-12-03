@@ -12,14 +12,14 @@ import {
  * from above; it is in degrees, like in the JSON.
  */
 
-/** Grid of the plan, in meters. Elements snap their outline to it (Sims-like building). */
+/** Grid of the plan, in metres. Elements snap their outline to it (Sims-like building). */
 export const GRID_STEP = 0.5;
 
-/** Below this (meters), two outlines that only touch do not overlap. */
+/** Below this (metres), two outlines that only touch do not overlap. */
 const EPSILON = 1e-6;
 
 /**
- * Size (meters) of the procedural shapes that are built at unit scale and then scaled
+ * Size (metres) of the procedural shapes that are built at unit scale and then scaled
  * (kitchen-scene.jsx): the oven base is 2 x 2 m, the conveyor 1 x 0.9 m. Kitchen furniture
  * with a `model` is built at the size given by `scale`, like any other element.
  */
@@ -35,7 +35,7 @@ const positive = (value, fallback) =>
 const finite = (value) =>
   typeof value === 'number' && Number.isFinite(value) ? value : 0;
 
-/** Width (x) and depth (z) of an element without rotation, in meters. */
+/** Width (x) and depth (z) of an element without rotation, in metres. */
 export function footprint(element) {
   const unit = element?.model
     ? { x: 1, z: 1 }
@@ -172,4 +172,24 @@ export function placementOf(
       return area !== null && overlaps(box, area);
     });
   return hit ? Placement.OVERLAP : Placement.OK;
+}
+
+/**
+ * Corners of the assembly line seen from above (VIS03): the line frame spans x from
+ * -width/2 to width/2 and z from 0 to length, placed at `position` and turned by
+ * `rotationY` degrees (three.js convention, like the 3D viewer).
+ */
+export function lineCorners({ width, length, position, rotationY = 0 }) {
+  const angle = (rotationY * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return [
+    [-width / 2, 0],
+    [width / 2, 0],
+    [width / 2, length],
+    [-width / 2, length],
+  ].map(([u, v]) => ({
+    x: position.x + u * cos + v * sin,
+    z: position.z - u * sin + v * cos,
+  }));
 }

@@ -300,3 +300,10 @@
 .floor-plan.zoomed:active {
   cursor: grabbing;
 }
+
+/* Assembly line seen from above (mini-map of the 3D viewer) */
+.floor-plan-line {
+  fill: rgba(28, 28, 28, 0.85);
+  stroke: #8cbcf2;
+  stroke-width: 0.06;
+}

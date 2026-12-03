@@ -107,17 +107,13 @@ function SceneWall({ wall, upperRef }) {
 const camera2D = new Vector3();
 
 /**
- * Walls of the kitchen built from the JSON (VIS04). In "cutaway" mode the walls between the
- * camera and the point it looks at keep only their lower part, so the room is always
+ * Walls of the kitchen built from the JSON (VIS04). In "cutaway" mode the walls facing the
+ * camera (between it and the centre of the floor) keep only their lower part, so the room is always
  * visible from outside, like a dollhouse; "down" lowers every wall and "up" shows them all.
  *
- * @param {{walls: object[], mode: string, getTarget: () => {x: number, z: number}}} props
+ * @param {{walls: object[], mode: string}} props
  */
-export default function SceneWalls({
-  walls,
-  mode = WallMode.CUTAWAY,
-  getTarget,
-}) {
+export default function SceneWalls({ walls, mode = WallMode.CUTAWAY }) {
   const drawable = useMemo(() => (walls ?? []).filter(isDrawableWall), [walls]);
   const uppers = useRef(new Map());
   const camera = useThree((state) => state.camera);
@@ -126,8 +122,7 @@ export default function SceneWalls({
     let cut = null;
     if (mode === WallMode.CUTAWAY) {
       camera2D.copy(camera.position);
-      const target = getTarget?.() ?? { x: 0, z: 0 };
-      cut = wallsToCut(drawable, { x: camera2D.x, z: camera2D.z }, target);
+      cut = wallsToCut(drawable, { x: camera2D.x, z: camera2D.z });
     }
     for (const wall of drawable) {
       const upper = uppers.current.get(wall.id);

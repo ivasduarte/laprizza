@@ -11,6 +11,7 @@ import {
 import {
   CameraView,
   computeCameraSetup,
+  constrainPan,
   easeInOut,
   focusPose,
   viewPose,
@@ -23,6 +24,7 @@ import {
 } from '../../src/features/visualization3d/adaptive-quality.js';
 import {
   Placement,
+  lineCorners,
   outlineAt,
   placementOf,
   wallOutline,
@@ -92,20 +94,17 @@ describe('kitchen walls from the JSON (VIS04)', () => {
     assert.equal(isDrawableWall(null), false);
   });
 
-  it('cuts away only the walls between the camera and what it looks at', () => {
+  it('cuts away the walls facing the camera, from its position only', () => {
     const walls = perimeterWalls(kitchen);
-    // Camera outside, in front of the kitchen (+z), looking at the centre.
-    assert.deepEqual(
-      [...wallsToCut(walls, { x: 0, z: 20 }, { x: 0, z: 0 })],
-      ['wall-front']
-    );
+    // Camera outside, in front of the kitchen (+z): only the front wall, wherever it looks.
+    assert.deepEqual([...wallsToCut(walls, { x: 0, z: 20 })], ['wall-front']);
     // From the front-right corner, both near walls are cut.
-    assert.deepEqual(
-      [...wallsToCut(walls, { x: 20, z: 20 }, { x: 0, z: 0 })].sort(),
-      ['wall-front', 'wall-right']
-    );
+    assert.deepEqual([...wallsToCut(walls, { x: 20, z: 20 })].sort(), [
+      'wall-front',
+      'wall-right',
+    ]);
     // A camera inside the kitchen cuts nothing.
-    assert.equal(wallsToCut(walls, { x: 1, z: 1 }, { x: 0, z: 0 }).size, 0);
+    assert.equal(wallsToCut(walls, { x: 1, z: 1 }).size, 0);
   });
 });
 
@@ -156,6 +155,29 @@ describe('floor plan and walls', () => {
   });
 });
 
+describe('assembly line on the plan', () => {
+  it('places the line footprint at its position and rotation', () => {
+    const straight = lineCorners({
+      width: 9,
+      length: 1.4,
+      position: { x: 0, z: -7.5 },
+    });
+    assert.deepEqual(straight[0], { x: -4.5, z: -7.5 });
+    assert.ok(close(straight[2].z, -6.1));
+    // Turned 90 degrees: the line runs along z, towards -x.
+    const turned = lineCorners({
+      width: 2,
+      length: 1,
+      position: { x: 0, z: 0 },
+      rotationY: 90,
+    });
+    const xs = turned.map((c) => c.x);
+    const zs = turned.map((c) => c.z);
+    assert.ok(close(Math.max(...xs) - Math.min(...xs), 1));
+    assert.ok(close(Math.max(...zs) - Math.min(...zs), 2));
+  });
+});
+
 describe('camera quick views (VIS07 limits)', () => {
   const setup = computeCameraSetup(kitchen);
   const polarOf = ({ target, position }) =>
@@ -200,25 +222,93 @@ describe('camera quick views (VIS07 limits)', () => {
     );
   });
 
-  it('focuses an object keeping the viewing direction and the distance limits', () => {
+  it('frames an object from the side the camera looks from, at its own height', () => {
     const current = {
       position: { x: 0, y: 6, z: 8 },
       target: { x: 0, y: 0, z: 0 },
     };
-    const pose = focusPose(current, { x: 2, z: -1 }, 1, setup);
-    assert.deepEqual(pose.target, { x: 2, y: 0, z: -1 });
+    const fridge = {
+      center: { x: 2, y: 1, z: -1 },
+      size: { x: 0.8, y: 2, z: 0.7 },
+    };
+    const pose = focusPose(current, fridge, setup);
+    // Target at the middle of the fridge, not on the floor.
+    assert.deepEqual(pose.target, { x: 2, y: 1, z: -1 });
+    // Same side as before (camera on +z of the target), looking slightly down.
+    assert.ok(pose.position.z > pose.target.z);
+    assert.ok(close(pose.position.x, 2, 1e-9));
     const distance = Math.hypot(
       pose.position.x - 2,
-      pose.position.y,
+      pose.position.y - 1,
       pose.position.z + 1
     );
     assert.ok(
-      distance >= setup.minDistance - 1e-9 &&
-        distance <= setup.maxDistance + 1e-9
+      distance >= setup.minDistance - 1e-9 && distance < 4,
+      `fridge distance ${distance}`
     );
-    // Same direction: the offset is a multiple of the old one.
-    assert.ok(close((pose.position.x - 2) / 1, 0));
-    assert.ok(close(pose.position.y / (pose.position.z + 1), 6 / 8));
+    assert.ok(
+      polarOf({
+        target: pose.target,
+        position: { ...pose.position, y: pose.position.y - 1 },
+      }) <=
+        setup.maxPolarAngle + 1e-9
+    );
+  });
+
+  it('looks at the front of an object when it is known', () => {
+    const current = {
+      position: { x: 0, y: 6, z: 8 },
+      target: { x: 0, y: 0, z: 0 },
+    };
+    const fridge = {
+      center: { x: -4.5, y: 1, z: 2.4 },
+      size: { x: 0.8, y: 2, z: 1 },
+    };
+    // Turned 90 degrees: its front looks towards +x, so the camera comes from +x.
+    const pose = focusPose(current, fridge, setup, 16 / 9, Math.PI / 2);
+    assert.ok(pose.position.x > fridge.center.x + 1);
+    assert.ok(close(pose.position.z, 2.4, 1e-9));
+    // A front beyond the VIS07 azimuth limit is kept inside it.
+    const back = focusPose(current, fridge, setup, 16 / 9, Math.PI);
+    assert.ok(azimuthOf(back) <= setup.maxAzimuthAngle + 1e-9);
+  });
+
+  it('frames a long object so that it fits, not from far away', () => {
+    const current = {
+      position: { x: 0, y: 6, z: 8 },
+      target: { x: 0, y: 0, z: 0 },
+    };
+    const line = {
+      center: { x: 0, y: 1, z: -6.8 },
+      size: { x: 9, y: 2, z: 1.4 },
+    };
+    const pose = focusPose(current, line, setup, 16 / 9);
+    const distance = Math.hypot(
+      pose.position.x,
+      pose.position.y - 1,
+      pose.position.z + 6.8
+    );
+    assert.ok(distance > 5 && distance < 9, `line distance ${distance}`);
+  });
+
+  it('keeps a focused target between the floor and the kitchen height', () => {
+    const current = {
+      position: { x: 0, y: 6, z: 8 },
+      target: { x: 0, y: 0, z: 0 },
+    };
+    const high = { center: { x: 0, y: 10, z: 0 }, size: { x: 1, y: 1, z: 1 } };
+    assert.equal(focusPose(current, high, setup).target.y, kitchen.height);
+    const { target } = constrainPan(
+      { x: 0, y: 2, z: 0 },
+      { x: 0, y: 5, z: 5 },
+      setup.panBounds
+    );
+    assert.equal(target.y, 2);
+    assert.equal(
+      constrainPan({ x: 0, y: -1, z: 0 }, { x: 0, y: 5, z: 5 }, setup.panBounds)
+        .target.y,
+      0
+    );
   });
 
   it('eases in and out', () => {

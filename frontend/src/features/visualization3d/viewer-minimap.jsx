@@ -3,11 +3,29 @@ import FloorPlan from '../kitchen-configuration/floor-plan/floor-plan.jsx';
 import { readPlanContent } from '../kitchen-configuration/floor-plan/floor-plan-content.js';
 import { useElementLabel } from '../kitchen-configuration/floor-plan/use-element-label.js';
 
+/** Footprint of the assembly line (VIS03) for the plan: its size and its placement in the kitchen. */
+function lineFootprint(line) {
+  const dimensions = line?.content?.dimensions;
+  const placement = line?.placement;
+  if (
+    !(dimensions?.width > 0 && dimensions?.length > 0) ||
+    !placement?.position
+  )
+    return null;
+  return {
+    width: dimensions.width,
+    length: dimensions.length,
+    position: placement.position,
+    rotationY: placement.rotation?.y ?? 0,
+    name: line.name,
+  };
+}
+
 /**
- * Mini-map of the 3D viewer: the 2D floor plan of the kitchen with the camera (dot) and
- * what it looks at (arrow). Clicking a point of the plan moves the camera there.
+ * Mini-map of the 3D viewer: the 2D floor plan of the kitchen, with the assembly line and
+ * the camera position (dot). Clicking a point of the plan moves the camera there.
  */
-export default function ViewerMinimap({ content, pose, onPick }) {
+export default function ViewerMinimap({ content, line, pose, onPick }) {
   const { t } = useTranslation();
   const labelFor = useElementLabel();
   const plan = readPlanContent(content);
@@ -24,25 +42,17 @@ export default function ViewerMinimap({ content, pose, onPick }) {
         labelFor={labelFor}
         onPick={onPick}
         zoomable={false}
+        line={lineFootprint(line)}
         ariaLabel={t('kitchenConfig.viewer.minimapLabel')}
       >
         {pose && (
-          <g className="viewer-minimap-camera" aria-hidden="true">
-            <line
-              x1={pose.x}
-              y1={pose.z}
-              x2={pose.targetX}
-              y2={pose.targetZ}
-              strokeWidth={unit * 0.35}
-            />
-            <circle
-              cx={pose.targetX}
-              cy={pose.targetZ}
-              r={unit * 0.6}
-              className="target"
-            />
-            <circle cx={pose.x} cy={pose.z} r={unit * 0.9} />
-          </g>
+          <circle
+            className="viewer-minimap-camera"
+            cx={pose.x}
+            cy={pose.z}
+            r={unit * 1.1}
+            aria-hidden="true"
+          />
         )}
       </FloorPlan>
     </div>

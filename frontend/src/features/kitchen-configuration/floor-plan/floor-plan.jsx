@@ -3,6 +3,7 @@ import {
   GRID_STEP,
   Placement,
   footprint,
+  lineCorners,
   outline,
   outlineAt,
   placementOf,
@@ -363,6 +364,7 @@ export default function FloorPlan({
   onPick,
   onResize,
   resizeLabels,
+  line = null,
   zoomable = true,
   children,
 }) {
@@ -750,6 +752,16 @@ export default function FloorPlan({
         </polygon>
       ))}
 
+      {line && (
+        <polygon
+          className="floor-plan-line"
+          points={lineCorners(line)
+            .map((corner) => `${corner.x},${corner.z}`)
+            .join(' ')}
+        >
+          <title>{line.name}</title>
+        </polygon>
+      )}
       {assemblyLine && (
         <g className="floor-plan-line-marker" aria-hidden="true">
           <circle cx={assemblyLine.x} cy={assemblyLine.z} r={unit * 1.1} />

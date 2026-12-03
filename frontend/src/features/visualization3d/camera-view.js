@@ -87,6 +87,9 @@ export function computeCameraSetup(dimensions, fovDegrees = CAMERA_FOV) {
       minZ: target.z - length / 2 - margin,
       maxZ: target.z + length / 2 + margin,
       y: target.y,
+      // A focused object keeps its target at its own height (up to the kitchen height).
+      minY: target.y,
+      maxY: target.y + height,
     },
   };
 }
@@ -94,7 +97,7 @@ export function computeCameraSetup(dimensions, fovDegrees = CAMERA_FOV) {
 export function constrainPan(target, position, bounds) {
   const clamped = {
     x: clamp(target.x, bounds.minX, bounds.maxX),
-    y: bounds.y,
+    y: clamp(target.y, bounds.minY ?? bounds.y, bounds.maxY ?? bounds.y),
     z: clamp(target.z, bounds.minZ, bounds.maxZ),
   };
   const dx = clamped.x - target.x;
@@ -152,15 +155,17 @@ export const CameraView = Object.freeze({
 const SIDE_POLAR = (65 * Math.PI) / 180;
 
 /**
- * Camera pose from spherical coordinates around a target on the floor, with the azimuth
- * measured like OrbitControls (0 = camera on +z, positive towards +x).
+ * Camera pose from spherical coordinates around a target, with the azimuth measured like
+ * OrbitControls (0 = camera on +z, positive towards +x). The target is on the floor unless
+ * it has a height.
  */
 export function orbitPose(target, distance, polar, azimuth) {
+  const y = target.y ?? 0;
   return {
-    target: { x: target.x, y: 0, z: target.z },
+    target: { x: target.x, y, z: target.z },
     position: {
       x: target.x + distance * Math.sin(polar) * Math.sin(azimuth),
-      y: distance * Math.cos(polar),
+      y: y + distance * Math.cos(polar),
       z: target.z + distance * Math.sin(polar) * Math.cos(azimuth),
     },
   };
@@ -201,34 +206,75 @@ export function viewPose(view, setup, focus = { x: 0, z: 0 }) {
   }
 }
 
+/** Angle in (-PI, PI]. */
+const normalizeAngle = (angle) => {
+  const turned =
+    (((angle + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  return turned - Math.PI;
+};
+
+/** Polar angle of a focused object: looking slightly down at it (inside the VIS07 limits). */
+const FOCUS_POLAR = (62 * Math.PI) / 180;
+
+/** Room left around a focused object (1 = touching the edges of the view). */
+const FOCUS_MARGIN = 1.35;
+
 /**
- * Pose that brings an object to the centre of the view: same viewing direction as now,
- * target on the floor under the object and a distance that fits its size (within the
- * VIS07 distance limits).
+ * Pose that frames an object: the target at the centre of its box (not on the floor, so a
+ * tall object such as a fridge is not seen from above), the camera in front of the object
+ * (or on the side it already looks from), slightly above, and at the distance where the whole box fits the
+ * view (vertical and horizontal field of view), within the VIS07 limits.
  *
  * @param {{position: object, target: object}} current - current camera pose.
- * @param {{x: number, z: number}} center - object centre on the floor.
- * @param {number} size - largest side of the object (metres).
+ * @param {{center: {x, y, z}, size: {x, y, z}}} object - world box of the object.
+ * @param {object} setup - computeCameraSetup result.
+ * @param {number} [aspect] - width / height of the view.
+ * @param {number|null} [facing] - azimuth (radians) of the front of the object, if known.
  */
-export function focusPose(current, center, size, setup) {
-  const dx = current.position.x - current.target.x;
-  const dy = current.position.y - current.target.y;
-  const dz = current.position.z - current.target.z;
-  const now = Math.hypot(dx, dy, dz) || 1;
+export function focusPose(
+  current,
+  object,
+  setup,
+  aspect = 16 / 9,
+  facing = null
+) {
+  const vHalf = degToRad(CAMERA_FOV) / 2;
+  const hHalf = Math.atan(Math.tan(vHalf) * aspect);
+  const wide = Math.max(object.size.x, object.size.z);
+  const deep = Math.min(object.size.x, object.size.z);
+  const fit =
+    Math.max(wide / 2 / Math.tan(hHalf), object.size.y / 2 / Math.tan(vHalf)) +
+    deep / 2;
   const distance = clamp(
-    Math.max(size * 2.2, 2.5),
+    fit * FOCUS_MARGIN,
     setup.minDistance,
     setup.maxDistance
   );
-  const scale = distance / now;
-  return {
-    target: { x: center.x, y: 0, z: center.z },
-    position: {
-      x: center.x + dx * scale,
-      y: dy * scale,
-      z: center.z + dz * scale,
-    },
+
+  // In front of the object when its front is known (objects against a wall are then not
+  // hidden by their neighbours), otherwise from where the camera already looks.
+  const side =
+    facing ??
+    Math.atan2(
+      current.position.x - current.target.x,
+      current.position.z - current.target.z
+    );
+  const azimuth = clamp(
+    normalizeAngle(side),
+    setup.minAzimuthAngle,
+    setup.maxAzimuthAngle
+  );
+  const polar = clamp(FOCUS_POLAR, setup.minPolarAngle, setup.maxPolarAngle);
+  const target = {
+    x: object.center.x,
+    y: clamp(
+      object.center.y,
+      setup.panBounds.minY ?? 0,
+      setup.panBounds.maxY ?? 0
+    ),
+    z: object.center.z,
   };
+  return orbitPose(target, distance, polar, azimuth);
 }
 
 /** Smooth start and end of a camera move (t from 0 to 1). */

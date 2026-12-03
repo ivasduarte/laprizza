@@ -8,23 +8,23 @@ The walls come from `content.walls` of the kitchen JSON ([JSON format](../kitche
 
 Like the wall modes of The Sims, the toolbar offers:
 
-| Mode              | Effect                                                                                                                                                                            |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Up                | Every wall at full height                                                                                                                                                         |
-| Cutaway (default) | The walls whose line separates the camera from the point it looks at keep only a 0.35 m strip (`wallsToCut`), so the room is never hidden; from inside the kitchen nothing is cut |
-| Down              | Every wall is a 0.35 m strip                                                                                                                                                      |
+| Mode              | Effect                                                                                                                                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Up                | Every wall at full height                                                                                                                                                                                                                                                        |
+| Cutaway (default) | Decided by the camera position only: the walls whose line separates the camera from the centre of the floor (the walls facing the camera) keep only a 0.35 m strip (`wallsToCut`), so the room is never hidden wherever the camera looks; from inside the kitchen nothing is cut |
+| Down              | Every wall is a 0.35 m strip                                                                                                                                                                                                                                                     |
 
 ## Selecting objects
 
 - Moving the mouse over an object outlines it; a click selects it (cyan box) and opens a card with its name, type, size and position. A drag (pan or orbit) is not a click.
-- A double click, or "Focus" on the card, moves the camera to the object, keeping the viewing direction, within the VIS07 distance limits (`focusPose`).
+- A double click, or "Focus" on the card, frames the object (`focusPose`): the target is the centre of its box (so a tall object such as a fridge is not seen from above), the camera stands in front of the object (the +z of its model turned by its rotation; for the assembly line, its placement), slightly above it (62°), at the distance where the whole box fits the vertical and horizontal field of view, with some margin. Everything stays within the VIS07 limits: azimuth ±135°, distance range, and a target between the floor and the kitchen height.
 - "Objects" opens the list of the kitchen objects and of the assembly line; choosing one selects it and moves the camera to it.
 
 ## Quick views and camera
 
 - Reset view (VIS07), Top, Front, Left, Right and, when the kitchen has one, Assembly line. Every view is computed by `viewPose` inside the polar, azimuth and distance limits of VIS07 (the back of the kitchen is not a view, because VIS07 limits the azimuth to 135°).
 - Camera moves are animated (0.7 s, eased); with "reduce motion" in the operating system they are immediate.
-- The mini-map is the 2D floor plan of the configuration with the camera (cyan) and the point it looks at (yellow); a click on it moves the camera there.
+- The mini-map is the 2D floor plan of the configuration with the assembly line (its footprint from the line configuration and its placement) and the camera position (cyan dot); a click on it moves the camera there.
 
 ## Look
 
@@ -35,7 +35,7 @@ Like the wall modes of The Sims, the toolbar offers:
 ## Performance
 
 - The canvas renders on demand: a frame is drawn only when the camera moves, a texture loads, the lighting changes or a tool is used.
-- Quality: Auto (default), High or Normal. High uses a device pixel ratio up to 2, the environment lighting and the contact shadows; Normal turns them off. Auto measures the frame rate while the camera moves and drops to Normal below 30 fps, going back to High after three windows above 55 fps (`adaptive-quality.js`).
+- Quality: Auto (default), High or Normal (the list uses the dark colour scheme, readable in light and dark mode). High uses a device pixel ratio up to 2, the environment lighting and the contact shadows; Normal turns them off. Auto measures the frame rate while the camera moves and drops to Normal below 30 fps, going back to High after three windows above 55 fps (`adaptive-quality.js`).
 - A progress panel shows the textures and models still loading.
 
 ## Other tools

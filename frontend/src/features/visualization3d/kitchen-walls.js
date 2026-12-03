@@ -102,22 +102,23 @@ export function wallCorners(wall) {
 const side = (a, b, p) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
 
 /**
- * Walls to cut away (Sims-like): the walls whose line separates the camera from what it
- * looks at, seen from above. From outside the kitchen those are the walls facing the
- * camera, so the inside of the kitchen is never hidden; from inside nothing is cut.
+ * Walls to cut away (Sims-like), from the camera position only: the walls whose line
+ * separates the camera from the centre of the floor. From outside the kitchen those are
+ * the walls facing the camera, so the inside is never hidden, wherever the camera looks;
+ * from inside nothing is cut.
  *
  * @param {object[]} walls - JSON walls.
  * @param {{x: number, z: number}} camera - camera position on the floor plane.
- * @param {{x: number, z: number}} target - point the camera looks at, on the floor.
+ * @param {{x: number, z: number}} [centre] - centre of the floor (the kitchen origin).
  * @returns {Set<string>} ids of the walls to lower.
  */
-export function wallsToCut(walls, camera, target) {
+export function wallsToCut(walls, camera, centre = { x: 0, z: 0 }) {
   const cut = new Set();
   for (const wall of walls) {
     if (!isDrawableWall(wall)) continue;
     const cameraSide = side(wall.start, wall.end, camera);
-    const targetSide = side(wall.start, wall.end, target);
-    if (cameraSide * targetSide < 0) cut.add(wall.id);
+    const centreSide = side(wall.start, wall.end, centre);
+    if (cameraSide * centreSide < 0) cut.add(wall.id);
   }
   return cut;
 }
