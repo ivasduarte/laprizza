@@ -132,7 +132,8 @@ describe('browser language', () => {
   });
 
   it('uses English when the browser gives no language', () => {
-    assert.equal(browserLanguage(undefined), DEFAULT_LANGUAGE);
+    assert.equal(browserLanguage(null), DEFAULT_LANGUAGE);
+    assert.equal(browserLanguage({}), DEFAULT_LANGUAGE);
     assert.equal(browserLanguage({ languages: [] }), DEFAULT_LANGUAGE);
   });
 });
