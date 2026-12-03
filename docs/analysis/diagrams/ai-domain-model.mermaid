@@ -1,43 +1,25 @@
 classDiagram
-    namespace Products {
-        class Product {
+    namespace AiScenarios {
+        class AiScenario {
             <<AggregateRoot>>
             +long id
+            +String code
             +String name
-            +double price
-            +boolean sellable
-            +boolean stockControlled
+            +String description
+            +int version
+            +boolean simulated
             +boolean isActive
         }
-        class Aggregate {
+        class ScenarioOrder {
             <<ValueObject>>
-            +String classification
-        }
-        class AggregateItem {
-            <<ValueObject>>
+            +long pizzaId
+            +long sizeId
             +int quantity
         }
-        class ComponentSizeConfiguration {
+        class ScenarioStock {
             <<ValueObject>>
-            +double price
-            +int stockUnitsConsumed
-        }
-    }
-    namespace Stock {
-        class StockInformation {
-            <<Entity>>
+            +long productId
             +int quantity
-        }
-    }
-    namespace Pizza {
-        class PizzaSize {
-            <<AggregateRoot>>
-            +long id
-            +String name
-        }
-        class PredefinedPizza {
-            <<AggregateRoot>>
-            +boolean isActive
         }
     }
     namespace Forecasts {
@@ -53,6 +35,8 @@ classDiagram
         class ForecastEntry {
             <<ValueObject>>
             +date date
+            +long productId
+            +long sizeId [0..1]
             +int quantity
         }
     }
@@ -72,33 +56,14 @@ classDiagram
         }
         class ScenarioProduct {
             <<Entity>>
+            +long productId
         }
         class Offer {
             <<ValueObject>>
             +double priceEur
             +int stockUnits
             +double leadTimeDays
-            +int supplyLimit
-        }
-    }
-    namespace AiScenarios {
-        class AiScenario {
-            <<AggregateRoot>>
-            +long id
-            +String code
-            +String name
-            +String description
-            +int version
-            +boolean simulated
-            +boolean isActive
-        }
-        class ScenarioOrder {
-            <<ValueObject>>
-            +int quantity
-        }
-        class ScenarioStock {
-            <<ValueObject>>
-            +int quantity
+            +int supplyLimit [0..1]
         }
     }
     namespace PlanningRuns {
@@ -108,17 +73,17 @@ classDiagram
             +String kind
             +String snapshotId
             +String bomVersion
-            +String stockSource
             +String status
-            +String requestedBy
-            +date createdAt
+            +Object result
+            +long requestedBy
+            +datetime createdAt
         }
         class PlanningRequest {
             <<ValueObject>>
             +String scenarioId
             +String stockMode
-            +String forecastId
-            +String supplierScenarioId
+            +long forecastId [0..1]
+            +long supplierScenarioId [0..1]
         }
         class InputVersion {
             <<ValueObject>>
@@ -127,123 +92,26 @@ classDiagram
             +int version
         }
     }
-    namespace AiScheduling {
-        class BomResult {
-            <<ValueObject>>
-            +String status
-            +boolean simulation
-            +boolean feasible
-            +date calculatedAt
-        }
-        class BomItem {
-            <<ValueObject>>
-            +String kind
-            +int required
-            +int requiredDirect
-            +int requiredFromAggregates
-            +int available
-            +int used
-            +int remaining
-            +int shortage
-        }
-        class RequirementsResult {
-            <<ValueObject>>
-            +String status
-            +boolean simulation
-            +date calculatedAt
-            +date startDate
-            +date endDate
-            +date referenceDate
-            +double totalCostEur
-            +int productsToBuy
-            +boolean feasible
-        }
-        class Requirement {
-            <<ValueObject>>
-            +String kind
-            +int required
-            +int available
-            +int shortage
-        }
-        class DailyNeed {
-            <<ValueObject>>
-            +date date
-            +int quantity
-        }
-        class Production {
-            <<ValueObject>>
-            +int toProduce
-        }
-        class Purchase {
-            <<ValueObject>>
-            +int shortage
-            +int covered
-            +int uncovered
-            +double costEur
-            +String status
-        }
-        class Allocation {
-            <<ValueObject>>
-            +date forDate
-            +int quantity
-            +double unitPriceEur
-            +double costEur
-            +date arrivalDate
-            +boolean onTime
-        }
-        class UnmetNeed {
-            <<ValueObject>>
-            +date date
-            +int quantity
-            +String reason
-        }
-        class Warning {
-            <<ValueObject>>
-            +String code
-        }
-    }
 
-    Product "1" -- "0..1" StockInformation : may maintain
-    Product "1" *-- "0..1" Aggregate : is an aggregate
-    Aggregate "1" *-- "0..*" AggregateItem : composed of
-    AggregateItem "*" -- "1" Product : item
-    Product "1" *-- "0..*" ComponentSizeConfiguration : size configurations
-    ComponentSizeConfiguration "*" -- "1" PizzaSize : for
-    PredefinedPizza "1" -- "1" Product : represented by
-    PredefinedPizza "*" -- "1..*" PizzaSize : available in
-    PredefinedPizza "*" -- "1..*" Product : default components
-    Forecast "1" *-- "1..*" ForecastEntry : entries
-    ForecastEntry "*" -- "1" Product : product
-    ForecastEntry "*" -- "0..1" PizzaSize : size
-    SupplierScenario "1" *-- "0..*" Supplier : suppliers
-    SupplierScenario "1" *-- "0..*" ScenarioProduct : products
-    ScenarioProduct "*" -- "1" Product : product
-    ScenarioProduct "1" *-- "0..*" Offer : offers
-    Offer "*" -- "1" Supplier : supplierId
     AiScenario "1" *-- "0..*" ScenarioOrder : orders
     AiScenario "1" *-- "0..*" ScenarioStock : stock
-    ScenarioOrder "*" -- "1" Product : pizza
-    ScenarioOrder "*" -- "1" PizzaSize : size
-    ScenarioStock "*" -- "1" Product : product
+
+    Forecast "1" *-- "1..*" ForecastEntry : entries
+
+    SupplierScenario "1" *-- "0..*" Supplier : suppliers
+    SupplierScenario "1" *-- "0..*" ScenarioProduct : products
+    ScenarioProduct "1" *-- "0..*" Offer : offers
+    Offer "*" -- "1" Supplier : supplierId
+
     PlanningRun "1" *-- "1" PlanningRequest : request
-    PlanningRun "1" *-- "0..2" InputVersion : forecast, supplierScenario
-    PlanningRequest "*" .. "1" AiScenario : scenarioId
+    PlanningRun "1" *-- "1" InputVersion : scenario
+    PlanningRun "1" *-- "0..1" InputVersion : forecast
+    PlanningRun "1" *-- "0..1" InputVersion : supplierScenario
+    PlanningRequest "*" .. "1" AiScenario : scenarioId = code
     PlanningRequest "*" .. "0..1" Forecast : forecastId
     PlanningRequest "*" .. "0..1" SupplierScenario : supplierScenarioId
-    PlanningRun "1" *-- "0..1" BomResult : result
-    PlanningRun "1" *-- "0..1" RequirementsResult : result
-    BomResult "1" *-- "0..*" BomItem : items
-    BomResult "1" *-- "0..*" Warning : warnings
-    BomItem "*" -- "1" Product : product
-    RequirementsResult "1" *-- "0..*" Requirement : requirements
-    RequirementsResult "1" *-- "0..*" Production : production
-    RequirementsResult "1" *-- "0..*" Purchase : purchases
-    BomResult "1" *-- "0..*" Production : production
-    Requirement "1" *-- "0..*" DailyNeed : needs
-    Production "*" -- "1" Product : product
-    RequirementsResult "1" *-- "0..*" Warning : warnings
-    Requirement "*" -- "1" Product : product
-    Purchase "*" -- "1" Product : product
-    Purchase "1" *-- "0..*" Allocation : allocations
-    Purchase "1" *-- "0..*" UnmetNeed : unmet
-    Allocation "*" -- "1" Supplier : supplierId
+
+    note for AiScenario "code: unique, used as scenarioId<br/>stock: own stock for stockMode = scenario (none = not defined)"
+    note for Forecast "Immutable: edit = new version of the same name, delete = isActive false<br/>name + version unique (case-insensitive)<br/>Entries: dates inside the period; (date, product, size) unique; size only for pizzas"
+    note for SupplierScenario "Immutable and versioned like Forecast"
+    note for PlanningRun "Append-only; saved only after a successful calculation<br/>kind: bom / requirements; stockMode: live / scenario<br/>result: stored as returned by the AI Scheduling Module<br/>snapshotId and bomVersion identify the data sent to it"

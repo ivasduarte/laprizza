@@ -38,6 +38,23 @@ classDiagram
             +date expiresAt
             +date usedAt
         }
+        class ActivationInvitation {
+            <<AggregateRoot>>
+            +long id
+            +String tokenHash
+            +String email
+            +date createdAt
+            +date expiresAt
+            +date usedAt
+            +date revokedAt
+        }
+        class RoleChange {
+            <<AggregateRoot>>
+            +long id
+            +String role
+            +String action
+            +date at
+        }
     }
     namespace Customers {
         class Customer {
@@ -171,6 +188,26 @@ classDiagram
             +String name
         }
     }
+    namespace AiScenarios {
+        class AiScenario {
+            <<AggregateRoot>>
+            +long id
+            +String code
+            +String name
+            +String description
+            +int version
+            +boolean simulated
+            +boolean isActive
+        }
+        class ScenarioOrder {
+            <<ValueObject>>
+            +int quantity
+        }
+        class ScenarioStock {
+            <<ValueObject>>
+            +int quantity
+        }
+    }
     namespace Forecasts {
         class Forecast {
             <<AggregateRoot>>
@@ -279,3 +316,12 @@ classDiagram
     PlanningRun "*" .. "0..1" Forecast : used
     PlanningRun "*" .. "0..1" SupplierScenario : used
     PlanningRun "*" -- "0..1" User : requested by
+    ActivationInvitation "*" -- "1" User : userId
+    ActivationInvitation "1" *-- "1" Actor : issuedBy
+    RoleChange "*" -- "1" User : userId
+    AiScenario "1" *-- "0..*" ScenarioOrder : orders
+    AiScenario "1" *-- "0..*" ScenarioStock : stock
+    ScenarioOrder "*" -- "1" Product : pizzaId
+    ScenarioOrder "*" -- "1" PizzaSize : sizeId
+    ScenarioStock "*" -- "1" Product : productId
+    PlanningRun "*" .. "1" AiScenario : used

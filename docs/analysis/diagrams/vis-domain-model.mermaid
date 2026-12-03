@@ -4,26 +4,22 @@ classDiagram
             <<AggregateRoot>>
             +long id
             +String name
-            +boolean active
-            +activate()
-            +deactivate()
-            +validate()
-        }
-        class KitchenDimensions {
-            <<ValueObject>>
-            +double width
-            +double length
-            +double height
+            +boolean isActive
         }
         class KitchenElement {
             <<Entity>>
-            +String elementId
+            +String id
             +String type
-            +String modelReference
+            +String model [0..1]
+            +String modelReference [0..1]
+            +Vector3 position
+            +Vector3 rotation
+            +Vector3 scale
         }
         class AssemblyLinePlacement {
             <<ValueObject>>
-            +long configurationId
+            +Vector3 position
+            +Vector3 rotation
         }
     }
     namespace AssemblyLines {
@@ -31,112 +27,48 @@ classDiagram
             <<AggregateRoot>>
             +long id
             +String name
-            +validate()
         }
-        class LineFootprint {
+        class AssemblyLineElement {
+            <<Entity>>
+            +String id
+            +String type
+            +String modelReference [0..1]
+            +Vector3 position
+            +Vector3 rotation
+            +Vector3 scale
+        }
+    }
+    namespace SceneObjects {
+        class Dimensions {
             <<ValueObject>>
             +double width
             +double length
             +double height
         }
-        class AssemblyLineElement {
-            <<Entity>>
-            +String elementId
-            +String type
-            +String modelReference
-            +isProcedural() boolean
-        }
-    }
-    namespace SceneObjects {
-        class Transform {
-            <<ValueObject>>
-            +Vector3 position
-            +Vector3 rotation
-            +Vector3 scale
-        }
         class Material {
             <<ValueObject>>
-            +String color
-            +double roughness
-            +double metalness
-            +isTextured() boolean
-        }
-        class TextureMap {
-            <<ValueObject>>
-            +String kind
-            +String url
-            +double repeatX
-            +double repeatY
-        }
-    }
-    namespace SceneLighting {
-        class LightingSetup {
-            <<ValueObject>>
-            +reset()
-        }
-        class LightSource {
-            <<ValueObject>>
-            +String name
-            +String type
-            +boolean enabled
-            +String color
-            +double intensity
-            +double minIntensity
-            +double maxIntensity
-            +boolean castShadow
-            +effectiveIntensity() double
-        }
-        class SpotlightCone {
-            <<ValueObject>>
-            +double cutoffAngle
-            +double penumbra
-        }
-    }
-    namespace Camera {
-        class PerspectiveCamera {
-            <<ValueObject>>
-            +double fieldOfView
-            +Vector3 position
-            +Vector3 target
-        }
-        class CameraLimits {
-            <<ValueObject>>
-            +double minDistance
-            +double maxDistance
-            +double minPolarAngle
-            +double maxPolarAngle
-            +double minAzimuthAngle
-            +double maxAzimuthAngle
-            +double near
-            +double far
-            +PanBounds panBounds
-        }
-        class PanBounds {
-            <<ValueObject>>
-            +double minX
-            +double maxX
-            +double minZ
-            +double maxZ
-            +double y
+            +String color [0..1]
+            +String colorMap [0..1]
+            +String roughnessMap [0..1]
+            +String bumpMap [0..1]
+            +String normalMap [0..1]
+            +double roughness [0..1]
+            +double metalness [0..1]
+            +Vector2 repeat [0..1]
         }
     }
 
-    KitchenConfiguration "1" *-- "1" KitchenDimensions : has
-    KitchenConfiguration "1" *-- "0..*" KitchenElement : places
-    KitchenConfiguration "1" *-- "0..1" AssemblyLinePlacement : places line
-    AssemblyLinePlacement "*" -- "1" AssemblyLineConfiguration : references
-    AssemblyLinePlacement "1" *-- "1" Transform : located by
-    AssemblyLineConfiguration "1" *-- "1" LineFootprint : has
-    AssemblyLineConfiguration "1" *-- "1..*" AssemblyLineElement : composed of
-    KitchenElement "1" *-- "1" Transform : located by
-    KitchenElement "1" *-- "0..1" Material : textured with
-    AssemblyLineElement "1" *-- "1" Transform : located by
-    AssemblyLineElement "1" *-- "0..1" Material : textured with
-    Material "1" *-- "0..4" TextureMap : uses
-    LightingSetup "1" *-- "1..*" LightSource : one folder per light
-    LightSource "1" *-- "0..1" SpotlightCone : spotlight
-    LightingSetup "*" .. "1" KitchenDimensions : positions derived from
-    PerspectiveCamera "1" *-- "1" CameraLimits : constrained by
-    CameraLimits "1" *-- "1" PanBounds : target kept within
-    PerspectiveCamera "*" .. "1" KitchenDimensions : target at floor centre
-    CameraLimits "*" .. "1" KitchenDimensions : derived from
+    KitchenConfiguration "1" *-- "1" Dimensions : dimensions
+    KitchenConfiguration "1" *-- "0..*" KitchenElement : elements
+    KitchenConfiguration "1" *-- "1" Material : floor
+    KitchenConfiguration "1" *-- "0..1" AssemblyLinePlacement : assemblyLine
+    AssemblyLinePlacement "*" -- "1" AssemblyLineConfiguration : configurationId
+    AssemblyLineConfiguration "1" *-- "1" Dimensions : dimensions
+    AssemblyLineConfiguration "1" *-- "0..*" AssemblyLineElement : elements
+    KitchenElement "1" *-- "1" Material : material
+    AssemblyLineElement "1" *-- "1" Material : material
+
+    note for KitchenConfiguration "Only one configuration is active at a time<br/>Element ids unique; elements and the line placed inside the dimensions"
+    note for KitchenElement "type: equipment / assembly-line / decoration / tool<br/>model: work-table / fridge / shelves / cabinet / ingredient-bins / dough-trays<br/>modelReference: absolute http(s) URL or root-relative path<br/>Drawn procedurally when there is no modelReference"
+    note for AssemblyLineElement "type: counter / receiving-platform / crust-dispenser / conveyor-belt / robotic-arm<br/>/ wood-fired-oven / equipment / assembly-line / decoration / tool<br/>Element ids unique; elements inside the line dimensions; procedural without modelReference"
+    note for Material "Required on every element and on the floor<br/>colorMap required, plus a roughnessMap, bumpMap or normalMap<br/>Maps: absolute http(s) URL or root-relative path"
