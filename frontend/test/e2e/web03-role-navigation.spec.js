@@ -65,26 +65,44 @@ const openMenu = (page) =>
   page.locator('.layout-nav').getByRole('button', { name: /open menu/i }).click();
 const pageTitle = (page) => page.getByRole('heading', { level: 1 }).first();
 
+const EMPLOYEE_MENU = [
+  'Home',
+  'Stock',
+  'Product Categories',
+  'Pizza Sizes',
+  'Pizza Component Types',
+  'Products',
+  'Predefined Pizzas',
+  'Catalogue',
+  'Shared resources',
+];
+const MANAGER_MENU = [
+  'Home',
+  '3D Visualization',
+  'AI',
+  'Kitchen Configuration',
+  'Stock',
+  'Product Categories',
+  'Allergens',
+  'Pizza Sizes',
+  'Pizza Component Types',
+  'Products',
+  'Predefined Pizzas',
+  'Catalogue',
+  'Customers',
+  'Shared resources',
+];
+
+// Order = registry order grouped by NAV_GROUPS (kitchen, menu, customers, administration).
 const MENUS = {
-  GUEST: ['Home'],
-  CUSTOMER: ['Home', 'Shared resources'],
-  NO_ROLES: ['Home'],
-  // The staff consults the kitchen (configurations and 3D viewer) read-only (Table 1).
-  EMPLOYEE: ['Home', '3D Visualization', 'Kitchen Configuration', 'Shared resources'],
-  MANAGER: [
-    'Home',
-    '3D Visualization',
-    'AI',
-    'Kitchen Configuration',
-    'Shared resources',
-  ],
-  MANAGER_EMPLOYEE: [
-    'Home',
-    '3D Visualization',
-    'AI',
-    'Kitchen Configuration',
-    'Shared resources',
-  ],
+  // The public catalogue (catalogue:read) is open to everyone, signed in or not.
+  GUEST: ['Home', 'Catalogue'],
+  CUSTOMER: ['Home', 'Catalogue', 'My Data', 'Shared resources'],
+  NO_ROLES: ['Home', 'Catalogue'],
+  // The employee has no access to the kitchen (kitchen:read is MANAGER only).
+  EMPLOYEE: EMPLOYEE_MENU,
+  MANAGER: MANAGER_MENU,
+  MANAGER_EMPLOYEE: MANAGER_MENU,
 };
 
 test.describe('WEB03 - menu follows the permissions of the session', () => {
@@ -109,8 +127,8 @@ const DIRECT_ACCESS = [
   ['CUSTOMER', '/visualization3d', 'denied'],
   ['NO_ROLES', '/kitchen-configurations', 'denied'],
   ['EMPLOYEE', '/ai', 'denied'],
-  ['EMPLOYEE', '/kitchen-configurations', 'allow'],
-  ['EMPLOYEE', '/visualization3d', 'allow'],
+  ['EMPLOYEE', '/kitchen-configurations', 'denied'],
+  ['EMPLOYEE', '/visualization3d', 'denied'],
   ['EMPLOYEE', '/shared-resources', 'allow'],
   ['MANAGER', '/ai', 'allow'],
   ['MANAGER', '/kitchen-configurations', 'allow'],

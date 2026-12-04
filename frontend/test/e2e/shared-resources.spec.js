@@ -61,7 +61,7 @@ test.describe('Shared Resources Page E2E', () => {
     await expect(page.getByText('manual.pdf')).toBeVisible();
     await expect(page.getByText('relatorio.md')).toBeVisible();
     await expect(
-      page.getByText('Only managers can add or remove them.')
+      page.getByText('Only administrators can add or remove them.')
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Download manual.pdf' })

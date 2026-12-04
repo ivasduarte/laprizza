@@ -49,8 +49,7 @@ test.describe('Kitchen Configuration Page E2E', () => {
     page,
   }) => {
     let kitchenRequests = 0;
-    await page.setViewportSize({ width: 1440, height: 900 }); // expanded menu
-    await page.route('**/api/v2/auth/login', async (route) => {
+        await page.route('**/api/v2/auth/login', async (route) => {
       await route.fulfill({ json: mockEmployeeSession });
     });
     await page.route('**/api/v2/kitchen-configurations**', async (route) => {
@@ -66,8 +65,9 @@ test.describe('Kitchen Configuration Page E2E', () => {
       page.click('button[type="submit"]'),
     ]);
 
-    // Not in the menu...
+    // Not in the menu (always behind the ☰ button)...
     const nav = page.locator('.layout-nav');
+    await nav.getByRole('button', { name: /open menu/i }).click();
     await expect(
       nav.getByRole('link', { name: 'Shared resources' })
     ).toBeVisible();
@@ -213,8 +213,9 @@ test.describe('Kitchen Configuration Page E2E', () => {
     await page.getByRole('button', { name: 'Save Configuration' }).click();
 
     // 5. Verificar se a mensagem de erro de Parse (do Frontend) aparece e o formulário não fecha
+    // The parser error points to the exact position of the syntax error.
     await expect(page.locator('p[role="alert"]')).toContainText(
-      'Invalid JSON format'
+      'Invalid JSON on line 1, column 75'
     );
     await expect(page.locator('textarea#config-content')).toBeVisible(); // O formulário continua aberto para o utilizador corrigir
   });
