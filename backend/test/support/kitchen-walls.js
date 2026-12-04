@@ -1,8 +1,8 @@
 /** Textures of the walls in the test contents (every object needs textures, VIS04). */
 export const WALL_MATERIAL = Object.freeze({
-  colorMap: '/textures/beige_wall_001/diffuse.jpg',
-  normalMap: '/textures/beige_wall_001/normal.jpg',
-  roughnessMap: '/textures/beige_wall_001/rough.jpg',
+  colorMap: '/textures/patterned_brick_wall_03/diffuse.jpg',
+  normalMap: '/textures/patterned_brick_wall_03/normal.jpg',
+  roughnessMap: '/textures/patterned_brick_wall_03/rough.jpg',
 });
 
 /** The four walls around the floor of a kitchen (inner faces on the floor edges). */

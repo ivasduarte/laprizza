@@ -1,4 +1,8 @@
-import { WALL_TEXTURE, textureMaterial } from './scene-textures.js';
+import {
+  WALL_TEXTURE,
+  textureMaterial,
+  withTexture,
+} from './scene-textures.js';
 
 /**
  * Walls of the kitchen (VIS04), read from the configuration JSON (`content.walls`): each
@@ -13,13 +17,56 @@ export const DEFAULT_WALL_THICKNESS = 0.2;
 /** Height kept by a wall that is cut away (Sims-like "cutaway" view), in metres. */
 export const CUTAWAY_HEIGHT = 0.35;
 
-/** Real size (metres) of one repetition of a wall texture. */
-export const WALL_TILE = 3; // beige_wall_001 is a 3 m tall scan
+/** Real size (metres) of one repetition of a wall texture whose size is not known. */
+export const WALL_TILE = 3;
 
-/** Material of the walls proposed for a new kitchen (the texture of the old walls). */
+/**
+ * Real size (metres) of one repetition of each wall texture, from the size of the scan on
+ * Poly Haven, so bricks and plaster keep their real size on walls of any length.
+ */
+export const WALL_TILE_BY_TEXTURE = Object.freeze({
+  beige_wall_001: 3,
+  patterned_brick_wall_03: 1, // mosaic of small tiles: about 40 per metre
+});
+
+const textureSlug = (material) =>
+  /\/textures\/([^/]+)\//.exec(material?.colorMap ?? '')?.[1];
+
+/** Size of one repetition of the colour map of a wall material (WALL_TILE if unknown). */
+export const wallTileOf = (material) =>
+  WALL_TILE_BY_TEXTURE[textureSlug(material)] ?? WALL_TILE;
+
+/** Material of the walls proposed for a new kitchen (exposed brick). */
 export const defaultWallMaterial = () => textureMaterial(WALL_TEXTURE);
 
 const round = (value) => Math.round(value * 1000) / 1000;
+const round4 = (value) => Math.round(value * 10000) / 10000;
+
+/**
+ * Material of the part of a wall from `bottom` to `top` metres high. The texture is laid
+ * out over the whole wall and each part shows its own slice of it (vertical repeat and
+ * offset), so the lower part that stays in cutaway mode continues the pattern of the
+ * upper part instead of starting it again:
+ * - without a JSON `repeat`: one repetition per real size of the texture (wallTileOf),
+ *   so bricks keep their size on walls of any length;
+ * - with a JSON `repeat`: that repeat over the whole wall.
+ */
+export function wallPartMaterial(spec, { length, height }, bottom, top) {
+  const textured = withTexture(spec, WALL_TEXTURE);
+  const tile = wallTileOf(textured);
+  const perMetre = {
+    x: textured.repeat ? textured.repeat.x / length : 1 / tile,
+    y: textured.repeat ? textured.repeat.y / height : 1 / tile,
+  };
+  return {
+    ...textured,
+    repeat: {
+      x: Math.max(0.1, round4(length * perMetre.x)),
+      y: Math.max(0.01, round4((top - bottom) * perMetre.y)),
+    },
+    offset: { x: 0, y: round4(bottom * perMetre.y) },
+  };
+}
 
 /**
  * The four walls around the floor of a kitchen, as high as the kitchen. Their inner faces

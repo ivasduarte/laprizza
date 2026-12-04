@@ -7,6 +7,8 @@ import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
  * Materials of the 3D objects (VIS04). The material of each object comes from the back
  * end as JSON (`element.material`, `content.floor.material`):
  *   { color, colorMap, roughnessMap, bumpMap, normalMap, roughness, metalness, repeat }
+ * The viewer may add `offset` ({ x, y }, in texture repetitions) to line up the textures of
+ * the parts of one surface (e.g. the two parts of a wall); it is not part of the JSON.
  *
  * Performance:
  * - textures are only loaded when the JSON references them (1k JPGs from public/textures);
@@ -62,6 +64,8 @@ function TexturedMaterial({ spec, children }) {
 
   const repeatX = spec.repeat?.x ?? 1;
   const repeatY = spec.repeat?.y ?? 1;
+  const offsetX = spec.offset?.x ?? 0;
+  const offsetY = spec.offset?.y ?? 0;
 
   const material = useMemo(() => {
     const textures = {};
@@ -71,6 +75,7 @@ function TexturedMaterial({ spec, children }) {
       copy.wrapS = RepeatWrapping;
       copy.wrapT = RepeatWrapping;
       copy.repeat.set(repeatX, repeatY);
+      copy.offset.set(offsetX, offsetY);
       copy.anisotropy = Math.min(MAX_ANISOTROPY, maxAnisotropy);
       if (slot === 'map') copy.colorSpace = SRGBColorSpace;
       copy.needsUpdate = true;
@@ -86,6 +91,8 @@ function TexturedMaterial({ spec, children }) {
     loaded,
     repeatX,
     repeatY,
+    offsetX,
+    offsetY,
     maxAnisotropy,
     spec.color,
     spec.roughness,

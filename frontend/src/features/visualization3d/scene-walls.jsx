@@ -2,11 +2,10 @@ import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import { Surface, WithMaterial } from './scene-materials.jsx';
-import { withTexture, WALL_TEXTURE } from './scene-textures.js';
 import {
   CUTAWAY_HEIGHT,
-  WALL_TILE,
   isDrawableWall,
+  wallPartMaterial,
   wallBox,
   wallsToCut,
 } from './kitchen-walls.js';
@@ -23,28 +22,12 @@ const BASEBOARD_DEPTH = 0.015;
 const BASEBOARD_COLOR = '#3b2b26';
 const WALL_COLOR = '#d9cbb5';
 
-const round2 = (value) => Math.round(value * 100) / 100;
-
-/**
- * Material of a wall part: the JSON material (or the default wall texture) with one texture
- * repetition every WALL_TILE metres, so the texture is not stretched over long walls. A
- * `repeat` given in the JSON is kept.
- */
-function partMaterial(spec, width, height) {
-  const repeat = {
-    x: Math.max(0.1, round2(width / WALL_TILE)),
-    y: Math.max(0.05, round2(height / WALL_TILE)),
-  };
-  const textured = withTexture(spec, WALL_TEXTURE, repeat);
-  return textured.repeat ? textured : { ...textured, repeat };
-}
-
 /** A box part of a wall, from `bottom` to `top` metres high. */
-function WallPart({ name, spec, length, thickness, bottom, top }) {
+function WallPart({ name, spec, length, thickness, wallHeight, bottom, top }) {
   const height = top - bottom;
   const material = useMemo(
-    () => partMaterial(spec, length, height),
-    [spec, length, height]
+    () => wallPartMaterial(spec, { length, height: wallHeight }, bottom, top),
+    [spec, length, wallHeight, bottom, top]
   );
   if (height <= 0) return null;
   return (
@@ -77,6 +60,7 @@ function SceneWall({ wall, upperRef }) {
         spec={wall.material}
         length={box.length}
         thickness={box.thickness}
+        wallHeight={box.height}
         bottom={0}
         top={stub}
       />
@@ -86,6 +70,7 @@ function SceneWall({ wall, upperRef }) {
           spec={wall.material}
           length={box.length}
           thickness={box.thickness}
+          wallHeight={box.height}
           bottom={stub}
           top={box.height}
         />

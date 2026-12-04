@@ -155,8 +155,8 @@ The walls were drawn by the viewer as four thin planes around the floor. They ar
       "thickness": 0.2,
       "height": 4,
       "material": {
-        "colorMap": "/textures/beige_wall_001/diffuse.jpg",
-        "normalMap": "/textures/beige_wall_001/normal.jpg"
+        "colorMap": "/textures/patterned_brick_wall_03/diffuse.jpg",
+        "normalMap": "/textures/patterned_brick_wall_03/normal.jpg"
       }
     },
     {
@@ -166,8 +166,8 @@ The walls were drawn by the viewer as four thin planes around the floor. They ar
       "thickness": 0.2,
       "height": 4,
       "material": {
-        "colorMap": "/textures/beige_wall_001/diffuse.jpg",
-        "normalMap": "/textures/beige_wall_001/normal.jpg"
+        "colorMap": "/textures/patterned_brick_wall_03/diffuse.jpg",
+        "normalMap": "/textures/patterned_brick_wall_03/normal.jpg"
       }
     },
     {
@@ -177,8 +177,8 @@ The walls were drawn by the viewer as four thin planes around the floor. They ar
       "thickness": 0.2,
       "height": 4,
       "material": {
-        "colorMap": "/textures/beige_wall_001/diffuse.jpg",
-        "normalMap": "/textures/beige_wall_001/normal.jpg"
+        "colorMap": "/textures/patterned_brick_wall_03/diffuse.jpg",
+        "normalMap": "/textures/patterned_brick_wall_03/normal.jpg"
       }
     },
     {
@@ -188,8 +188,8 @@ The walls were drawn by the viewer as four thin planes around the floor. They ar
       "thickness": 0.2,
       "height": 4,
       "material": {
-        "colorMap": "/textures/beige_wall_001/diffuse.jpg",
-        "normalMap": "/textures/beige_wall_001/normal.jpg"
+        "colorMap": "/textures/patterned_brick_wall_03/diffuse.jpg",
+        "normalMap": "/textures/patterned_brick_wall_03/normal.jpg"
       }
     }
   ],

@@ -9,6 +9,19 @@ import {
   floorMaterial,
 } from '../../src/features/visualization3d/scene-textures.js';
 import { isCameraPositionAllowed } from '../../src/features/visualization3d/camera-view.js';
+import {
+  PART_MATERIALS,
+  PARTS_BY_TYPE,
+} from '../../src/features/visualization3d/assembly-line-parts.js';
+import {
+  WALL_TILE,
+  defaultWallMaterial,
+  wallPartMaterial,
+  wallTileOf,
+} from '../../src/features/visualization3d/kitchen-walls.js';
+import { DEFAULT_ASSEMBLY_LINE_CONTENT } from '../../src/features/assembly-line-configuration/default-assembly-line.js';
+
+const slugOf = (spec) => /\/textures\/([^/]+)\//.exec(spec.colorMap)[1];
 
 const SCRIPT_TEXTURES = [
   'blue_metal_plate',
@@ -20,6 +33,7 @@ const SCRIPT_TEXTURES = [
   'rock_wall_08',
   'tiled_floor_001',
   'beige_wall_001',
+  'patterned_brick_wall_03',
   'dark_wood',
 ];
 
@@ -64,6 +78,66 @@ describe('scene textures (VIS04)', () => {
       WALL_TEXTURE,
     ])
       assert.ok(SCRIPT_TEXTURES.includes(slug), slug);
+  });
+});
+
+describe('assembly line parts and walls (VIS04)', () => {
+  it('textures every part with a downloaded texture and a normal or roughness map', () => {
+    for (const spec of Object.values(PART_MATERIALS)) {
+      assert.ok(SCRIPT_TEXTURES.includes(slugOf(spec)), spec.colorMap);
+      assert.ok(spec.normalMap && spec.roughnessMap);
+    }
+  });
+
+  it('only uses known part roles in the models', () => {
+    for (const roles of Object.values(PARTS_BY_TYPE))
+      for (const role of roles) assert.ok(PART_MATERIALS[role], role);
+  });
+
+  it('proposes brick walls and repeats each texture at its real size', () => {
+    assert.equal(slugOf(defaultWallMaterial()), 'patterned_brick_wall_03');
+    assert.equal(wallTileOf(defaultWallMaterial()), 1);
+    assert.equal(
+      wallTileOf({ colorMap: '/textures/beige_wall_001/diffuse.jpg' }),
+      3
+    );
+    assert.equal(
+      wallTileOf({ colorMap: 'https://example.com/wall.jpg' }),
+      WALL_TILE
+    );
+    assert.equal(wallTileOf(undefined), WALL_TILE);
+  });
+
+  it('continues the wall texture from the lower part into the upper part', () => {
+    const wall = { length: 10, height: 3 };
+    const lower = wallPartMaterial(undefined, wall, 0, 0.35);
+    const upper = wallPartMaterial(undefined, wall, 0.35, 3);
+    // 1 m mosaic tile: 10 repetitions along 10 m, the same scale on both parts
+    assert.deepEqual(lower.repeat, { x: 10, y: 0.35 });
+    assert.deepEqual(lower.offset, { x: 0, y: 0 });
+    assert.deepEqual(upper.repeat, { x: 10, y: 2.65 });
+    // the upper part starts where the lower part ends
+    assert.equal(upper.offset.y, lower.repeat.y);
+  });
+
+  it('spreads a JSON repeat over the whole wall', () => {
+    const spec = { ...defaultWallMaterial(), repeat: { x: 4, y: 2 } };
+    const wall = { length: 8, height: 4 };
+    const lower = wallPartMaterial(spec, wall, 0, 1);
+    const upper = wallPartMaterial(spec, wall, 1, 4);
+    assert.deepEqual(lower.repeat, { x: 4, y: 0.5 });
+    assert.deepEqual(upper.repeat, { x: 4, y: 1.5 });
+    assert.equal(upper.offset.y, 0.5);
+  });
+
+  it('gives the default line arms the industrial orange, without high metalness', () => {
+    const elements = DEFAULT_ASSEMBLY_LINE_CONTENT.elements;
+    for (const arm of elements.filter((e) => e.type === 'robotic-arm'))
+      assert.equal(arm.material.color, '#e8731a');
+    for (const element of elements)
+      assert.ok((element.material.metalness ?? 0) <= 0.3, element.id);
+    for (const element of elements)
+      assert.ok(SCRIPT_TEXTURES.includes(slugOf(element.material)), element.id);
   });
 });
 

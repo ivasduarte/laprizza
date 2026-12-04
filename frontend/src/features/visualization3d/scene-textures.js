@@ -34,7 +34,7 @@ export const TEXTURE_BY_MODEL = Object.freeze({
 export const FALLBACK_TEXTURE = 'metal_plate';
 
 export const FLOOR_TEXTURE = 'tiled_floor_001';
-export const WALL_TEXTURE = 'beige_wall_001';
+export const WALL_TEXTURE = 'patterned_brick_wall_03';
 
 /** Real size (metres) of one repetition of the floor and wall textures. */
 const FLOOR_TILE = 1.5;
