@@ -33,9 +33,9 @@ sequenceDiagram
     autonumber
     actor caller as Caller (back end or client)<br/>[Container / Person]
     box rgba(170,130,190,0.15) AI Scheduling Module [Container: SWI-Prolog]
-        participant server as AI HTTP Server<br/>[Component: server.pl]
-        participant kb as Knowledge Base<br/>[Component: kb.pl]
-        participant req as Requirements Planning<br/>[Component: requirements.pl]
+        participant server as AI HTTP Server<br/>[Component: SWI-Prolog HTTP server]
+        participant kb as Knowledge Base<br/>[Component: Prolog fact base]
+        participant req as Requirements Planning<br/>[Component: Prolog rules]
     end
 
     activate caller

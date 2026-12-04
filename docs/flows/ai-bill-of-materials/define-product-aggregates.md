@@ -46,10 +46,10 @@ sequenceDiagram
     autonumber
     actor manager as Manager<br/>[Person]
     box rgba(120,150,200,0.15) Back-end API [Container: Node.js, Express]
-        participant route as Route (Joi & Permissions)<br/>[Component: products.routes.js]
+        participant route as Route (Joi & Permissions)<br/>[Component: Express Router]
         participant controller as ProductsController<br/>[Component: Controller]
         participant service as ProductsService<br/>[Component: Service]
-        participant domain as Products Domain<br/>[Component: products.domain.js]
+        participant domain as Products Domain<br/>[Component: Domain rules]
         participant repo as ProductsRepository / PredefinedPizzaRepository<br/>[Component: Repository]
     end
     participant db as Database<br/>[Container: MongoDB]

@@ -38,7 +38,7 @@ sequenceDiagram
     actor manager as Manager (authorized client)<br/>[Person]
     participant ai as AI Scheduling Module<br/>[Container: SWI-Prolog]
     box rgba(120,150,200,0.15) Back-end API [Container: Node.js, Express]
-        participant route as Route (Joi & Permissions)<br/>[Component: ai-data.routes.js]
+        participant route as Route (Joi & Permissions)<br/>[Component: Express Router]
         participant controller as AiDataController<br/>[Component: Controller]
         participant service as AiDataService<br/>[Component: Service]
         participant repo as AiDataRepository / AiScenarioRepository<br/>[Component: Repository]
