@@ -1,6 +1,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import * as controller from '../../src/api/kitchen-configuration/kitchen-configuration.controller.js';
+import { perimeterWalls } from '../support/kitchen-walls.js';
 
 /** Mocked Express response: status, json and send are chainable mocks. */
 function createResponseMock() {
@@ -93,6 +94,7 @@ test('KitchenConfig Controller: create returns 201 and new config', async () => 
       name: 'New Layout',
       content: {
         dimensions: { width: 10, length: 10, height: 3 },
+        walls: perimeterWalls({ width: 10, length: 10, height: 3 }),
         floor: { material: { colorMap: '/textures/tiled_floor_001/diffuse.jpg', normalMap: '/textures/tiled_floor_001/normal.jpg' } },
         elements: [],
       },
@@ -114,6 +116,7 @@ test('KitchenConfig Controller: validate returns 200 and valid result for correc
   const req = {
     body: { content: {
         dimensions: { width: 10, length: 10, height: 3 },
+        walls: perimeterWalls({ width: 10, length: 10, height: 3 }),
         floor: { material: { colorMap: '/textures/tiled_floor_001/diffuse.jpg', normalMap: '/textures/tiled_floor_001/normal.jpg' } },
         elements: [],
       } },
@@ -151,6 +154,7 @@ test('KitchenConfig Controller: update returns 200 and the updated config', asyn
       name: 'Old Layout',
       content: {
         dimensions: { width: 10, length: 10, height: 3 },
+        walls: perimeterWalls({ width: 10, length: 10, height: 3 }),
         floor: { material: { colorMap: '/textures/tiled_floor_001/diffuse.jpg', normalMap: '/textures/tiled_floor_001/normal.jpg' } },
         elements: [],
       },
@@ -163,4 +167,4 @@ test('KitchenConfig Controller: update returns 200 and the updated config', asyn
   assert.equal(mockRepo.update.mock.calls[0].arguments[0], '1');
   assert.equal(statusOf(res), 200);
   assert.equal(bodyOf(res).name, 'Updated Layout');
-});
+});

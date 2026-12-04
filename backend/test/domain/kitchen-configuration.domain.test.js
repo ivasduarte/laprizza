@@ -12,6 +12,7 @@ import validAutomatedLine from './fixtures/kitchen-configurations/valid-automate
 import invalidMissingDimensions from './fixtures/kitchen-configurations/invalid-missing-dimensions.json' with { type: 'json' };
 import invalidNegativeScale from './fixtures/kitchen-configurations/invalid-negative-scale.json' with { type: 'json' };
 import invalidDuplicateIds from './fixtures/kitchen-configurations/invalid-duplicate-ids.json' with { type: 'json' };
+import { perimeterWalls } from '../support/kitchen-walls.js';
 
 test('validateKitchenConfigurationContent accepts valid configurations', () => {
   assert.doesNotThrow(() => validateKitchenConfigurationContent(validStandardLayout));
@@ -40,6 +41,49 @@ test('validateKitchenConfigurationContent rejects negative scales (schema valida
       assert.ok(err.message.includes('scale'));
       return true;
     },
+  );
+});
+
+/** The valid standard layout with other kitchen dimensions. */
+const withDimensions = (dimensions) => ({
+  ...validStandardLayout,
+  dimensions: { ...validStandardLayout.dimensions, ...dimensions },
+});
+
+test('validateKitchenConfigurationContent rejects kitchen dimensions <= 0', () => {
+  for (const value of [0, -5]) {
+    for (const side of ['width', 'length', 'height']) {
+      assert.throws(
+        () => validateKitchenConfigurationContent(withDimensions({ [side]: value })),
+        (err) => {
+          assert.ok(err instanceof DomainError);
+          assert.deepEqual(err.details, [`.dimensions.${side} should be > 0`]);
+          return true;
+        },
+        `${side} = ${value}`,
+      );
+    }
+  }
+});
+
+test('validateKitchenConfigurationContent rejects width/length above 50 m and height above 5 m, all at once', () => {
+  assert.throws(
+    () => validateKitchenConfigurationContent(withDimensions({ width: 50.1, length: 60, height: 5.1 })),
+    (err) => {
+      assert.ok(err instanceof DomainError);
+      assert.deepEqual(err.details, [
+        '.dimensions.width should be <= 50',
+        '.dimensions.length should be <= 50',
+        '.dimensions.height should be <= 5',
+      ]);
+      return true;
+    },
+  );
+});
+
+test('validateKitchenConfigurationContent accepts the maximum dimensions (50 x 50 x 5 m)', () => {
+  assert.doesNotThrow(() =>
+    validateKitchenConfigurationContent(withDimensions({ width: 50, length: 50, height: 5 })),
   );
 });
 
@@ -86,6 +130,7 @@ const TEXTURED = {
 
 const buildContent = (elementOverrides = {}) => ({
   dimensions: { width: 10, length: 15, height: 3 },
+  walls: perimeterWalls({ width: 10, length: 15, height: 3 }),
   floor: { material: TEXTURED },
   elements: [
     {
@@ -251,6 +296,7 @@ test('WEB04: positions, sizes and the assembly line placement must be inside the
 test('kitchen furniture model (VIS03): known models are accepted, unknown ones rejected', () => {
   const content = (model) => ({
     dimensions: { width: 10, length: 15, height: 3 },
+    walls: perimeterWalls({ width: 10, length: 15, height: 3 }),
     floor: { material: TEXTURED }, // VIS04: every object is textured
     elements: [
       {
@@ -266,4 +312,70 @@ test('kitchen furniture model (VIS03): known models are accepted, unknown ones r
   });
   assert.doesNotThrow(() => validateKitchenConfigurationContent(content('fridge')));
   assert.throws(() => validateKitchenConfigurationContent(content('spaceship')), DomainError);
+});
+
+/* ===================== Walls (VIS04: built from the JSON) ===================== */
+
+test('walls are required: a kitchen without walls or with an empty list is rejected', () => {
+  const content = buildContent();
+  delete content.walls;
+  assert.throws(
+    () => validateKitchenConfigurationContent(content),
+    (err) => err instanceof DomainError && err.details.some((d) => d.includes('walls')),
+  );
+  assert.throws(
+    () => validateKitchenConfigurationContent({ ...buildContent(), walls: [] }),
+    (err) => err instanceof DomainError && err.details[0].includes('.walls'),
+  );
+});
+
+test('walls: thickness above 1 m and unknown properties are schema violations', () => {
+  const [wall] = buildContent().walls;
+  assert.throws(
+    () => validateKitchenConfigurationContent({ ...buildContent(), walls: [{ ...wall, thickness: 1.5 }] }),
+    (err) => err.details.some((d) => d.includes('thickness should be <= 1')),
+  );
+  assert.throws(
+    () => validateKitchenConfigurationContent({ ...buildContent(), walls: [{ ...wall, start: { x: 0, y: 1, z: 0 } }] }),
+    DomainError,
+  );
+});
+
+test('walls: every domain violation is reported at once with its path', () => {
+  const [wall] = buildContent().walls;
+  const content = {
+    ...buildContent(),
+    walls: [
+      { ...wall, id: 'w', start: { x: -6, z: 0 }, end: { x: -6, z: 0 }, height: 4, material: undefined },
+      { ...wall, id: 'w' },
+    ],
+  };
+  assert.throws(
+    () => validateKitchenConfigurationContent(content),
+    (err) => {
+      assert.deepEqual(err.details, [
+        '/walls/0/end must be different from start (the wall needs a length)',
+        '/walls/0/start/x must be between -5.1 and 5.1 (inside the kitchen)',
+        '/walls/0/end/x must be between -5.1 and 5.1 (inside the kitchen)',
+        '/walls/0/height must be at most 3 (the height of the kitchen)',
+        '/walls/0/material is required: every object needs textures (colorMap and a roughnessMap, bumpMap or normalMap)',
+        "/walls/1/id duplicate wall id 'w'",
+      ]);
+      return true;
+    },
+  );
+});
+
+test('walls: an interior wall lower than the kitchen is accepted', () => {
+  const [wall] = buildContent().walls;
+  const content = buildContent();
+  content.walls.push({ ...wall, id: 'partition', start: { x: 0, z: -2 }, end: { x: 0, z: 3 }, height: 1.2 });
+  assert.doesNotThrow(() => validateKitchenConfigurationContent(content));
+});
+
+test('walls: the centre line may be up to half the thickness outside the floor, not more', () => {
+  const [wall] = buildContent().walls; // 0.2 m thick, 10 x 15 m kitchen
+  const at = (x) => ({ ...buildContent(), walls: [{ ...wall, start: { x, z: 0 }, end: { x, z: 5 } }] });
+  assert.doesNotThrow(() => validateKitchenConfigurationContent(at(5.1)));
+  assert.throws(() => validateKitchenConfigurationContent(at(5.2)), DomainError);
 });

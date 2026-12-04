@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Box3, MOUSE } from 'three';
+import { Box3, MOUSE, Vector3 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   CAMERA_BLOCKER,
@@ -8,8 +8,16 @@ import {
   CONTROL_SPEEDS,
   OBSTACLE_MARGIN,
   constrainPan,
+  easeInOut,
   isCameraPositionAllowed,
 } from './camera-view.js';
+
+/** Duration of a quick-view or focus transition (seconds). */
+const FLIGHT_SECONDS = 0.7;
+
+const reducedMotion = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** The obstacle boxes are recomputed at most every BOXES_TTL ms (elements load late). */
 const BOXES_TTL = 500;
@@ -54,8 +62,10 @@ function moveTo(controls, view) {
  * All limits come from `setup`; when it changes the controls are rebuilt
  * and the view starts again from the floor centre.
  */
-export default function CameraControls({ setup, ref }) {
+export default function CameraControls({ setup, ref, onPoseChange }) {
   const camera = useThree((state) => state.camera);
+  const invalidate = useThree((state) => state.invalidate);
+  const flightRef = useRef(null);
   const domElement = useThree((state) => state.gl.domElement);
   const scene = useThree((state) => state.scene);
   const controlsRef = useRef(null);
@@ -120,20 +130,49 @@ export default function CameraControls({ setup, ref }) {
     const onContextMenu = (event) => event.preventDefault();
 
     controls.addEventListener('change', onChange);
+    // On-demand frame loop: a user drag or wheel asks for a new frame.
+    controls.addEventListener('start', invalidate);
+    controls.addEventListener('change', invalidate);
     domElement.addEventListener('contextmenu', onContextMenu);
     moveTo(controls, setup);
     controlsRef.current = controls;
 
     return () => {
       controls.removeEventListener('change', onChange);
+      controls.removeEventListener('start', invalidate);
+      controls.removeEventListener('change', invalidate);
       domElement.removeEventListener('contextmenu', onContextMenu);
       controls.dispose();
       controlsRef.current = null;
     };
-  }, [camera, domElement, scene, setup]);
+  }, [camera, domElement, scene, setup, invalidate]);
 
   // Damping needs one update per frame. A negative priority keeps R3F's own rendering.
-  useFrame(() => controlsRef.current?.update(), -1);
+  // With the on-demand frame loop, a frame is requested while the camera still moves
+  // (damping or a quick-view transition).
+  useFrame((_, delta) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const flight = flightRef.current;
+    if (flight) {
+      flight.elapsed += delta;
+      const t = easeInOut(Math.min(1, flight.elapsed / flight.duration));
+      controls.target.lerpVectors(flight.fromTarget, flight.toTarget, t);
+      controls.object.position.lerpVectors(
+        flight.fromPosition,
+        flight.toPosition,
+        t
+      );
+      if (t >= 1) {
+        flightRef.current = null;
+        controls.userData?.lastAllowed.position.copy(controls.object.position);
+        controls.userData?.lastAllowed.target.copy(controls.target);
+      }
+    }
+    const moved = controls.update();
+    if (moved || flightRef.current) invalidate();
+    onPoseChange?.(controls.object.position, controls.target);
+  }, -1);
 
   useImperativeHandle(
     ref,
@@ -141,12 +180,46 @@ export default function CameraControls({ setup, ref }) {
       reset: () => {
         const controls = controlsRef.current;
         if (!controls) return;
+        flightRef.current = null;
         moveTo(controls, setup);
         controls.userData?.lastAllowed.position.copy(controls.object.position);
         controls.userData?.lastAllowed.target.copy(controls.target);
+        invalidate();
+      },
+      /** Smooth move to a pose ({target, position}); a new move replaces a running one. */
+      flyTo: (pose, duration = FLIGHT_SECONDS) => {
+        const controls = controlsRef.current;
+        if (!controls || !pose) return;
+        flightRef.current = {
+          elapsed: 0,
+          duration: reducedMotion() ? 0.001 : duration,
+          fromTarget: controls.target.clone(),
+          fromPosition: controls.object.position.clone(),
+          toTarget: new Vector3(
+            pose.target.x,
+            pose.target.y ?? 0,
+            pose.target.z
+          ),
+          toPosition: new Vector3(
+            pose.position.x,
+            pose.position.y,
+            pose.position.z
+          ),
+        };
+        invalidate();
+      },
+      /** Current pose (copies), e.g. to focus an object keeping the viewing direction. */
+      getPose: () => {
+        const controls = controlsRef.current;
+        if (!controls) return null;
+        return {
+          position: controls.object.position.clone(),
+          target: controls.target.clone(),
+          aspect: controls.object.aspect,
+        };
       },
     }),
-    [setup]
+    [setup, invalidate]
   );
 
   return null;

@@ -27,7 +27,7 @@
         "colorMap": "/textures/blue_metal_plate/diffuse.jpg",
         "normalMap": "/textures/blue_metal_plate/normal.jpg",
         "roughnessMap": "/textures/blue_metal_plate/rough.jpg",
-        "metalness": 0.6,
+        "metalness": 0.3,
         "repeat": {
           "x": 6,
           "y": 1
@@ -77,10 +77,10 @@
         "z": 1
       },
       "material": {
-        "colorMap": "/textures/metal_plate/diffuse.jpg",
-        "normalMap": "/textures/metal_plate/normal.jpg",
-        "roughnessMap": "/textures/metal_plate/rough.jpg",
-        "metalness": 0.7
+        "colorMap": "/textures/blue_metal_plate/diffuse.jpg",
+        "normalMap": "/textures/blue_metal_plate/normal.jpg",
+        "roughnessMap": "/textures/blue_metal_plate/rough.jpg",
+        "metalness": 0.3
       }
     },
     {
@@ -132,7 +132,10 @@
       "material": {
         "colorMap": "/textures/polystyrene/diffuse.jpg",
         "normalMap": "/textures/polystyrene/normal.jpg",
-        "roughnessMap": "/textures/polystyrene/rough.jpg"
+        "roughnessMap": "/textures/polystyrene/rough.jpg",
+        "color": "#e8731a",
+        "metalness": 0.1,
+        "roughness": 0.5
       }
     },
     {
@@ -156,7 +159,10 @@
       "material": {
         "colorMap": "/textures/polystyrene/diffuse.jpg",
         "normalMap": "/textures/polystyrene/normal.jpg",
-        "roughnessMap": "/textures/polystyrene/rough.jpg"
+        "roughnessMap": "/textures/polystyrene/rough.jpg",
+        "color": "#e8731a",
+        "metalness": 0.1,
+        "roughness": 0.5
       }
     },
     {
@@ -180,7 +186,10 @@
       "material": {
         "colorMap": "/textures/polystyrene/diffuse.jpg",
         "normalMap": "/textures/polystyrene/normal.jpg",
-        "roughnessMap": "/textures/polystyrene/rough.jpg"
+        "roughnessMap": "/textures/polystyrene/rough.jpg",
+        "color": "#e8731a",
+        "metalness": 0.1,
+        "roughness": 0.5
       }
     },
     {
@@ -204,7 +213,10 @@
       "material": {
         "colorMap": "/textures/polystyrene/diffuse.jpg",
         "normalMap": "/textures/polystyrene/normal.jpg",
-        "roughnessMap": "/textures/polystyrene/rough.jpg"
+        "roughnessMap": "/textures/polystyrene/rough.jpg",
+        "color": "#e8731a",
+        "metalness": 0.1,
+        "roughness": 0.5
       }
     },
     {
@@ -228,7 +240,10 @@
       "material": {
         "colorMap": "/textures/polystyrene/diffuse.jpg",
         "normalMap": "/textures/polystyrene/normal.jpg",
-        "roughnessMap": "/textures/polystyrene/rough.jpg"
+        "roughnessMap": "/textures/polystyrene/rough.jpg",
+        "color": "#e8731a",
+        "metalness": 0.1,
+        "roughness": 0.5
       }
     },
     {
@@ -252,7 +267,10 @@
       "material": {
         "colorMap": "/textures/polystyrene/diffuse.jpg",
         "normalMap": "/textures/polystyrene/normal.jpg",
-        "roughnessMap": "/textures/polystyrene/rough.jpg"
+        "roughnessMap": "/textures/polystyrene/rough.jpg",
+        "color": "#e8731a",
+        "metalness": 0.1,
+        "roughness": 0.5
       }
     },
     {

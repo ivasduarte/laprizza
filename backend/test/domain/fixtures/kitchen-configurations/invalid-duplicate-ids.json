@@ -1,5 +1,11 @@
 {
   "dimensions": { "width": 10, "length": 10, "height": 3 },
+  "walls": [
+    { "id": "wall-back", "start": { "x": -5.1, "z": -5.1 }, "end": { "x": 5.1, "z": -5.1 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+    { "id": "wall-right", "start": { "x": 5.1, "z": -5.1 }, "end": { "x": 5.1, "z": 5.1 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+    { "id": "wall-front", "start": { "x": 5.1, "z": 5.1 }, "end": { "x": -5.1, "z": 5.1 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+    { "id": "wall-left", "start": { "x": -5.1, "z": 5.1 }, "end": { "x": -5.1, "z": -5.1 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+  ],
   "elements": [
     {
       "id": "duplicate-id-01",

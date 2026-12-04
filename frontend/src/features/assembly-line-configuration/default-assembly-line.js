@@ -9,7 +9,10 @@
  * pass), wood-fired oven on the right. No modelReference: every component is procedural.
  *
  * VIS04: each component has its own textured material (Poly Haven, CC0), served from
- * public/textures/<slug>/{diffuse,normal,rough}.jpg.
+ * public/textures/<slug>/{diffuse,normal,rough}.jpg: blue painted steel for the counter
+ * and the dispenser, wood for the platform, rubber for the belt, polystyrene tinted
+ * industrial orange for the arms and brick for the oven. The viewer adds steel trims,
+ * rubber joints and the other secondary parts (assembly-line-parts.js).
  */
 export const DEFAULT_ASSEMBLY_LINE_CONTENT = {
   dimensions: {
@@ -40,7 +43,7 @@ export const DEFAULT_ASSEMBLY_LINE_CONTENT = {
         colorMap: '/textures/blue_metal_plate/diffuse.jpg',
         normalMap: '/textures/blue_metal_plate/normal.jpg',
         roughnessMap: '/textures/blue_metal_plate/rough.jpg',
-        metalness: 0.6,
+        metalness: 0.3,
         repeat: {
           x: 6,
           y: 1,
@@ -90,10 +93,10 @@ export const DEFAULT_ASSEMBLY_LINE_CONTENT = {
         z: 1,
       },
       material: {
-        colorMap: '/textures/metal_plate/diffuse.jpg',
-        normalMap: '/textures/metal_plate/normal.jpg',
-        roughnessMap: '/textures/metal_plate/rough.jpg',
-        metalness: 0.7,
+        colorMap: '/textures/blue_metal_plate/diffuse.jpg',
+        normalMap: '/textures/blue_metal_plate/normal.jpg',
+        roughnessMap: '/textures/blue_metal_plate/rough.jpg',
+        metalness: 0.3,
       },
     },
     {
@@ -146,6 +149,9 @@ export const DEFAULT_ASSEMBLY_LINE_CONTENT = {
         colorMap: '/textures/polystyrene/diffuse.jpg',
         normalMap: '/textures/polystyrene/normal.jpg',
         roughnessMap: '/textures/polystyrene/rough.jpg',
+        color: '#e8731a',
+        metalness: 0.1,
+        roughness: 0.5,
       },
     },
     {
@@ -170,6 +176,9 @@ export const DEFAULT_ASSEMBLY_LINE_CONTENT = {
         colorMap: '/textures/polystyrene/diffuse.jpg',
         normalMap: '/textures/polystyrene/normal.jpg',
         roughnessMap: '/textures/polystyrene/rough.jpg',
+        color: '#e8731a',
+        metalness: 0.1,
+        roughness: 0.5,
       },
     },
     {
@@ -194,6 +203,9 @@ export const DEFAULT_ASSEMBLY_LINE_CONTENT = {
         colorMap: '/textures/polystyrene/diffuse.jpg',
         normalMap: '/textures/polystyrene/normal.jpg',
         roughnessMap: '/textures/polystyrene/rough.jpg',
+        color: '#e8731a',
+        metalness: 0.1,
+        roughness: 0.5,
       },
     },
     {
@@ -218,6 +230,9 @@ export const DEFAULT_ASSEMBLY_LINE_CONTENT = {
         colorMap: '/textures/polystyrene/diffuse.jpg',
         normalMap: '/textures/polystyrene/normal.jpg',
         roughnessMap: '/textures/polystyrene/rough.jpg',
+        color: '#e8731a',
+        metalness: 0.1,
+        roughness: 0.5,
       },
     },
     {
@@ -242,6 +257,9 @@ export const DEFAULT_ASSEMBLY_LINE_CONTENT = {
         colorMap: '/textures/polystyrene/diffuse.jpg',
         normalMap: '/textures/polystyrene/normal.jpg',
         roughnessMap: '/textures/polystyrene/rough.jpg',
+        color: '#e8731a',
+        metalness: 0.1,
+        roughness: 0.5,
       },
     },
     {
@@ -266,6 +284,9 @@ export const DEFAULT_ASSEMBLY_LINE_CONTENT = {
         colorMap: '/textures/polystyrene/diffuse.jpg',
         normalMap: '/textures/polystyrene/normal.jpg',
         roughnessMap: '/textures/polystyrene/rough.jpg',
+        color: '#e8731a',
+        metalness: 0.1,
+        roughness: 0.5,
       },
     },
     {

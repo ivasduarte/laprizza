@@ -14,6 +14,7 @@ import {
 } from './kitchen-configuration-api.js';
 import KitchenConfigurationForm from './kitchen-configuration-form.jsx';
 import KitchenViewer from './kitchen-viewer.jsx';
+import FloorPlanView from './floor-plan/floor-plan-view.jsx';
 import AssemblyLineConfigurationSection from '../assembly-line-configuration/assembly-line-configuration-section.jsx';
 import './kitchen-configuration.css';
 import Loading from '../../shared/ui/feedback/loading.jsx';
@@ -147,6 +148,7 @@ export default function KitchenConfigurationPage() {
       {viewingJson && (
         <div className="kitchen-config-card">
           <h2>{viewingJson.name}</h2>
+          <FloorPlanView content={viewingJson.content} />
           <pre className="json-viewer">
             {JSON.stringify(viewingJson.content, null, 2)}
           </pre>

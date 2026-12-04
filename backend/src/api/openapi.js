@@ -2557,8 +2557,38 @@ const baseSpec = {
           isActive: { type: 'boolean' },
           content: {
             type: 'object',
-            description: 'JSON object defining kitchen dimensions and elements.',
+            description: 'JSON object defining the kitchen dimensions, walls and elements.',
+            required: ['dimensions', 'elements', 'walls'],
             properties: {
+              dimensions: {
+                type: 'object',
+                description: 'Kitchen size in metres: each value greater than 0; width and length at most 50, height at most 5.',
+                required: ['width', 'length', 'height'],
+                properties: {
+                  width: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 50, example: 10 },
+                  length: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 50, example: 15 },
+                  height: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 5, example: 3 },
+                },
+              },
+              walls: {
+                type: 'array',
+                minItems: 1,
+                description:
+                  'Required. Kitchen walls (VIS04): straight segments seen from above (centre line from start to end), built in 3D with their thickness and height. Both ends on the kitchen floor or at most half the thickness outside it (so the inner face can follow the floor edge), at most as high as the kitchen, unique ids and textured material.',
+                items: {
+                  type: 'object',
+                  required: ['id', 'start', 'end', 'thickness', 'height'],
+                  additionalProperties: false,
+                  properties: {
+                    id: { type: 'string', example: 'wall-back' },
+                    start: { $ref: '#/components/schemas/FloorPoint' },
+                    end: { $ref: '#/components/schemas/FloorPoint' },
+                    thickness: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 1, example: 0.2 },
+                    height: { type: 'number', minimum: 0, exclusiveMinimum: true, example: 3 },
+                    material: { $ref: '#/components/schemas/Material' },
+                  },
+                },
+              },
               floor: {
                 type: 'object',
                 description: 'Kitchen floor (VIS04).',
@@ -2568,6 +2598,16 @@ const baseSpec = {
               assemblyLine: { $ref: '#/components/schemas/KitchenAssemblyLinePlacement' },
             },
           },
+        },
+      },
+      FloorPoint: {
+        type: 'object',
+        description: 'Point on the kitchen floor (metres, kitchen frame: origin at the floor centre).',
+        required: ['x', 'z'],
+        additionalProperties: false,
+        properties: {
+          x: { type: 'number', example: -5 },
+          z: { type: 'number', example: -7.5 },
         },
       },
       KitchenAssemblyLinePlacement: {

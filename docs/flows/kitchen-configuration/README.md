@@ -41,46 +41,47 @@ The use cases are described in the [Use Case Views](../../analysis/use-case-view
 
 ## Diagrams
 
-| Use case | Endpoint | Roles | Success | Document |
-|---|---|---|---|---|
-| [UC1 - Create / Import Kitchen Configuration](./create-import-kitchen-configuration.md) | `POST /kitchen-configurations` | MANAGER | 201 Created | `create-import-kitchen-configuration.md` |
-| [UC2 - Activate Kitchen Configuration](./activate-kitchen-configuration.md) | `PATCH /kitchen-configurations/{id}/activate` | MANAGER | 200 OK | `activate-kitchen-configuration.md` |
-| [UC3 - Get Active Kitchen Configuration](./get-active-kitchen-configuration.md) | `GET /kitchen-configurations/active` | MANAGER, EMPLOYEE | 200 OK | `get-active-kitchen-configuration.md` |
-| [UC4 - List and Consult Configurations](./list-and-consult-configurations.md) | `GET /kitchen-configurations`, `GET /kitchen-configurations/{id}` | MANAGER, EMPLOYEE | 200 OK | `list-and-consult-configurations.md` |
-| [UC5 - Edit Configuration](./edit-configuration.md) | `PATCH /kitchen-configurations/{id}` | MANAGER | 200 OK | `edit-configuration.md` |
-| [UC6 - Delete Configuration](./delete-configuration.md) | `DELETE /kitchen-configurations/{id}` | MANAGER | 204 No Content | `delete-configuration.md` |
+| Use case                                                                                | Endpoint                                                          | Roles             | Success        | Document                                 |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------- | -------------- | ---------------------------------------- |
+| [UC1 - Create / Import Kitchen Configuration](./create-import-kitchen-configuration.md) | `POST /kitchen-configurations`                                    | MANAGER           | 201 Created    | `create-import-kitchen-configuration.md` |
+| [UC2 - Activate Kitchen Configuration](./activate-kitchen-configuration.md)             | `PATCH /kitchen-configurations/{id}/activate`                     | MANAGER           | 200 OK         | `activate-kitchen-configuration.md`      |
+| [UC3 - Get Active Kitchen Configuration](./get-active-kitchen-configuration.md)         | `GET /kitchen-configurations/active`                              | MANAGER, EMPLOYEE | 200 OK         | `get-active-kitchen-configuration.md`    |
+| [UC4 - List and Consult Configurations](./list-and-consult-configurations.md)           | `GET /kitchen-configurations`, `GET /kitchen-configurations/{id}` | MANAGER, EMPLOYEE | 200 OK         | `list-and-consult-configurations.md`     |
+| [UC5 - Edit Configuration](./edit-configuration.md)                                     | `PATCH /kitchen-configurations/{id}`                              | MANAGER           | 200 OK         | `edit-configuration.md`                  |
+| [UC6 - Delete Configuration](./delete-configuration.md)                                 | `DELETE /kitchen-configurations/{id}`                             | MANAGER           | 204 No Content | `delete-configuration.md`                |
 
 ## REST API summary
 
 All paths are under `/api/v1`. Every route requires a valid token (`401` otherwise) and one of the allowed roles (`403` otherwise).
 
-| Method and path | Use case | Roles | Success | Errors |
-|---|---|---|---|---|
-| `GET /kitchen-configurations` | UC4 | MANAGER, EMPLOYEE | 200 | |
-| `POST /kitchen-configurations` | UC1 | MANAGER | 201 | 400 |
-| `POST /kitchen-configurations/validate` | UC1 (dry-run, nothing stored) | MANAGER | 200 `{ "valid": true }` | 400 |
-| `GET /kitchen-configurations/active` | UC3 | MANAGER, EMPLOYEE | 200 | 404 (none active) |
-| `GET /kitchen-configurations/{id}` | UC4 | MANAGER, EMPLOYEE | 200 | 400 (invalid id), 404 |
-| `PATCH /kitchen-configurations/{id}` | UC5 | MANAGER | 200 | 400, 404 |
-| `DELETE /kitchen-configurations/{id}` | UC6 | MANAGER | 204 | 400, 404, 409 (active) |
-| `PATCH /kitchen-configurations/{id}/activate` | UC2 | MANAGER | 200 | 400, 404, 409, 500 |
+| Method and path                               | Use case                      | Roles             | Success                 | Errors                 |
+| --------------------------------------------- | ----------------------------- | ----------------- | ----------------------- | ---------------------- |
+| `GET /kitchen-configurations`                 | UC4                           | MANAGER, EMPLOYEE | 200                     |                        |
+| `POST /kitchen-configurations`                | UC1                           | MANAGER           | 201                     | 400                    |
+| `POST /kitchen-configurations/validate`       | UC1 (dry-run, nothing stored) | MANAGER           | 200 `{ "valid": true }` | 400                    |
+| `GET /kitchen-configurations/active`          | UC3                           | MANAGER, EMPLOYEE | 200                     | 404 (none active)      |
+| `GET /kitchen-configurations/{id}`            | UC4                           | MANAGER, EMPLOYEE | 200                     | 400 (invalid id), 404  |
+| `PATCH /kitchen-configurations/{id}`          | UC5                           | MANAGER           | 200                     | 400, 404               |
+| `DELETE /kitchen-configurations/{id}`         | UC6                           | MANAGER           | 204                     | 400, 404, 409 (active) |
+| `PATCH /kitchen-configurations/{id}/activate` | UC2                           | MANAGER           | 200                     | 400, 404, 409, 500     |
 
 400 responses to create, edit and validate carry `details`, the list of violations, each prefixed by its property path.
 
 The context, container and component views are in [C4 Views](./c4-views.md):
 
-| View | Scope |
-|---|---|
-| Level 1: System Context | LaPrizza, its users and the external systems used by the feature |
-| Level 2: Containers | Web Application, 3D Visualization, Back-End Application and Database |
+| View                                       | Scope                                                                      |
+| ------------------------------------------ | -------------------------------------------------------------------------- |
+| Level 1: System Context                    | LaPrizza, its users and the external systems used by the feature           |
+| Level 2: Containers                        | Web Application, 3D Visualization, Back-End Application and Database       |
 | Level 3: Components of the Back-end Module | Components of the Kitchen Configuration module of the Back-End Application |
-| Level 3: Components of the Front-end Page | Components of the Kitchen Configuration page and of the embedded viewer |
+| Level 3: Components of the Front-end Page  | Components of the Kitchen Configuration page and of the embedded viewer    |
 
 ## Business rules shown in the diagrams
 
 - A configuration is imported from a JSON file read in the browser. The file is loaded into the editor for review and, when the Manager saves, sent as `application/json` to the same `POST` endpoint used to create it, so there is no upload endpoint ([ADR-0031](../../adr/0031-import-approach.md)).
 - The content is validated in the domain with a JSON Schema (Ajv) for the structure (types, required properties, dimensions and scales greater than zero) and with business rules (unique element ids, asset references that are absolute `http(s)` URLs or root-relative paths, a textured material on every element and on the floor, positions and sizes inside the kitchen and the assembly line placed inside it; see [JSON Format](./kitchen-configuration-json-format.md)). In the editor, syntax errors and violations are shown with their line ([ADR-0055](../../adr/0055-ui-consistency-and-input-validation-after-the-sprint-2-review.md)). All violations are returned together in `details`, each with its property path, otherwise the request fails with 400 ([ADR-0027](../../adr/0027-content-validation-strategy.md)).
 - `POST /kitchen-configurations/validate` runs the same validation without storing anything.
+- **2D floor plan (correction of the Sprint 2 review).** Viewing a configuration shows its floor plan (top view) above the JSON. In the create and edit form the plan is editable, in the style of the build mode of The Sims: kitchen objects are dragged from a catalogue onto the floor (or clicked, to place them in the first free spot), moved by dragging, turned by 90° (button or `R`), moved by 0.5 m with the arrow keys and removed (`Delete`). The outlines snap to a 0.5 m grid counted from the kitchen corner. While dragging, the ghost is green when the object fits and red when it would leave the kitchen or overlap another object; a red drop is cancelled. The JSON text stays the single source of truth: a change on the plan rewrites the JSON and a change typed in the JSON redraws the plan. Catalogue objects come with a real size and textures, so they pass the back end validation. Small objects (dough trays, ingredient bins) can be put on a work table or a cabinet: when the whole object is over its top, it stands at the height of the top (`position.y`), snaps to a 0.1 m grid, and moves, turns and is removed with the table; objects only collide with objects at the same height, so shelves hung above a cabinet are valid. A selected object can be resized by dragging the squares on its sides and corners (in its own frame, 0.05 m steps, at least 0.2 m, the opposite side stays); its height is a field of the status bar, and the objects on a table follow its new top. The scale of the JSON follows the size (the oven is built at 2 m per unit). The walls of the floor can be dragged like the edges and corners of an app window to resize the kitchen in 0.5 m steps (1 to 50 m; the opposite wall stays in place, so the objects, the inside walls and the assembly line are shifted with the new centre and the four walls around the floor follow its edges, also while the side is dragged; objects left outside turn red). When the dimensions are typed in the JSON, the four walls around the floor that still stood around the previous floor follow the new size (and the new height, if they were as high as the kitchen); walls moved by hand are left alone. The plan zooms with the mouse wheel or a two-finger pinch (up to 8x), pans by dragging the empty floor and shows the whole kitchen again on a double click.
 - A valid configuration is stored as a nested BSON object ([ADR-0025](../../adr/0025-strorage-model-of-kitchen-configurations.md)), with self-contained URL/URI asset references ([ADR-0026](../../adr/0026-asset-references-strategy.md)), and is created inactive.
 - Only one configuration is active at a time. The switch deactivates the current one and activates the selected one in a single transaction, backed by a partial unique index on `isActive: true` (`active_kitchen_config_unique`), so the system is never without an active configuration or with two ([ADR-0028](../../adr/0028-atomic-activation-strategy.md)). Concurrent activations answer 409, an unexpected failure answers 500 with a generic message, and activating the already active configuration is a no-op that answers 200.
 - After an activation, or after an edit of the active configuration, the page changes the React key of the viewer, which remounts it and fetches the active layout again, without a full page refresh ([ADR-0032](../../adr/0032-viewer-reload-mechanism-in-the-frontend.md)).
@@ -90,55 +91,57 @@ The context, container and component views are in [C4 Views](./c4-views.md):
 
 ## Related ADRs
 
-| ADR | Decision | Status |
-|---|---|---|
-| [ADR-0025](../../adr/0025-strorage-model-of-kitchen-configurations.md) | Storage model of kitchen configurations: nested BSON object | Accepted |
-| [ADR-0026](../../adr/0026-asset-references-strategy.md) | Asset references strategy: self-contained URL/URIs | Accepted |
-| [ADR-0027](../../adr/0027-content-validation-strategy.md) | Content validation strategy: JSON Schema plus domain rules | Accepted |
-| [ADR-0028](../../adr/0028-atomic-activation-strategy.md) | Atomic activation strategy: flag with partial unique index and transaction | Accepted |
-| [ADR-0029](../../adr/0029-rules-for-editing-and-deleting-the-active-configuration.md) | Rules for editing and deleting the active configuration | Accepted |
-| [ADR-0030](../../adr/0030-active-configuration-endpoint-and-no-fallback-policy.md) | Active configuration endpoint and no-fallback policy | Accepted |
-| [ADR-0031](../../adr/0031-import-approach.md) | Import approach: file read in the browser, sent as JSON | Accepted |
-| [ADR-0032](../../adr/0032-viewer-reload-mechanism-in-the-frontend.md) | Viewer reload mechanism: state-based React key reset | Accepted |
-| [ADR-0033](../../adr/0033-mock-based-unit-testing.md) | Mock-based unit testing with `node:test` | Accepted |
-| [ADR-0036](../../adr/0036-frontend-end-to-end-%28e2e%29-testing-framework.md) | Frontend end-to-end testing framework: Playwright | Proposed |
+| ADR                                                                                   | Decision                                                                   | Status   |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------- |
+| [ADR-0025](../../adr/0025-strorage-model-of-kitchen-configurations.md)                | Storage model of kitchen configurations: nested BSON object                | Accepted |
+| [ADR-0026](../../adr/0026-asset-references-strategy.md)                               | Asset references strategy: self-contained URL/URIs                         | Accepted |
+| [ADR-0027](../../adr/0027-content-validation-strategy.md)                             | Content validation strategy: JSON Schema plus domain rules                 | Accepted |
+| [ADR-0028](../../adr/0028-atomic-activation-strategy.md)                              | Atomic activation strategy: flag with partial unique index and transaction | Accepted |
+| [ADR-0029](../../adr/0029-rules-for-editing-and-deleting-the-active-configuration.md) | Rules for editing and deleting the active configuration                    | Accepted |
+| [ADR-0030](../../adr/0030-active-configuration-endpoint-and-no-fallback-policy.md)    | Active configuration endpoint and no-fallback policy                       | Accepted |
+| [ADR-0031](../../adr/0031-import-approach.md)                                         | Import approach: file read in the browser, sent as JSON                    | Accepted |
+| [ADR-0032](../../adr/0032-viewer-reload-mechanism-in-the-frontend.md)                 | Viewer reload mechanism: state-based React key reset                       | Accepted |
+| [ADR-0033](../../adr/0033-mock-based-unit-testing.md)                                 | Mock-based unit testing with `node:test`                                   | Accepted |
+| [ADR-0036](../../adr/0036-frontend-end-to-end-%28e2e%29-testing-framework.md)         | Frontend end-to-end testing framework: Playwright                          | Proposed |
 
 ## Notation key
 
-| Notation | Meaning |
-|---|---|
-| Actor (stick figure) | Person using the system, with the role shown in the label |
-| Shaded box "Web Application" | Container (React, Vite) that holds the page components |
-| Shaded box "3D Visualization" | Container (WebGL, Three.js) that holds the viewer |
-| Shaded box "Back-end API" | System boundary of the container (Node.js, Express) that holds all the components |
-| Shaded box "External System" | System outside the boundaries of the containers |
-| Participant label | `Name`, followed by `[Type: technology]` |
-| Solid arrow | Call or request |
-| Dashed arrow | Return value or response |
-| Arrow to the same participant | Work done inside that component |
-| Number on an arrow | Order of the interaction (autonumber) |
-| `alt` / `else` frame | Alternative flows, only one of them runs |
-| `loop` frame | Flow that repeats for each item |
-| `Note` | Reference to another diagram |
+| Notation                      | Meaning                                                                           |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| Actor (stick figure)          | Person using the system, with the role shown in the label                         |
+| Shaded box "Web Application"  | Container (React, Vite) that holds the page components                            |
+| Shaded box "3D Visualization" | Container (WebGL, Three.js) that holds the viewer                                 |
+| Shaded box "Back-end API"     | System boundary of the container (Node.js, Express) that holds all the components |
+| Shaded box "External System"  | System outside the boundaries of the containers                                   |
+| Participant label             | `Name`, followed by `[Type: technology]`                                          |
+| Solid arrow                   | Call or request                                                                   |
+| Dashed arrow                  | Return value or response                                                          |
+| Arrow to the same participant | Work done inside that component                                                   |
+| Number on an arrow            | Order of the interaction (autonumber)                                             |
+| `alt` / `else` frame          | Alternative flows, only one of them runs                                          |
+| `loop` frame                  | Flow that repeats for each item                                                   |
+| `Note`                        | Reference to another diagram                                                      |
 
 ## Element catalogue
 
-| Element | Type | Technology | Responsibility | Used in |
-|---|---|---|---|---|
-| Manager | Person | - | Back-office user with the MANAGER role | [UC1](./create-import-kitchen-configuration.md), [UC2](./activate-kitchen-configuration.md), [UC3](./get-active-kitchen-configuration.md) |
-| Employee | Person | - | Restaurant staff with the EMPLOYEE role, read-only access | [UC3](./get-active-kitchen-configuration.md) |
-| KitchenConfigurationPage | Component | React page | Lists the configurations, shows the JSON of one, opens the form, runs the activation and deletion (Managers only), shows the API errors and changes the viewer key after an activation or an edit of the active configuration | [UC1](./create-import-kitchen-configuration.md), [UC2](./activate-kitchen-configuration.md), [UC3](./get-active-kitchen-configuration.md) |
-| KitchenConfigurationForm | Component | React form, FileReader | Creates or edits a configuration: name, JSON editor and file import. The file is parsed in the browser and loaded into the editor; parsing errors are reported before anything is sent; the violations returned by the API are listed with their property paths | [UC1](./create-import-kitchen-configuration.md) |
-| KitchenViewer | Component | React component, Three.js (integration point) | Fetches the active configuration when mounted (`useKitchenConfiguration`), shows an empty state on 404 and, once the VIS scene is plugged in, loads the referenced assets and renders it. Belongs to the 3D Visualization container | [UC2](./activate-kitchen-configuration.md), [UC3](./get-active-kitchen-configuration.md) |
-| Route (Joi & RBAC) | Component | Express router and middleware | Authenticates the request (`verifyToken`), authorizes by role (`requireRole`), validates ids and payload with Joi and delegates to the controller | All diagrams |
-| KitchenConfigurationController | Component | Express controller | Translates the HTTP request into a service call and the result into an HTTP response | All diagrams |
-| KitchenConfigurationService | Component | Node.js module | Orchestrates the use case: runs the validations, loads data through the repository, maps entities to DTOs and translates domain and persistence errors into `AppError` (400 with `details`, 404, 409, 500) | All diagrams |
-| KitchenConfigurationDomain | Component | Node.js module, JSON Schema (Ajv) | Name rule, structural validation with the JSON Schema and the business invariants (unique element ids, asset references). Reports every violation with its property path | [UC1](./create-import-kitchen-configuration.md) |
-| KitchenConfigurationRepository | Component | MongoDB (production) or mocks (tests) | Persistence access behind a repository interface; the activation switches the active configuration in a transaction | All diagrams |
-| Asset Host | External System | URL/URI | Serves the 3D models and textures referenced by the configuration | [UC3](./get-active-kitchen-configuration.md) |
+| Element                        | Type            | Technology                                    | Responsibility                                                                                                                                                                                                                                                  | Used in                                                                                                                                   |
+| ------------------------------ | --------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Manager                        | Person          | -                                             | Back-office user with the MANAGER role                                                                                                                                                                                                                          | [UC1](./create-import-kitchen-configuration.md), [UC2](./activate-kitchen-configuration.md), [UC3](./get-active-kitchen-configuration.md) |
+| Employee                       | Person          | -                                             | Restaurant staff with the EMPLOYEE role, read-only access                                                                                                                                                                                                       | [UC3](./get-active-kitchen-configuration.md)                                                                                              |
+| KitchenConfigurationPage       | Component       | React page                                    | Lists the configurations, shows the JSON of one, opens the form, runs the activation and deletion (Managers only), shows the API errors and changes the viewer key after an activation or an edit of the active configuration                                   | [UC1](./create-import-kitchen-configuration.md), [UC2](./activate-kitchen-configuration.md), [UC3](./get-active-kitchen-configuration.md) |
+| KitchenConfigurationForm       | Component       | React form, FileReader                        | Creates or edits a configuration: name, JSON editor and file import. The file is parsed in the browser and loaded into the editor; parsing errors are reported before anything is sent; the violations returned by the API are listed with their property paths | [UC1](./create-import-kitchen-configuration.md)                                                                                           |
+| FloorPlanEditor                | Component       | React component                               | Catalogue, editable floor plan and actions on the selected object in the form; applies every change to the JSON text (`floor-plan-content.js`)                                                                                                                  | [UC1](./create-import-kitchen-configuration.md)                                                                                           |
+| FloorPlan                      | Component       | React component, SVG                          | Top view on a 0.5 m grid with pointer, drag and drop and keyboard interaction; green or red ghost from `floor-plan-geometry.js` (footprints, snapping, inside the kitchen, overlaps); read-only when a configuration is viewed                                  | [UC1](./create-import-kitchen-configuration.md)                                                                                           |
+| KitchenViewer                  | Component       | React component, Three.js (integration point) | Fetches the active configuration when mounted (`useKitchenConfiguration`), shows an empty state on 404 and, once the VIS scene is plugged in, loads the referenced assets and renders it. Belongs to the 3D Visualization container                             | [UC2](./activate-kitchen-configuration.md), [UC3](./get-active-kitchen-configuration.md)                                                  |
+| Route (Joi & RBAC)             | Component       | Express router and middleware                 | Authenticates the request (`verifyToken`), authorizes by role (`requireRole`), validates ids and payload with Joi and delegates to the controller                                                                                                               | All diagrams                                                                                                                              |
+| KitchenConfigurationController | Component       | Express controller                            | Translates the HTTP request into a service call and the result into an HTTP response                                                                                                                                                                            | All diagrams                                                                                                                              |
+| KitchenConfigurationService    | Component       | Node.js module                                | Orchestrates the use case: runs the validations, loads data through the repository, maps entities to DTOs and translates domain and persistence errors into `AppError` (400 with `details`, 404, 409, 500)                                                      | All diagrams                                                                                                                              |
+| KitchenConfigurationDomain     | Component       | Node.js module, JSON Schema (Ajv)             | Name rule, structural validation with the JSON Schema and the business invariants (unique element ids, asset references). Reports every violation with its property path                                                                                        | [UC1](./create-import-kitchen-configuration.md)                                                                                           |
+| KitchenConfigurationRepository | Component       | MongoDB (production) or mocks (tests)         | Persistence access behind a repository interface; the activation switches the active configuration in a transaction                                                                                                                                             | All diagrams                                                                                                                              |
+| Asset Host                     | External System | URL/URI                                       | Serves the 3D models and textures referenced by the configuration                                                                                                                                                                                               | [UC3](./get-active-kitchen-configuration.md)                                                                                              |
 
 ## Notes
 
 - `GET /kitchen-configurations/active` and `POST /kitchen-configurations/validate` must be registered before the routes with an `{id}` parameter, so that `active` and `validate` are not read as an id.
 - The endpoint paths are the ones implemented in `kitchen-configuration.routes.js`. The OpenAPI description remains the contract ([ADR-0004](../../adr/0004-contract-first-rest-api.md)) and must be kept in line with them.
-- Tests: domain, services and controllers are unit tested with the native `node:test` mocks ([ADR-0033](../../adr/0033-mock-based-unit-testing.md)); the page and the viewer are covered by Playwright E2E tests ([ADR-0036](../../adr/0036-frontend-end-to-end-%28e2e%29-testing-framework.md)); the API flow is exercised by `kitchen-configuration-test-flow.http`. Local and CI databases must run as a replica set to support the activation transaction ([ADR-0028](../../adr/0028-atomic-activation-strategy.md)).
+- Tests: domain, services and controllers are unit tested with the native `node:test` mocks ([ADR-0033](../../adr/0033-mock-based-unit-testing.md)); the page and the viewer are covered by Playwright E2E tests ([ADR-0036](../../adr/0036-frontend-end-to-end-%28e2e%29-testing-framework.md)); the API flow is exercised by `kitchen-configuration-test-flow.http`. Local and CI databases must run as a replica set to support the activation transaction ([ADR-0028](../../adr/0028-atomic-activation-strategy.md)).

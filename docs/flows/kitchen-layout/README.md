@@ -28,12 +28,12 @@ The use case is described in the [Use Case Views](../../analysis/use-case-views.
 
 ## Diagrams
 
-| Use case | Endpoint | Pages | Result | Document |
-|---|---|---|---|---|
+| Use case                                                        | Endpoint                             | Pages                                         | Result                                                                   | Document                 |
+| --------------------------------------------------------------- | ------------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------ | ------------------------ |
 | [VIS02 UC1 - View the Kitchen Layout](./view-kitchen-layout.md) | `GET /kitchen-configurations/active` | `/visualization3d`, `/kitchen-configurations` | The kitchen of the active configuration in 3D: floor, walls and elements | `view-kitchen-layout.md` |
 
-| Method and path | Permission | Success | Errors |
-|---|---|---|---|
+| Method and path                      | Permission     | Success                                | Errors                                  |
+| ------------------------------------ | -------------- | -------------------------------------- | --------------------------------------- |
 | `GET /kitchen-configurations/active` | `kitchen:read` | 200, `{ id, name, content, isActive }` | 401, 403, 404 (no active configuration) |
 
 Paths under `/api/v2`. `kitchen:read` is granted to the Manager and the Employee. Creating, editing, validating and activating configurations is WEB06 ([Kitchen Configuration](../kitchen-configuration/README.md)).
@@ -42,32 +42,33 @@ Paths under `/api/v2`. `kitchen:read` is granted to the Manager and the Employee
 
 The layout is the `content` of the kitchen configuration ([JSON Format](../kitchen-configuration/kitchen-configuration-json-format.md)). The properties read by VIS02:
 
-| Property | Rule (back end) | Drawn as |
-|---|---|---|
-| `dimensions.width`, `length`, `height` | Required, greater than 0 (metres) | Floor plane `width × length`; four walls `height` high |
-| `floor.material` | Required, textured (VIS04) | Floor texture, one repetition every 1.5 m when the JSON has no colour map |
-| `elements[].id` | Required, unique | Name of the 3D group of the element (furniture models) |
-| `elements[].type` | `equipment`, `assembly-line`, `decoration` or `tool` | Chooses the model (table below) |
-| `elements[].model` | Optional: `work-table`, `fridge`, `shelves`, `cabinet`, `ingredient-bins`, `dough-trays` (meant for `decoration` and `tool` elements) | Procedural furniture built at its real size |
-| `elements[].position` | Inside the kitchen: x in `[-width/2, width/2]`, z in `[-length/2, length/2]`, y in `[0, height]` (origin at the centre of the floor, y up) | Position of the base of the element, metres |
-| `elements[].rotation` | Required | Degrees, converted to radians |
-| `elements[].scale` | Each axis greater than 0 and not larger than the kitchen (x ≤ width, y ≤ height, z ≤ length) | Size of the element in metres (models are built at unit size) |
-| `elements[].material` | Required, textured (VIS04) | Material of the whole element |
-| `elements[].modelReference` | Optional URL of an imported model ([ADR-0026](../../adr/0026-asset-references-strategy.md)) | Validated and stored, not drawn yet (see Notes) |
+| Property                               | Rule (back end)                                                                                                                                                                    | Drawn as                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `dimensions.width`, `length`, `height` | Required, greater than 0 (metres)                                                                                                                                                  | Floor plane `width × length`; camera limits (VIS07)                       |
+| `walls`                                | Required: segments with `start`, `end`, `thickness`, `height` and a textured `material` ([JSON format](../kitchen-configuration/kitchen-configuration-json-format.md#walls-vis04)) | One box per wall, with a baseboard; cut away towards the camera           |
+| `floor.material`                       | Required, textured (VIS04)                                                                                                                                                         | Floor texture, one repetition every 1.5 m when the JSON has no colour map |
+| `elements[].id`                        | Required, unique                                                                                                                                                                   | Name of the 3D group of the element (furniture models)                    |
+| `elements[].type`                      | `equipment`, `assembly-line`, `decoration` or `tool`                                                                                                                               | Chooses the model (table below)                                           |
+| `elements[].model`                     | Optional: `work-table`, `fridge`, `shelves`, `cabinet`, `ingredient-bins`, `dough-trays` (meant for `decoration` and `tool` elements)                                              | Procedural furniture built at its real size                               |
+| `elements[].position`                  | Inside the kitchen: x in `[-width/2, width/2]`, z in `[-length/2, length/2]`, y in `[0, height]` (origin at the centre of the floor, y up)                                         | Position of the base of the element, metres                               |
+| `elements[].rotation`                  | Required                                                                                                                                                                           | Degrees, converted to radians                                             |
+| `elements[].scale`                     | Each axis greater than 0 and not larger than the kitchen (x ≤ width, y ≤ height, z ≤ length)                                                                                       | Size of the element in metres (models are built at unit size)             |
+| `elements[].material`                  | Required, textured (VIS04)                                                                                                                                                         | Material of the whole element                                             |
+| `elements[].modelReference`            | Optional URL of an imported model ([ADR-0026](../../adr/0026-asset-references-strategy.md))                                                                                        | Validated and stored, not drawn yet (see Notes)                           |
 
 ### Models by element
 
-| Element | Model (`kitchen-scene.jsx`, `kitchen-models.jsx`) | Size |
-|---|---|---|
-| Any element with `model: "work-table"` | Steel work table: top, four legs and a lower shelf | Built at `scale` (metres), not stretched |
-| `model: "fridge"` | Upright fridge: body, two doors on the front (+z) with vertical handles | As above |
-| `model: "shelves"` | Open shelving unit: sides, back and evenly spaced boards with containers | As above |
-| `model: "cabinet"` | Base cabinet: plinth, body, overhanging top and doors with handles on the front (+z) | As above |
-| `model: "ingredient-bins"` | Row of open ingredient bins, each filled below the rim | As above |
-| `model: "dough-trays"` | Stack of trays with dough balls on the top tray | As above |
-| `equipment` without `model` | Stone/dome wood-fired oven: stone base and a half-sphere dome | Unit model scaled by `scale` |
-| `assembly-line` without `model` (generic type kept for compatibility) | Metal frame with a dark belt | Unit model scaled by `scale` |
-| `decoration` or `tool` without `model` | Box | Unit box scaled by `scale` |
+| Element                                                               | Model (`kitchen-scene.jsx`, `kitchen-models.jsx`)                                    | Size                                     |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------- |
+| Any element with `model: "work-table"`                                | Steel work table: top, four legs and a lower shelf                                   | Built at `scale` (metres), not stretched |
+| `model: "fridge"`                                                     | Upright fridge: body, two doors on the front (+z) with vertical handles              | As above                                 |
+| `model: "shelves"`                                                    | Open shelving unit: sides, back and evenly spaced boards with containers             | As above                                 |
+| `model: "cabinet"`                                                    | Base cabinet: plinth, body, overhanging top and doors with handles on the front (+z) | As above                                 |
+| `model: "ingredient-bins"`                                            | Row of open ingredient bins, each filled below the rim                               | As above                                 |
+| `model: "dough-trays"`                                                | Stack of trays with dough balls on the top tray                                      | As above                                 |
+| `equipment` without `model`                                           | Stone/dome wood-fired oven: stone base and a half-sphere dome                        | Unit model scaled by `scale`             |
+| `assembly-line` without `model` (generic type kept for compatibility) | Metal frame with a dark belt                                                         | Unit model scaled by `scale`             |
+| `decoration` or `tool` without `model`                                | Box                                                                                  | Unit box scaled by `scale`               |
 
 The `model` is checked before the type, so an element with a `model` is always drawn as that furniture. Furniture models stand on y = 0 of their origin with the front towards +z; `rotation.y` turns the front towards the room. Every element is an obstacle for the camera (VIS07) and casts and receives shadows (VIS05).
 
@@ -81,47 +82,47 @@ The `model` is checked before the type, so an element with a `model` is always d
 
 ## Related ADRs
 
-| ADR | Decision | Status |
-|---|---|---|
-| [ADR-0025](../../adr/0025-strorage-model-of-kitchen-configurations.md) | Storage model of kitchen configurations | Accepted |
-| [ADR-0026](../../adr/0026-asset-references-strategy.md) | Asset references strategy (URLs and root-relative paths) | Accepted |
-| [ADR-0027](../../adr/0027-content-validation-strategy.md) | Content validation strategy (JSON Schema and domain rules) | Accepted |
-| [ADR-0030](../../adr/0030-active-configuration-endpoint-and-no-fallback-policy.md) | Active configuration endpoint and no fallback policy | Accepted |
-| [ADR-0032](../../adr/0032-viewer-reload-mechanism-in-the-frontend.md) | Viewer reload mechanism in the frontend | Accepted |
-| [ADR-0039](../../adr/0039-adoption-of-r3f-for-3d-module-integration.md) | React Three Fiber for the 3D module | Accepted |
+| ADR                                                                                         | Decision                                                                         | Status   |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------- |
+| [ADR-0025](../../adr/0025-strorage-model-of-kitchen-configurations.md)                      | Storage model of kitchen configurations                                          | Accepted |
+| [ADR-0026](../../adr/0026-asset-references-strategy.md)                                     | Asset references strategy (URLs and root-relative paths)                         | Accepted |
+| [ADR-0027](../../adr/0027-content-validation-strategy.md)                                   | Content validation strategy (JSON Schema and domain rules)                       | Accepted |
+| [ADR-0030](../../adr/0030-active-configuration-endpoint-and-no-fallback-policy.md)          | Active configuration endpoint and no fallback policy                             | Accepted |
+| [ADR-0032](../../adr/0032-viewer-reload-mechanism-in-the-frontend.md)                       | Viewer reload mechanism in the frontend                                          | Accepted |
+| [ADR-0039](../../adr/0039-adoption-of-r3f-for-3d-module-integration.md)                     | React Three Fiber for the 3D module                                              | Accepted |
 | [ADR-0055](../../adr/0055-ui-consistency-and-input-validation-after-the-sprint-2-review.md) | UI consistency and input validation (D7: positions and sizes inside the kitchen) | Accepted |
 
 ## Notation key
 
-| Notation | Meaning |
-|---|---|
-| Actor (stick figure) | Person using the system, with the role shown in the label |
-| Shaded box "Web Application" | Container (React, Vite) that holds the page components |
+| Notation                      | Meaning                                                         |
+| ----------------------------- | --------------------------------------------------------------- |
+| Actor (stick figure)          | Person using the system, with the role shown in the label       |
+| Shaded box "Web Application"  | Container (React, Vite) that holds the page components          |
 | Shaded box "3D Visualization" | Container (WebGL, Three.js) that holds the viewer and the scene |
-| Shaded box "Back-end API" | Container (Node.js, Express) that holds the back-end components |
-| Participant label | `Name`, followed by `[Type: technology]` |
-| Solid arrow | Call or request |
-| Dashed arrow | Return value or response |
-| Arrow to the same participant | Work done inside that component |
-| Number on an arrow | Order of the interaction (autonumber) |
-| `alt` / `else` frame | Alternative flows, only one of them runs |
-| `loop` frame | Flow that repeats |
-| `Note` | Reference to another diagram or a remark |
+| Shaded box "Back-end API"     | Container (Node.js, Express) that holds the back-end components |
+| Participant label             | `Name`, followed by `[Type: technology]`                        |
+| Solid arrow                   | Call or request                                                 |
+| Dashed arrow                  | Return value or response                                        |
+| Arrow to the same participant | Work done inside that component                                 |
+| Number on an arrow            | Order of the interaction (autonumber)                           |
+| `alt` / `else` frame          | Alternative flows, only one of them runs                        |
+| `loop` frame                  | Flow that repeats                                               |
+| `Note`                        | Reference to another diagram or a remark                        |
 
 ## Element catalogue
 
-| Element | Type | Technology | Responsibility | Used in |
-|---|---|---|---|---|
-| Manager / Employee | Person | - | Users with `kitchen:read` | [VIS02 UC1](./view-kitchen-layout.md) |
-| Visualization3dPage / KitchenConfigurationPage | Component | React pages | Render `KitchenViewer` inside the SPA layout | [VIS02 UC1](./view-kitchen-layout.md) |
-| KitchenViewer | Component | React component (`kitchen-viewer.jsx`) | Loads the active configuration, shows the loading, empty and warning states and the name of the configuration, renders `KitchenScene` | [VIS02 UC1](./view-kitchen-layout.md) |
-| useKitchenConfiguration | Component | React hook | `loadActive` (`GET /kitchen-configurations/active`), then the assembly line (VIS03) | [VIS02 UC1](./view-kitchen-layout.md) |
-| KitchenScene | Component | React Three Fiber `Canvas` (`kitchen-scene.jsx`) | Camera from the kitchen size, floor, walls, `SceneElement` per element, lighting (VIS05/VIS06), camera controls (VIS07) | [VIS02 UC1](./view-kitchen-layout.md) |
-| SceneElement / SceneElementModel | Component | R3F groups and meshes | Material of the element (VIS04), position, rotation (degrees), scale, and the model of its type or `model` | [VIS02 UC1](./view-kitchen-layout.md) |
-| Kitchen models | Component | R3F meshes (`kitchen-models.jsx`) | `WorkTableModel`, `FridgeModel`, `ShelvesModel`, `CabinetModel`, `IngredientBinsModel`, `DoughTraysModel` (`KITCHEN_MODELS`) | [VIS02 UC1](./view-kitchen-layout.md) |
-| Route (Joi & Permissions) | Component | Express router and middleware | `requirePermission(kitchen:read)` | [VIS02 UC1](./view-kitchen-layout.md) |
-| KitchenConfigurationController / Service | Component | Express controller, Node.js module | `getActive`, `getActiveConfiguration` (404 without an active configuration), `toKitchenConfigurationDto` | [VIS02 UC1](./view-kitchen-layout.md) |
-| KitchenConfigurationRepository | Component | Repository, MongoDB | `getActive` | [VIS02 UC1](./view-kitchen-layout.md) |
+| Element                                        | Type      | Technology                                       | Responsibility                                                                                                                                                                                             | Used in                               |
+| ---------------------------------------------- | --------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Manager / Employee                             | Person    | -                                                | Users with `kitchen:read`                                                                                                                                                                                  | [VIS02 UC1](./view-kitchen-layout.md) |
+| Visualization3dPage / KitchenConfigurationPage | Component | React pages                                      | Render `KitchenViewer` inside the SPA layout                                                                                                                                                               | [VIS02 UC1](./view-kitchen-layout.md) |
+| KitchenViewer                                  | Component | React component (`kitchen-viewer.jsx`)           | Loads the active configuration, shows the loading, empty and warning states and the name of the configuration, renders `KitchenScene`                                                                      | [VIS02 UC1](./view-kitchen-layout.md) |
+| useKitchenConfiguration                        | Component | React hook                                       | `loadActive` (`GET /kitchen-configurations/active`), then the assembly line (VIS03)                                                                                                                        | [VIS02 UC1](./view-kitchen-layout.md) |
+| KitchenScene                                   | Component | React Three Fiber `Canvas` (`kitchen-scene.jsx`) | Camera from the kitchen size, floor, walls of the JSON (`SceneWalls`), `SceneElement` per element, toolbar and panels ([Viewer tools](./viewer-tools.md)), lighting (VIS05/VIS06), camera controls (VIS07) | [VIS02 UC1](./view-kitchen-layout.md) |
+| SceneElement / SceneElementModel               | Component | R3F groups and meshes                            | Material of the element (VIS04), position, rotation (degrees), scale, and the model of its type or `model`                                                                                                 | [VIS02 UC1](./view-kitchen-layout.md) |
+| Kitchen models                                 | Component | R3F meshes (`kitchen-models.jsx`)                | `WorkTableModel`, `FridgeModel`, `ShelvesModel`, `CabinetModel`, `IngredientBinsModel`, `DoughTraysModel` (`KITCHEN_MODELS`)                                                                               | [VIS02 UC1](./view-kitchen-layout.md) |
+| Route (Joi & Permissions)                      | Component | Express router and middleware                    | `requirePermission(kitchen:read)`                                                                                                                                                                          | [VIS02 UC1](./view-kitchen-layout.md) |
+| KitchenConfigurationController / Service       | Component | Express controller, Node.js module               | `getActive`, `getActiveConfiguration` (404 without an active configuration), `toKitchenConfigurationDto`                                                                                                   | [VIS02 UC1](./view-kitchen-layout.md) |
+| KitchenConfigurationRepository                 | Component | Repository, MongoDB                              | `getActive`                                                                                                                                                                                                | [VIS02 UC1](./view-kitchen-layout.md) |
 
 ## Notes
 
@@ -130,5 +131,5 @@ The `model` is checked before the type, so an element with a `model` is always d
 - The viewer is shown to every user with `kitchen:read` (Manager and Employee); the user story names the Manager.
 - Tests:
   - Back end: `test/domain/kitchen-configuration.domain.test.js` (schema, unique ids, textures, positions and sizes inside the kitchen), fixtures `test/domain/fixtures/kitchen-configurations/*.json`; `test/api/kitchen-configuration.controller.test.js`; httpyac `backend/test-flows/kitchen-configuration-test-flow.http`.
-  - Front end: `test/features/visualization3d-scene.test.js` (textures of elements, furniture models and floor, four walls as high as the kitchen, camera obstacles); `test/e2e/kitchen-configuration.spec.js`.
+  - Front end: `test/features/visualization3d-scene.test.js` (textures of elements, furniture models and floor, camera obstacles); `test/features/visualization3d-viewer.test.js` (walls of the JSON, cutaway, quick views and focus inside the VIS07 limits, adaptive quality); `test/e2e/kitchen-configuration.spec.js`.
   - The rendering of the models is validated manually in the viewer.

@@ -116,6 +116,12 @@ Content-Type: application/json
 {
   "content": {
     "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 5.1, "z": -7.6 }, "end": { "x": 5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 5.1, "z": 7.6 }, "end": { "x": -5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -5.1, "z": 7.6 }, "end": { "x": -5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
     "elements": [],
     "floor": {
       "material": {
@@ -143,6 +149,37 @@ Content-Type: application/json
 }
 ?? status == 400
 
+### 3.4b Dry-run com dimensões fora dos limites (400 Bad Request - > 0; largura e comprimento <= 50 m, altura <= 5 m)
+POST {{baseUrl}}/kitchen-configurations/validate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "content": {
+    "dimensions": { "width": 0, "length": 50.5, "height": 5.5 },
+    "elements": []
+  }
+}
+?? status == 400
+# O httpyac separa as asserções nos operadores (>, <=), por isso o texto verificado não os inclui.
+?? js response.parsedBody.error.message.includes('.dimensions.width should be') == true
+?? js response.parsedBody.error.message.includes('.dimensions.length should be') == true
+?? js response.parsedBody.error.message.includes('.dimensions.height should be') == true
+
+### 3.4c Dry-run sem paredes (400 Bad Request - as paredes da cozinha são obrigatórias no JSON)
+POST {{baseUrl}}/kitchen-configurations/validate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "content": {
+    "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "elements": []
+  }
+}
+?? status == 400
+?? js response.parsedBody.error.message.includes('walls')
+
 ### 3.5 Falha Domínio: modelReference relativo (400 Bad Request, com paths em details)
 POST {{baseUrl}}/kitchen-configurations
 Authorization: Bearer {{adminToken}}
@@ -152,6 +189,12 @@ Content-Type: application/json
   "name": "Relative Asset {{dynamicSuffix}}",
   "content": {
     "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 5.1, "z": -7.6 }, "end": { "x": 5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 5.1, "z": 7.6 }, "end": { "x": -5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -5.1, "z": 7.6 }, "end": { "x": -5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
     "elements": [
       {
         "id": "oven-01",
@@ -188,6 +231,12 @@ Content-Type: application/json
 {
   "content": {
     "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 5.1, "z": -7.6 }, "end": { "x": 5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 5.1, "z": 7.6 }, "end": { "x": -5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -5.1, "z": 7.6 }, "end": { "x": -5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
     "elements": [
       {
         "id": "oven-01",
@@ -230,6 +279,12 @@ Content-Type: application/json
   "name": "Standard Layout {{dynamicSuffix}}",
   "content": {
     "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 5.1, "z": -7.6 }, "end": { "x": 5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 5.1, "z": 7.6 }, "end": { "x": -5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -5.1, "z": 7.6 }, "end": { "x": -5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
     "elements": [
       {
         "id": "oven-01",
@@ -268,6 +323,12 @@ Content-Type: application/json
   "name": "Automated Line {{dynamicSuffix}}",
   "content": {
     "dimensions": { "width": 12, "length": 20, "height": 4 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -6.1, "z": -10.1 }, "end": { "x": 6.1, "z": -10.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 6.1, "z": -10.1 }, "end": { "x": 6.1, "z": 10.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 6.1, "z": 10.1 }, "end": { "x": -6.1, "z": 10.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -6.1, "z": 10.1 }, "end": { "x": -6.1, "z": -10.1 }, "thickness": 0.2, "height": 4, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
     "elements": [],
     "floor": {
       "material": {
