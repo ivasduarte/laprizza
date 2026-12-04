@@ -161,9 +161,10 @@ Content-Type: application/json
   }
 }
 ?? status == 400
-?? js response.parsedBody.error.message.includes('.dimensions.width should be > 0')
-?? js response.parsedBody.error.message.includes('.dimensions.length should be <= 50')
-?? js response.parsedBody.error.message.includes('.dimensions.height should be <= 5')
+# O httpyac separa as asserções nos operadores (>, <=), por isso o texto verificado não os inclui.
+?? js response.parsedBody.error.message.includes('.dimensions.width should be') == true
+?? js response.parsedBody.error.message.includes('.dimensions.length should be') == true
+?? js response.parsedBody.error.message.includes('.dimensions.height should be') == true
 
 ### 3.4c Dry-run sem paredes (400 Bad Request - as paredes da cozinha são obrigatórias no JSON)
 POST {{baseUrl}}/kitchen-configurations/validate
