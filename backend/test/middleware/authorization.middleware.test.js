@@ -44,7 +44,11 @@ test('Guest (no Authorization header) gets the public permissions without authen
   const { req, authenticate } = createRequest();
   assert.equal(await run(requirePermission('catalogue:read'), req), undefined);
   assert.equal(req.principal.guest, true);
-  assert.deepEqual([...req.principal.permissions], ['catalogue:read']);
+  assert.deepEqual([...req.principal.permissions], [
+    'catalogue:read',
+    'orders:create',
+    'orders:read:own',
+  ]);
   assert.equal(req.user, undefined);
   assert.equal(authenticate.mock.callCount(), 0);
 });

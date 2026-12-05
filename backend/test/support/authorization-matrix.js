@@ -69,6 +69,17 @@ export const AUTHORIZATION_MATRIX = Object.freeze([
   ['POST', '/predefined-pizzas', MANAGER_ONLY],
   ['PUT', '/predefined-pizzas/:id', MANAGER_ONLY],
 
+  // BCK12/AA08: Guests and Customers quote and submit their own orders (submission = confirmation).
+  // GET /orders/:id is open to the Guest permission; the service only answers the owner, the
+  // guest holding the order token or the staff (otherwise 404).
+  ['POST', '/orders/quote', PUBLIC],
+  ['POST', '/orders', PUBLIC],
+  ['GET', '/orders/mine', AUTHENTICATED],
+  ['GET', '/orders/:id', PUBLIC],
+  // Internal order views and the pizza preparation feed: staff only (no Guests).
+  ['GET', '/orders', STAFF],
+  ['GET', '/pizza-queue', STAFF],
+
   // Stock: staff read, changes require the manager role
   ['GET', '/stock', STAFF],
   ['GET', '/stock/:productId', STAFF],
