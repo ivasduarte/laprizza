@@ -28,78 +28,80 @@ This document shows who uses the LaPrizza information system and which business 
       - [Flow Mapping](#flow-mapping-9)
     - [BCK11: Product Catalogue and Product Information](#bck11-product-catalogue-and-product-information)
       - [Flow Mapping](#flow-mapping-10)
+    - [BCK12: Customer Orders and Pizza Preparation Queue](#bck12-customer-orders-and-pizza-preparation-queue)
+      - [Flow Mapping](#flow-mapping-11)
     - [WEB01: SPA Setup and Integration](#web01-spa-setup-and-integration)
       - [Use Case Descriptions](#use-case-descriptions)
-      - [Flow Mapping](#flow-mapping-11)
+      - [Flow Mapping](#flow-mapping-12)
     - [WEB02: Consistent Layout and Navigation](#web02-consistent-layout-and-navigation)
       - [Use Case Descriptions](#use-case-descriptions-1)
-      - [Flow Mapping](#flow-mapping-12)
+      - [Flow Mapping](#flow-mapping-13)
     - [WEB03: Role-Based Navigation](#web03-role-based-navigation)
       - [Use Case Descriptions](#use-case-descriptions-2)
-      - [Flow Mapping](#flow-mapping-13)
+      - [Flow Mapping](#flow-mapping-14)
     - [WEB04: User Feedback and Validation](#web04-user-feedback-and-validation)
       - [Use Case Descriptions](#use-case-descriptions-3)
-      - [Flow Mapping](#flow-mapping-14)
+      - [Flow Mapping](#flow-mapping-15)
     - [WEB06: Kitchen Configuration and 3D Integration](#web06-kitchen-configuration-and-3d-integration)
       - [Use Case Descriptions](#use-case-descriptions-4)
-      - [Flow Mapping](#flow-mapping-15)
+      - [Flow Mapping](#flow-mapping-16)
     - [WEB07: Artificial Intelligence Configuration and Execution](#web07-artificial-intelligence-configuration-and-execution)
       - [Use Case Descriptions](#use-case-descriptions-5)
-      - [Flow Mapping](#flow-mapping-16)
+      - [Flow Mapping](#flow-mapping-17)
     - [AA01: Local Authentication](#aa01-local-authentication)
       - [Use Case Descriptions](#use-case-descriptions-6)
-      - [Flow Mapping](#flow-mapping-17)
+      - [Flow Mapping](#flow-mapping-18)
     - [AA02: External Identity Provider Integration](#aa02-external-identity-provider-integration)
       - [Use Case Descriptions](#use-case-descriptions-7)
-      - [Flow Mapping](#flow-mapping-18)
+      - [Flow Mapping](#flow-mapping-19)
     - [AA03: Internal Role Resolution](#aa03-internal-role-resolution)
       - [Use Case Descriptions](#use-case-descriptions-8)
-      - [Flow Mapping](#flow-mapping-19)
+      - [Flow Mapping](#flow-mapping-20)
     - [AA04: Secure Session Handling](#aa04-secure-session-handling)
       - [Use Case Descriptions](#use-case-descriptions-9)
-      - [Flow Mapping](#flow-mapping-20)
+      - [Flow Mapping](#flow-mapping-21)
     - [AA05: Authorization Enforcement](#aa05-authorization-enforcement)
       - [Use Case Descriptions](#use-case-descriptions-10)
-      - [Flow Mapping](#flow-mapping-21)
+      - [Flow Mapping](#flow-mapping-22)
     - [AA06: Role Assignment and Activation Invitation](#aa06-role-assignment-and-activation-invitation)
       - [Use Case Descriptions](#use-case-descriptions-11)
-      - [Flow Mapping](#flow-mapping-22)
+      - [Flow Mapping](#flow-mapping-23)
     - [AA07: Secure Account Activation](#aa07-secure-account-activation)
       - [Use Case Descriptions](#use-case-descriptions-12)
-      - [Flow Mapping](#flow-mapping-23)
+      - [Flow Mapping](#flow-mapping-24)
     - [VIS01: 3D Module Integration](#vis01-3d-module-integration)
       - [Use Case Descriptions](#use-case-descriptions-13)
-      - [Flow Mapping](#flow-mapping-24)
+      - [Flow Mapping](#flow-mapping-25)
     - [VIS02: Kitchen Layout and Equipment](#vis02-kitchen-layout-and-equipment)
       - [Use Case Descriptions](#use-case-descriptions-14)
-      - [Flow Mapping](#flow-mapping-25)
+      - [Flow Mapping](#flow-mapping-26)
     - [VIS03: Automated Pizza Assembly Line Representation](#vis03-automated-pizza-assembly-line-representation)
       - [Use Case Descriptions](#use-case-descriptions-15)
-      - [Flow Mapping](#flow-mapping-26)
+      - [Flow Mapping](#flow-mapping-27)
     - [VIS04: Textures and Materials](#vis04-textures-and-materials)
       - [Use Case Descriptions](#use-case-descriptions-16)
-      - [Flow Mapping](#flow-mapping-27)
+      - [Flow Mapping](#flow-mapping-28)
     - [VIS05: Scene Lighting](#vis05-scene-lighting)
       - [Use Case Descriptions](#use-case-descriptions-17)
-      - [Flow Mapping](#flow-mapping-28)
+      - [Flow Mapping](#flow-mapping-29)
     - [VIS06: Interactive Light Controls](#vis06-interactive-light-controls)
       - [Use Case Descriptions](#use-case-descriptions-18)
-      - [Flow Mapping](#flow-mapping-29)
+      - [Flow Mapping](#flow-mapping-30)
     - [VIS07: Perspective Camera Interaction](#vis07-perspective-camera-interaction)
       - [Use Case Descriptions](#use-case-descriptions-19)
-      - [Flow Mapping](#flow-mapping-30)
+      - [Flow Mapping](#flow-mapping-31)
     - [AI01: Prolog Bill of Materials and Stock Requirements](#ai01-prolog-bill-of-materials-and-stock-requirements)
       - [Use Case Descriptions](#use-case-descriptions-20)
-      - [Flow Mapping](#flow-mapping-31)
+      - [Flow Mapping](#flow-mapping-32)
     - [AI02: Prolog Requirements Planning and Supplier Selection](#ai02-prolog-requirements-planning-and-supplier-selection)
       - [Use Case Descriptions](#use-case-descriptions-21)
-      - [Flow Mapping](#flow-mapping-32)
+      - [Flow Mapping](#flow-mapping-33)
     - [AI05: Artificial Intelligence Service Access](#ai05-artificial-intelligence-service-access)
       - [Use Case Descriptions](#use-case-descriptions-22)
-      - [Flow Mapping](#flow-mapping-33)
+      - [Flow Mapping](#flow-mapping-34)
     - [AI06: Back-End Data and Prolog Knowledge Base](#ai06-back-end-data-and-prolog-knowledge-base)
       - [Use Case Descriptions](#use-case-descriptions-23)
-      - [Flow Mapping](#flow-mapping-34)
+      - [Flow Mapping](#flow-mapping-35)
 
 ## Actors
 
@@ -265,6 +267,51 @@ This document shows who uses the LaPrizza information system and which business 
 | :--------- | :-------------------------- | :--------------- | :---------------------------------------------------------------------------- |
 | **BCK11**  | UC1: List Product Catalogue | LaPrizza Manager | [List Product Catalogue](../flows/product-catalogue/list-search-catalogue.md) |
 | **BCK11**  | UC2: Get Catalogue Item     | LaPrizza Manager | [Get Catalogue Item](../flows/product-catalogue/get-catalogue-item.md)        |
+
+### BCK12: Customer Orders and Pizza Preparation Queue
+
+Guests and Customers quote and submit their own pizza orders (predefined or personalized pizzas only); the accepted client submission is the confirmation. Each order keeps an order-time snapshot (recipe, size, components with stock units and prices, price and allergens), reserves its table delivery marker (M01..M99) atomically and puts each pizza in the preparation queue with a monotonic acceptance sequence. The Restaurant Staff and the Manager consult the orders and the pizza preparation feed. Stock is not changed by this story.
+
+```mermaid
+flowchart LR
+    Guest([Guest])
+    Customer([Customer])
+    Staff([Restaurant Staff / Manager])
+
+    subgraph BCK12 [BCK12: Customer Orders and Pizza Preparation Queue]
+        direction TB
+        UC1([UC1: Quote Order])
+        UC2([UC2: Submit - Confirm Order])
+        UC3([UC3: Consult Order])
+        UC4([UC4: List Own Orders])
+        UC5([UC5: List Orders - internal])
+        UC6([UC6: Consult Pizza Preparation Feed])
+    end
+
+    Guest --> UC1
+    Guest --> UC2
+    Guest --> UC3
+    Customer --> UC1
+    Customer --> UC2
+    Customer --> UC3
+    Customer --> UC4
+    Staff --> UC3
+    Staff --> UC5
+    Staff --> UC6
+
+    UC2 -.->|<< include >>| UC1
+```
+
+#### Flow Mapping
+
+| User Story | Use Case                            | Primary Actor              | Flow Document (SAD)                                                                  |
+| :--------- | :---------------------------------- | :------------------------- | :----------------------------------------------------------------------------------- |
+| **BCK12**  | UC1: Quote Order                    | Guest / Customer           | [Quote Order](../flows/customer-orders/quote-order.md)                               |
+| **BCK12**  | UC2: Submit (Confirm) Order         | Guest / Customer           | [Submit Order](../flows/customer-orders/submit-order.md)                             |
+| **BCK12**  | UC3: Consult Order                  | Guest / Customer / Staff   | [Consult Order](../flows/customer-orders/consult-orders.md#uc3---consult-order)      |
+| **BCK12**  | UC4: List Own Orders                | Customer                   | [List Own Orders](../flows/customer-orders/consult-orders.md#uc4---list-own-orders)  |
+| **BCK12**  | UC5: List Orders (internal)         | Restaurant Staff / Manager | [List Orders](../flows/customer-orders/consult-orders.md#uc5---list-orders-internal) |
+| **BCK12**  | UC6: Consult Pizza Preparation Feed | Restaurant Staff / Manager | [Pizza Preparation Feed](../flows/customer-orders/pizza-preparation-feed.md)         |
 
 ### WEB01: SPA Setup and Integration
 
@@ -648,9 +695,9 @@ flowchart LR
 
 #### Flow Mapping
 
-| User Story | Use Case                               | Primary Actor | Flow Document (SAD)                                                                                                                        |
-| :--------- | :------------------------------------- | :------------ | :----------------------------------------------------------------------------------------------------------------------------------------- |
-| **AA02**   | UC1: Sign In with an External Provider | System User   | [External Authentication](../flows/authentication/external-authentication.md#diagrams)                                                     |
+| User Story | Use Case                               | Primary Actor | Flow Document (SAD)                                                                    |
+| :--------- | :------------------------------------- | :------------ | :------------------------------------------------------------------------------------- |
+| **AA02**   | UC1: Sign In with an External Provider | System User   | [External Authentication](../flows/authentication/external-authentication.md#diagrams) |
 
 ### AA03: Internal Role Resolution
 
@@ -1018,8 +1065,8 @@ flowchart LR
 
 #### Use Case Descriptions
 
-| Use Case                        | Primary Actor               | Description                                                                                                                                                                              | Main Rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | ADRs                                                                                                                  |
-| :------------------------------ | :-------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| Use Case                        | Primary Actor               | Description                                                                                                                                                                              | Main Rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | ADRs                                                                                                                  |
+| :------------------------------ | :-------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
 | **UC1: View Lit Kitchen Scene** | LaPrizza Manager / Employee | When the viewer opens, the active kitchen and its assembly line are rendered with the default lighting and shadows. The Manager orbits and zooms freely and the lighting stays the same. | At least an ambient light and a spotlight: the scene has ambient, hemisphere, directional and two spotlights. Base light (ambient 0.35, hemisphere 0.6 with sky and ground colours) plus a directional light and spotlights give depth and contours without overexposure or pitch-black faces; the kitchen spotlight sits above the room centre and covers the whole floor, so the lighting is even throughout the kitchen. Only three lights cast shadows (one 2048 and two 1024 shadow maps), the pixel ratio is capped at 2 and meshes are marked for shadows once, checked every 30 frames. Light positions do not depend on the camera, the shadow frustum is fitted to the room and the orbit controls keep the camera between a minimum and maximum distance and above the floor. Without an active configuration the viewer shows an empty state (WEB06). | [ADR-0039](../adr/0039-adoption-of-r3f-for-3d-module-integration.md), [ADR-0044](../adr/0044-scene-lighting-setup.md) |
 
 #### Flow Mapping
@@ -1060,12 +1107,12 @@ flowchart LR
 
 #### Use Case Descriptions
 
-| Use Case                                            | Primary Actor               | Description                                                                                           | Main Rules                                                                                                                                                                                                                             | ADRs                                                                                                       |
-| :-------------------------------------------------- | :-------------------------- | :---------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
-| **UC1: Switch a Light On/Off**                      | LaPrizza Manager / Employee | Switches a light source on or off with the "On" checkbox of its folder.                               | A light that is off stays in the scene with intensity 0 (no shader recompilation), and the other controls of its folder (colour, intensity and, for spotlights, cutoff angle and penumbra) are disabled until it is switched on again. | [ADR-0045](../adr/0045-lighting-controls-with-lil-gui.md), [ADR-0044](../adr/0044-scene-lighting-setup.md) |
+| Use Case                                            | Primary Actor               | Description                                                                                                                           | Main Rules                                                                                                                                                                                                                             | ADRs                                                                                                       |
+| :-------------------------------------------------- | :-------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
+| **UC1: Switch a Light On/Off**                      | LaPrizza Manager / Employee | Switches a light source on or off with the "On" checkbox of its folder.                                                               | A light that is off stays in the scene with intensity 0 (no shader recompilation), and the other controls of its folder (colour, intensity and, for spotlights, cutoff angle and penumbra) are disabled until it is switched on again. | [ADR-0045](../adr/0045-lighting-controls-with-lil-gui.md), [ADR-0044](../adr/0044-scene-lighting-setup.md) |
 | **UC2: Change Light Colour and Intensity**          | LaPrizza Manager / Employee | Changes the colour of a light with a colour picker (sky and ground colours for the hemisphere light) and its intensity with a slider. | Intensity limits per light, step 0.01: ambient and hemisphere 0 to 2, directional 0 to 3, spotlights 0 to 10. The scene is updated on every change.                                                                                    | [ADR-0045](../adr/0045-lighting-controls-with-lil-gui.md)                                                  |
-| **UC3: Adjust Spotlight Cutoff Angle and Penumbra** | LaPrizza Manager / Employee | Changes the cutoff angle and the penumbra of the kitchen spotlight or of the assembly line spotlight. | Only in the two spotlight folders. Cutoff angle 5° to 90° (step 1), converted to radians for Three.js; penumbra 0 to 1 (step 0.01).                                                                                                    | [ADR-0045](../adr/0045-lighting-controls-with-lil-gui.md)                                                  |
-| **UC4: Reset Lighting**                             | LaPrizza Manager / Employee | Restores the default lighting with the Reset button.                                                  | Every light goes back to `DEFAULT_LIGHTING` (the VIS05 look), every control shows the restored value and the controls are enabled or disabled again according to the on/off state.                                                     | [ADR-0045](../adr/0045-lighting-controls-with-lil-gui.md), [ADR-0044](../adr/0044-scene-lighting-setup.md) |
+| **UC3: Adjust Spotlight Cutoff Angle and Penumbra** | LaPrizza Manager / Employee | Changes the cutoff angle and the penumbra of the kitchen spotlight or of the assembly line spotlight.                                 | Only in the two spotlight folders. Cutoff angle 5° to 90° (step 1), converted to radians for Three.js; penumbra 0 to 1 (step 0.01).                                                                                                    | [ADR-0045](../adr/0045-lighting-controls-with-lil-gui.md)                                                  |
+| **UC4: Reset Lighting**                             | LaPrizza Manager / Employee | Restores the default lighting with the Reset button.                                                                                  | Every light goes back to `DEFAULT_LIGHTING` (the VIS05 look), every control shows the restored value and the controls are enabled or disabled again according to the on/off state.                                                     | [ADR-0045](../adr/0045-lighting-controls-with-lil-gui.md), [ADR-0044](../adr/0044-scene-lighting-setup.md) |
 
 #### Flow Mapping
 
