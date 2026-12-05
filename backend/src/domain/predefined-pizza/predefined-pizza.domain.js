@@ -1,21 +1,21 @@
 import { DomainError } from '../domain-error.js';
 
-function validateIdList(ids, label) {
+const DEFAULT_PREFIX = 'Invalid Predefined Pizza';
+
+function validateIdList(ids, label, prefix = DEFAULT_PREFIX) {
   if (ids === undefined || ids === null) {
-    throw new DomainError(`Invalid Predefined Pizza: ${label} list is required.`);
+    throw new DomainError(`${prefix}: ${label} list is required.`);
   }
   if (!Array.isArray(ids)) {
-    throw new DomainError(`Invalid Predefined Pizza: ${label} list must be an array.`);
+    throw new DomainError(`${prefix}: ${label} list must be an array.`);
   }
   if (ids.length === 0) {
-    throw new DomainError(`Invalid Predefined Pizza: at least one ${label} is required.`);
+    throw new DomainError(`${prefix}: at least one ${label} is required.`);
   }
 
   const normalized = ids.map(String);
   if (new Set(normalized).size !== normalized.length) {
-    throw new DomainError(
-      `Invalid Predefined Pizza: the same ${label} cannot occur more than once.`,
-    );
+    throw new DomainError(`${prefix}: the same ${label} cannot occur more than once.`);
   }
   return normalized;
 }
@@ -24,8 +24,9 @@ export function validateSizeIds(sizeIds) {
   return validateIdList(sizeIds, 'Pizza Size');
 }
 
-export function validateComponentIds(componentIds) {
-  return validateIdList(componentIds, 'Pizza Component');
+/** @param {string} [prefix] - Message prefix; BCK12 reuses these rules for order items. */
+export function validateComponentIds(componentIds, prefix = DEFAULT_PREFIX) {
+  return validateIdList(componentIds, 'Pizza Component', prefix);
 }
 
 export function validatePizzaProduct(product) {
@@ -63,14 +64,17 @@ export function validateSizes(sizeIds, sizes) {
   return sizeIds;
 }
 
-export function validateComponents(componentIds, components, componentTypes) {
+export function validateComponents(
+  componentIds,
+  components,
+  componentTypes,
+  prefix = DEFAULT_PREFIX,
+) {
   const byId = new Map(components.map((c) => [String(c.id), c]));
 
   const missing = componentIds.filter((id) => !byId.has(id));
   if (missing.length > 0) {
-    throw new DomainError(
-      `Invalid Predefined Pizza: Pizza Component not found: ${missing.join(', ')}.`,
-    );
+    throw new DomainError(`${prefix}: Pizza Component not found: ${missing.join(', ')}.`);
   }
 
   const selected = componentIds.map((id) => byId.get(id));
@@ -78,14 +82,14 @@ export function validateComponents(componentIds, components, componentTypes) {
   const inactive = selected.filter((c) => !c.isActive);
   if (inactive.length > 0) {
     throw new DomainError(
-      `Invalid Predefined Pizza: only active products may be Pizza Components: ${inactive.map((c) => c.name).join(', ')}.`,
+      `${prefix}: only active products may be Pizza Components: ${inactive.map((c) => c.name).join(', ')}.`,
     );
   }
 
   const noType = selected.filter((c) => !c.componentTypeId);
   if (noType.length > 0) {
     throw new DomainError(
-      `Invalid Predefined Pizza: product is not designated as a Pizza Component: ${noType.map((c) => c.name).join(', ')}.`,
+      `${prefix}: product is not designated as a Pizza Component: ${noType.map((c) => c.name).join(', ')}.`,
     );
   }
 
@@ -93,9 +97,7 @@ export function validateComponents(componentIds, components, componentTypes) {
   const countByType = new Map();
   for (const component of selected) {
     if (!typeById.has(component.componentTypeId)) {
-      throw new DomainError(
-        `Invalid Predefined Pizza: unknown Pizza Component Type for ${component.name}.`,
-      );
+      throw new DomainError(`${prefix}: unknown Pizza Component Type for ${component.name}.`);
     }
     countByType.set(
       component.componentTypeId,
@@ -110,12 +112,12 @@ export function validateComponents(componentIds, components, componentTypes) {
 
     if (count < min) {
       throw new DomainError(
-        `Invalid Predefined Pizza: Pizza Component Type "${type.name}" requires at least ${min} component(s), found ${count}.`,
+        `${prefix}: Pizza Component Type "${type.name}" requires at least ${min} component(s), found ${count}.`,
       );
     }
     if (max !== null && count > max) {
       throw new DomainError(
-        `Invalid Predefined Pizza: Pizza Component Type "${type.name}" allows at most ${max} component(s), found ${count}.`,
+        `${prefix}: Pizza Component Type "${type.name}" allows at most ${max} component(s), found ${count}.`,
       );
     }
   }
