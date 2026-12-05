@@ -727,7 +727,7 @@ test('API GET /auth/guest-permissions is public and returns the Guest permission
   const res = await fetch(`http://127.0.0.1:${port}/api/v1/auth/guest-permissions`);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('cache-control'), 'public, max-age=300');
-  assert.deepEqual(await res.json(), { permissions: ['catalogue:read'] });
+  assert.deepEqual(await res.json(), { permissions: ['catalogue:read', 'orders:create', 'orders:read:own'] });
 });
 
 /**

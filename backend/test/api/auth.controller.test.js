@@ -342,5 +342,5 @@ test('guestPermissions answers the Guest permissions and may be cached', async (
 
   assert.deepEqual(res.set.mock.calls[0].arguments, ['Cache-Control', 'public, max-age=300']);
   assert.equal(res.status.mock.calls[0].arguments[0], 200);
-  assert.deepEqual(res.json.mock.calls[0].arguments[0], { permissions: ['catalogue:read'] });
+  assert.deepEqual(res.json.mock.calls[0].arguments[0], { permissions: ['catalogue:read', 'orders:create', 'orders:read:own'] });
 });

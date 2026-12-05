@@ -198,7 +198,17 @@ test('login returns tokens and creates a session storing only the refresh token 
     email: user.email,
     status: 'active',
     roles: ['EMPLOYEE'],
-    permissions: ['catalogue:read', 'kitchen:read', 'products:read', 'resources:read', 'stock:read'],
+    permissions: [
+      'catalogue:read',
+      'kitchen:read',
+      'orders:create',
+      'orders:queue:read',
+      'orders:read',
+      'orders:read:own',
+      'products:read',
+      'resources:read',
+      'stock:read',
+    ],
     customerId: null,
   });
 
@@ -470,6 +480,8 @@ test('establishSession is reusable and loads roles through the extension point',
     'catalogue:read',
     'customers:read:own',
     'customers:write:own',
+    'orders:create',
+    'orders:read:own',
     'resources:read',
   ]);
   assert.equal(loadRoles.mock.calls[0].arguments[0], user);
@@ -518,6 +530,8 @@ test('authenticateAccessToken returns the current roles and permissions from the
   ctx.usersRepository.findById.mock.mockImplementation(async () => storedUser({ roles: [] }));
   assert.deepEqual((await ctx.service.authenticateAccessToken(accessToken)).permissions, [
     'catalogue:read',
+    'orders:create',
+    'orders:read:own',
   ]);
 });
 
@@ -1084,7 +1098,14 @@ test('getCurrentUser returns the session DTO read from the database', async () =
     email: 'user@laprizza.pt',
     status: 'active',
     roles: ['CUSTOMER'],
-    permissions: ['catalogue:read', 'customers:read:own', 'customers:write:own', 'resources:read'],
+    permissions: [
+      'catalogue:read',
+      'customers:read:own',
+      'customers:write:own',
+      'orders:create',
+      'orders:read:own',
+      'resources:read',
+    ],
     customerId: '65231abcd345678901234567',
   });
   assert.equal(ctx.usersRepository.findById.mock.calls[0].arguments[0], USER_ID);
@@ -1170,6 +1191,8 @@ test('AA03: the same role rule applies to external authentication (establishSess
     'catalogue:read',
     'customers:read:own',
     'customers:write:own',
+    'orders:create',
+    'orders:read:own',
     'resources:read',
   ]);
 });
@@ -1258,5 +1281,5 @@ test('AA03: GET /auth/me reflects the stored roles (none -> Guest permissions on
   ctx.usersRepository.findById.mock.mockImplementation(async () => storedUser({ roles: [] }));
   const me = await ctx.service.getCurrentUser(USER_ID);
   assert.deepEqual(me.roles, []);
-  assert.deepEqual(me.permissions, ['catalogue:read']);
+  assert.deepEqual(me.permissions, ['catalogue:read', 'orders:create', 'orders:read:own']);
 });

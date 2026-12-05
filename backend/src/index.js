@@ -45,6 +45,7 @@ import forecastRouterFactory from './api/forecast/forecast.routes.js';
 import supplierScenarioRouterFactory from './api/supplier-scenario/supplier-scenario.routes.js';
 import sharedResourcesRouterFactory from './api/shared-resources/shared-resources.routes.js';
 import planningRouterFactory from './api/planning/planning.routes.js';
+import ordersRouterFactory, { pizzaQueueRouterFactory } from './api/orders/orders.routes.js';
 
 const toInt = (value, fallback) => {
   const n = Number.parseInt(value, 10);
@@ -135,6 +136,10 @@ export function loadConfig(env = process.env) {
       from: env.MAIL_FROM ?? 'LaPrizza <no-reply@laprizza.local>',
     },
     external: loadOidcConfig(env, { apiPrefix: API_PREFIX }),
+    orders: {
+      // BCK12/AA08: signs the guest order tokens (defaults to the JWT secret).
+      guestTokenSecret: env.ORDER_TOKEN_SECRET || env.JWT_SECRET,
+    },
   };
 }
 
@@ -205,6 +210,8 @@ export function createApp(config = loadConfig(), repos = {}) {
     : passThrough;
   // Only the public catalogue is open to Guests (allergen management is MANAGER only).
   api.use('/catalogue', publicLimiter);
+  // BCK12: Guests also quote and submit orders.
+  api.use('/orders', publicLimiter);
 
   api.use('/auth', authRouterFactory(auth));
   api.use('/users', usersRouterFactory({ usersService: auth.usersService }));
@@ -311,6 +318,21 @@ export function createApp(config = loadConfig(), repos = {}) {
       aiServiceConfig: config.aiService,
     }),
   );
+  const orderRepos = {
+    orderRepository: repos.orderRepository,
+    deliveryMarkerRepository: repos.deliveryMarkerRepository,
+    counterRepository: repos.counterRepository,
+    orderCatalogueRepository: repos.orderCatalogueRepository,
+  };
+  api.use(
+    '/orders',
+    ordersRouterFactory({
+      ...orderRepos,
+      orderService: repos.orderService,
+      guestTokenSecret: config.orders.guestTokenSecret,
+    }),
+  );
+  api.use('/pizza-queue', pizzaQueueRouterFactory({ orderRepository: repos.orderRepository }));
   // Every version shares the same router (and the same rate-limit state);
   // only the OpenAPI document and the deprecation headers differ.
   for (const version of SUPPORTED_API_VERSIONS) {

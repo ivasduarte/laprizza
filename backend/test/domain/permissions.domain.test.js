@@ -48,15 +48,15 @@ test('the matrix is immutable', () => {
   for (const list of Object.values(ROLE_PERMISSIONS)) assert.ok(Object.isFrozen(list));
 });
 
-test('Guest only browses the public catalogue', () => {
-  assert.deepEqual([...GUEST_PERMISSIONS], ['catalogue:read']);
+test('Guest browses the public catalogue and places its own orders (AA08)', () => {
+  assert.deepEqual([...GUEST_PERMISSIONS], ['catalogue:read', 'orders:create', 'orders:read:own']);
 });
 
 test('users without roles (or with unknown roles) get only the Guest permissions', () => {
-  assert.deepEqual(permissionsFor([]), ['catalogue:read']);
-  assert.deepEqual(permissionsFor(), ['catalogue:read']);
-  assert.deepEqual(permissionsFor(null), ['catalogue:read']);
-  assert.deepEqual(permissionsFor(['GUEST', 'ROOT']), ['catalogue:read']);
+  assert.deepEqual(permissionsFor([]), ['catalogue:read', 'orders:create', 'orders:read:own']);
+  assert.deepEqual(permissionsFor(), ['catalogue:read', 'orders:create', 'orders:read:own']);
+  assert.deepEqual(permissionsFor(null), ['catalogue:read', 'orders:create', 'orders:read:own']);
+  assert.deepEqual(permissionsFor(['GUEST', 'ROOT']), ['catalogue:read', 'orders:create', 'orders:read:own']);
 });
 
 test('base roles follow Table 1', () => {
@@ -64,12 +64,18 @@ test('base roles follow Table 1', () => {
     'catalogue:read',
     'customers:read:own',
     'customers:write:own',
+    'orders:create',
+    'orders:read:own',
     'resources:read',
   ]);
 
   assert.deepEqual(permissionsFor([Roles.EMPLOYEE]), [
     'catalogue:read',
     'kitchen:read',
+    'orders:create',
+    'orders:queue:read',
+    'orders:read',
+    'orders:read:own',
     'products:read',
     'resources:read',
     'stock:read',
@@ -86,6 +92,10 @@ test('base roles follow Table 1', () => {
     'forecasts:write',
     'kitchen:read',
     'kitchen:write',
+    'orders:create',
+    'orders:queue:read',
+    'orders:read',
+    'orders:read:own',
     'pizzas:write',
     'planning:execute',
     'products:read',
@@ -100,6 +110,8 @@ test('base roles follow Table 1', () => {
 
   assert.deepEqual(permissionsFor([Roles.ADMINISTRATOR]), [
     'catalogue:read',
+    'orders:create',
+    'orders:read:own',
     'resources:read',
     'resources:write',
     'roles:assign:administrator',

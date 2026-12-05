@@ -2,6 +2,10 @@ import { Roles } from '../users/users.domain.js';
 
 export const Permission = Object.freeze({
   CATALOGUE_READ: 'catalogue:read',
+  ORDERS_CREATE: 'orders:create',
+  ORDERS_READ_OWN: 'orders:read:own',
+  ORDERS_READ: 'orders:read',
+  ORDERS_QUEUE_READ: 'orders:queue:read',
   CUSTOMERS_READ_OWN: 'customers:read:own',
   CUSTOMERS_WRITE_OWN: 'customers:write:own',
   CUSTOMERS_READ: 'customers:read',
@@ -37,7 +41,15 @@ export const Permission = Object.freeze({
 export const ALL_PERMISSIONS = Object.freeze(Object.values(Permission));
 const P = Permission;
 
-export const GUEST_PERMISSIONS = Object.freeze([P.CATALOGUE_READ]);
+/**
+ * AA08: unauthenticated Guests may create, quote and submit their own orders and reach them with
+ * the order token. Every authenticated user also has these permissions.
+ */
+export const GUEST_PERMISSIONS = Object.freeze([
+  P.CATALOGUE_READ,
+  P.ORDERS_CREATE,
+  P.ORDERS_READ_OWN,
+]);
 
 /**
  * Website user administration (Table 1, Administrator): accounts, activation invitations and
@@ -59,7 +71,10 @@ export const ROLE_PERMISSIONS = Object.freeze({
   [Roles.CUSTOMER]: Object.freeze([P.CUSTOMERS_READ_OWN, P.CUSTOMERS_WRITE_OWN, P.RESOURCES_READ]),
 
   // Table 1 (Restaurant Staff): catalogue, products and the kitchen viewer, read-only.
+  // AA08: staff consult the orders and the pizza preparation feed.
   [Roles.EMPLOYEE]: Object.freeze([
+    P.ORDERS_READ,
+    P.ORDERS_QUEUE_READ,
     P.PRODUCTS_READ,
     P.STOCK_READ,
     P.KITCHEN_READ,
@@ -67,6 +82,8 @@ export const ROLE_PERMISSIONS = Object.freeze({
   ]),
 
   [Roles.MANAGER]: Object.freeze([
+    P.ORDERS_READ,
+    P.ORDERS_QUEUE_READ,
     P.CUSTOMERS_READ,
     P.CUSTOMERS_WRITE,
     P.PRODUCTS_READ,

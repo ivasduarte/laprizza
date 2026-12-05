@@ -6460,6 +6460,1883 @@
         }
       }
     },
+    "/orders/quote": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Quote an order (Guest, Customer)",
+        "description": "Validates the pizzas and returns their snapshot and price. Creates nothing, reserves no marker, consumes no stock.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "delivery": {
+                    "type": "object",
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "TABLE",
+                          "NON_TABLE"
+                        ]
+                      },
+                      "marker": {
+                        "type": "string",
+                        "pattern": "^M(0[1-9]|[1-9]\\d)$",
+                        "example": "M07",
+                        "description": "Table delivery marker: uppercase M + 01..99. Says where to deliver; not a table id and not an access credential. Required for TABLE, forbidden otherwise."
+                      }
+                    }
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "pizzaProductId",
+                        "sizeId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "PREDEFINED",
+                            "PERSONALIZED"
+                          ]
+                        },
+                        "pizzaProductId": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$",
+                          "description": "Product of a predefined pizza (the base recipe for a personalized pizza)."
+                        },
+                        "sizeId": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$",
+                          "description": "One of the sizes offered for the pizza."
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        },
+                        "componentIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "description": "PERSONALIZED only: the chosen pizza components (no repetitions; component type min/max apply)."
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "delivery": {
+                    "type": "TABLE",
+                    "marker": "M07"
+                  },
+                  "items": [
+                    {
+                      "kind": "PREDEFINED",
+                      "pizzaProductId": "de01b000000000000000000b",
+                      "sizeId": "de01a0000000000000000002",
+                      "quantity": 2
+                    },
+                    {
+                      "kind": "PERSONALIZED",
+                      "pizzaProductId": "de01b000000000000000000b",
+                      "sizeId": "de01a0000000000000000002",
+                      "componentIds": [
+                        "de01b0000000000000000001",
+                        "de01b0000000000000000003"
+                      ],
+                      "quantity": 1
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Quote.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                        "properties": {
+                          "index": {
+                            "type": "integer"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "PREDEFINED",
+                              "PERSONALIZED"
+                            ]
+                          },
+                          "quantity": {
+                            "type": "integer"
+                          },
+                          "pizza": {
+                            "type": "object",
+                            "properties": {
+                              "productId": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "size": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "components": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "typeId": {
+                                  "type": "string"
+                                },
+                                "typeName": {
+                                  "type": "string"
+                                },
+                                "assemblyOrder": {
+                                  "type": "integer"
+                                },
+                                "stockUnits": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Abstract stock units for the size."
+                                },
+                                "price": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          },
+                          "allergens": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "unitPrice": {
+                            "type": "number"
+                          },
+                          "lineTotal": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "quotedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Joi types (string.pattern.base, any.required, ...) or business types: itemNotPizza, pizzaUnavailable, sizeNotAllowed, sizeUnavailable, componentsInvalid, componentSizeNotConfigured, quantityInvalid, tooManyPizzas, markerInvalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "sizeNotAllowed": {
+                    "value": {
+                      "error": {
+                        "status": 400,
+                        "code": "VALIDATION_ERROR",
+                        "message": "Validation failed.",
+                        "details": [
+                          {
+                            "field": "items.0.sizeId",
+                            "type": "sizeNotAllowed",
+                            "message": "This size is not offered for the pizza."
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired access token (an absent token means Guest).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Submit (= confirm) an order (Guest, Customer)",
+        "description": "The accepted client submission confirms the order: confirmation time recorded, table marker reserved atomically, every pizza enqueued with a monotonic acceptance sequence. Idempotent by Idempotency-Key: a retry returns the same order (200) without a new reservation nor a new confirmation time. Stock is not changed (deducted when a pizza starts, BCK16). Guests receive guestToken: send it in X-Order-Token to read the order.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID generated once per order draft and reused on retries."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "delivery",
+                  "items"
+                ],
+                "properties": {
+                  "delivery": {
+                    "type": "object",
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "TABLE",
+                          "NON_TABLE"
+                        ]
+                      },
+                      "marker": {
+                        "type": "string",
+                        "pattern": "^M(0[1-9]|[1-9]\\d)$",
+                        "example": "M07",
+                        "description": "Table delivery marker: uppercase M + 01..99. Says where to deliver; not a table id and not an access credential. Required for TABLE, forbidden otherwise."
+                      }
+                    }
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "pizzaProductId",
+                        "sizeId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "PREDEFINED",
+                            "PERSONALIZED"
+                          ]
+                        },
+                        "pizzaProductId": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$",
+                          "description": "Product of a predefined pizza (the base recipe for a personalized pizza)."
+                        },
+                        "sizeId": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$",
+                          "description": "One of the sizes offered for the pizza."
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        },
+                        "componentIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "description": "PERSONALIZED only: the chosen pizza components (no repetitions; component type min/max apply)."
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "delivery": {
+                    "type": "TABLE",
+                    "marker": "M07"
+                  },
+                  "items": [
+                    {
+                      "kind": "PREDEFINED",
+                      "pizzaProductId": "de01b000000000000000000b",
+                      "sizeId": "de01a0000000000000000002",
+                      "quantity": 2
+                    },
+                    {
+                      "kind": "PERSONALIZED",
+                      "pizzaProductId": "de01b000000000000000000b",
+                      "sizeId": "de01a0000000000000000002",
+                      "componentIds": [
+                        "de01b0000000000000000001",
+                        "de01b0000000000000000003"
+                      ],
+                      "quantity": 1
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Retry of an accepted submission: the same order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "order": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Immutable order (and table-service group) id."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "CONFIRMED",
+                            "IN_PREPARATION",
+                            "READY",
+                            "SERVED",
+                            "CANCELLED"
+                          ]
+                        },
+                        "submission": {
+                          "type": "object",
+                          "description": "The accepted client submission is the confirmation (no staff step).",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ACCEPTED"
+                              ]
+                            },
+                            "submittedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        },
+                        "confirmedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "owner": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "ACCOUNT",
+                                "GUEST"
+                              ]
+                            }
+                          }
+                        },
+                        "deliveryType": {
+                          "type": "string",
+                          "enum": [
+                            "TABLE",
+                            "NON_TABLE"
+                          ]
+                        },
+                        "deliveryMarker": {
+                          "type": "string",
+                          "pattern": "^M(0[1-9]|[1-9]\\d)$",
+                          "example": "M07",
+                          "description": "Table delivery marker: uppercase M + 01..99. Says where to deliver; not a table id and not an access credential.",
+                          "nullable": true
+                        },
+                        "group": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "ORDER"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                            "properties": {
+                              "index": {
+                                "type": "integer"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "PREDEFINED",
+                                  "PERSONALIZED"
+                                ]
+                              },
+                              "quantity": {
+                                "type": "integer"
+                              },
+                              "pizza": {
+                                "type": "object",
+                                "properties": {
+                                  "productId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "size": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "components": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "typeId": {
+                                      "type": "string"
+                                    },
+                                    "typeName": {
+                                      "type": "string"
+                                    },
+                                    "assemblyOrder": {
+                                      "type": "integer"
+                                    },
+                                    "stockUnits": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "description": "Abstract stock units for the size."
+                                    },
+                                    "price": {
+                                      "type": "number"
+                                    }
+                                  }
+                                }
+                              },
+                              "allergens": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "unitPrice": {
+                                "type": "number"
+                              },
+                              "lineTotal": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        },
+                        "total": {
+                          "type": "number"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "example": "EUR"
+                        },
+                        "pizzas": {
+                          "type": "array",
+                          "description": "One work item per pizza (quantities expanded).",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "example": "6751c0f2a1b2c3d4e5f60718-1-2"
+                              },
+                              "itemIndex": {
+                                "type": "integer"
+                              },
+                              "unitIndex": {
+                                "type": "integer"
+                              },
+                              "acceptanceSeq": {
+                                "type": "integer"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "QUEUED",
+                                  "IN_PROGRESS",
+                                  "COMPLETED"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "guestToken": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Order confirmed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "order": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Immutable order (and table-service group) id."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "CONFIRMED",
+                            "IN_PREPARATION",
+                            "READY",
+                            "SERVED",
+                            "CANCELLED"
+                          ]
+                        },
+                        "submission": {
+                          "type": "object",
+                          "description": "The accepted client submission is the confirmation (no staff step).",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ACCEPTED"
+                              ]
+                            },
+                            "submittedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        },
+                        "confirmedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "owner": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "ACCOUNT",
+                                "GUEST"
+                              ]
+                            }
+                          }
+                        },
+                        "deliveryType": {
+                          "type": "string",
+                          "enum": [
+                            "TABLE",
+                            "NON_TABLE"
+                          ]
+                        },
+                        "deliveryMarker": {
+                          "type": "string",
+                          "pattern": "^M(0[1-9]|[1-9]\\d)$",
+                          "example": "M07",
+                          "description": "Table delivery marker: uppercase M + 01..99. Says where to deliver; not a table id and not an access credential.",
+                          "nullable": true
+                        },
+                        "group": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "ORDER"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                            "properties": {
+                              "index": {
+                                "type": "integer"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "PREDEFINED",
+                                  "PERSONALIZED"
+                                ]
+                              },
+                              "quantity": {
+                                "type": "integer"
+                              },
+                              "pizza": {
+                                "type": "object",
+                                "properties": {
+                                  "productId": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "size": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "components": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "typeId": {
+                                      "type": "string"
+                                    },
+                                    "typeName": {
+                                      "type": "string"
+                                    },
+                                    "assemblyOrder": {
+                                      "type": "integer"
+                                    },
+                                    "stockUnits": {
+                                      "type": "integer",
+                                      "nullable": true,
+                                      "description": "Abstract stock units for the size."
+                                    },
+                                    "price": {
+                                      "type": "number"
+                                    }
+                                  }
+                                }
+                              },
+                              "allergens": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "unitPrice": {
+                                "type": "number"
+                              },
+                              "lineTotal": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        },
+                        "total": {
+                          "type": "number"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "example": "EUR"
+                        },
+                        "pizzas": {
+                          "type": "array",
+                          "description": "One work item per pizza (quantities expanded).",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "example": "6751c0f2a1b2c3d4e5f60718-1-2"
+                              },
+                              "itemIndex": {
+                                "type": "integer"
+                              },
+                              "unitIndex": {
+                                "type": "integer"
+                              },
+                              "acceptanceSeq": {
+                                "type": "integer"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "QUEUED",
+                                  "IN_PROGRESS",
+                                  "COMPLETED"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "guestToken": {
+                      "type": "string",
+                      "description": "Guests only. Shown on each response of this submission."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: Joi types (string.pattern.base, any.required, ...) or business types: itemNotPizza, pizzaUnavailable, sizeNotAllowed, sizeUnavailable, componentsInvalid, componentSizeNotConfigured, quantityInvalid, tooManyPizzas, markerInvalid. IDEMPOTENCY_KEY_REQUIRED when the header is missing or not a UUID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "sizeNotAllowed": {
+                    "value": {
+                      "error": {
+                        "status": 400,
+                        "code": "VALIDATION_ERROR",
+                        "message": "Validation failed.",
+                        "details": [
+                          {
+                            "field": "items.0.sizeId",
+                            "type": "sizeNotAllowed",
+                            "message": "This size is not offered for the pizza."
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired access token (an absent token means Guest).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The marker is used by an unfinished order, or the Idempotency-Key was used for another submission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "markerInUse": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "ORDER_MARKER_IN_USE",
+                        "message": "Delivery marker M07 is in use by another order.",
+                        "details": [
+                          {
+                            "field": "delivery.marker",
+                            "type": "markerInUse",
+                            "message": "Marker in use."
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "keyReused": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "IDEMPOTENCY_KEY_REUSED",
+                        "message": "This Idempotency-Key was already used for a different order submission."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "List orders (EMPLOYEE, MANAGER)",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CONFIRMED",
+                "IN_PREPARATION",
+                "READY",
+                "SERVED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "marker",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^M(0[1-9]|[1-9]\\d)$",
+              "example": "M07",
+              "description": "Table delivery marker: uppercase M + 01..99. Says where to deliver; not a table id and not an access credential."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Most recent first (max 100).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Immutable order (and table-service group) id."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "CONFIRMED",
+                          "IN_PREPARATION",
+                          "READY",
+                          "SERVED",
+                          "CANCELLED"
+                        ]
+                      },
+                      "submission": {
+                        "type": "object",
+                        "description": "The accepted client submission is the confirmation (no staff step).",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ACCEPTED"
+                            ]
+                          },
+                          "submittedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      },
+                      "confirmedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "owner": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "ACCOUNT",
+                              "GUEST"
+                            ]
+                          }
+                        }
+                      },
+                      "deliveryType": {
+                        "type": "string",
+                        "enum": [
+                          "TABLE",
+                          "NON_TABLE"
+                        ]
+                      },
+                      "deliveryMarker": {
+                        "type": "string",
+                        "pattern": "^M(0[1-9]|[1-9]\\d)$",
+                        "example": "M07",
+                        "description": "Table delivery marker: uppercase M + 01..99. Says where to deliver; not a table id and not an access credential.",
+                        "nullable": true
+                      },
+                      "group": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "ORDER"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                          "properties": {
+                            "index": {
+                              "type": "integer"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "PREDEFINED",
+                                "PERSONALIZED"
+                              ]
+                            },
+                            "quantity": {
+                              "type": "integer"
+                            },
+                            "pizza": {
+                              "type": "object",
+                              "properties": {
+                                "productId": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "size": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "components": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "typeId": {
+                                    "type": "string"
+                                  },
+                                  "typeName": {
+                                    "type": "string"
+                                  },
+                                  "assemblyOrder": {
+                                    "type": "integer"
+                                  },
+                                  "stockUnits": {
+                                    "type": "integer",
+                                    "nullable": true,
+                                    "description": "Abstract stock units for the size."
+                                  },
+                                  "price": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "allergens": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            },
+                            "unitPrice": {
+                              "type": "number"
+                            },
+                            "lineTotal": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      },
+                      "total": {
+                        "type": "number"
+                      },
+                      "currency": {
+                        "type": "string",
+                        "example": "EUR"
+                      },
+                      "pizzas": {
+                        "type": "array",
+                        "description": "One work item per pizza (quantities expanded).",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "example": "6751c0f2a1b2c3d4e5f60718-1-2"
+                            },
+                            "itemIndex": {
+                              "type": "integer"
+                            },
+                            "unitIndex": {
+                              "type": "integer"
+                            },
+                            "acceptanceSeq": {
+                              "type": "integer"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "QUEUED",
+                                "IN_PROGRESS",
+                                "COMPLETED"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired access token (an absent token means Guest).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/mine": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Orders of the signed-in account",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Most recent first (max 100).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "Immutable order (and table-service group) id."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "CONFIRMED",
+                          "IN_PREPARATION",
+                          "READY",
+                          "SERVED",
+                          "CANCELLED"
+                        ]
+                      },
+                      "submission": {
+                        "type": "object",
+                        "description": "The accepted client submission is the confirmation (no staff step).",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ACCEPTED"
+                            ]
+                          },
+                          "submittedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      },
+                      "confirmedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "owner": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "ACCOUNT",
+                              "GUEST"
+                            ]
+                          }
+                        }
+                      },
+                      "deliveryType": {
+                        "type": "string",
+                        "enum": [
+                          "TABLE",
+                          "NON_TABLE"
+                        ]
+                      },
+                      "deliveryMarker": {
+                        "type": "string",
+                        "pattern": "^M(0[1-9]|[1-9]\\d)$",
+                        "example": "M07",
+                        "description": "Table delivery marker: uppercase M + 01..99. Says where to deliver; not a table id and not an access credential.",
+                        "nullable": true
+                      },
+                      "group": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "ORDER"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                          "properties": {
+                            "index": {
+                              "type": "integer"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "PREDEFINED",
+                                "PERSONALIZED"
+                              ]
+                            },
+                            "quantity": {
+                              "type": "integer"
+                            },
+                            "pizza": {
+                              "type": "object",
+                              "properties": {
+                                "productId": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "size": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "components": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "typeId": {
+                                    "type": "string"
+                                  },
+                                  "typeName": {
+                                    "type": "string"
+                                  },
+                                  "assemblyOrder": {
+                                    "type": "integer"
+                                  },
+                                  "stockUnits": {
+                                    "type": "integer",
+                                    "nullable": true,
+                                    "description": "Abstract stock units for the size."
+                                  },
+                                  "price": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "allergens": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            },
+                            "unitPrice": {
+                              "type": "number"
+                            },
+                            "lineTotal": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      },
+                      "total": {
+                        "type": "number"
+                      },
+                      "currency": {
+                        "type": "string",
+                        "example": "EUR"
+                      },
+                      "pizzas": {
+                        "type": "array",
+                        "description": "One work item per pizza (quantities expanded).",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "example": "6751c0f2a1b2c3d4e5f60718-1-2"
+                            },
+                            "itemIndex": {
+                              "type": "integer"
+                            },
+                            "unitIndex": {
+                              "type": "integer"
+                            },
+                            "acceptanceSeq": {
+                              "type": "integer"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "QUEUED",
+                                "IN_PROGRESS",
+                                "COMPLETED"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired access token (an absent token means Guest).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{id}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "One order (owner, guest with X-Order-Token, or staff)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            }
+          },
+          {
+            "name": "X-Order-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Guest order token from the submission."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Immutable order (and table-service group) id."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "CONFIRMED",
+                        "IN_PREPARATION",
+                        "READY",
+                        "SERVED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "submission": {
+                      "type": "object",
+                      "description": "The accepted client submission is the confirmation (no staff step).",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACCEPTED"
+                          ]
+                        },
+                        "submittedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "confirmedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "owner": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "ACCOUNT",
+                            "GUEST"
+                          ]
+                        }
+                      }
+                    },
+                    "deliveryType": {
+                      "type": "string",
+                      "enum": [
+                        "TABLE",
+                        "NON_TABLE"
+                      ]
+                    },
+                    "deliveryMarker": {
+                      "type": "string",
+                      "pattern": "^M(0[1-9]|[1-9]\\d)$",
+                      "example": "M07",
+                      "description": "Table delivery marker: uppercase M + 01..99. Says where to deliver; not a table id and not an access credential.",
+                      "nullable": true
+                    },
+                    "group": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "ORDER"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                        "properties": {
+                          "index": {
+                            "type": "integer"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "PREDEFINED",
+                              "PERSONALIZED"
+                            ]
+                          },
+                          "quantity": {
+                            "type": "integer"
+                          },
+                          "pizza": {
+                            "type": "object",
+                            "properties": {
+                              "productId": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "size": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "components": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "typeId": {
+                                  "type": "string"
+                                },
+                                "typeName": {
+                                  "type": "string"
+                                },
+                                "assemblyOrder": {
+                                  "type": "integer"
+                                },
+                                "stockUnits": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Abstract stock units for the size."
+                                },
+                                "price": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          },
+                          "allergens": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "unitPrice": {
+                            "type": "number"
+                          },
+                          "lineTotal": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "example": "EUR"
+                    },
+                    "pizzas": {
+                      "type": "array",
+                      "description": "One work item per pizza (quantities expanded).",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "example": "6751c0f2a1b2c3d4e5f60718-1-2"
+                          },
+                          "itemIndex": {
+                            "type": "integer"
+                          },
+                          "unitIndex": {
+                            "type": "integer"
+                          },
+                          "acceptanceSeq": {
+                            "type": "integer"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "QUEUED",
+                              "IN_PROGRESS",
+                              "COMPLETED"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired access token (an absent token means Guest).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not yours (guessed ids reveal nothing).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "notFound": {
+                    "value": {
+                      "error": {
+                        "status": 404,
+                        "code": "ORDER_NOT_FOUND",
+                        "message": "Order not found."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pizza-queue": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Pizza preparation feed (EMPLOYEE, MANAGER)",
+        "description": "One row per confirmed pizza, by acceptance sequence (arrival; the AI plan decides the processing order). Read-only: polling never enqueues a pizza. No customer data.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "QUEUED",
+              "example": "QUEUED,IN_PROGRESS"
+            },
+            "description": "Comma-separated: QUEUED, IN_PROGRESS."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pizza work items.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "workItemId": {
+                        "type": "string"
+                      },
+                      "acceptanceSeq": {
+                        "type": "integer"
+                      },
+                      "enqueuedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "order": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "confirmedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "deliveryType": {
+                            "type": "string"
+                          },
+                          "deliveryMarker": {
+                            "type": "string",
+                            "pattern": "^M(0[1-9]|[1-9]\\d)$",
+                            "example": "M07",
+                            "description": "Table delivery marker: uppercase M + 01..99. Says where to deliver; not a table id and not an access credential.",
+                            "nullable": true
+                          }
+                        }
+                      },
+                      "group": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "item": {
+                        "type": "object",
+                        "description": "Item snapshot without prices, plus index/unitIndex."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid status filter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired access token (an absent token means Guest).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/kitchen-configurations": {
       "get": {
         "summary": "List kitchen configurations (MANAGER)",
