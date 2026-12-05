@@ -6,6 +6,7 @@ import {
   apiPrefix,
 } from './api-versions.js';
 import { planningPaths } from './planning/planning.openapi.js';
+import { ordersPaths } from './orders/orders.openapi.js';
 import { externalAuthPaths } from './auth/external-auth.openapi.js';
 import { activationPaths } from './auth/activation.openapi.js';
 import { usersPaths, adminUserSchema } from './users/users.openapi.js';
@@ -339,7 +340,8 @@ const baseSpec = {
         },
       },
       post: {
-        summary: 'Create the own customer record of a Customer account that has none (self-service)',
+        summary:
+          'Create the own customer record of a Customer account that has none (self-service)',
         description:
           'The e-mail is the one of the account (an email in the body is ignored) and the record is linked to the account. ' +
           'The phone number is required: it is only asked here, never at login. Allowed once per account.',
@@ -1724,6 +1726,7 @@ const baseSpec = {
       },
     },
     ...planningPaths,
+    ...ordersPaths,
     '/kitchen-configurations': {
       get: {
         summary: 'List kitchen configurations (MANAGER)',
@@ -2562,12 +2565,31 @@ const baseSpec = {
             properties: {
               dimensions: {
                 type: 'object',
-                description: 'Kitchen size in metres: each value greater than 0; width and length at most 50, height at most 5.',
+                description:
+                  'Kitchen size in metres: each value greater than 0; width and length at most 50, height at most 5.',
                 required: ['width', 'length', 'height'],
                 properties: {
-                  width: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 50, example: 10 },
-                  length: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 50, example: 15 },
-                  height: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 5, example: 3 },
+                  width: {
+                    type: 'number',
+                    minimum: 0,
+                    exclusiveMinimum: true,
+                    maximum: 50,
+                    example: 10,
+                  },
+                  length: {
+                    type: 'number',
+                    minimum: 0,
+                    exclusiveMinimum: true,
+                    maximum: 50,
+                    example: 15,
+                  },
+                  height: {
+                    type: 'number',
+                    minimum: 0,
+                    exclusiveMinimum: true,
+                    maximum: 5,
+                    example: 3,
+                  },
                 },
               },
               walls: {
@@ -2583,7 +2605,13 @@ const baseSpec = {
                     id: { type: 'string', example: 'wall-back' },
                     start: { $ref: '#/components/schemas/FloorPoint' },
                     end: { $ref: '#/components/schemas/FloorPoint' },
-                    thickness: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 1, example: 0.2 },
+                    thickness: {
+                      type: 'number',
+                      minimum: 0,
+                      exclusiveMinimum: true,
+                      maximum: 1,
+                      example: 0.2,
+                    },
                     height: { type: 'number', minimum: 0, exclusiveMinimum: true, example: 3 },
                     material: { $ref: '#/components/schemas/Material' },
                   },
@@ -2602,7 +2630,8 @@ const baseSpec = {
       },
       FloorPoint: {
         type: 'object',
-        description: 'Point on the kitchen floor (metres, kitchen frame: origin at the floor centre).',
+        description:
+          'Point on the kitchen floor (metres, kitchen frame: origin at the floor centre).',
         required: ['x', 'z'],
         additionalProperties: false,
         properties: {
