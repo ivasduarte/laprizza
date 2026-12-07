@@ -241,11 +241,6 @@ const baseMessages = {
           'Include at least one of these symbols: ! @ # $ % ^ & * . , - _ ?',
       },
     },
-    backend: {
-      checking: 'Checking...',
-      ok: 'Backend: OK',
-      unreachable: 'Backend: unreachable',
-    },
     ai: {
       title: 'AI planning',
       intro:
@@ -812,11 +807,6 @@ const baseMessages = {
         password_symbol:
           'Inclua pelo menos um destes símbolos: ! @ # $ % ^ & * . , - _ ?',
       },
-    },
-    backend: {
-      checking: 'A verificar...',
-      ok: 'Backend: OK',
-      unreachable: 'Backend: inacessível',
     },
     ai: {
       title: 'Planeamento de IA',

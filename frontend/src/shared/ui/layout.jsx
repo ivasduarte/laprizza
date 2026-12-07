@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet } from 'react-router-dom';
 import { features } from '../../features/registry.js';
 import { useTranslation } from 'react-i18next';
 import AuthButton from './auth-button.jsx';
-import BackendStatus from './backend-status.jsx';
 import LanguageSwitcher from './language-switcher.jsx';
 import Logo from './logo.jsx';
 import ThemeToggle from './theme-toggle.jsx';
@@ -124,7 +123,6 @@ export default function Layout() {
       <footer className="layout-footer">
         <div className="layout-footer-inner">
           <span className="footer-brand">LaPrizza</span>
-          <BackendStatus />
         </div>
       </footer>
       <ToastRegion />
