@@ -1,0 +1,8 @@
+# /etc/laprizza-backup/rclone.conf  (root:laprizza-backup, 640)
+# Chave de aplicação B2 restrita ao bucket laprizza-backups e ao prefixo deste ambiente,
+# com as capacidades listFiles, readFiles e writeFiles (SEM deleteFiles).
+[laprizza-b2]
+type = b2
+account = <keyID da chave de aplicação>
+key = <applicationKey>
+hard_delete = false

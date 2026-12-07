@@ -1,0 +1,11 @@
+[Unit]
+Description=LaPrizza - agenda do backup diário da base de dados (SYS13)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=5min
+Unit=laprizza-db-backup.service
+
+[Install]
+WantedBy=timers.target
