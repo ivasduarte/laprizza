@@ -1,8 +1,12 @@
 # /etc/laprizza-backup/rclone.conf  (root:laprizza-backup, 640)
-# Chave de aplicação B2 restrita ao bucket laprizza-backups e ao prefixo deste ambiente,
-# com as capacidades listFiles, readFiles e writeFiles (SEM deleteFiles).
+# Backblaze B2 através da interface S3 (o rclone do Ubuntu 24.04 não suporta chaves
+# restritas na API nativa do B2). Chave de aplicação restrita ao bucket laprizza-backups
+# e ao prefixo prod/, com listBuckets, listFiles, readFiles e writeFiles (SEM deleteFiles).
 [laprizza-b2]
-type = b2
-account = <keyID da chave de aplicação>
-key = <applicationKey>
-hard_delete = false
+type = s3
+provider = Other
+access_key_id = <keyID da chave de aplicação>
+secret_access_key = <applicationKey da chave de aplicação>
+endpoint = https://s3.eu-central-003.backblazeb2.com
+region = eu-central-003
+no_check_bucket = true
