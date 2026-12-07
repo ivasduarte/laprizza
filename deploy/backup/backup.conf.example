@@ -1,0 +1,30 @@
+# /etc/laprizza-backup/backup.conf  (root:laprizza-backup, 640)
+# Formato KEY=VALUE; o ficheiro é lido, nunca executado. Chaves desconhecidas são rejeitadas.
+
+# Base de dados deste ambiente: laprizza_prod na vs944, laprizza na laprizza-backend
+DB_NAME=laprizza_prod
+
+# YAML com o URI e a password do utilizador de backup (só leitura)
+MONGO_CONFIG=/etc/laprizza-backup/mongo.yaml
+
+# Chaves PÚBLICAS age (uma por linha). As privadas nunca ficam na VM.
+AGE_RECIPIENTS_FILE=/etc/laprizza-backup/age-recipients.txt
+
+# Configuração do rclone com a chave da cloud restrita a este ambiente
+RCLONE_CONFIG_FILE=/etc/laprizza-backup/rclone.conf
+
+# remote:caminho - prod/ na vs944, staging/ na laprizza-backend
+RCLONE_REMOTE=laprizza-b2:laprizza-backups/prod
+
+# Pasta de trabalho temporária (criada pelo systemd com StateDirectory, modo 700)
+WORK_DIR=/var/lib/laprizza-backup
+
+# Fuso usado no yyyymmdd do nome do ficheiro
+BACKUP_TZ=Europe/Lisbon
+
+# Identificador no journald (SYS15 filtra por ele)
+LOG_TAG=laprizza-db-backup
+
+# Limites em segundos
+DUMP_TIMEOUT=3600
+UPLOAD_TIMEOUT=3600

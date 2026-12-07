@@ -1,0 +1,4 @@
+# /etc/laprizza-backup/mongo.yaml  (root:laprizza-backup, 640)
+# Lido pelo mongodump/mongorestore com --config, para a password não aparecer no ps.
+uri: "mongodb://laprizza_backup_prod@10.9.22.16:27017/?authSource=admin"
+password: "<password do utilizador laprizza_backup_prod>"
