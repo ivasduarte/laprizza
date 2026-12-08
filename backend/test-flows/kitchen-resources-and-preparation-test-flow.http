@@ -1,0 +1,682 @@
+@baseUrl = http://localhost:3000/api/v2
+@managerEmail = admin@laprizza.pt
+@managerPassword = LaPrizzaAdmin_013DI!
+@devPassword = LaPrizzaDev_013DI!
+@dynamicSuffix = {{$timestamp}}
+
+# BCK13 - Kitchen Resources and Preparation Definitions
+# - Recursos operacionais (ASSEMBLY_EMPLOYEE com capacidade 1, OVEN com capacidade >= 1 slots; exclui finishing employees)
+#   mapeados obrigatoriamente a elementos 3D/JSON da cozinha;
+# - Definições de preparação com precedências (dependsOn), validando recursos em falta e ciclos;
+# - Regras versionadas por tamanho de pizza (assemblyRule AI07 de 5 campos, cookingRule) com histórico imutável (BOM derivado do catálogo);
+# - Alterações autorizadas de disponibilidade, capacidade parcial (effectiveCapacity) e intervalos de bloqueio;
+# - Exposição dos recursos, definições, regras versionadas (resourceConfigVersion e ruleVersion) e restrições em GET /ai-data/snapshot.
+#
+# Pré-requisitos:
+# - servidor com `npm run dev:flows`
+# - seed AI01 (`npm run seed:ai01-demo`) e contas de desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword)
+
+# IDs determinísticos do seed AI01 (tamanhos de pizza e tipos de componentes)
+@sizeS = de01a0000000000000000001
+@sizeM = de01a0000000000000000002
+@doughTypeId = de01c0000000000000000001
+@sauceTypeId = de01c0000000000000000002
+@cheeseTypeId = de01c0000000000000000003
+@toppingTypeId = de01c0000000000000000004
+@unknownObjectId = 507f1f77bcf86cd799439011
+
+### ==========================================
+### 1: AUTENTICAÇÃO E SETUP
+### ==========================================
+
+### 1.1 Login do Manager (200 OK)
+# @name loginAdmin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{managerEmail}}",
+  "password": "{{managerPassword}}"
+}
+?? status == 200
+
+@adminToken = {{loginAdmin.accessToken}}
+
+### 1.2 Login do Employee (200 OK)
+# @name loginEmployee
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "employee@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+@empToken = {{loginEmployee.accessToken}}
+
+### 1.3 Login do Customer (200 OK)
+# @name loginCustomer
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+@custToken = {{loginCustomer.accessToken}}
+
+
+### ==========================================
+### 2: VALIDAÇÕES DE DOMÍNIO (BCK13.1 - BCK13.3)
+### ==========================================
+
+### 2.1 Rejeitar FINISHING_EMPLOYEE e capacidade inválida em ASSEMBLY_EMPLOYEE (400 Bad Request)
+POST {{baseUrl}}/kitchen-configurations/validate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "content": {
+    "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
+    "elements": [
+      { "id": "station-01", "type": "decoration", "model": "work-table", "position": { "x": 0, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "scale": { "x": 1, "y": 1, "z": 1 }, "material": { "colorMap": "/textures/metal_plate/diffuse.jpg", "normalMap": "/textures/metal_plate/normal.jpg" } }
+    ],
+    "operationalResources": [
+      { "id": "finisher-1", "type": "FINISHING_EMPLOYEE", "capacity": 1, "availability": true, "elementId": "station-01" },
+      { "id": "assembler-bad", "type": "ASSEMBLY_EMPLOYEE", "capacity": 2, "availability": true, "elementId": "station-01" }
+    ]
+  }
+}
+?? status == 400
+
+### 2.2 Rejeitar mapeamento elementId para objeto 3D inexistente na cozinha (400 Bad Request)
+POST {{baseUrl}}/kitchen-configurations/validate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "content": {
+    "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
+    "elements": [],
+    "operationalResources": [
+      { "id": "oven-1", "type": "OVEN", "capacity": 4, "availability": true, "elementId": "ghost-oven-3d" }
+    ]
+  }
+}
+?? status == 400
+?? js response.parsedBody.error.message.includes('/operationalResources/0/elementId')
+
+### 2.3 Rejeitar recursos em falta e ciclos de precedência nas definições de preparação (400 Bad Request)
+POST {{baseUrl}}/kitchen-configurations/validate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "content": {
+    "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
+    "elements": [
+      { "id": "station-01", "type": "decoration", "model": "work-table", "position": { "x": 0, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "scale": { "x": 1, "y": 1, "z": 1 }, "material": { "colorMap": "/textures/metal_plate/diffuse.jpg", "normalMap": "/textures/metal_plate/normal.jpg" } }
+    ],
+    "operationalResources": [
+      { "id": "assembler-1", "type": "ASSEMBLY_EMPLOYEE", "capacity": 1, "availability": true, "elementId": "station-01" }
+    ],
+    "preparationDefinitions": [
+      {
+        "id": "step-a",
+        "name": "Step A",
+        "stage": "ASSEMBLY",
+        "requiredResourceType": "ASSEMBLY_EMPLOYEE",
+        "dependsOn": ["step-b"]
+      },
+      {
+        "id": "step-b",
+        "name": "Step B",
+        "stage": "ASSEMBLY",
+        "requiredResourceType": "ASSEMBLY_EMPLOYEE",
+        "dependsOn": ["step-a"]
+      },
+      {
+        "id": "step-bake",
+        "name": "Baking Without Oven",
+        "stage": "COOKING",
+        "requiredResourceType": "OVEN"
+      }
+    ]
+  }
+}
+?? status == 400
+?? js response.parsedBody.error.message.includes('impossible dependency cycle detected')
+?? js response.parsedBody.error.message.includes("missing operational resource of type 'OVEN'")
+
+### 2.4 Rejeitar tamanho de pizza inexistente nas regras versionadas (400 Bad Request)
+POST {{baseUrl}}/kitchen-configurations/validate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "content": {
+    "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
+    "elements": [],
+    "preparationRuleVersions": [
+      {
+        "version": 1,
+        "effectiveFrom": "2026-04-01T08:00:00.000Z",
+        "sizeRules": [
+          {
+            "pizzaSizeId": "{{unknownObjectId}}",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+          }
+        ]
+      }
+    ]
+  }
+}
+?? status == 400
+?? js response.parsedBody.error.message.includes('pizzaSizeId')
+
+### 2.5 Rejeitar model 3D desconhecido num elemento de decoração (400 Bad Request)
+POST {{baseUrl}}/kitchen-configurations/validate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "content": {
+    "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
+    "elements": [
+      { "id": "station-01", "type": "decoration", "model": "unknown-furniture", "position": { "x": 0, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "scale": { "x": 1, "y": 1, "z": 1 }, "material": { "colorMap": "/textures/metal_plate/diffuse.jpg", "normalMap": "/textures/metal_plate/normal.jpg" } }
+    ]
+  }
+}
+?? status == 400
+
+
+### ==========================================
+### 3: CRIAR COZINHA COMPLETA (BCK13.1 - BCK13.3)
+### ==========================================
+
+### 3.1 Criar configuração de cozinha com recursos operacionais, preparações e v1 das regras AI07 (201 Created)
+# @name createKitchenBck13
+POST {{baseUrl}}/kitchen-configurations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "BCK13 Kitchen {{dynamicSuffix}}",
+  "content": {
+    "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 5.1, "z": -7.6 }, "end": { "x": 5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 5.1, "z": 7.6 }, "end": { "x": -5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -5.1, "z": 7.6 }, "end": { "x": -5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
+    "elements": [
+      {
+        "id": "station-01",
+        "type": "decoration",
+        "model": "work-table",
+        "position": { "x": -2, "y": 0, "z": 0 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 0.9, "z": 1 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      },
+      {
+        "id": "station-02",
+        "type": "decoration",
+        "model": "work-table",
+        "position": { "x": 2, "y": 0, "z": 0 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 0.9, "z": 1 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      },
+      {
+        "id": "oven-mesh-01",
+        "type": "equipment",
+        "modelReference": "/assets/models/oven.gltf",
+        "position": { "x": -2, "y": 0, "z": -4 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 1.8, "z": 1.5 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      },
+      {
+        "id": "oven-mesh-02",
+        "type": "equipment",
+        "modelReference": "/assets/models/oven.gltf",
+        "position": { "x": 2, "y": 0, "z": -4 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 1.8, "z": 1.5 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      }
+    ],
+    "floor": {
+      "material": {
+        "colorMap": "/textures/tiled_floor_001/diffuse.jpg",
+        "normalMap": "/textures/tiled_floor_001/normal.jpg",
+        "roughnessMap": "/textures/tiled_floor_001/rough.jpg",
+        "repeat": { "x": 6, "y": 10 }
+      }
+    },
+    "operationalResources": [
+      { "id": "assembler-1", "type": "ASSEMBLY_EMPLOYEE", "capacity": 1, "availability": true, "elementId": "station-01" },
+      { "id": "assembler-2", "type": "ASSEMBLY_EMPLOYEE", "capacity": 1, "availability": true, "elementId": "station-02" },
+      { "id": "oven-1", "type": "OVEN", "capacity": 4, "availability": true, "elementId": "oven-mesh-01" },
+      { "id": "oven-2", "type": "OVEN", "capacity": 2, "availability": true, "elementId": "oven-mesh-02" }
+    ],
+    "preparationDefinitions": [
+      {
+        "id": "prep-dough",
+        "name": "Dough Stretching",
+        "stage": "ASSEMBLY",
+        "requiredResourceType": "ASSEMBLY_EMPLOYEE",
+        "resourceIds": ["assembler-1", "assembler-2"],
+        "componentTypeIds": ["{{doughTypeId}}"],
+        "dependsOn": []
+      },
+      {
+        "id": "prep-toppings",
+        "name": "Sauce, Cheese & Toppings",
+        "stage": "ASSEMBLY",
+        "requiredResourceType": "ASSEMBLY_EMPLOYEE",
+        "resourceIds": ["assembler-1", "assembler-2"],
+        "componentTypeIds": ["{{sauceTypeId}}", "{{cheeseTypeId}}", "{{toppingTypeId}}"],
+        "dependsOn": ["prep-dough"]
+      },
+      {
+        "id": "prep-bake",
+        "name": "Oven Baking",
+        "stage": "COOKING",
+        "requiredResourceType": "OVEN",
+        "resourceIds": ["oven-1", "oven-2"],
+        "dependsOn": ["prep-toppings"]
+      }
+    ],
+    "preparationRuleVersions": [
+      {
+        "version": 1,
+        "effectiveFrom": "2026-04-01T08:00:00.000Z",
+        "notes": "Baseline AI07 rules",
+        "sizeRules": [
+          {
+            "pizzaSizeId": "{{sizeS}}",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+          },
+          {
+            "pizzaSizeId": "{{sizeM}}",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+          }
+        ]
+      }
+    ]
+  }
+}
+?? status == 201
+?? js response.parsedBody.content.resourceConfigVersion == 1
+?? js response.parsedBody.content.operationalResources.length == 4
+?? js response.parsedBody.content.preparationDefinitions.length == 3
+?? js response.parsedBody.content.preparationRuleVersions.length == 1
+
+@kitchenId = {{createKitchenBck13.id}}
+
+
+### ==========================================
+### 4: VERSIONAMENTO IMUTÁVEL DE REGRAS E RECURSOS (BCK13.1 - BCK13.3)
+### ==========================================
+
+### 4.1 Tentar apagar ou alterar a versão 1 histórica (400 Bad Request - Imutável)
+PATCH {{baseUrl}}/kitchen-configurations/{{kitchenId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "content": {
+    "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 5.1, "z": -7.6 }, "end": { "x": 5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 5.1, "z": 7.6 }, "end": { "x": -5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -5.1, "z": 7.6 }, "end": { "x": -5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
+    "elements": [],
+    "preparationRuleVersions": []
+  }
+}
+?? status == 400
+?? js response.parsedBody.error.message.includes('historical preparation rule version 1')
+
+### 4.2 Anexar versão 2 das regras AI07 e atualizar capacidade do forno (gera resourceConfigVersion 2) (200 OK)
+PATCH {{baseUrl}}/kitchen-configurations/{{kitchenId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "content": {
+    "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 5.1, "z": -7.6 }, "end": { "x": 5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 5.1, "z": 7.6 }, "end": { "x": -5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -5.1, "z": 7.6 }, "end": { "x": -5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
+    "elements": [
+      {
+        "id": "station-01",
+        "type": "decoration",
+        "model": "work-table",
+        "position": { "x": -2, "y": 0, "z": 0 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 0.9, "z": 1 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      },
+      {
+        "id": "station-02",
+        "type": "decoration",
+        "model": "work-table",
+        "position": { "x": 2, "y": 0, "z": 0 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 0.9, "z": 1 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      },
+      {
+        "id": "oven-mesh-01",
+        "type": "equipment",
+        "modelReference": "/assets/models/oven.gltf",
+        "position": { "x": -2, "y": 0, "z": -4 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 1.8, "z": 1.5 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      },
+      {
+        "id": "oven-mesh-02",
+        "type": "equipment",
+        "modelReference": "/assets/models/oven.gltf",
+        "position": { "x": 2, "y": 0, "z": -4 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 1.8, "z": 1.5 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      }
+    ],
+    "floor": {
+      "material": {
+        "colorMap": "/textures/tiled_floor_001/diffuse.jpg",
+        "normalMap": "/textures/tiled_floor_001/normal.jpg",
+        "roughnessMap": "/textures/tiled_floor_001/rough.jpg",
+        "repeat": { "x": 6, "y": 10 }
+      }
+    },
+    "operationalResources": [
+      { "id": "assembler-1", "type": "ASSEMBLY_EMPLOYEE", "capacity": 1, "availability": true, "elementId": "station-01" },
+      { "id": "assembler-2", "type": "ASSEMBLY_EMPLOYEE", "capacity": 1, "availability": true, "elementId": "station-02" },
+      { "id": "oven-1", "type": "OVEN", "capacity": 6, "availability": true, "elementId": "oven-mesh-01" },
+      { "id": "oven-2", "type": "OVEN", "capacity": 2, "availability": true, "elementId": "oven-mesh-02" }
+    ],
+    "preparationDefinitions": [
+      {
+        "id": "prep-dough",
+        "name": "Dough Stretching",
+        "stage": "ASSEMBLY",
+        "requiredResourceType": "ASSEMBLY_EMPLOYEE",
+        "resourceIds": ["assembler-1", "assembler-2"],
+        "componentTypeIds": ["{{doughTypeId}}"],
+        "dependsOn": []
+      },
+      {
+        "id": "prep-toppings",
+        "name": "Sauce, Cheese & Toppings",
+        "stage": "ASSEMBLY",
+        "requiredResourceType": "ASSEMBLY_EMPLOYEE",
+        "resourceIds": ["assembler-1", "assembler-2"],
+        "componentTypeIds": ["{{sauceTypeId}}", "{{cheeseTypeId}}", "{{toppingTypeId}}"],
+        "dependsOn": ["prep-dough"]
+      },
+      {
+        "id": "prep-bake",
+        "name": "Oven Baking",
+        "stage": "COOKING",
+        "requiredResourceType": "OVEN",
+        "resourceIds": ["oven-1", "oven-2"],
+        "dependsOn": ["prep-toppings"]
+      }
+    ],
+    "preparationRuleVersions": [
+      {
+        "version": 1,
+        "effectiveFrom": "2026-04-01T08:00:00.000Z",
+        "notes": "Baseline AI07 rules",
+        "sizeRules": [
+          {
+            "pizzaSizeId": "{{sizeS}}",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+          },
+          {
+            "pizzaSizeId": "{{sizeM}}",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+          }
+        ]
+      },
+      {
+        "version": 2,
+        "effectiveFrom": "2026-05-01T08:00:00.000Z",
+        "notes": "AI07 specification timing parameters (active demo)",
+        "sizeRules": [
+          {
+            "pizzaSizeId": "{{sizeS}}",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+          },
+          {
+            "pizzaSizeId": "{{sizeM}}",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+          }
+        ]
+      }
+    ]
+  }
+}
+?? status == 200
+?? js response.parsedBody.content.resourceConfigVersion == 2
+?? js response.parsedBody.content.preparationRuleVersions.length == 2
+
+
+### ==========================================
+### 5: ALTERAÇÕES AUTORIZADAS DE DISPONIBILIDADE (BCK13.4)
+### ==========================================
+
+### 5.1 Employee não autorizado a registar alteração de disponibilidade (403 Forbidden)
+POST {{baseUrl}}/kitchen-configurations/{{kitchenId}}/availability-changes
+Authorization: Bearer {{empToken}}
+Content-Type: application/json
+
+{
+  "resourceId": "oven-1",
+  "available": false,
+  "reason": "Unauthorized maintenance",
+  "effectiveAt": "2026-05-02T12:00:00.000Z"
+}
+?? status == 403
+
+### 5.2 Rejeitar recurso desconhecido ou intervalo invertido (400 Bad Request)
+POST {{baseUrl}}/kitchen-configurations/{{kitchenId}}/availability-changes
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "resourceId": "unknown-oven",
+  "available": false,
+  "reason": "Maintenance",
+  "startAt": "2026-05-02T16:00:00.000Z",
+  "endAt": "2026-05-02T14:00:00.000Z"
+}
+?? status == 400
+
+### 5.3 Manager regista intervalo de capacidade parcial por manutenção no oven-2 (201 Created)
+POST {{baseUrl}}/kitchen-configurations/{{kitchenId}}/availability-changes
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "resourceId": "oven-2",
+  "available": true,
+  "effectiveCapacity": 1,
+  "reason": "Scheduled oven deck cleaning (1 slot offline)",
+  "startAt": "2026-05-02T14:00:00.000Z",
+  "endAt": "2026-05-02T16:00:00.000Z"
+}
+?? status == 201
+?? js response.parsedBody.content.resourceAvailabilityOverrides.length == 1
+?? js response.parsedBody.content.resourceAvailabilityOverrides[0].effectiveCapacity == 1
+?? js response.parsedBody.content.resourceAvailabilityOverrides[0].recordedBy !== null == true
+
+### 5.4 Manager regista indisponibilidade efetiva de empregado de montagem (201 Created)
+POST {{baseUrl}}/kitchen-configurations/{{kitchenId}}/availability-changes
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "resourceId": "assembler-2",
+  "available": false,
+  "reason": "Employee sick leave",
+  "effectiveAt": "2026-05-02T13:30:00.000Z"
+}
+?? status == 201
+?? js response.parsedBody.content.resourceAvailabilityOverrides.length == 2
+
+
+### ==========================================
+### 6: ATIVAÇÃO E EXPOSIÇÃO AO MOTOR IA (BCK13.5)
+### ==========================================
+
+### 6.1 Ativar a configuração de cozinha BCK13 (200 OK)
+PATCH {{baseUrl}}/kitchen-configurations/{{kitchenId}}/activate
+Authorization: Bearer {{adminToken}}
+?? status == 200
+?? body isActive == true
+
+### 6.2 Snapshot IA expõe recursos, preparações (sem durationSeconds), v2 ativa AI07 e bloqueios de disponibilidade (200 OK)
+GET {{baseUrl}}/ai-data/snapshot
+Authorization: Bearer {{adminToken}}
+?? status == 200
+?? js response.parsedBody.kitchenConfiguration.id === kitchenId == true
+?? js response.parsedBody.kitchenConfiguration.resourceConfigVersion == 2
+?? js response.parsedBody.kitchenConfiguration.operationalResources.length == 4
+?? js response.parsedBody.kitchenConfiguration.preparationDefinitions.length == 3
+?? js !('durationSeconds' in response.parsedBody.kitchenConfiguration.preparationDefinitions[0])
+?? js response.parsedBody.kitchenConfiguration.activeRuleVersion.version == 2
+?? js response.parsedBody.kitchenConfiguration.activeRuleVersion.sizeRules[0].assemblyRule.doughBaseSeconds == 20
+?? js response.parsedBody.kitchenConfiguration.activeRuleVersion.sizeRules[0].cookingRule.baseDurationSeconds == 50
+?? js !('doughUnits' in response.parsedBody.kitchenConfiguration.activeRuleVersion.sizeRules[0])
+?? js !('componentEntries' in response.parsedBody.kitchenConfiguration.activeRuleVersion.sizeRules[0])
+?? js response.parsedBody.kitchenConfiguration.resourceAvailabilityOverrides.length == 2
+?? js response.parsedBody.meta.sources.kitchenConfiguration.resourceConfigVersion == 2
+?? js response.parsedBody.meta.sources.kitchenConfiguration.ruleVersion == 2
+
+### 6.3 Snapshot IA permite consultar versões históricas v1 para replaneamento (200 OK)
+GET {{baseUrl}}/ai-data/snapshot?kitchenConfigurationId={{kitchenId}}&resourceConfigVersion=1&ruleVersion=1
+Authorization: Bearer {{adminToken}}
+?? status == 200
+?? js response.parsedBody.kitchenConfiguration.resourceConfigVersion == 1
+?? js response.parsedBody.kitchenConfiguration.activeRuleVersion.version == 1
+?? js response.parsedBody.meta.sources.kitchenConfiguration.resourceConfigVersion == 1
+?? js response.parsedBody.meta.sources.kitchenConfiguration.ruleVersion == 1
+
+### 6.4 Snapshot IA rejeita ruleVersion ou resourceConfigVersion inexistente (404 Not Found)
+GET {{baseUrl}}/ai-data/snapshot?ruleVersion=999
+Authorization: Bearer {{adminToken}}
+?? status == 404

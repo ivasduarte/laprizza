@@ -7,11 +7,13 @@ import { Permission } from '../../domain/auth/permissions.domain.js';
 import * as controller from './ai-data.controller.js';
 import { createAiDataRepository } from '../../infrastructure/ai-data/ai-data.repository.js';
 import ProductModel from '../../infrastructure/products/products.model.js';
+import PizzaComponentTypeModel from '../../infrastructure/pizza-component-type/pizza-component-type.model.js';
 import StockModel from '../../infrastructure/stock/stock.model.js';
 import PizzaSizeModel from '../../infrastructure/pizza-size/pizza-size.model.js';
 import PredefinedPizzaModel from '../../infrastructure/predefined-pizza/predefined-pizza.model.js';
 import ForecastModel from '../../infrastructure/forecast/forecast.model.js';
 import SupplierScenarioModel from '../../infrastructure/supplier-scenario/supplier-scenario.model.js';
+import KitchenConfigurationModel from '../../infrastructure/kitchen-configuration/kitchen-configuration.model.js';
 import * as aiScenarioRepository from '../../infrastructure/ai-scenario/ai-scenario.repository.js';
 
 const objectId = Joi.string().hex().length(24);
@@ -22,18 +24,24 @@ const snapshotQuerySchema = Joi.object({
   // WEB07: a saved forecast / supplier scenario; without them the active ones are used.
   forecastId: objectId,
   supplierScenarioId: objectId,
+  // BCK13: optional saved kitchen configuration ID and historical resource/rule versions.
+  kitchenConfigurationId: objectId,
+  resourceConfigVersion: Joi.number().integer().min(1),
+  ruleVersion: Joi.number().integer().min(1),
 }).and('scenarioId', 'stockMode');
 
 /** Repository wired to the Mongoose models (also used by the planning routes, AI05). */
 export function createDefaultAiDataRepository() {
   return createAiDataRepository({
     productModel: ProductModel,
+    pizzaComponentTypeModel: PizzaComponentTypeModel,
     stockModel: StockModel,
     sizeModel: PizzaSizeModel,
     predefinedPizzaModel: PredefinedPizzaModel,
     forecastModel: ForecastModel,
     supplierScenarioModel: SupplierScenarioModel,
     aiScenarioRepository,
+    kitchenConfigurationModel: KitchenConfigurationModel,
   });
 }
 

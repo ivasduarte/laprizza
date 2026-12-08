@@ -38,7 +38,7 @@ const productsRepositoryReferencing = (isReferenced) => ({
 test('toPizzaComponentTypeDTO exposes the identifier as id and hides database fields', () => {
   const dto = toPizzaComponentTypeDTO({ _id: 'abc', __v: 0, ...CHEESE, isActive: true });
 
-  assert.deepEqual(dto, { id: 'abc', ...CHEESE, isActive: true });
+  assert.deepEqual(dto, { id: 'abc', ...CHEESE, isActive: true, isSystem: false });
   assert.equal(dto._id, undefined);
   assert.equal(dto.__v, undefined);
 });
@@ -232,7 +232,7 @@ test('getPizzaComponentTypeById returns the type or throws 404', async () => {
   const repo = repositoryWith({ _id: CHEESE_ID, ...CHEESE, isActive: true });
 
   const found = await getPizzaComponentTypeById(CHEESE_ID, repo);
-  assert.deepEqual(found, { id: CHEESE_ID, ...CHEESE, isActive: true });
+  assert.deepEqual(found, { id: CHEESE_ID, ...CHEESE, isActive: true, isSystem: false });
 
   await assert.rejects(
     async () => await getPizzaComponentTypeById(NON_EXISTENT_ID, repo),
@@ -468,4 +468,53 @@ test('removePizzaComponentType checks that the type exists before looking at the
     (err) => err.status === 404,
   );
   assert.equal(productsRepo.existsByPizzaComponentType.mock.callCount(), 0);
+});
+
+const systemCheese = { _id: CHEESE_ID, ...CHEESE, isActive: true, systemKey: 'CHEESE' };
+const isSystemTypeError = (err) => err.status === 409 && err.code === 'SYSTEM_COMPONENT_TYPE';
+
+test('toPizzaComponentTypeDTO flags a system type without exposing its key', () => {
+  const dto = toPizzaComponentTypeDTO(systemCheese);
+
+  assert.deepEqual(dto, { id: CHEESE_ID, ...CHEESE, isActive: true, isSystem: true });
+});
+
+test('createPizzaComponentType and updatePizzaComponentType ignore a system key', async () => {
+  const createRepo = createTypesRepository();
+  const created = await createPizzaComponentType({ ...CHEESE, systemKey: 'CHEESE' }, createRepo);
+
+  const updateRepo = repositoryWith({ _id: CHEESE_ID, ...CHEESE, isActive: true });
+  const updated = await updatePizzaComponentType(
+    CHEESE_ID,
+    { ...CHEESE, systemKey: 'CHEESE' },
+    updateRepo,
+  );
+
+  assert.equal(created.isSystem, false);
+  assert.equal(updated.isSystem, false);
+  assert.deepEqual(createRepo.create.mock.calls[0].arguments[0], CHEESE);
+  assert.deepEqual(updateRepo.update.mock.calls[0].arguments[1], CHEESE);
+});
+
+test('updatePizzaComponentType rejects a system type, even with the same values', async () => {
+  const repo = repositoryWith(systemCheese);
+
+  for (const data of [CHEESE, { ...CHEESE, maxQuantity: 2 }, { ...CHEESE, name: 'Other' }]) {
+    await assert.rejects(updatePizzaComponentType(CHEESE_ID, data, repo), isSystemTypeError);
+  }
+  assert.equal(repo.update.mock.callCount(), 0);
+});
+
+test('removePizzaComponentType rejects a system type, with or without products', async () => {
+  const repo = repositoryWith(systemCheese);
+
+  for (const isReferenced of [false, true]) {
+    const productsRepo = productsRepositoryReferencing(isReferenced);
+    await assert.rejects(
+      removePizzaComponentType(CHEESE_ID, repo, productsRepo),
+      isSystemTypeError,
+    );
+    assert.equal(productsRepo.existsByPizzaComponentType.mock.callCount(), 0);
+  }
+  assert.equal(repo.update.mock.callCount(), 0);
 });

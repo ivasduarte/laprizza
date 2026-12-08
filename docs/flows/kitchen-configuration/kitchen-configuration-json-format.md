@@ -1,6 +1,6 @@
 # Kitchen Configuration - JSON Format
 
-The `content` of a kitchen configuration is a JSON document described by `kitchen-configuration.schema.json` (JSON Schema draft-07, validated with Ajv) and by the domain rules of `kitchen-configuration.domain.js`. This is the format required by WEB06 and consumed by the 3D viewer (VIS02 to VIS04).
+The `content` of a kitchen configuration is a JSON document described by `kitchen-configuration.schema.json` (JSON Schema draft-07, validated with Ajv) and by the domain rules of `kitchen-configuration.domain.js`. This is the format required by WEB06, consumed by the 3D viewer (VIS02 to VIS04) and exposed to the AI scheduling service (BCK13).
 
 A configuration stored in the Back-End has this shape (the `content` is the document described here):
 
@@ -9,7 +9,17 @@ A configuration stored in the Back-End has this shape (the `content` is the docu
   "id": "<ObjectId>",
   "name": "Standard Layout",
   "isActive": false,
-  "content": { "dimensions": {}, "walls": [], "elements": [] }
+  "content": {
+    "dimensions": {},
+    "walls": [],
+    "elements": [],
+    "resourceConfigVersion": 1,
+    "resourceConfigHistory": [],
+    "operationalResources": [],
+    "preparationDefinitions": [],
+    "preparationRuleVersions": [],
+    "resourceAvailabilityOverrides": []
+  }
 }
 ```
 
@@ -23,6 +33,12 @@ classDiagram
         floor : Floor [required by the domain]
         assemblyLine : AssemblyLinePlacement [optional]
         elements : Element[] [required]
+        resourceConfigVersion : integer >= 1 [system-maintained, A3]
+        resourceConfigHistory : ResourceConfigSnapshot[] [system-maintained, A3]
+        operationalResources : OperationalResource[] [optional, BCK13.1]
+        preparationDefinitions : PreparationDefinition[] [optional, BCK13.2]
+        preparationRuleVersions : PreparationRuleVersion[] [optional, BCK13.3]
+        resourceAvailabilityOverrides : ResourceAvailabilityOverride[] [optional, BCK13.4]
     }
     class Dimensions {
         width : number, greater than 0, at most 50 [required]
@@ -65,6 +81,47 @@ classDiagram
         height : greater than 0, at most the kitchen height [required]
         material : Material [required by the domain]
     }
+    class OperationalResource {
+        id : string, unique [required]
+        type : ASSEMBLY_EMPLOYEE or OVEN [required]
+        capacity : integer >= 1 (1 for ASSEMBLY_EMPLOYEE) [required]
+        availability : boolean [required]
+        elementId : string, existing 3D element id [optional]
+    }
+    class PreparationDefinition {
+        id : string, unique [required]
+        name : string [required]
+        stage : ASSEMBLY or COOKING [required]
+        durationSeconds : integer >= 0 or null [optional]
+        requiredResourceType : ASSEMBLY_EMPLOYEE or OVEN [required]
+        resourceIds : string[] [optional]
+        componentTypeIds : ObjectId[] [optional]
+        dependsOn : string[], acyclic [optional]
+    }
+    class PreparationRuleVersion {
+        version : integer >= 1, strictly increasing, immutable [required]
+        effectiveFrom : ISO-8601 date-time [required]
+        notes : string [optional]
+        sizeRules : SizePreparationRule[] [required, min 1]
+    }
+    class SizePreparationRule {
+        pizzaSizeId : ObjectId, active size with BASE_DOUGH [required]
+        assemblyRule : AssemblyTimingRule [required]
+        cookingRule : CookingTimingRule [required]
+    }
+    class ResourceAvailabilityOverride {
+        id : string, unique, immutable [required]
+        resourceId : string, existing operationalResource id [required]
+        available : boolean [required]
+        effectiveCapacity : integer >= 0 [optional, defaults to 0 when available=false]
+        reason : string, non-blank [required]
+        effectiveAt : ISO-8601 date-time [optional]
+        startAt : ISO-8601 date-time [optional]
+        endAt : ISO-8601 date-time, after startAt [optional]
+        recordedBy : string [system-populated]
+        recordedAt : ISO-8601 date-time [system-populated]
+        correlationId : string [optional, sanitized]
+    }
     class Vector3 {
         x : number
         y : number
@@ -76,34 +133,44 @@ classDiagram
     Wall *-- Material
     Content *-- "0..1" AssemblyLinePlacement
     Content *-- "0..*" Element
+    Content *-- "0..*" OperationalResource
+    Content *-- "0..*" PreparationDefinition
+    Content *-- "0..*" PreparationRuleVersion
+    PreparationRuleVersion *-- "1..*" SizePreparationRule
+    Content *-- "0..*" ResourceAvailabilityOverride
     Floor *-- Material
     Element *-- Material
     Element *-- Vector3 : position, rotation, scale
 ```
 
-| Property                                             | Type        | Rule                                                                                                                                                                                                                                                            |
-| ---------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dimensions.width`, `length`, `height`               | number      | Required, strictly greater than 0 (metres); `width` and `length` at most 50, `height` at most 5                                                                                                                                                                 |
-| `walls`                                              | Wall[]      | Required, at least one wall. Each wall is a straight segment seen from above: its centre line goes from `start` to `end` and the 3D viewer builds it as a box with its `thickness` and `height` (VIS04)                                                         |
-| `walls[].id`                                         | string      | Required, **unique** among the walls (domain rule)                                                                                                                                                                                                              |
-| `walls[].start`, `walls[].end`                       | `{x, z}`    | Required, on the kitchen floor or at most half the wall `thickness` outside it, so the inner face can follow the floor edge; different from each other (domain rule)                                                                                            |
-| `walls[].thickness`                                  | number      | Required, greater than 0 and at most 1 (metres)                                                                                                                                                                                                                 |
-| `walls[].height`                                     | number      | Required, greater than 0 and at most `dimensions.height` (domain rule)                                                                                                                                                                                          |
-| `walls[].material`                                   | Material    | Required with textures (domain rule, VIS04/WEB04)                                                                                                                                                                                                               |
-| `floor.material`                                     | Material    | Required with textures (domain rule, VIS04/WEB04)                                                                                                                                                                                                               |
-| `assemblyLine.configurationId`                       | string      | 24-hex ObjectId of an assembly line configuration (WEB06)                                                                                                                                                                                                       |
-| `assemblyLine.position`                              | `{x, y, z}` | Inside the kitchen (domain rule, see below)                                                                                                                                                                                                                     |
-| `elements[].id`                                      | string      | Required, at least 1 character, **unique** within the configuration (domain rule)                                                                                                                                                                               |
-| `elements[].type`                                    | string      | Required, one of `equipment`, `assembly-line`, `decoration`, `tool`                                                                                                                                                                                             |
-| `elements[].model`                                   | string      | Optional; one of `work-table`, `fridge`, `shelves`, `cabinet`, `ingredient-bins`, `dough-trays`: procedural kitchen furniture for `decoration` and `tool` elements, built at the size given by `scale` ([VIS02](../kitchen-layout/README.md#models-by-element)) |
-| `elements[].modelReference`                          | string      | Optional; when present, absolute `http(s)` URL or root-relative path. Without it the element is drawn procedurally                                                                                                                                              |
-| `elements[].position`                                | `{x, y, z}` | Required, inside the kitchen (domain rule)                                                                                                                                                                                                                      |
-| `elements[].rotation`                                | `{x, y, z}` | Required, numbers (degrees)                                                                                                                                                                                                                                     |
-| `elements[].scale`                                   | `{x, y, z}` | Required, strictly greater than 0 and at most the kitchen size on the same axis (domain rule)                                                                                                                                                                   |
-| `elements[].material`                                | Material    | Required with textures (domain rule, VIS04/WEB04)                                                                                                                                                                                                               |
-| `material.colorMap`                                  | string      | Required, asset reference                                                                                                                                                                                                                                       |
-| `material.roughnessMap`, `bumpMap`, `normalMap`      | string      | At least one of them, asset references                                                                                                                                                                                                                          |
-| `material.color`, `roughness`, `metalness`, `repeat` |             | Optional                                                                                                                                                                                                                                                        |
+| Property                                             | Type                           | Rule                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dimensions.width`, `length`, `height`               | number                         | Required, strictly greater than 0 (metres); `width` and `length` at most 50, `height` at most 5                                                                                                                                                                                                                           |
+| `walls`                                              | Wall[]                         | Required, at least one wall. Each wall is a straight segment seen from above: its centre line goes from `start` to `end` and the 3D viewer builds it as a box with its `thickness` and `height` (VIS04)                                                                                                                   |
+| `walls[].id`                                         | string                         | Required, **unique** among the walls (domain rule)                                                                                                                                                                                                                                                                        |
+| `walls[].start`, `walls[].end`                       | `{x, z}`                       | Required, on the kitchen floor or at most half the wall `thickness` outside it, so the inner face can follow the floor edge; different from each other (domain rule)                                                                                                                                                      |
+| `walls[].thickness`                                  | number                         | Required, greater than 0 and at most 1 (metres)                                                                                                                                                                                                                                                                           |
+| `walls[].height`                                     | number                         | Required, greater than 0 and at most `dimensions.height` (domain rule)                                                                                                                                                                                                                                                    |
+| `walls[].material`                                   | Material                       | Required with textures (domain rule, VIS04/WEB04)                                                                                                                                                                                                                                                                         |
+| `floor.material`                                     | Material                       | Required with textures (domain rule, VIS04/WEB04)                                                                                                                                                                                                                                                                         |
+| `assemblyLine.configurationId`                       | string                         | 24-hex ObjectId of an assembly line configuration (WEB06)                                                                                                                                                                                                                                                                 |
+| `assemblyLine.position`                              | `{x, y, z}`                    | Inside the kitchen (domain rule, see below)                                                                                                                                                                                                                                                                               |
+| `elements[].id`                                      | string                         | Required, at least 1 character, **unique** within the configuration (domain rule)                                                                                                                                                                                                                                         |
+| `elements[].type`                                    | string                         | Required, one of `equipment`, `assembly-line`, `decoration`, `tool`                                                                                                                                                                                                                                                       |
+| `elements[].model`                                   | string                         | Optional; one of `work-table`, `fridge`, `shelves`, `cabinet`, `ingredient-bins`, `dough-trays`: procedural kitchen furniture for `decoration` and `tool` elements, built at the size given by `scale` ([VIS02](../kitchen-layout/README.md#models-by-element))                                                           |
+| `elements[].modelReference`                          | string                         | Optional; when present, absolute `http(s)` URL or root-relative path. Without it the element is drawn procedurally                                                                                                                                                                                                        |
+| `elements[].position`                                | `{x, y, z}`                    | Required, inside the kitchen (domain rule)                                                                                                                                                                                                                                                                                |
+| `elements[].rotation`                                | `{x, y, z}`                    | Required, numbers (degrees)                                                                                                                                                                                                                                                                                               |
+| `elements[].scale`                                   | `{x, y, z}`                    | Required, strictly greater than 0 and at most the kitchen size on the same axis (domain rule)                                                                                                                                                                                                                             |
+| `elements[].material`                                | Material                       | Required with textures (domain rule, VIS04/WEB04)                                                                                                                                                                                                                                                                         |
+| `material.colorMap`                                  | string                         | Required, asset reference                                                                                                                                                                                                                                                                                                 |
+| `material.roughnessMap`, `bumpMap`, `normalMap`      | string                         | At least one of them, asset references                                                                                                                                                                                                                                                                                    |
+| `material.color`, `roughness`, `metalness`, `repeat` |                                | Optional                                                                                                                                                                                                                                                                                                                  |
+| `resourceConfigVersion`, `resourceConfigHistory[]`   | integer, Snapshot[]            | System-maintained immutable versioning of `operationalResources` and `preparationDefinitions` (increments automatically whenever either list changes on update, allowing historical replay via `?resourceConfigVersion=<n>`)                                                                                              |
+| `operationalResources[]`                             | OperationalResource[]          | Optional (BCK13.1). Scheduling resources (`ASSEMBLY_EMPLOYEE` with `capacity = 1`, `OVEN` with `capacity >= 1` pizza slots; finishing employees are excluded). Optional `elementId` maps to an existing 3D element in `elements[]` or the placed `assemblyLine` without making the 3D scene an independent authority      |
+| `preparationDefinitions[]`                           | PreparationDefinition[]        | Optional (BCK13.2). Preparation steps (`stage`: `ASSEMBLY` or `COOKING`, `durationSeconds` or `null`, `requiredResourceType`, optional `resourceIds`, BOM `componentTypeIds`, and acyclic `dependsOn` precedence IDs)                                                                                                     |
+| `preparationRuleVersions[]`                          | PreparationRuleVersion[]       | Optional (BCK13.3). Immutable, strictly increasing versions (`version`, `effectiveFrom`, `sizeRules[]` with `pizzaSizeId`, AI07 `assemblyRule` and `cookingRule`). Each `pizzaSizeId` must have at least one active `BASE_DOUGH` product with `stockUnitsConsumed >= 1`. Historical versions cannot be mutated or deleted |
+| `resourceAvailabilityOverrides[]`                    | ResourceAvailabilityOverride[] | Optional (BCK13.4). Immutable audit log of availability changes and blocking intervals (`id`, `resourceId`, `available`, optional `effectiveCapacity`, `reason`, `effectiveAt` and/or `startAt` + `endAt` with `endAt > startAt`, `recordedBy`, `recordedAt`, optional `correlationId`)                                   |
 
 `elements` may be empty. Properties that the schema does not list are not rejected, except in `floor`.
 
@@ -222,15 +289,19 @@ The walls were drawn by the viewer as four thin planes around the floor. They ar
 
 Invalid content is rejected with `400` and the list of violations in `details`. Each entry starts with the path of the offending property, and all violations found in the same step are reported together.
 
-| Step                | Example violation                                                                                                                      |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Schema              | `.dimensions.width should be > 0`, `.dimensions.length should be <= 50` (the wording and path form come from Ajv 6)                    |
-| Duplicate id        | `/elements/1/id duplicate element id 'oven-01'`                                                                                        |
-| Walls               | `/walls/0/height must be at most 3 (the height of the kitchen)`, `/walls/1/end must be different from start (the wall needs a length)` |
-| Asset reference     | `/elements/0/modelReference must be an absolute http(s) URL or a root-relative path`                                                   |
-| Missing textures    | `/elements/0/material is required: every object needs textures (...)`                                                                  |
-| Outside the kitchen | `/elements/0/position/x must be between -6 and 6 (inside the kitchen)`                                                                 |
-| Too large           | `/elements/0/scale/x must be at most 12 (the size of the kitchen)`                                                                     |
+| Step                       | Example violation                                                                                                                                                                                                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schema                     | `.dimensions.width should be > 0`, `.dimensions.length should be <= 50` (the wording and path form come from Ajv 6)                                                                                                                                                              |
+| Duplicate id               | `/elements/1/id duplicate element id 'oven-01'`                                                                                                                                                                                                                                  |
+| Walls                      | `/walls/0/height must be at most 3 (the height of the kitchen)`, `/walls/1/end must be different from start (the wall needs a length)`                                                                                                                                           |
+| Asset reference            | `/elements/0/modelReference must be an absolute http(s) URL or a root-relative path`                                                                                                                                                                                             |
+| Missing textures           | `/elements/0/material is required: every object needs textures (...)`                                                                                                                                                                                                            |
+| Outside the kitchen        | `/elements/0/position/x must be between -6 and 6 (inside the kitchen)`                                                                                                                                                                                                           |
+| Too large                  | `/elements/0/scale/x must be at most 12 (the size of the kitchen)`                                                                                                                                                                                                               |
+| Operational resources      | `/operationalResources/0/capacity must be 1 for ASSEMBLY_EMPLOYEE`, `/operationalResources/0/elementId references unknown 3D element '...'`                                                                                                                                      |
+| Preparation rules & cycles | `/preparationDefinitions/0/requiredResourceType missing operational resource of type 'OVEN'`, `/preparationDefinitions/0/dependsOn impossible dependency cycle detected (...)`                                                                                                   |
+| Versioned size rules       | `/preparationRuleVersions/1/version must be strictly greater than previous version (1)`, `historical preparation rule version 1 is immutable and cannot be modified`, `/preparationRuleVersions/0/sizeRules/0/pizzaSizeId has no active BASE_DOUGH configuration for size '...'` |
+| Availability overrides     | `/resourceAvailabilityOverrides/0/resourceId references unknown operational resource '...'`, `/resourceAvailabilityOverrides/0/endAt must be strictly after startAt`                                                                                                             |
 
 The schema step runs first. If it fails, the domain rules are not evaluated until the structure is correct.
 
@@ -241,4 +312,6 @@ The SPA editor (`shared/json/json-editor.jsx`) shows line numbers. A syntax erro
 ## Related
 
 - [UC1 - Create / Import Kitchen Configuration](./create-import-kitchen-configuration.md)
+- [UC7 - Record Resource Availability Change](./record-availability-change.md)
+- [UC8 - Expose Kitchen Resources, Rules & Availability Constraints to AI](./expose-kitchen-inputs-to-ai.md)
 - [README](./README.md)

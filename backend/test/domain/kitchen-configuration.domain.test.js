@@ -5,6 +5,10 @@ import {
   validateKitchenConfigurationContent,
   createKitchenConfigurationData,
   isValidAssetReference,
+  OperationalResourceType,
+  PreparationStage,
+  assertHistoricalRuleVersionsPreserved,
+  assertHistoricalAvailabilityOverridesPreserved,
 } from '../../src/domain/kitchen-configuration/kitchen-configuration.domain.js';
 
 import validStandardLayout from './fixtures/kitchen-configurations/valid-standard-layout.json' with { type: 'json' };
@@ -24,7 +28,6 @@ test('validateKitchenConfigurationContent rejects missing required properties', 
     () => validateKitchenConfigurationContent(invalidMissingDimensions),
     (err) => {
       assert.ok(err instanceof DomainError);
-      // Verifica a presença das palavras-chave em vez da frase exata do AJV
       assert.ok(err.message.includes('dimensions'));
       assert.ok(err.message.includes('required') || err.message.includes('must have'));
       return true;
@@ -37,7 +40,6 @@ test('validateKitchenConfigurationContent rejects negative scales (schema valida
     () => validateKitchenConfigurationContent(invalidNegativeScale),
     (err) => {
       assert.ok(err instanceof DomainError);
-      // Garantimos apenas que o erro menciona 'scale', independentemente da formatação do AJV
       assert.ok(err.message.includes('scale'));
       return true;
     },
@@ -68,7 +70,8 @@ test('validateKitchenConfigurationContent rejects kitchen dimensions <= 0', () =
 
 test('validateKitchenConfigurationContent rejects width/length above 50 m and height above 5 m, all at once', () => {
   assert.throws(
-    () => validateKitchenConfigurationContent(withDimensions({ width: 50.1, length: 60, height: 5.1 })),
+    () =>
+      validateKitchenConfigurationContent(withDimensions({ width: 50.1, length: 60, height: 5.1 })),
     (err) => {
       assert.ok(err instanceof DomainError);
       assert.deepEqual(err.details, [
@@ -142,6 +145,33 @@ const buildContent = (elementOverrides = {}) => ({
       scale: { x: 1, y: 1, z: 1 },
       material: TEXTURED,
       ...elementOverrides,
+    },
+    {
+      id: 'station-01',
+      type: 'equipment',
+      modelReference: '/assets/models/station.gltf',
+      position: { x: 1, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: { x: 1, y: 1, z: 1 },
+      material: TEXTURED,
+    },
+    {
+      id: 'station-02',
+      type: 'equipment',
+      modelReference: '/assets/models/station.gltf',
+      position: { x: 2, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: { x: 1, y: 1, z: 1 },
+      material: TEXTURED,
+    },
+    {
+      id: 'oven-02',
+      type: 'equipment',
+      modelReference: '/assets/models/oven.gltf',
+      position: { x: -2, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0 },
+      scale: { x: 1, y: 1, z: 1 },
+      material: TEXTURED,
     },
   ],
 });
@@ -226,8 +256,8 @@ test('validateKitchenConfigurationContent reports every domain violation at once
     () => validateKitchenConfigurationContent(content),
     (err) => {
       assert.equal(err.details.length, 2);
-      assert.ok(err.details[0].startsWith("/elements/1/id duplicate element id 'oven-01'"));
-      assert.ok(err.details[1].startsWith('/elements/1/modelReference'));
+      assert.ok(err.details[0].startsWith("/elements/4/id duplicate element id 'oven-01'"));
+      assert.ok(err.details[1].startsWith('/elements/4/modelReference'));
       return true;
     },
   );
@@ -258,7 +288,7 @@ test('WEB04/VIS04: every object and the floor need textures (colorMap + detail m
     () => validateKitchenConfigurationContent(content),
     (err) => {
       assert.ok(err.details.some((d) => d.startsWith('/elements/0/material is required')));
-      assert.ok(err.details.some((d) => d.startsWith('/elements/1/material must include')));
+      assert.ok(err.details.some((d) => d.startsWith('/elements/4/material must include')));
       assert.ok(err.details.some((d) => d.startsWith('/floor/material must have textures')));
       return true;
     },
@@ -266,7 +296,6 @@ test('WEB04/VIS04: every object and the floor need textures (colorMap + detail m
 });
 
 test('WEB04: positions, sizes and the assembly line placement must be inside the kitchen', () => {
-  // Kitchen 10 x 15 x 3, origin at the floor centre: x in [-5, 5], z in [-7.5, 7.5], y in [0, 3].
   const content = buildContent({
     position: { x: 5.5, y: -1, z: 0 },
     scale: { x: 11, y: 1, z: 1 },
@@ -297,7 +326,7 @@ test('kitchen furniture model (VIS03): known models are accepted, unknown ones r
   const content = (model) => ({
     dimensions: { width: 10, length: 15, height: 3 },
     walls: perimeterWalls({ width: 10, length: 15, height: 3 }),
-    floor: { material: TEXTURED }, // VIS04: every object is textured
+    floor: { material: TEXTURED },
     elements: [
       {
         id: 'fridge-01',
@@ -313,8 +342,6 @@ test('kitchen furniture model (VIS03): known models are accepted, unknown ones r
   assert.doesNotThrow(() => validateKitchenConfigurationContent(content('fridge')));
   assert.throws(() => validateKitchenConfigurationContent(content('spaceship')), DomainError);
 });
-
-/* ===================== Walls (VIS04: built from the JSON) ===================== */
 
 test('walls are required: a kitchen without walls or with an empty list is rejected', () => {
   const content = buildContent();
@@ -332,11 +359,19 @@ test('walls are required: a kitchen without walls or with an empty list is rejec
 test('walls: thickness above 1 m and unknown properties are schema violations', () => {
   const [wall] = buildContent().walls;
   assert.throws(
-    () => validateKitchenConfigurationContent({ ...buildContent(), walls: [{ ...wall, thickness: 1.5 }] }),
+    () =>
+      validateKitchenConfigurationContent({
+        ...buildContent(),
+        walls: [{ ...wall, thickness: 1.5 }],
+      }),
     (err) => err.details.some((d) => d.includes('thickness should be <= 1')),
   );
   assert.throws(
-    () => validateKitchenConfigurationContent({ ...buildContent(), walls: [{ ...wall, start: { x: 0, y: 1, z: 0 } }] }),
+    () =>
+      validateKitchenConfigurationContent({
+        ...buildContent(),
+        walls: [{ ...wall, start: { x: 0, y: 1, z: 0 } }],
+      }),
     DomainError,
   );
 });
@@ -346,7 +381,14 @@ test('walls: every domain violation is reported at once with its path', () => {
   const content = {
     ...buildContent(),
     walls: [
-      { ...wall, id: 'w', start: { x: -6, z: 0 }, end: { x: -6, z: 0 }, height: 4, material: undefined },
+      {
+        ...wall,
+        id: 'w',
+        start: { x: -6, z: 0 },
+        end: { x: -6, z: 0 },
+        height: 4,
+        material: undefined,
+      },
       { ...wall, id: 'w' },
     ],
   };
@@ -369,13 +411,566 @@ test('walls: every domain violation is reported at once with its path', () => {
 test('walls: an interior wall lower than the kitchen is accepted', () => {
   const [wall] = buildContent().walls;
   const content = buildContent();
-  content.walls.push({ ...wall, id: 'partition', start: { x: 0, z: -2 }, end: { x: 0, z: 3 }, height: 1.2 });
+  content.walls.push({
+    ...wall,
+    id: 'partition',
+    start: { x: 0, z: -2 },
+    end: { x: 0, z: 3 },
+    height: 1.2,
+  });
   assert.doesNotThrow(() => validateKitchenConfigurationContent(content));
 });
 
 test('walls: the centre line may be up to half the thickness outside the floor, not more', () => {
-  const [wall] = buildContent().walls; // 0.2 m thick, 10 x 15 m kitchen
-  const at = (x) => ({ ...buildContent(), walls: [{ ...wall, start: { x, z: 0 }, end: { x, z: 5 } }] });
+  const [wall] = buildContent().walls;
+  const at = (x) => ({
+    ...buildContent(),
+    walls: [{ ...wall, start: { x, z: 0 }, end: { x, z: 5 } }],
+  });
   assert.doesNotThrow(() => validateKitchenConfigurationContent(at(5.1)));
   assert.throws(() => validateKitchenConfigurationContent(at(5.2)), DomainError);
+});
+
+test('BCK13.1: accepts configurable assembly employees and ovens mapped to 3D elements', () => {
+  const content = {
+    ...buildContent(),
+    operationalResources: [
+      {
+        id: 'assembler-1',
+        type: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        capacity: 1,
+        availability: true,
+        elementId: 'station-01',
+      },
+      {
+        id: 'assembler-2',
+        type: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        capacity: 1,
+        availability: false,
+        elementId: 'station-02',
+      },
+      {
+        id: 'oven-main',
+        type: OperationalResourceType.OVEN,
+        capacity: 4,
+        availability: true,
+        elementId: 'oven-01',
+      },
+      {
+        id: 'oven-secondary',
+        type: OperationalResourceType.OVEN,
+        capacity: 2,
+        availability: true,
+        elementId: 'oven-02',
+      },
+    ],
+  };
+
+  assert.doesNotThrow(() => validateKitchenConfigurationContent(content));
+});
+
+test('BCK13.1: requires elementId and accepts elementId mapped to the placed assembly line configuration', () => {
+  const missingElementId = {
+    ...buildContent(),
+    operationalResources: [
+      {
+        id: 'oven-no-el',
+        type: OperationalResourceType.OVEN,
+        capacity: 4,
+        availability: true,
+      },
+    ],
+  };
+
+  assert.throws(
+    () => validateKitchenConfigurationContent(missingElementId),
+    (err) => err instanceof DomainError && err.details.some((d) => d.includes('elementId')),
+  );
+
+  const content = {
+    ...buildContent(),
+    operationalResources: [
+      {
+        id: 'oven-line',
+        type: OperationalResourceType.OVEN,
+        capacity: 6,
+        availability: true,
+        elementId: 'line-oven-01',
+      },
+    ],
+  };
+
+  assert.throws(
+    () => validateKitchenConfigurationContent(content),
+    (err) => {
+      assert.ok(err instanceof DomainError);
+      assert.deepEqual(err.details, [
+        "/operationalResources/0/elementId references unknown 3D element 'line-oven-01'",
+      ]);
+      return true;
+    },
+  );
+
+  assert.doesNotThrow(() =>
+    validateKitchenConfigurationContent(content, {
+      assemblyLineElementIds: ['line-oven-01'],
+    }),
+  );
+});
+
+test('BCK13.1: rejects finishing employees and invalid resource types', () => {
+  const content = {
+    ...buildContent(),
+    operationalResources: [
+      {
+        id: 'finisher-1',
+        type: 'FINISHING_EMPLOYEE',
+        capacity: 1,
+        availability: true,
+        elementId: 'station-01',
+      },
+    ],
+  };
+
+  assert.throws(
+    () => validateKitchenConfigurationContent(content),
+    (err) => {
+      assert.ok(err instanceof DomainError);
+      assert.ok(err.details.some((d) => d.includes('operationalResources')));
+      return true;
+    },
+  );
+});
+
+test('BCK13.1: rejects duplicate resource IDs, invalid capacities and unknown 3D elements', () => {
+  const content = {
+    ...buildContent(),
+    operationalResources: [
+      {
+        id: 'emp-1',
+        type: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        capacity: 2,
+        availability: true,
+        elementId: 'station-01',
+      },
+      {
+        id: 'emp-1',
+        type: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        capacity: 1,
+        availability: true,
+        elementId: 'missing-3d-object',
+      },
+      {
+        id: '   ',
+        type: OperationalResourceType.OVEN,
+        capacity: 3,
+        availability: true,
+        elementId: 'oven-01',
+      },
+    ],
+  };
+
+  assert.throws(
+    () => validateKitchenConfigurationContent(content),
+    (err) => {
+      assert.ok(err instanceof DomainError);
+      assert.deepEqual(err.details, [
+        '/operationalResources/0/capacity must be 1 for ASSEMBLY_EMPLOYEE',
+        "/operationalResources/1/id duplicate operational resource id 'emp-1'",
+        "/operationalResources/1/elementId references unknown 3D element 'missing-3d-object'",
+        '/operationalResources/2/id must be a non-blank string',
+      ]);
+      return true;
+    },
+  );
+});
+
+test('BCK13.2: accepts valid preparation definitions with precedence and BOM componentTypeIds', () => {
+  const doughTypeId = '65231abcd345678901234561';
+  const toppingTypeId = '65231abcd345678901234562';
+
+  const content = {
+    ...buildContent(),
+    operationalResources: [
+      {
+        id: 'assembler-1',
+        type: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        capacity: 1,
+        availability: true,
+        elementId: 'station-01',
+      },
+      {
+        id: 'oven-1',
+        type: OperationalResourceType.OVEN,
+        capacity: 4,
+        availability: true,
+        elementId: 'oven-01',
+      },
+    ],
+    preparationDefinitions: [
+      {
+        id: 'prep-dough',
+        name: 'Dough Stretching',
+        stage: PreparationStage.ASSEMBLY,
+        requiredResourceType: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        resourceIds: ['assembler-1'],
+        componentTypeIds: [doughTypeId],
+      },
+      {
+        id: 'prep-toppings',
+        name: 'Sauce, Cheese & Toppings',
+        stage: PreparationStage.ASSEMBLY,
+        requiredResourceType: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        componentTypeIds: [toppingTypeId],
+        dependsOn: ['prep-dough'],
+      },
+      {
+        id: 'prep-bake',
+        name: 'Wood-Fired Baking',
+        stage: PreparationStage.COOKING,
+        requiredResourceType: OperationalResourceType.OVEN,
+        resourceIds: ['oven-1'],
+        dependsOn: ['prep-toppings'],
+      },
+    ],
+  };
+
+  assert.doesNotThrow(() =>
+    validateKitchenConfigurationContent(content, {
+      validComponentTypeIds: [doughTypeId, toppingTypeId],
+    }),
+  );
+});
+
+test('BCK13.2: rejects missing operational resources or incompatible resource types', () => {
+  const content = {
+    ...buildContent(),
+    operationalResources: [
+      {
+        id: 'assembler-1',
+        type: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        capacity: 1,
+        availability: true,
+        elementId: 'station-01',
+      },
+    ],
+    preparationDefinitions: [
+      {
+        id: 'prep-bake',
+        name: 'Baking',
+        stage: PreparationStage.COOKING,
+        requiredResourceType: OperationalResourceType.OVEN,
+        resourceIds: ['assembler-1'],
+      },
+    ],
+  };
+
+  assert.throws(
+    () => validateKitchenConfigurationContent(content),
+    (err) => {
+      assert.ok(err instanceof DomainError);
+      assert.ok(
+        err.details.includes(
+          "/preparationDefinitions/0/requiredResourceType missing operational resource of type 'OVEN' in kitchen configuration",
+        ),
+      );
+      assert.ok(
+        err.details.includes(
+          "/preparationDefinitions/0/resourceIds/0 resource 'assembler-1' has type 'ASSEMBLY_EMPLOYEE', expected 'OVEN'",
+        ),
+      );
+      return true;
+    },
+  );
+});
+
+test('BCK13.2: rejects self-dependencies, unknown dependencies and dependency cycles', () => {
+  const content = {
+    ...buildContent(),
+    operationalResources: [
+      {
+        id: 'assembler-1',
+        type: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        capacity: 1,
+        availability: true,
+        elementId: 'station-01',
+      },
+    ],
+    preparationDefinitions: [
+      {
+        id: 'step-a',
+        name: 'Step A',
+        stage: PreparationStage.ASSEMBLY,
+        requiredResourceType: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        dependsOn: ['step-b'],
+      },
+      {
+        id: 'step-b',
+        name: 'Step B',
+        stage: PreparationStage.ASSEMBLY,
+        requiredResourceType: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        dependsOn: ['step-a', 'missing-step'],
+      },
+      {
+        id: 'step-self',
+        name: 'Self Step',
+        stage: PreparationStage.ASSEMBLY,
+        requiredResourceType: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        dependsOn: ['step-self'],
+      },
+    ],
+  };
+
+  assert.throws(
+    () => validateKitchenConfigurationContent(content),
+    (err) => {
+      assert.ok(err instanceof DomainError);
+      assert.ok(
+        err.details.some((d) =>
+          d.includes(
+            "/preparationDefinitions/1/dependsOn/1 references unknown preparation definition 'missing-step'",
+          ),
+        ),
+      );
+      assert.ok(
+        err.details.some((d) =>
+          d.includes(
+            "/preparationDefinitions/2/dependsOn/0 preparation step 'step-self' cannot depend on itself",
+          ),
+        ),
+      );
+      assert.ok(err.details.some((d) => d.includes('impossible dependency cycle detected')));
+      return true;
+    },
+  );
+});
+
+const sampleAssemblyRule = {
+  doughBaseSeconds: 10,
+  doughPerUnitSeconds: 5,
+  sauceBaseSeconds: 8,
+  saucePerDoughUnitSeconds: 4,
+  perToppingOrCheeseEntrySeconds: 6,
+};
+
+const sampleCookingRule = {
+  baseDurationSeconds: 90,
+  perDoughUnitSeconds: 30,
+  perToppingEntrySeconds: 15,
+};
+
+test('BCK13.3: accepts versioned size rules with assemblyRule and cookingRule (A6: BOM units derived from catalog)', () => {
+  const sizeId = '65231abcd345678901234571';
+
+  const content = {
+    ...buildContent(),
+    preparationRuleVersions: [
+      {
+        version: 1,
+        effectiveFrom: '2026-04-01T08:00:00.000Z',
+        notes: 'Baseline timing rules',
+        sizeRules: [
+          {
+            pizzaSizeId: sizeId,
+            assemblyRule: sampleAssemblyRule,
+            cookingRule: sampleCookingRule,
+          },
+        ],
+      },
+    ],
+  };
+
+  assert.doesNotThrow(() =>
+    validateKitchenConfigurationContent(content, {
+      validPizzaSizeIds: [sizeId],
+    }),
+  );
+});
+
+test('BCK13.3: rejects duplicate pizzaSizeId in sizeRules and non-increasing version numbers', () => {
+  const validSizeId = '65231abcd345678901234571';
+  const missingSizeId = '65231abcd345678901234599';
+
+  const baseRule = {
+    pizzaSizeId: validSizeId,
+    assemblyRule: sampleAssemblyRule,
+    cookingRule: sampleCookingRule,
+  };
+
+  const content = {
+    ...buildContent(),
+    preparationRuleVersions: [
+      { version: 2, effectiveFrom: '2026-04-01T08:00:00.000Z', sizeRules: [baseRule] },
+      {
+        version: 2,
+        effectiveFrom: '2026-04-02T08:00:00.000Z',
+        sizeRules: [
+          baseRule,
+          baseRule,
+          {
+            ...baseRule,
+            pizzaSizeId: missingSizeId,
+          },
+        ],
+      },
+    ],
+  };
+
+  assert.throws(
+    () =>
+      validateKitchenConfigurationContent(content, {
+        validPizzaSizeIds: [validSizeId],
+      }),
+    (err) => {
+      assert.ok(err instanceof DomainError);
+      assert.deepEqual(err.details, [
+        "/preparationRuleVersions/1/version duplicate rule version '2'",
+        `/preparationRuleVersions/1/sizeRules/1/pizzaSizeId duplicate pizzaSizeId '${validSizeId}'`,
+        `/preparationRuleVersions/1/sizeRules/2/pizzaSizeId references unknown pizza size '${missingSizeId}'`,
+      ]);
+      return true;
+    },
+  );
+});
+
+test('BCK13.3: prevents mutating or deleting historical preparation rule versions', () => {
+  const v1 = {
+    version: 1,
+    effectiveFrom: '2026-04-01T08:00:00.000Z',
+    sizeRules: [
+      {
+        pizzaSizeId: '65231abcd345678901234571',
+        assemblyRule: sampleAssemblyRule,
+        cookingRule: sampleCookingRule,
+      },
+    ],
+  };
+
+  assert.throws(() => assertHistoricalRuleVersionsPreserved([v1], []), /cannot be deleted/);
+
+  assert.throws(
+    () =>
+      assertHistoricalRuleVersionsPreserved(
+        [v1],
+        [{ ...v1, notes: 'Tampered historical version' }],
+      ),
+    /immutable/,
+  );
+});
+
+test('BCK13.4: accepts valid resource availability overrides with effectiveAt, intervals and partial effectiveCapacity', () => {
+  const content = {
+    ...buildContent(),
+    operationalResources: [
+      {
+        id: 'assembler-1',
+        type: OperationalResourceType.ASSEMBLY_EMPLOYEE,
+        capacity: 1,
+        availability: true,
+        elementId: 'station-01',
+      },
+      {
+        id: 'oven-1',
+        type: OperationalResourceType.OVEN,
+        capacity: 4,
+        availability: true,
+        elementId: 'oven-01',
+      },
+    ],
+    resourceAvailabilityOverrides: [
+      {
+        id: 'avail-1',
+        resourceId: 'assembler-1',
+        available: false,
+        reason: 'Employee absence',
+        effectiveAt: '2026-04-10T12:00:00.000Z',
+        recordedBy: '65231abcd345678901234500',
+        recordedAt: '2026-04-10T09:00:00.000Z',
+      },
+      {
+        id: 'avail-2',
+        resourceId: 'oven-1',
+        available: true,
+        effectiveCapacity: 2,
+        reason: 'Half of oven deck under cleaning',
+        startAt: '2026-04-10T15:00:00.000Z',
+        endAt: '2026-04-10T16:30:00.000Z',
+      },
+    ],
+  };
+
+  assert.doesNotThrow(() => validateKitchenConfigurationContent(content));
+});
+
+test('BCK13.4: rejects unknown resources, invalid effectiveCapacity, missing timestamps/intervals and blank reasons', () => {
+  const content = {
+    ...buildContent(),
+    operationalResources: [
+      {
+        id: 'oven-1',
+        type: OperationalResourceType.OVEN,
+        capacity: 4,
+        availability: true,
+        elementId: 'oven-01',
+      },
+    ],
+    resourceAvailabilityOverrides: [
+      {
+        id: 'avail-bad-1',
+        resourceId: 'unknown-resource',
+        available: false,
+        reason: '   ',
+      },
+      {
+        id: 'avail-bad-2',
+        resourceId: 'oven-1',
+        available: false,
+        effectiveCapacity: 6,
+        reason: 'Maintenance',
+        startAt: '2026-04-10T16:00:00.000Z',
+        endAt: '2026-04-10T15:00:00.000Z',
+      },
+    ],
+  };
+
+  assert.throws(
+    () => validateKitchenConfigurationContent(content),
+    (err) => {
+      assert.ok(err instanceof DomainError);
+      assert.deepEqual(err.details, [
+        "/resourceAvailabilityOverrides/0/resourceId references unknown operational resource 'unknown-resource'",
+        '/resourceAvailabilityOverrides/0/reason is required and cannot be blank',
+        '/resourceAvailabilityOverrides/0 must specify either effectiveAt or a blocking interval (startAt and endAt)',
+        '/resourceAvailabilityOverrides/1/effectiveCapacity (6) cannot exceed resource capacity (4)',
+        '/resourceAvailabilityOverrides/1/effectiveCapacity must be 0 when available is false',
+        '/resourceAvailabilityOverrides/1/endAt must be strictly after startAt',
+      ]);
+      return true;
+    },
+  );
+});
+
+test('BCK13.4: prevents deleting or mutating historical availability override records', () => {
+  const existing = [
+    {
+      id: 'avail-1',
+      resourceId: 'oven-1',
+      available: false,
+      reason: 'Maintenance',
+      effectiveAt: '2026-04-10T12:00:00.000Z',
+    },
+  ];
+
+  assert.throws(
+    () => assertHistoricalAvailabilityOverridesPreserved(existing, []),
+    /cannot be deleted/,
+  );
+
+  assert.throws(
+    () =>
+      assertHistoricalAvailabilityOverridesPreserved(existing, [
+        { ...existing[0], reason: 'Edited history' },
+      ]),
+    /immutable/,
+  );
 });

@@ -35,6 +35,163 @@
         }
       },
       "additionalProperties": false
+    },
+    "operationalResource": {
+      "description": "Operational scheduling resource (BCK13): assembly employees and ovens with pizza slots (finishing employees are excluded).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": {
+          "type": "string",
+          "enum": ["ASSEMBLY_EMPLOYEE", "OVEN"]
+        },
+        "capacity": { "type": "integer", "minimum": 1 },
+        "availability": { "type": "boolean" },
+        "elementId": {
+          "description": "Mapping to a 3D element id in content.elements or in the referenced assembly line configuration.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["id", "type", "capacity", "availability", "elementId"],
+      "additionalProperties": false
+    },
+    "preparationDefinition": {
+      "description": "Preparation activity definition with resource requirement and precedence constraints (BCK13.2). Durations are computed by Prolog from versioned rules (AI07); durationSeconds is optional fallback only.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "stage": {
+          "type": "string",
+          "enum": ["ASSEMBLY", "COOKING"]
+        },
+        "durationSeconds": {
+          "description": "Optional fallback duration in seconds (unused in integrated AI07 mode where Prolog calculates durations from versioned timing inputs).",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "requiredResourceType": {
+          "type": "string",
+          "enum": ["ASSEMBLY_EMPLOYEE", "OVEN"]
+        },
+        "resourceIds": {
+          "description": "Optional subset of operationalResource IDs eligible for this activity.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "componentTypeIds": {
+          "description": "References to existing PizzaComponentType IDs processed in this activity (reuses BOM and component-size data).",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[0-9a-fA-F]{24}$" }
+        },
+        "dependsOn": {
+          "description": "Precedence constraints: IDs of preparation activities that must complete before this activity starts.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "required": ["id", "name", "stage", "requiredResourceType"],
+      "additionalProperties": false
+    },
+    "sizePreparationRule": {
+      "description": "Versioned AI07 timing parameters per pizza size (BCK13.3). Dough units and topping/cheese entries are resolved per order item from the pizza BOM.",
+      "type": "object",
+      "properties": {
+        "pizzaSizeId": { "type": "string", "pattern": "^[0-9a-fA-F]{24}$" },
+        "assemblyRule": {
+          "description": "AI07 assembly duration rule parameters: (doughBaseSeconds + doughPerUnitSeconds * d) + (sauceBaseSeconds + saucePerDoughUnitSeconds * d) + perToppingOrCheeseEntrySeconds * e.",
+          "type": "object",
+          "properties": {
+            "doughBaseSeconds": { "type": "integer", "minimum": 0 },
+            "doughPerUnitSeconds": { "type": "integer", "minimum": 0 },
+            "sauceBaseSeconds": { "type": "integer", "minimum": 0 },
+            "saucePerDoughUnitSeconds": { "type": "integer", "minimum": 0 },
+            "perToppingOrCheeseEntrySeconds": { "type": "integer", "minimum": 0 }
+          },
+          "required": [
+            "doughBaseSeconds",
+            "doughPerUnitSeconds",
+            "sauceBaseSeconds",
+            "saucePerDoughUnitSeconds",
+            "perToppingOrCheeseEntrySeconds"
+          ],
+          "additionalProperties": false
+        },
+        "cookingRule": {
+          "description": "AI07 cooking duration rule based on dough units and topping BOM entries (sauce and cheese excluded).",
+          "type": "object",
+          "properties": {
+            "baseDurationSeconds": { "type": "integer", "minimum": 0 },
+            "perDoughUnitSeconds": { "type": "integer", "minimum": 0 },
+            "perToppingEntrySeconds": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["baseDurationSeconds", "perDoughUnitSeconds", "perToppingEntrySeconds"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["pizzaSizeId", "assemblyRule", "cookingRule"],
+      "additionalProperties": false
+    },
+    "preparationRuleVersion": {
+      "description": "Immutable versioned snapshot of size-based preparation and duration rules (BCK13.3).",
+      "type": "object",
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "effectiveFrom": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" },
+        "sizeRules": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/sizePreparationRule" }
+        }
+      },
+      "required": ["version", "effectiveFrom", "sizeRules"],
+      "additionalProperties": false
+    },
+    "resourceConfigSnapshot": {
+      "description": "Immutable historical snapshot of operationalResources and preparationDefinitions for a given resourceConfigVersion (BCK13 / BCK14).",
+      "type": "object",
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "recordedAt": { "type": "string", "format": "date-time" },
+        "operationalResources": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/operationalResource" }
+        },
+        "preparationDefinitions": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/preparationDefinition" }
+        }
+      },
+      "required": ["version", "recordedAt", "operationalResources", "preparationDefinitions"],
+      "additionalProperties": false
+    },
+    "resourceAvailabilityOverride": {
+      "description": "Immutable audit record of a resource availability change or blocking interval (BCK13.4).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "resourceId": { "type": "string", "minLength": 1 },
+        "available": { "type": "boolean" },
+        "effectiveCapacity": {
+          "description": "Optional partial slot capacity during the override window (e.g., 1 of N oven slots unavailable).",
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "reason": { "type": "string", "minLength": 1 },
+        "effectiveAt": { "type": ["string", "null"], "format": "date-time" },
+        "startAt": { "type": ["string", "null"], "format": "date-time" },
+        "endAt": { "type": ["string", "null"], "format": "date-time" },
+        "recordedBy": { "type": ["string", "null"] },
+        "recordedAt": { "type": ["string", "null"], "format": "date-time" },
+        "correlationId": { "type": ["string", "null"] }
+      },
+      "required": ["id", "resourceId", "available", "reason"],
+      "additionalProperties": false
     }
   },
   "properties": {
@@ -151,6 +308,36 @@
       },
       "required": ["configurationId", "position", "rotation"],
       "additionalProperties": false
+    },
+    "resourceConfigVersion": {
+      "description": "Monotonically increasing version of operationalResources and preparationDefinitions (BCK13 / BCK14).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "resourceConfigHistory": {
+      "description": "Immutable historical snapshots of resource configurations for saved plans and playback (BCK13 / BCK14).",
+      "type": "array",
+      "items": { "$ref": "#/definitions/resourceConfigSnapshot" }
+    },
+    "operationalResources": {
+      "description": "Operational resources belonging to this kitchen configuration (BCK13).",
+      "type": "array",
+      "items": { "$ref": "#/definitions/operationalResource" }
+    },
+    "preparationDefinitions": {
+      "description": "Preparation activity definitions and precedence constraints (BCK13.2).",
+      "type": "array",
+      "items": { "$ref": "#/definitions/preparationDefinition" }
+    },
+    "preparationRuleVersions": {
+      "description": "Versioned history of preparation and duration inputs by pizza size (BCK13.3).",
+      "type": "array",
+      "items": { "$ref": "#/definitions/preparationRuleVersion" }
+    },
+    "resourceAvailabilityOverrides": {
+      "description": "Historical log of authorized resource availability changes and blocking intervals (BCK13.4).",
+      "type": "array",
+      "items": { "$ref": "#/definitions/resourceAvailabilityOverride" }
     }
   },
   "required": ["dimensions", "elements", "walls"]

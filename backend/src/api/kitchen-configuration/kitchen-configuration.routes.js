@@ -6,7 +6,12 @@ import { Permission } from '../../domain/auth/permissions.domain.js';
 import { AppError } from '../../application/app-error.js';
 import { joiDetails } from '../middleware/joi-details.js';
 
-export default function kitchenConfigurationRouterFactory(kitchenRepo) {
+export default function kitchenConfigurationRouterFactory(
+  kitchenRepo,
+  assemblyLineRepo,
+  pizzaComponentTypeRepo,
+  pizzaSizeRepo,
+) {
   const router = Router();
   const canRead = requirePermission(Permission.KITCHEN_READ);
   const canWrite = requirePermission(Permission.KITCHEN_WRITE);
@@ -32,9 +37,17 @@ export default function kitchenConfigurationRouterFactory(kitchenRepo) {
     content: Joi.object().optional(),
   }).min(1);
 
-  router.get('/', canRead, (req, res, next) =>
-    controller.list(req, res, next, kitchenRepo),
-  );
+  const availabilityChangeSchema = Joi.object({
+    resourceId: Joi.string().trim().min(1).required(),
+    available: Joi.boolean().required(),
+    effectiveCapacity: Joi.number().integer().min(0).allow(null).optional(),
+    reason: Joi.string().trim().min(1).required(),
+    effectiveAt: Joi.string().isoDate().allow(null).optional(),
+    startAt: Joi.string().isoDate().allow(null).optional(),
+    endAt: Joi.string().isoDate().allow(null).optional(),
+  });
+
+  router.get('/', canRead, (req, res, next) => controller.list(req, res, next, kitchenRepo));
 
   router.post(
     '/',
@@ -51,11 +64,20 @@ export default function kitchenConfigurationRouterFactory(kitchenRepo) {
         next(err);
       }
     },
-    (req, res, next) => controller.create(req, res, next, kitchenRepo),
+    (req, res, next) =>
+      controller.create(
+        req,
+        res,
+        next,
+        kitchenRepo,
+        assemblyLineRepo,
+        pizzaComponentTypeRepo,
+        pizzaSizeRepo,
+      ),
   );
 
   router.post('/validate', canWrite, (req, res, next) =>
-    controller.validate(req, res, next),
+    controller.validate(req, res, next, assemblyLineRepo, pizzaComponentTypeRepo, pizzaSizeRepo),
   );
 
   router.get('/active', canRead, (req, res, next) =>
@@ -82,18 +104,45 @@ export default function kitchenConfigurationRouterFactory(kitchenRepo) {
         next(err);
       }
     },
-    (req, res, next) => controller.update(req, res, next, kitchenRepo),
+    (req, res, next) =>
+      controller.update(
+        req,
+        res,
+        next,
+        kitchenRepo,
+        assemblyLineRepo,
+        pizzaComponentTypeRepo,
+        pizzaSizeRepo,
+      ),
+  );
+
+  router.post(
+    '/:id/availability-changes',
+    canWrite,
+    validateId,
+    async (req, res, next) => {
+      try {
+        const { error, value } = availabilityChangeSchema.validate(req.body, {
+          stripUnknown: true,
+        });
+        if (error) {
+          return next(new AppError('Validation error', 400, joiDetails(error)));
+        }
+        req.body = value;
+        next();
+      } catch (err) {
+        next(err);
+      }
+    },
+    (req, res, next) => controller.recordAvailabilityChange(req, res, next, kitchenRepo),
   );
 
   router.delete('/:id', canWrite, validateId, (req, res, next) =>
     controller.remove(req, res, next, kitchenRepo),
   );
 
-  router.patch(
-    '/:id/activate',
-    canWrite,
-    validateId,
-    (req, res, next) => controller.activate(req, res, next, kitchenRepo),
+  router.patch('/:id/activate', canWrite, validateId, (req, res, next) =>
+    controller.activate(req, res, next, kitchenRepo),
   );
 
   return router;

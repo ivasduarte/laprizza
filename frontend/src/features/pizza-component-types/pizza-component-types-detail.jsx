@@ -86,11 +86,15 @@ export default function PizzaComponentTypeDetail({
         </dd>
       </dl>
 
+      {type.isSystem && (
+        <p className='entity-hint'>{t('pizzaComponentTypes.systemHint')}</p>
+      )}
+
       <div className="entity-actions">
         <button type="button" className="secondary" onClick={onClose}>
           {t('entity.backToList')}
         </button>
-        {canWrite && (
+        {canWrite && !type.isSystem && (
           <>
             <button
               type="button"

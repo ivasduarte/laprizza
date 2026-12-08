@@ -53,7 +53,7 @@ export default function PizzaComponentTypesPage() {
           </button>
         }
       >
-        {showForm ? (
+        {showForm && !detail.data?.isSystem ? (
           <PizzaComponentTypeForm
             key={detail.data?.id}
             type={detail.data}
@@ -132,6 +132,11 @@ export default function PizzaComponentTypesPage() {
                         <td>{type.assemblyOrder}</td>
                         <td>
                           {type.name}{' '}
+                          {type.isSystem && (
+                            <span className='entity-badge'>
+                              {t('pizzaComponentTypes.systemBadge')}
+                            </span>
+                          )}
                           {!active && (
                             <span className="entity-badge is-inactive">
                               {t('entity.inactive')}
@@ -152,7 +157,7 @@ export default function PizzaComponentTypesPage() {
                               >
                                 {t('entity.view')}
                               </button>
-                              {canWrite && (
+                              {canWrite && !type.isSystem && (
                                 <button
                                   type="button"
                                   className="secondary small"

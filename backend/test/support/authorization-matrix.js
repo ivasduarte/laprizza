@@ -99,6 +99,7 @@ export const AUTHORIZATION_MATRIX = Object.freeze([
   ['GET', '/kitchen-configurations/:id', STAFF],
   ['POST', '/kitchen-configurations', MANAGER_ONLY],
   ['POST', '/kitchen-configurations/validate', MANAGER_ONLY],
+  ['POST', '/kitchen-configurations/:id/availability-changes', MANAGER_ONLY],
   ['PATCH', '/kitchen-configurations/:id', MANAGER_ONLY],
   ['DELETE', '/kitchen-configurations/:id', MANAGER_ONLY],
   ['PATCH', '/kitchen-configurations/:id/activate', MANAGER_ONLY],

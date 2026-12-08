@@ -176,6 +176,8 @@ export const web05Messages = {
       },
       unlimited: 'Unlimited',
       detailTitle: 'Component type "{{name}}"',
+      systemBadge: 'Base type',
+      systemHint: 'This is a base type. It cannot be changed or removed.',
       unavailable: 'This component type does not exist or has been removed.',
       remove: 'Remove',
       confirmRemoveTitle: 'Remove component type',
@@ -199,6 +201,7 @@ export const web05Messages = {
       errors: {
         notFound:
           'This component type no longer exists or has been removed. The list has been updated.',
+        systemType: 'The base component types cannot be changed or removed.',
         inUse:
           'This component type cannot be removed because there are products of this type.',
         invalidRules:
@@ -771,6 +774,8 @@ export const web05Messages = {
       },
       unlimited: 'Ilimitado',
       detailTitle: 'Tipo de componente "{{name}}"',
+      systemBadge: 'Tipo base',
+      systemHint: 'Este é um tipo base. Não pode ser alterado nem removido.',
       unavailable: 'Este tipo de componente não existe ou foi removido.',
       remove: 'Remover',
       confirmRemoveTitle: 'Remover tipo de componente',
@@ -794,6 +799,8 @@ export const web05Messages = {
       errors: {
         notFound:
           'Este tipo de componente já não existe ou foi removido. A lista foi atualizada.',
+        systemType:
+          'Os tipos de componente base não podem ser alterados nem removidos.',
         inUse:
           'Este tipo de componente não pode ser removido porque há produtos deste tipo.',
         invalidRules:

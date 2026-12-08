@@ -17,7 +17,6 @@ const isUnits = (n) => Number.isInteger(n) && n >= 0;
 const toDay = (value) =>
   value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 
-/** Forecast as the Prolog knowledge base reads it: plain ids and "YYYY-MM-DD" dates, stable order. */
 export function toSnapshotForecast(doc) {
   if (!doc) return null;
   return {
@@ -37,7 +36,6 @@ export function toSnapshotForecast(doc) {
   };
 }
 
-/** Supplier scenario as the Prolog knowledge base reads it (always simulated). */
 export function toSnapshotSupplierScenario(doc) {
   if (!doc) return null;
   return {
@@ -65,25 +63,167 @@ export function toSnapshotSupplierScenario(doc) {
   };
 }
 
-/** Origin and version of a planning input, recorded in meta.sources (AI06). */
+/**
+ * Maps kitchen operational resources, preparation definitions, versioned AI07 size rules,
+ * and availability overrides/blocking intervals for AI duration calculation & replanning (BCK13.5).
+ * Durations are omitted from preparationDefinitions so Prolog always computes them from rules (A6).
+ */
+export function toSnapshotKitchenConfiguration(
+  doc,
+  { ruleVersion = null, resourceConfigVersion = null } = {},
+) {
+  if (!doc) return null;
+  const content = doc.content ?? {};
+  const currentResourceVersion = content.resourceConfigVersion ?? 1;
+  const history = Array.isArray(content.resourceConfigHistory) ? content.resourceConfigHistory : [];
+
+  let activeResourceSnapshot = {
+    version: currentResourceVersion,
+    operationalResources: content.operationalResources ?? [],
+    preparationDefinitions: content.preparationDefinitions ?? [],
+  };
+
+  if (resourceConfigVersion !== null && resourceConfigVersion !== undefined) {
+    const requested = Number(resourceConfigVersion);
+    if (requested === currentResourceVersion) {
+      activeResourceSnapshot = {
+        version: currentResourceVersion,
+        operationalResources: content.operationalResources ?? [],
+        preparationDefinitions: content.preparationDefinitions ?? [],
+      };
+    } else {
+      const historical = history.find((h) => h.version === requested) ?? null;
+      if (!historical) {
+        throw new AppError(
+          `Resource configuration version ${resourceConfigVersion} not found in kitchen configuration.`,
+          404,
+          null,
+          'RESOURCE_CONFIG_VERSION_NOT_FOUND',
+        );
+      }
+      activeResourceSnapshot = historical;
+    }
+  }
+
+  const operationalResources = (activeResourceSnapshot.operationalResources ?? [])
+    .map((r) => ({
+      id: r.id,
+      type: r.type,
+      capacity: r.capacity,
+      availability: r.availability !== false,
+      ...(r.elementId ? { elementId: r.elementId } : {}),
+    }))
+    .sort(cmp('id'));
+
+  const preparationDefinitions = (activeResourceSnapshot.preparationDefinitions ?? [])
+    .map((d) => ({
+      id: d.id,
+      name: d.name,
+      stage: d.stage,
+      requiredResourceType: d.requiredResourceType,
+      resourceIds: Array.isArray(d.resourceIds) ? [...d.resourceIds].sort() : [],
+      componentTypeIds: Array.isArray(d.componentTypeIds)
+        ? d.componentTypeIds.map(String).sort()
+        : [],
+      dependsOn: Array.isArray(d.dependsOn) ? [...d.dependsOn].sort() : [],
+    }))
+    .sort(cmp('id'));
+
+  const preparationRuleVersions = (content.preparationRuleVersions ?? [])
+    .map((v) => ({
+      version: v.version,
+      effectiveFrom: v.effectiveFrom,
+      ...(v.notes ? { notes: v.notes } : {}),
+      sizeRules: (v.sizeRules ?? [])
+        .map((r) => ({
+          pizzaSizeId: String(r.pizzaSizeId),
+          assemblyRule: {
+            doughBaseSeconds: r.assemblyRule.doughBaseSeconds,
+            doughPerUnitSeconds: r.assemblyRule.doughPerUnitSeconds,
+            sauceBaseSeconds: r.assemblyRule.sauceBaseSeconds,
+            saucePerDoughUnitSeconds: r.assemblyRule.saucePerDoughUnitSeconds,
+            perToppingOrCheeseEntrySeconds: r.assemblyRule.perToppingOrCheeseEntrySeconds,
+          },
+          cookingRule: {
+            baseDurationSeconds: r.cookingRule.baseDurationSeconds,
+            perDoughUnitSeconds: r.cookingRule.perDoughUnitSeconds,
+            perToppingEntrySeconds: r.cookingRule.perToppingEntrySeconds,
+          },
+        }))
+        .sort(cmp('pizzaSizeId')),
+    }))
+    .sort((a, b) => a.version - b.version);
+
+  let selectedRuleVersion = null;
+  if (ruleVersion !== null && ruleVersion !== undefined) {
+    selectedRuleVersion =
+      preparationRuleVersions.find((v) => v.version === Number(ruleVersion)) ?? null;
+    if (!selectedRuleVersion) {
+      throw new AppError(
+        `Preparation rule version ${ruleVersion} not found in kitchen configuration.`,
+        404,
+        null,
+        'PREPARATION_RULE_VERSION_NOT_FOUND',
+      );
+    }
+  } else if (preparationRuleVersions.length > 0) {
+    selectedRuleVersion = preparationRuleVersions.at(-1);
+  }
+
+  const resourceAvailabilityOverrides = (content.resourceAvailabilityOverrides ?? []).map((o) => ({
+    id: o.id,
+    resourceId: o.resourceId,
+    available: Boolean(o.available),
+    ...(o.effectiveCapacity !== undefined && o.effectiveCapacity !== null
+      ? { effectiveCapacity: o.effectiveCapacity }
+      : {}),
+    reason: o.reason,
+    ...(o.effectiveAt ? { effectiveAt: o.effectiveAt } : {}),
+    ...(o.startAt ? { startAt: o.startAt } : {}),
+    ...(o.endAt ? { endAt: o.endAt } : {}),
+    ...(o.recordedBy ? { recordedBy: o.recordedBy } : {}),
+    ...(o.recordedAt ? { recordedAt: o.recordedAt } : {}),
+  }));
+
+  return {
+    id: String(doc._id ?? doc.id),
+    name: doc.name,
+    resourceConfigVersion: activeResourceSnapshot.version,
+    operationalResources,
+    preparationDefinitions,
+    activeRuleVersion: selectedRuleVersion,
+    preparationRuleVersions,
+    resourceAvailabilityOverrides,
+  };
+}
+
 const inputSource = (mapped, retrievedAt) =>
   mapped
     ? { source: 'backend', id: mapped.id, name: mapped.name, version: mapped.version, retrievedAt }
     : null;
 
-const withSources = (sources, retrievedAt, forecast, supplierScenario) => ({
+const withSources = (sources, retrievedAt, forecast, supplierScenario, kitchenConfiguration) => ({
   ...sources,
   ...(forecast ? { forecast: inputSource(forecast, retrievedAt) } : {}),
   ...(supplierScenario ? { supplierScenario: inputSource(supplierScenario, retrievedAt) } : {}),
+  ...(kitchenConfiguration
+    ? {
+        kitchenConfiguration: {
+          source: 'backend',
+          id: kitchenConfiguration.id,
+          name: kitchenConfiguration.name,
+          resourceConfigVersion: kitchenConfiguration.resourceConfigVersion,
+          ...(kitchenConfiguration.activeRuleVersion
+            ? { ruleVersion: kitchenConfiguration.activeRuleVersion.version }
+            : {}),
+          retrievedAt,
+        },
+      }
+    : {}),
 });
 
 const STOCK_UNIT = 'abstract stock unit';
 
-/**
- * Products to export as JSON for the supplier file (WEB07): raw materials, purchased aggregates
- * and directly sold stock-controlled products. Produced aggregates are made in-house, so they
- * are not bought. The selling price is optional and never excludes a product.
- */
 export function buildProductsExport(products, now = new Date()) {
   const rows = [];
   for (const p of products) {
@@ -111,13 +251,39 @@ export async function getProductsExport(aiDataRepository, clock = () => new Date
   return buildProductsExport(await aiDataRepository.listProducts(), clock());
 }
 
-export function toPlanningProduct(doc) {
+const KNOWN_COMPONENT_CATEGORIES = new Set(['BASE_DOUGH', 'BASE_SAUCE', 'CHEESE', 'TOPPING']);
+
+export function toPlanningProduct(doc, componentTypesById = null) {
+  const rawType = doc.pizzaComponentTypeId;
+  const populatedType =
+    rawType &&
+    typeof rawType === 'object' &&
+    ('_id' in rawType || 'id' in rawType || 'systemKey' in rawType)
+      ? rawType
+      : null;
+
+  const typeId =
+    rawType == null
+      ? null
+      : populatedType
+        ? String(populatedType._id ?? populatedType.id)
+        : String(rawType);
+
+  const compType =
+    populatedType ?? (typeId && componentTypesById ? componentTypesById.get(typeId) : null);
+  const componentCategory =
+    compType?.systemKey ??
+    doc.pizzaComponentCategory ??
+    (typeId && KNOWN_COMPONENT_CATEGORIES.has(typeId) ? typeId : null);
+
   return {
     id: String(doc._id),
     name: doc.name,
     sellable: doc.sellable === true,
     stockControlled: doc.stockControlled === true,
-    isPizzaComponent: doc.pizzaComponentTypeId != null,
+    isPizzaComponent: typeId != null,
+    ...(typeId ? { pizzaComponentTypeId: typeId } : {}),
+    ...(componentCategory ? { componentCategory } : {}),
   };
 }
 
@@ -163,10 +329,22 @@ export function buildBom(pizzas, productsById, { reportUnmeasured = false } = {}
 }
 
 export function buildSnapshot(
-  { products, sizes, pizzas, stock, forecast, scenario },
+  {
+    products,
+    sizes,
+    pizzas,
+    stock,
+    forecast,
+    scenario,
+    componentTypes = [],
+    kitchenConfiguration = null,
+    ruleVersion = null,
+    resourceConfigVersion = null,
+  },
   now = new Date(),
 ) {
   const productsById = new Map(products.map((p) => [String(p._id), p]));
+  const componentTypesById = new Map(componentTypes.map((t) => [String(t._id ?? t.id), t]));
   const { bom, issues } = buildBom(pizzas, productsById);
 
   const stockEntries = [];
@@ -184,12 +362,18 @@ export function buildSnapshot(
     }
   }
 
+  const mappedKitchen = toSnapshotKitchenConfiguration(kitchenConfiguration, {
+    ruleVersion,
+    resourceConfigVersion,
+  });
+
   const content = {
-    products: products.map(toPlanningProduct).sort(cmp('id')),
+    products: products.map((p) => toPlanningProduct(p, componentTypesById)).sort(cmp('id')),
     sizes: sizes.map(toPlanningSize).sort(cmp('id')),
     bom: bom.sort(cmp('pizzaId', 'sizeId', 'componentId')),
     aggregates: [],
     stock: stockEntries.sort(cmp('productId')),
+    ...(mappedKitchen ? { kitchenConfiguration: mappedKitchen } : {}),
   };
 
   const snapshotId = createHash('sha256')
@@ -200,7 +384,7 @@ export function buildSnapshot(
   const mappedForecast = toSnapshotForecast(forecast);
   const mappedScenario = toSnapshotSupplierScenario(scenario);
   const retrievedAt = now.toISOString();
-  const sources = withSources({}, retrievedAt, mappedForecast, mappedScenario);
+  const sources = withSources({}, retrievedAt, mappedForecast, mappedScenario, mappedKitchen);
 
   return {
     meta: {
@@ -263,7 +447,6 @@ export function buildLiveStock(products, stock, productsById, issues) {
     .sort(cmp('productId'));
 }
 
-/** Stock of the scenario, exactly as stored (missing products are detected by the AI service). */
 export function buildScenarioStock(scenario) {
   return scenario.stock
     .map((s) => ({ productId: String(s.productId), quantity: s.quantity }))
@@ -271,16 +454,34 @@ export function buildScenarioStock(scenario) {
 }
 
 export function buildScenarioSnapshot(
-  { products, sizes, pizzas, stock, scenario, forecast = null, supplierScenario = null },
+  {
+    products,
+    sizes,
+    pizzas,
+    stock,
+    scenario,
+    componentTypes = [],
+    forecast = null,
+    supplierScenario = null,
+    kitchenConfiguration = null,
+    ruleVersion = null,
+    resourceConfigVersion = null,
+  },
   stockMode,
   now = new Date(),
 ) {
   const productsById = new Map(products.map((p) => [String(p._id), p]));
+  const componentTypesById = new Map(componentTypes.map((t) => [String(t._id ?? t.id), t]));
   const { bom, issues } = buildBom(pizzas, productsById, { reportUnmeasured: true });
   const retrievedAt = now.toISOString();
 
+  const mappedKitchen = toSnapshotKitchenConfiguration(kitchenConfiguration, {
+    ruleVersion,
+    resourceConfigVersion,
+  });
+
   const catalogue = {
-    products: products.map(toPlanningProduct).sort(cmp('id')),
+    products: products.map((p) => toPlanningProduct(p, componentTypesById)).sort(cmp('id')),
     sizes: sizes.map(toPlanningSize).sort(cmp('id')),
     bom: bom.sort(cmp('pizzaId', 'sizeId', 'componentId')),
     aggregates: buildAggregates(products),
@@ -318,6 +519,7 @@ export function buildScenarioSnapshot(
     orders,
     forecast: mappedForecast,
     supplierScenario: mappedSupplierScenario,
+    ...(mappedKitchen ? { kitchenConfiguration: mappedKitchen } : {}),
   };
   const fromScenario = {
     source: 'scenario',
@@ -341,6 +543,7 @@ export function buildScenarioSnapshot(
         retrievedAt,
         mappedForecast,
         mappedSupplierScenario,
+        mappedKitchen,
       ),
     },
     scenario: scenarioInfo,
@@ -349,6 +552,7 @@ export function buildScenarioSnapshot(
     orders,
     forecast: mappedForecast,
     supplierScenario: mappedSupplierScenario,
+    ...(mappedKitchen ? { kitchenConfiguration: mappedKitchen } : {}),
     issues,
   };
 }
@@ -369,10 +573,51 @@ async function loadSupplierScenario(aiDataRepository, supplierScenarioId) {
   return scenario;
 }
 
+async function loadComponentTypes(aiDataRepository) {
+  if (typeof aiDataRepository.listPizzaComponentTypes !== 'function') return [];
+  return aiDataRepository.listPizzaComponentTypes();
+}
+
+/**
+ * Loads either a specific saved kitchen configuration by ID (A4) or the currently active one.
+ */
+async function loadKitchenConfiguration(aiDataRepository, kitchenConfigurationId) {
+  if (kitchenConfigurationId) {
+    if (typeof aiDataRepository.findKitchenConfigurationById !== 'function') {
+      throw new AppError(
+        'Kitchen configuration not found.',
+        404,
+        null,
+        'KITCHEN_CONFIGURATION_NOT_FOUND',
+      );
+    }
+    const config = await aiDataRepository.findKitchenConfigurationById(kitchenConfigurationId);
+    if (!config) {
+      throw new AppError(
+        'Kitchen configuration not found.',
+        404,
+        null,
+        'KITCHEN_CONFIGURATION_NOT_FOUND',
+      );
+    }
+    return config;
+  }
+  if (typeof aiDataRepository.getActiveKitchenConfiguration !== 'function') return null;
+  return aiDataRepository.getActiveKitchenConfiguration();
+}
+
 async function getScenarioSnapshot(
   aiDataRepository,
   clock,
-  { scenarioId, stockMode, forecastId, supplierScenarioId },
+  {
+    scenarioId,
+    stockMode,
+    forecastId,
+    supplierScenarioId,
+    kitchenConfigurationId,
+    resourceConfigVersion,
+    ruleVersion,
+  },
 ) {
   const scenario = await aiDataRepository.findActiveScenarioByCode(scenarioId);
   if (!scenario) {
@@ -386,16 +631,39 @@ async function getScenarioSnapshot(
       'SCENARIO_WITHOUT_STOCK',
     );
   }
-  const [products, sizes, pizzas, stock, forecast, supplierScenario] = await Promise.all([
+  const [
+    products,
+    sizes,
+    pizzas,
+    stock,
+    forecast,
+    supplierScenario,
+    componentTypes,
+    kitchenConfiguration,
+  ] = await Promise.all([
     aiDataRepository.listProducts(),
     aiDataRepository.listSizes(),
     aiDataRepository.listPredefinedPizzas(),
     stockMode === 'live' ? aiDataRepository.listStock() : [],
     loadForecast(aiDataRepository, forecastId),
     loadSupplierScenario(aiDataRepository, supplierScenarioId),
+    loadComponentTypes(aiDataRepository),
+    loadKitchenConfiguration(aiDataRepository, kitchenConfigurationId),
   ]);
   return buildScenarioSnapshot(
-    { products, sizes, pizzas, stock, scenario, forecast, supplierScenario },
+    {
+      products,
+      sizes,
+      pizzas,
+      stock,
+      scenario,
+      componentTypes,
+      forecast,
+      supplierScenario,
+      kitchenConfiguration,
+      ruleVersion,
+      resourceConfigVersion,
+    },
     stockMode,
     clock(),
   );
@@ -404,21 +672,63 @@ async function getScenarioSnapshot(
 export async function getSnapshot(aiDataRepository, clock = () => new Date(), params = {}) {
   if (params.scenarioId) return getScenarioSnapshot(aiDataRepository, clock, params);
 
-  const { forecastId, supplierScenarioId } = params;
+  const {
+    forecastId,
+    supplierScenarioId,
+    kitchenConfigurationId,
+    resourceConfigVersion,
+    ruleVersion,
+  } = params;
   const cacheKey =
-    forecastId || supplierScenarioId
-      ? ['snapshot', forecastId ?? '', supplierScenarioId ?? '']
+    forecastId ||
+    supplierScenarioId ||
+    kitchenConfigurationId ||
+    resourceConfigVersion !== undefined ||
+    ruleVersion !== undefined
+      ? [
+          'snapshot',
+          forecastId ?? '',
+          supplierScenarioId ?? '',
+          kitchenConfigurationId ?? '',
+          String(resourceConfigVersion ?? ''),
+          String(ruleVersion ?? ''),
+        ]
       : ['snapshot'];
 
   return cached('ai-data', cacheKey, 60, async () => {
-    const [products, sizes, pizzas, stock, forecast, scenario] = await Promise.all([
+    const [
+      products,
+      sizes,
+      pizzas,
+      stock,
+      forecast,
+      scenario,
+      componentTypes,
+      kitchenConfiguration,
+    ] = await Promise.all([
       aiDataRepository.listProducts(),
       aiDataRepository.listSizes(),
       aiDataRepository.listPredefinedPizzas(),
       aiDataRepository.listStock(),
       loadForecast(aiDataRepository, forecastId),
       loadSupplierScenario(aiDataRepository, supplierScenarioId),
+      loadComponentTypes(aiDataRepository),
+      loadKitchenConfiguration(aiDataRepository, kitchenConfigurationId),
     ]);
-    return buildSnapshot({ products, sizes, pizzas, stock, forecast, scenario }, clock());
+    return buildSnapshot(
+      {
+        products,
+        sizes,
+        pizzas,
+        stock,
+        forecast,
+        scenario,
+        componentTypes,
+        kitchenConfiguration,
+        ruleVersion,
+        resourceConfigVersion,
+      },
+      clock(),
+    );
   });
 }

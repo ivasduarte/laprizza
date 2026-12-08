@@ -9,18 +9,44 @@ export const list = async (req, res, next, kitchenRepo) => {
   }
 };
 
-export const create = async (req, res, next, kitchenRepo) => {
+export const create = async (
+  req,
+  res,
+  next,
+  kitchenRepo,
+  assemblyLineRepo,
+  pizzaComponentTypeRepo,
+  pizzaSizeRepo,
+) => {
   try {
-    const newConfig = await kitchenConfigService.createConfiguration(req.body, kitchenRepo);
+    const newConfig = await kitchenConfigService.createConfiguration(
+      req.body,
+      kitchenRepo,
+      assemblyLineRepo,
+      pizzaComponentTypeRepo,
+      pizzaSizeRepo,
+    );
     res.status(201).json(newConfig);
   } catch (err) {
     next(err);
   }
 };
 
-export const validate = async (req, res, next) => {
+export const validate = async (
+  req,
+  res,
+  next,
+  assemblyLineRepo,
+  pizzaComponentTypeRepo,
+  pizzaSizeRepo,
+) => {
   try {
-    const result = kitchenConfigService.validateConfigurationContent(req.body.content);
+    const result = await kitchenConfigService.validateConfigurationContent(
+      req.body.content,
+      assemblyLineRepo,
+      pizzaComponentTypeRepo,
+      pizzaSizeRepo,
+    );
     res.status(200).json(result);
   } catch (err) {
     next(err);
@@ -45,14 +71,42 @@ export const getById = async (req, res, next, kitchenRepo) => {
   }
 };
 
-export const update = async (req, res, next, kitchenRepo) => {
+export const update = async (
+  req,
+  res,
+  next,
+  kitchenRepo,
+  assemblyLineRepo,
+  pizzaComponentTypeRepo,
+  pizzaSizeRepo,
+) => {
   try {
     const config = await kitchenConfigService.updateConfiguration(
       req.params.id,
       req.body,
       kitchenRepo,
+      assemblyLineRepo,
+      pizzaComponentTypeRepo,
+      pizzaSizeRepo,
     );
     res.status(200).json(config);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const recordAvailabilityChange = async (req, res, next, kitchenRepo) => {
+  try {
+    const actorId = req.user?.id ? String(req.user.id) : null;
+    const correlationId = req.id || req.headers?.['x-correlation-id'] || null;
+    const config = await kitchenConfigService.recordResourceAvailabilityChange(
+      req.params.id,
+      req.body,
+      actorId,
+      kitchenRepo,
+      correlationId,
+    );
+    res.status(201).json(config);
   } catch (err) {
     next(err);
   }

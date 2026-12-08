@@ -23,6 +23,7 @@ import Spinner from '../../shared/ui/feedback/spinner.jsx';
 import {
   conflictFieldErrors,
   getPizzaComponentTypeErrorKey,
+  isSystemTypeError,
 } from './pizza-component-types-errors.js';
 
 const notBelowMinimum = () => (value, values) =>
@@ -114,11 +115,14 @@ export default function PizzaComponentTypeForm({ type, onSaved, onCancel }) {
     }
     if (result.ok) {
       onSaved(result.value);
-    } else if (result.error?.status === 409) {
+    } else if (
+      result.error?.status === 409 &&
+      !isSystemTypeError(result.error)
+    ) {
       const latest = await activeTypes.refetch();
       setErrors(conflictFieldErrors(data, latest.data ?? [], type?.id));
     } else if (result.error) {
-      fromApi(result.error); 
+      fromApi(result.error);
     }
   };
 

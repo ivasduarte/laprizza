@@ -832,3 +832,122 @@ DELETE {{baseUrl}}/pizza-component-type/{{recreatedId}}
 Authorization: Bearer {{adminToken}}
 
 ?? status == 204
+
+### ==========================================
+### 7: TIPOS BASE DO SISTEMA
+### ==========================================
+# Os 4 tipos criados pelo seeder não podem ser alterados nem removidos (409 SYSTEM_COMPONENT_TYPE).
+# Se o backend não tiver a proteção (isSystem), é usado um ID inexistente: os testes falham com 404,
+# mas nenhum tipo base é alterado.
+
+### 7. GET Os 4 tipos base (200 OK - isSystem: true, sem mostrar a systemKey)
+GET {{baseUrl}}/pizza-component-type
+Authorization: Bearer {{adminToken}}
+
+?? status == 200
+?? js response.parsedBody.filter((t) => t.isSystem).map((t) => t.name).join() == Base Dough,Base Sauce,Cheese,Topping
+?? js response.parsedBody.some((t) => 'systemKey' in t) == false
+
+### 7.1 GET Tipo base Cheese (200 OK)
+# @name findCheese
+GET {{baseUrl}}/pizza-component-type?name=Cheese
+Authorization: Bearer {{adminToken}}
+
+?? status == 200
+
+### Variáveis
+@cheeseId = {{(findCheese.find((t) => t.isSystem) || {}).id || '000000000000000000000000'}}
+
+### 7.2 PUT Alterar um tipo base (409 Conflict)
+PUT {{baseUrl}}/pizza-component-type/{{cheeseId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Cheese",
+  "assemblyOrder": 3,
+  "minQuantity": 0,
+  "maxQuantity": 2
+}
+
+?? status == 409
+?? js response.parsedBody.error.code == SYSTEM_COMPONENT_TYPE
+
+### 7.3 PUT Tipo base com os mesmos valores (409 Conflict)
+PUT {{baseUrl}}/pizza-component-type/{{cheeseId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Cheese",
+  "assemblyOrder": 3,
+  "minQuantity": 0,
+  "maxQuantity": 1
+}
+
+?? status == 409
+?? js response.parsedBody.error.code == SYSTEM_COMPONENT_TYPE
+
+### 7.4 DELETE Tipo base (409 Conflict)
+DELETE {{baseUrl}}/pizza-component-type/{{cheeseId}}
+Authorization: Bearer {{adminToken}}
+
+?? status == 409
+?? js response.parsedBody.error.code == SYSTEM_COMPONENT_TYPE
+
+### 7.5 GET Tipo base continua igual depois dos 409 (200 OK)
+GET {{baseUrl}}/pizza-component-type/{{cheeseId}}
+Authorization: Bearer {{adminToken}}
+
+?? status == 200
+?? js response.parsedBody.name == Cheese
+?? js response.parsedBody.assemblyOrder == 3
+?? js response.parsedBody.minQuantity == 0
+?? js response.parsedBody.maxQuantity == 1
+?? js response.parsedBody.isActive == true
+
+### 7.6 POST systemKey e isSystem enviados pelo cliente são ignorados (201 Created - isSystem: false)
+# @name createCustomType
+POST {{baseUrl}}/pizza-component-type
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Personalizado {{runId}}",
+  "assemblyOrder": {{$randomInt 200000 299999}},
+  "minQuantity": 0,
+  "maxQuantity": 1,
+  "systemKey": "CHEESE",
+  "isSystem": true
+}
+
+?? status == 201
+?? js response.parsedBody.isSystem == false
+
+### Variáveis
+@customId = {{createCustomType.id}}
+@customOrder = {{createCustomType.assemblyOrder}}
+
+### 7.7 PUT Um tipo criado pelo Manager continua a poder ser alterado (200 OK - isSystem: false)
+PUT {{baseUrl}}/pizza-component-type/{{customId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Personalizado {{runId}}",
+  "assemblyOrder": {{customOrder}},
+  "minQuantity": 0,
+  "maxQuantity": 2,
+  "systemKey": "CHEESE",
+  "isSystem": true
+}
+
+?? status == 200
+?? js response.parsedBody.maxQuantity == 2
+?? js response.parsedBody.isSystem == false
+
+### 7.8 DELETE Um tipo criado pelo Manager continua a poder ser removido (204 No Content)
+DELETE {{baseUrl}}/pizza-component-type/{{customId}}
+Authorization: Bearer {{adminToken}}
+
+?? status == 204
