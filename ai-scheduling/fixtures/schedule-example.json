@@ -1,0 +1,221 @@
+{
+  "contractVersion": "1.0",
+  "request": {
+    "planOrigin": "2026-12-10T10:00:00+00:00",
+    "algorithm": { "name": "baseline", "parameters": {} },
+    "simulation": true
+  },
+  "snapshot": {
+    "meta": {
+      "snapshotId": "snap-0001",
+      "retrievedAt": "2026-12-10T10:00:00+00:00",
+      "simulated": true
+    },
+    "kitchenConfiguration": {
+      "id": "kc-demo",
+      "resourceConfigVersion": 3,
+      "operationalResources": [
+        {
+          "id": "emp-1",
+          "type": "ASSEMBLY_EMPLOYEE",
+          "capacity": 1,
+          "availability": true
+        },
+        {
+          "id": "emp-2",
+          "type": "ASSEMBLY_EMPLOYEE",
+          "capacity": 1,
+          "availability": true
+        },
+        { "id": "oven-1", "type": "OVEN", "capacity": 2, "availability": true },
+        { "id": "oven-2", "type": "OVEN", "capacity": 1, "availability": true }
+      ],
+      "resourceAvailabilityOverrides": [],
+      "activeRuleVersion": {
+        "version": 2,
+        "sizeRules": [
+          {
+            "pizzaSizeId": "size-m",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": {
+              "baseDurationSeconds": 60,
+              "perDoughUnitSeconds": 10,
+              "perToppingEntrySeconds": 5
+            }
+          }
+        ]
+      }
+    },
+    "queue": {
+      "groups": [
+        {
+          "id": "grp-t01",
+          "orderId": "ord-0001",
+          "deliveryMarker": "M07",
+          "confirmedAt": "2026-12-10T10:00:00+00:00"
+        },
+        {
+          "id": "grp-t02",
+          "orderId": "ord-0002",
+          "deliveryMarker": "M12",
+          "confirmedAt": "2026-12-10T10:00:00+00:00"
+        }
+      ],
+      "pizzas": [
+        {
+          "id": "ord-0001-0-0",
+          "groupId": "grp-t01",
+          "acceptanceSeq": 1,
+          "releaseAt": "2026-12-10T10:00:00+00:00",
+          "status": "QUEUED",
+          "sizeId": "size-m",
+          "components": [
+            { "id": "c-dough", "role": "DOUGH", "stockUnits": 2 },
+            { "id": "c-tomato", "role": "SAUCE", "stockUnits": 1 },
+            { "id": "c-mozzarella", "role": "CHEESE", "stockUnits": 1 },
+            { "id": "c-ham", "role": "TOPPING", "stockUnits": 1 },
+            { "id": "c-olives", "role": "TOPPING", "stockUnits": 1 }
+          ]
+        },
+        {
+          "id": "ord-0001-1-0",
+          "groupId": "grp-t01",
+          "acceptanceSeq": 2,
+          "releaseAt": "2026-12-10T10:00:00+00:00",
+          "status": "QUEUED",
+          "sizeId": "size-m",
+          "components": [
+            { "id": "c-dough", "role": "DOUGH", "stockUnits": 2 },
+            { "id": "c-tomato", "role": "SAUCE", "stockUnits": 1 },
+            { "id": "c-mozzarella", "role": "CHEESE", "stockUnits": 1 },
+            { "id": "c-ham", "role": "TOPPING", "stockUnits": 1 },
+            { "id": "c-olives", "role": "TOPPING", "stockUnits": 1 }
+          ]
+        },
+        {
+          "id": "ord-0002-0-0",
+          "groupId": "grp-t02",
+          "acceptanceSeq": 1,
+          "releaseAt": "2026-12-10T10:00:10+00:00",
+          "status": "QUEUED",
+          "sizeId": "size-m",
+          "components": [
+            { "id": "c-dough", "role": "DOUGH", "stockUnits": 2 },
+            { "id": "c-tomato", "role": "SAUCE", "stockUnits": 1 },
+            { "id": "c-mozzarella", "role": "CHEESE", "stockUnits": 1 },
+            { "id": "c-ham", "role": "TOPPING", "stockUnits": 1 },
+            { "id": "c-olives", "role": "TOPPING", "stockUnits": 1 }
+          ]
+        }
+      ]
+    }
+  },
+  "result": {
+    "status": "ok",
+    "contractVersion": "1.0",
+    "simulation": true,
+    "timeUnit": "seconds",
+    "planOrigin": "2026-12-10T10:00:00+00:00",
+    "versions": {
+      "snapshotId": "snap-0001",
+      "kitchenConfigurationId": "kc-demo",
+      "resourceConfigVersion": 3,
+      "ruleVersion": 2
+    },
+    "algorithm": {
+      "name": "baseline",
+      "parameters": {},
+      "restriction": "decoder best-fit, sequence = acceptanceSeq"
+    },
+    "dispatchSequence": ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"],
+    "activities": [
+      {
+        "pizzaId": "ord-0001-0-0",
+        "groupId": "grp-t01",
+        "assembly": {
+          "employeeId": "emp-1",
+          "startOffset": 0,
+          "endOffset": 55,
+          "duration": 55
+        },
+        "cooking": {
+          "ovenId": "oven-1",
+          "slot": 1,
+          "startOffset": 55,
+          "endOffset": 135,
+          "duration": 80,
+          "dependsOn": "assembly"
+        }
+      },
+      {
+        "pizzaId": "ord-0001-1-0",
+        "groupId": "grp-t01",
+        "assembly": {
+          "employeeId": "emp-2",
+          "startOffset": 0,
+          "endOffset": 63,
+          "duration": 63
+        },
+        "cooking": {
+          "ovenId": "oven-1",
+          "slot": 2,
+          "startOffset": 63,
+          "endOffset": 153,
+          "duration": 90,
+          "dependsOn": "assembly"
+        }
+      },
+      {
+        "pizzaId": "ord-0002-0-0",
+        "groupId": "grp-t02",
+        "assembly": {
+          "employeeId": "emp-1",
+          "startOffset": 55,
+          "endOffset": 96,
+          "duration": 41
+        },
+        "cooking": {
+          "ovenId": "oven-2",
+          "slot": 1,
+          "startOffset": 96,
+          "endOffset": 156,
+          "duration": 60,
+          "dependsOn": "assembly"
+        }
+      }
+    ],
+    "tables": [
+      {
+        "groupId": "grp-t01",
+        "deliveryMarker": "M07",
+        "confirmedOffset": 0,
+        "firstReadyOffset": 135,
+        "lastReadyOffset": 153,
+        "waitingSecods": 153,
+        "readinessGapSeconds": 18
+      },
+      {
+        "groupId": "grp-t02",
+        "deliveryMarker": "M12",
+        "confirmedOffset": 10,
+        "firstReadyOffset": 156,
+        "lastReadyOffset": 156,
+        "waitingSeconds": 146,
+        "readinessGapSeconds": 0
+      }
+    ],
+    "objective": {
+      "totalWaitingSeconds": 299,
+      "totalReadinessGapSeconds": 18,
+      "planFinishSeconds": 156,
+      "priority": ["totalWaitingSeconds", "totalReadinessGapSeconds"]
+    },
+    "diagnostics": { "feasible": true, "errors": [], "warnings": [] }
+  }
+}
