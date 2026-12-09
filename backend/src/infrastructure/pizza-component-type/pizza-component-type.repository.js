@@ -6,7 +6,7 @@ export async function create(typeData) {
 }
 
 export async function listPizzaComponentTypes() {
-  return PizzaComponentType.find({isActive: true}).sort({ assemblyOrder: 1 });
+  return PizzaComponentType.find({ isActive: true }).sort({ assemblyOrder: 1 });
 }
 
 export async function findById(id) {
@@ -14,11 +14,17 @@ export async function findById(id) {
   return PizzaComponentType.findById(id);
 }
 
+export async function findByIds(ids) {
+  const valid = ids.filter((id) => mongoose.isValidObjectId(id));
+  if (valid.length === 0) return [];
+  return PizzaComponentType.find({ _id: { $in: valid } });
+}
+
 export async function searchByName(name) {
   const term = typeof name === 'string' ? name.trim() : '';
   if (!term) return [];
 
-  return PizzaComponentType.find({name: term}).collation(NAME_COLLATION);
+  return PizzaComponentType.find({ name: term }).collation(NAME_COLLATION);
 }
 
 export async function update(id, updateData) {

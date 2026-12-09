@@ -335,7 +335,14 @@ export function createApp(config = loadConfig(), repos = {}) {
       guestTokenSecret: config.orders.guestTokenSecret,
     }),
   );
-  api.use('/pizza-queue', pizzaQueueRouterFactory({ orderRepository: repos.orderRepository }));
+  api.use(
+    '/pizza-queue',
+    pizzaQueueRouterFactory({
+      orderRepository: repos.orderRepository,
+      pizzaComponentTypeRepository:
+        repos.pizzaComponentTypesRepository || repos.pizzaComponentTypeRepository,
+    }),
+  );
   // Every version shares the same router (and the same rate-limit state);
   // only the OpenAPI document and the deprecation headers differ.
   for (const version of SUPPORTED_API_VERSIONS) {

@@ -18,6 +18,7 @@ import * as defaultOrderRepository from '../../infrastructure/orders/order.repos
 import * as defaultMarkerRepository from '../../infrastructure/orders/delivery-marker.repository.js';
 import * as defaultCounterRepository from '../../infrastructure/orders/counter.repository.js';
 import * as defaultCatalogueRepository from '../../infrastructure/orders/order-catalogue.repository.js';
+import * as defaultTypeRepository from '../../infrastructure/pizza-component-type/pizza-component-type.repository.js';
 import * as controller from './orders.controller.js';
 
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
@@ -164,7 +165,10 @@ export default function ordersRouterFactory(deps = {}) {
 export function pizzaQueueRouterFactory(deps = {}) {
   const pizzaQueueService =
     deps.pizzaQueueService ??
-    createPizzaQueueService({ orderRepository: deps.orderRepository ?? defaultOrderRepository });
+    createPizzaQueueService({
+      orderRepository: deps.orderRepository ?? defaultOrderRepository,
+      pizzaComponentTypeRepository: deps.pizzaComponentTypeRepository ?? defaultTypeRepository,
+    });
   const router = Router();
   router.get(
     '/',

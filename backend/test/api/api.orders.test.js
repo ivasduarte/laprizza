@@ -66,7 +66,14 @@ function createOrderFakes() {
     },
   };
   const orderCatalogueRepository = { loadCatalogue: async () => buildCatalogue() };
-  return { orderRepository, deliveryMarkerRepository, counterRepository, orderCatalogueRepository };
+  const pizzaComponentTypeRepository = { findByIds: async () => [] };
+  return {
+    orderRepository,
+    deliveryMarkerRepository,
+    counterRepository,
+    orderCatalogueRepository,
+    pizzaComponentTypeRepository,
+  };
 }
 
 async function startServer() {
