@@ -72,6 +72,7 @@ export const AUTHORIZATION_MATRIX = Object.freeze([
   // BCK12/AA08: Guests and Customers quote and submit their own orders (submission = confirmation).
   // GET /orders/:id is open to the Guest permission; the service only answers the owner, the
   // guest holding the order token or the staff (otherwise 404).
+  ['GET', '/orders/menu', PUBLIC],
   ['POST', '/orders/quote', PUBLIC],
   ['POST', '/orders', PUBLIC],
   ['GET', '/orders/mine', AUTHENTICATED],

@@ -24,4 +24,19 @@ export type GetAiDataSnapshotParams = {
    * @pattern ^[0-9a-fA-F]{24}$
    */
   supplierScenarioId?: string;
+  /**
+   * Saved kitchen configuration ID to load for historical/replanning runs (BCK13). Default: the active kitchen configuration.
+   * @pattern ^[0-9a-fA-F]{24}$
+   */
+  kitchenConfigurationId?: string;
+  /**
+   * Historical operational resource & preparation definition version to select from the kitchen configuration (BCK13). Default: latest version.
+   * @minimum 1
+   */
+  resourceConfigVersion?: number;
+  /**
+   * Historical preparation rule version to select from the kitchen configuration (BCK13.5). Default: latest version.
+   * @minimum 1
+   */
+  ruleVersion?: number;
 };

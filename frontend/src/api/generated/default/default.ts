@@ -70,8 +70,12 @@ import type {
   PostAuthExternalActivateBody,
   PostAuthLogin200,
   PostAuthLoginBody,
+  PostAuthRegister202,
+  PostAuthRegisterBody,
   PostCustomersBody,
+  PostCustomersMeBody,
   PostKitchenConfigurationsBody,
+  PostKitchenConfigurationsIdAvailabilityChangesBody,
   PostKitchenConfigurationsValidate200,
   PostKitchenConfigurationsValidateBody,
   PostPizzaComponentTypeBody,
@@ -920,6 +924,74 @@ export const usePostAuthExternalActivate = <TError = void,
         TContext
       > => {
       return useMutation(getPostAuthExternalActivateMutationOptions(options), queryClient);
+    }
+    /**
+ * Creates an inactive account with the Customer role only and sends the activation link (AA06/AA07) to the e-mail: the owner sets the password on the activation page and then logs in. If the e-mail belongs to an account still waiting for activation, a new link is sent (the previous one stops working); for any other existing account nothing is sent. The answer is always the same, so it does not reveal whether the e-mail is used. Never cached.
+ * @summary Create a local account (public sign-up)
+ */
+export const postAuthRegister = (
+    postAuthRegisterBody: PostAuthRegisterBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<PostAuthRegister202>(
+      {url: `/auth/register`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postAuthRegisterBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostAuthRegisterMutationKey = () => ['postAuthRegister'] as const;
+
+export const getPostAuthRegisterMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthRegister>>, TError,PostAuthRegisterMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postAuthRegister>>, TError,PostAuthRegisterMutationVariables, TContext> => {
+
+const mutationKey = getPostAuthRegisterMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postAuthRegister>>, PostAuthRegisterMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postAuthRegister(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostAuthRegisterMutationResult = NonNullable<Awaited<ReturnType<typeof postAuthRegister>>>
+    export type PostAuthRegisterMutationBody = PostAuthRegisterBody
+    export type PostAuthRegisterMutationError = Error
+    export type PostAuthRegisterMutationVariables = {data: PostAuthRegisterBody}
+
+    /**
+ * @summary Create a local account (public sign-up)
+ */
+export const usePostAuthRegister = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthRegister>>, TError,PostAuthRegisterMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postAuthRegister>>,
+        TError,
+        PostAuthRegisterMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostAuthRegisterMutationOptions(options), queryClient);
     }
     /**
  * Tells the activation page which step to show. `method` is `local` (the user sets the password) or `external` (the user signs in at `provider`, the provider linked to the account). The e-mail is masked. Never cached.
@@ -2175,6 +2247,74 @@ export function useGetCustomersMe<TData = Awaited<ReturnType<typeof getCustomers
 
 
 /**
+ * The e-mail is the one of the account (an email in the body is ignored) and the record is linked to the account. The phone number is required: it is only asked here, never at login. Allowed once per account.
+ * @summary Create the own customer record of a Customer account that has none (self-service)
+ */
+export const postCustomersMe = (
+    postCustomersMeBody: PostCustomersMeBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<Customer>(
+      {url: `/customers/me`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postCustomersMeBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostCustomersMeMutationKey = () => ['postCustomersMe'] as const;
+
+export const getPostCustomersMeMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postCustomersMe>>, TError,PostCustomersMeMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postCustomersMe>>, TError,PostCustomersMeMutationVariables, TContext> => {
+
+const mutationKey = getPostCustomersMeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postCustomersMe>>, PostCustomersMeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postCustomersMe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostCustomersMeMutationResult = NonNullable<Awaited<ReturnType<typeof postCustomersMe>>>
+    export type PostCustomersMeMutationBody = PostCustomersMeBody
+    export type PostCustomersMeMutationError = Error
+    export type PostCustomersMeMutationVariables = {data: PostCustomersMeBody}
+
+    /**
+ * @summary Create the own customer record of a Customer account that has none (self-service)
+ */
+export const usePostCustomersMe = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postCustomersMe>>, TError,PostCustomersMeMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postCustomersMe>>,
+        TError,
+        PostCustomersMeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostCustomersMeMutationOptions(options), queryClient);
+    }
+    /**
  * @summary List pizza sizes (MANAGER only)
  */
 export const getPizzaSize = (
@@ -3964,7 +4104,7 @@ export function useGetPizzaComponentTypeId<TData = Awaited<ReturnType<typeof get
 
 
 /**
- * Replaces name, assembly order and quantity limits. Not applicable to removed types.
+ * Replaces name, assembly order and quantity limits. Not applicable to removed types. The default types (isSystem = true) cannot be changed.
  * @summary Update pizza component type (MANAGER only)
  */
 export const putPizzaComponentTypeId = (
@@ -4033,7 +4173,7 @@ export const usePutPizzaComponentTypeId = <TError = Error,
       return useMutation(getPutPizzaComponentTypeIdMutationOptions(options), queryClient);
     }
     /**
- * Logical removal (isActive = false). A type referenced by products cannot be removed.
+ * Logical removal (isActive = false). Default types (isSystem = true) and types referenced by products cannot be removed.
  * @summary Remove pizza component type (MANAGER only)
  */
 export const deletePizzaComponentTypeId = (
@@ -5570,6 +5710,75 @@ export const usePatchKitchenConfigurationsIdActivate = <TError = Error,
         TContext
       > => {
       return useMutation(getPatchKitchenConfigurationsIdActivateMutationOptions(options), queryClient);
+    }
+    /**
+ * Appends an immutable availability override or blocking interval (e.g., maintenance, employee absence, partial oven slot outage) to the kitchen configuration, preserving historical records for replanning and auditability (BCK13.4).
+ * @summary Record an authorized resource availability change or blocking interval (MANAGER only)
+ */
+export const postKitchenConfigurationsIdAvailabilityChanges = (
+    id: string,
+    postKitchenConfigurationsIdAvailabilityChangesBody: PostKitchenConfigurationsIdAvailabilityChangesBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<KitchenConfiguration>(
+      {url: `/kitchen-configurations/${id}/availability-changes`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postKitchenConfigurationsIdAvailabilityChangesBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostKitchenConfigurationsIdAvailabilityChangesMutationKey = () => ['postKitchenConfigurationsIdAvailabilityChanges'] as const;
+
+export const getPostKitchenConfigurationsIdAvailabilityChangesMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postKitchenConfigurationsIdAvailabilityChanges>>, TError,PostKitchenConfigurationsIdAvailabilityChangesMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postKitchenConfigurationsIdAvailabilityChanges>>, TError,PostKitchenConfigurationsIdAvailabilityChangesMutationVariables, TContext> => {
+
+const mutationKey = getPostKitchenConfigurationsIdAvailabilityChangesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postKitchenConfigurationsIdAvailabilityChanges>>, PostKitchenConfigurationsIdAvailabilityChangesMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  postKitchenConfigurationsIdAvailabilityChanges(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostKitchenConfigurationsIdAvailabilityChangesMutationResult = NonNullable<Awaited<ReturnType<typeof postKitchenConfigurationsIdAvailabilityChanges>>>
+    export type PostKitchenConfigurationsIdAvailabilityChangesMutationBody = PostKitchenConfigurationsIdAvailabilityChangesBody
+    export type PostKitchenConfigurationsIdAvailabilityChangesMutationError = Error
+    export type PostKitchenConfigurationsIdAvailabilityChangesMutationVariables = {id: string;data: PostKitchenConfigurationsIdAvailabilityChangesBody}
+
+    /**
+ * @summary Record an authorized resource availability change or blocking interval (MANAGER only)
+ */
+export const usePostKitchenConfigurationsIdAvailabilityChanges = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postKitchenConfigurationsIdAvailabilityChanges>>, TError,PostKitchenConfigurationsIdAvailabilityChangesMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postKitchenConfigurationsIdAvailabilityChanges>>,
+        TError,
+        PostKitchenConfigurationsIdAvailabilityChangesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostKitchenConfigurationsIdAvailabilityChangesMutationOptions(options), queryClient);
     }
     /**
  * @summary Validate kitchen configuration (MANAGER only)

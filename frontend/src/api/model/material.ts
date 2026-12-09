@@ -8,7 +8,7 @@
 import type { MaterialRepeat } from './materialRepeat';
 
 /**
- * Textures and material properties of a 3D object (VIS04). Texture maps are absolute http(s) URLs or root-relative paths (ADR-0021). A textured material needs a colorMap and at least one of roughnessMap, bumpMap or normalMap.
+ * Textures and material properties of a 3D object (VIS04). Texture maps are absolute http(s) URLs or root-relative paths (ADR-0026). A textured material needs a colorMap and at least one of roughnessMap, bumpMap or normalMap.
  */
 export interface Material {
   /** @pattern ^#[0-9a-fA-F]{6}$ */

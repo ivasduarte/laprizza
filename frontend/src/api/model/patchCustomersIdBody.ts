@@ -9,6 +9,7 @@ import type { Address } from './address';
 
 export type PatchCustomersIdBody = {
   /**
+     * WEB04: letters only (any alphabet, accents), words separated by one space, apostrophe or hyphen.
      * @minLength 3
      * @maxLength 50
      */

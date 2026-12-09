@@ -31,6 +31,26 @@ export const features = [
     load: () => import('./ai/ai-page.jsx'),
   },
   {
+    // WEB08: internal order view (GET /orders), Restaurant Staff and Managers.
+    id: 'orders',
+    path: '/orders',
+    labelKey: 'nav.orders',
+    navGroup: 'kitchen',
+    requiresAuth: true,
+    permission: 'orders:read',
+    load: () => import('./orders/orders-page.jsx'),
+  },
+  {
+    // WEB08: pizza preparation feed (GET /pizza-queue), Restaurant Staff and Managers.
+    id: 'pizza-queue',
+    path: '/pizza-queue',
+    labelKey: 'nav.pizzaQueue',
+    navGroup: 'kitchen',
+    requiresAuth: true,
+    permission: 'orders:queue:read',
+    load: () => import('./orders/pizza-queue-page.jsx'),
+  },
+  {
     id: 'login',
     path: '/login',
     labelKey: 'nav.login',
@@ -179,6 +199,24 @@ export const features = [
     labelKey: 'nav.catalogue',
     navGroup: 'menu',
     load: () => import('./catalogue/catalogue-page.jsx'),
+  },
+  {
+    // WEB08: Guests and Customers create, quote and submit their own pizza orders (orders:create).
+    id: 'new-order',
+    path: '/order',
+    labelKey: 'nav.newOrder',
+    navGroup: 'menu',
+    permission: 'orders:create',
+    load: () => import('./orders/new-order-page.jsx'),
+  },
+  {
+    // WEB08/AA08: own orders (account) or the orders of this tab (Guest, with the order token).
+    id: 'my-orders',
+    path: '/my-orders',
+    labelKey: 'nav.myOrders',
+    navGroup: 'menu',
+    permission: 'orders:read:own',
+    load: () => import('./orders/my-orders-page.jsx'),
   },
   {
     id: 'customers',

@@ -1,0 +1,117 @@
+import test, { mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadMenuCatalogue } from '../../src/infrastructure/orders/order-catalogue.repository.js';
+import { buildOrderMenu } from '../../src/domain/orders/order-menu.domain.js';
+
+const PIZZA = 'aaaaaaaaaaaaaaaaaaaa0001';
+const OTHER_PIZZA = 'aaaaaaaaaaaaaaaaaaaa0002';
+const MEDIUM = 'bbbbbbbbbbbbbbbbbbbb0002';
+const DOUGH = 'cccccccccccccccccccc0001';
+const T_DOUGH = 'dddddddddddddddddddd0001';
+const GLUTEN = 'eeeeeeeeeeeeeeeeeeee0001';
+
+const query = (docs) => ({
+  populate: mock.fn(function populate() {
+    return this;
+  }),
+  lean: async () => docs,
+});
+
+function fakeSources({ pizzas, products, components }) {
+  return {
+    PredefinedPizza: { find: mock.fn(() => query(pizzas)) },
+    PizzaSize: { find: mock.fn(() => query([{ _id: MEDIUM, name: 'Medium', isActive: true }])) },
+    Products: {
+      find: mock.fn((filter) => query(filter.pizzaComponentTypeId ? components : products)),
+    },
+    listComponentTypes: mock.fn(async () => [
+      { _id: T_DOUGH, name: 'Base Dough', assemblyOrder: 1, minQuantity: 1, maxQuantity: 1 },
+    ]),
+  };
+}
+
+const dough = {
+  _id: DOUGH,
+  name: 'Dough',
+  isActive: true,
+  pizzaComponentTypeId: T_DOUGH,
+  sizeConfigurations: [{ pizzaSizeId: MEDIUM, price: 3, stockUnitsConsumed: 2 }],
+  allergenIds: [{ _id: GLUTEN, name: 'Gluten' }],
+};
+
+test('loads only active data and maps it to the catalogue shape used by the order rules', async () => {
+  const sources = fakeSources({
+    pizzas: [
+      {
+        productId: PIZZA,
+        sizeIds: [MEDIUM],
+        defaultConfiguration: { componentIds: [DOUGH] },
+        isActive: true,
+      },
+    ],
+    products: [
+      { _id: PIZZA, name: 'Margherita', description: 'Classic', isActive: true, sellable: true },
+    ],
+    components: [dough],
+  });
+
+  const catalogue = await loadMenuCatalogue(sources);
+
+  assert.deepEqual(sources.PredefinedPizza.find.mock.calls[0].arguments[0], {
+    isActive: { $ne: false },
+  });
+  assert.deepEqual(sources.PizzaSize.find.mock.calls[0].arguments[0], {
+    isActive: { $ne: false },
+  });
+  assert.deepEqual(sources.Products.find.mock.calls[0].arguments[0], {
+    isActive: { $ne: false },
+    pizzaComponentTypeId: { $ne: null },
+  });
+  assert.deepEqual(sources.Products.find.mock.calls[1].arguments, [
+    { _id: { $in: [PIZZA] } },
+    'name description isActive sellable',
+  ]);
+
+  assert.deepEqual(catalogue.pizzasByProductId.get(PIZZA), {
+    productId: PIZZA,
+    name: 'Margherita',
+    description: 'Classic',
+    isActive: true,
+    productActive: true,
+    sellable: true,
+    sizeIds: [MEDIUM],
+    componentIds: [DOUGH],
+  });
+  assert.deepEqual(catalogue.sizesById.get(MEDIUM), { id: MEDIUM, name: 'Medium', isActive: true });
+  assert.deepEqual(catalogue.componentsById.get(DOUGH), {
+    id: DOUGH,
+    name: 'Dough',
+    isActive: true,
+    componentTypeId: T_DOUGH,
+    sizeConfigurations: [{ pizzaSizeId: MEDIUM, price: 3, stockUnitsConsumed: 2 }],
+    allergens: [{ id: GLUTEN, name: 'Gluten' }],
+  });
+  assert.deepEqual(catalogue.componentTypes, [
+    { id: T_DOUGH, name: 'Base Dough', assemblyOrder: 1, minQuantity: 1, maxQuantity: 1 },
+  ]);
+
+  const menu = buildOrderMenu(catalogue);
+  assert.deepEqual(menu.pizzas[0].sizes, [{ sizeId: MEDIUM, name: 'Medium', price: 3 }]);
+});
+
+test('a predefined pizza whose product no longer exists is left out', async () => {
+  const sources = fakeSources({
+    pizzas: [{ productId: OTHER_PIZZA, sizeIds: [MEDIUM], isActive: true }],
+    products: [],
+    components: [dough],
+  });
+  const catalogue = await loadMenuCatalogue(sources);
+  assert.equal(catalogue.pizzasByProductId.size, 0);
+});
+
+test('no predefined pizzas: the pizza products are not queried', async () => {
+  const sources = fakeSources({ pizzas: [], products: [], components: [] });
+  const catalogue = await loadMenuCatalogue(sources);
+  assert.equal(sources.Products.find.mock.callCount(), 1);
+  assert.equal(catalogue.pizzasByProductId.size, 0);
+});

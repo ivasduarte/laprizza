@@ -7,6 +7,7 @@ import {
   createConfirmedOrder,
 } from '../../domain/orders/order.domain.js';
 import { OrderValidationError } from '../../domain/orders/order-errors.js';
+import { buildOrderMenu } from '../../domain/orders/order-menu.domain.js';
 import { toOrderDto } from './order.dto.js';
 
 export const QUEUE_COUNTER = 'pizzaQueue';
@@ -66,7 +67,7 @@ function referencesOf(command) {
  *
  * @param {{
  *   orderRepository: object, markerRepository: object, counterRepository: object,
- *   catalogueRepository: {loadCatalogue: Function},
+ *   catalogueRepository: {loadCatalogue: Function, loadMenuCatalogue: Function},
  *   guestTokens: {issue: Function, verify: Function},
  *   clock?: {now: () => Date},
  * }} deps
@@ -218,5 +219,10 @@ export function createOrderService({
     return (await orderRepository.list(filters)).map(toOrderDto);
   }
 
-  return { quote, submit, getOrder, listMine, list };
+  /** WEB08: orderable pizzas and components for a client building an order. */
+  async function menu() {
+    return buildOrderMenu(await catalogueRepository.loadMenuCatalogue());
+  }
+
+  return { quote, submit, getOrder, listMine, list, menu };
 }

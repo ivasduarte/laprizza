@@ -65,7 +65,10 @@ function createOrderFakes() {
       return seq - size + 1;
     },
   };
-  const orderCatalogueRepository = { loadCatalogue: async () => buildCatalogue() };
+  const orderCatalogueRepository = {
+    loadCatalogue: async () => buildCatalogue(),
+    loadMenuCatalogue: async () => buildCatalogue(),
+  };
   return { orderRepository, deliveryMarkerRepository, counterRepository, orderCatalogueRepository };
 }
 
@@ -116,6 +119,22 @@ const margherita = (quantity = 1) => ({
 const atTable = (marker, items = [margherita(2)]) => ({
   delivery: { type: 'TABLE', marker },
   items,
+});
+
+test('order menu: Guests and Customers read it, before the /:id route', async () => {
+  const guest = await call('GET', '/orders/menu');
+  assert.equal(guest.status, 200);
+  assert.deepEqual(
+    guest.body.pizzas.map((p) => p.name),
+    ['Margherita', 'Prosciutto'],
+  );
+  assert.ok(guest.body.components.length > 0);
+  assert.ok(guest.body.componentTypes.length > 0);
+  assert.equal(JSON.stringify(guest.body).includes('owner'), false);
+
+  const customer = await call('GET', '/orders/menu', { persona: 'CUSTOMER' });
+  assert.equal(customer.status, 200);
+  assert.deepEqual(customer.body, guest.body);
 });
 
 test('guest quotes without creating anything', async () => {

@@ -1,3 +1,11 @@
+export async function menu(_req, res, next, orderService) {
+  try {
+    res.json(await orderService.menu());
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function quote(req, res, next, orderService) {
   try {
     res.json(await orderService.quote(req.orderCommand));

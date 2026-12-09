@@ -63,6 +63,24 @@ function extractRetryAfter(response) {
 }
 
 const hasBody = (body) => body !== undefined && body !== null;
+
+/** Headers the client always owns: a caller can never replace the session or the content type. */
+const RESERVED_HEADERS = new Set(['accept', 'authorization', 'content-type']);
+
+/** Extra request headers (e.g. Idempotency-Key, X-Order-Token): string values only. */
+export function extraHeaders(headers) {
+  const result = {};
+  Object.entries(headers ?? {}).forEach(([name, value]) => {
+    if (
+      typeof value === 'string' &&
+      value !== '' &&
+      !RESERVED_HEADERS.has(name.toLowerCase())
+    ) {
+      result[name] = value;
+    }
+  });
+  return result;
+}
 const SAFE_METHODS = new Set(['GET', 'HEAD']);
 
 /** Feedback hooks must never break a request or leave a loader stuck. */
@@ -108,9 +126,11 @@ export function createHttpClient({
       withStatus = false,
       isRetry = false,
       timeoutMs: timeoutOverride,
+      headers: requestHeaders,
     } = options;
 
     const headers = {
+      ...extraHeaders(requestHeaders),
       Accept: responseType === 'blob' ? '*/*' : 'application/json',
     };
     const token = auth ? getToken() : null;
@@ -205,7 +225,7 @@ export function createHttpClient({
           onSessionExpired?.();
         }
         if (response.status === 403 && token) safely(onForbidden, error);
-        
+
         throw error;
       }
 
@@ -226,6 +246,7 @@ export function createHttpClient({
    * @param {'json'|'blob'} [options.responseType='json'] - 'blob' devolve o corpo da resposta como Blob.
    * @param {boolean} [options.withStatus=false] - Devolve { status, data } em vez de só os dados.
    * @param {number} [options.timeoutMs] - Substitui o timeout por omissão deste pedido.
+   * @param {Record<string, string>} [options.headers] - Cabeçalhos extra; Accept, Authorization e Content-Type são ignorados.
    * @param {'auto'|'silent'} [options.feedback='auto'] - 'silent' mantém a falha fora dos toasts globais.
    */
   async function request(path, options = {}) {

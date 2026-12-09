@@ -114,6 +114,80 @@ const itemSnapshot = {
   },
 };
 
+const orderMenu = {
+  type: 'object',
+  description:
+    'Orderable catalogue for building an order. A guide only: every quote and submission is validated and priced again by the back end.',
+  properties: {
+    pizzas: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          productId: { type: 'string', description: 'pizzaProductId of an order item.' },
+          name: { type: 'string' },
+          description: { type: 'string' },
+          defaultComponentIds: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Base recipe; the starting point of a personalized pizza.',
+          },
+          allergens: { type: 'array', items: ref },
+          sizes: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                sizeId: { type: 'string' },
+                name: { type: 'string' },
+                price: {
+                  type: 'number',
+                  nullable: true,
+                  description:
+                    'Price of the predefined recipe for the size; null when a default component has no price for it.',
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    componentTypes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          assemblyOrder: { type: 'integer' },
+          minQuantity: { type: 'integer' },
+          maxQuantity: { type: 'integer', nullable: true },
+        },
+      },
+    },
+    components: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          typeId: { type: 'string' },
+          allergens: { type: 'array', items: ref },
+          prices: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { sizeId: { type: 'string' }, price: { type: 'number' } },
+            },
+          },
+        },
+      },
+    },
+    currency: { type: 'string', example: 'EUR' },
+  },
+};
+
 const order = {
   type: 'object',
   properties: {
@@ -173,6 +247,18 @@ const validation400 = error(
 const unauthorized = error('Invalid or expired access token (an absent token means Guest).');
 
 export const ordersPaths = {
+  '/orders/menu': {
+    get: {
+      tags: ['Orders'],
+      summary: 'Order menu (Guest, Customer)',
+      description:
+        'Active and sellable pizzas with their active sizes and recipe price, and the active pizza components by type, so a client can build predefined and personalized pizzas. Read-only; no customer data.',
+      responses: {
+        200: { description: 'Order menu.', content: json(orderMenu) },
+        401: unauthorized,
+      },
+    },
+  },
   '/orders/quote': {
     post: {
       tags: ['Orders'],

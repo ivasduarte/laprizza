@@ -7,11 +7,22 @@
  */
 
 export interface Address {
+  /** @maxLength 100 */
   street: string;
+  /** @maxLength 10 */
   houseNumber: string;
+  /** @maxLength 100 */
   complement?: string;
   /** @pattern ^\d{4}-\d{3}$ */
   postalCode: string;
+  /**
+     * Letters; spaces, apostrophes, hyphens or dots between words.
+     * @maxLength 60
+     */
   city: string;
+  /**
+     * Letters; spaces, apostrophes, hyphens or dots between words.
+     * @maxLength 40
+     */
   district: string;
 }
