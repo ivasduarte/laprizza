@@ -980,8 +980,22 @@ th {
   border: 0;
 }
 
+.login-register {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  color: var(--color-muted);
+}
+
+.login-register a {
+  font-weight: 800;
+  text-decoration: none;
+}
+
+/* More air between the external provider button and the links below it. */
 .external-login {
-  margin-top: 1rem;
+  margin-top: 1.75rem;
 }
 .external-login-divider {
   text-align: center;

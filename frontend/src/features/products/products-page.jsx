@@ -119,11 +119,6 @@ export default function ProductsPage() {
     <div className="entity-page">
       <header className="entity-header">
         <h1>{t('products.title')}</h1>
-        {canWrite && !panelOpen && (
-          <button type="button" onClick={create}>
-            {t('products.create')}
-          </button>
-        )}
       </header>
 
       {!canWrite && <p className="message">{t('entity.readOnly')}</p>}
@@ -133,6 +128,13 @@ export default function ProductsPage() {
       ) : (
         <>
           <SearchBar
+            action={
+              canWrite && (
+                <button type="button" onClick={create}>
+                  {t('products.create')}
+                </button>
+              )
+            }
             value={q}
             onSearch={search}
             label={t('products.searchLabel')}

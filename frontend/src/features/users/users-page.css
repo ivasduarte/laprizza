@@ -31,7 +31,7 @@
 .users-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+  gap: 1.25rem 1.5rem;
 }
 
 .users-grid input {
@@ -42,6 +42,7 @@
   border: 0;
   margin: 0;
   padding: 0;
+  padding-top: 0.25rem;
 }
 
 .users-roles legend {

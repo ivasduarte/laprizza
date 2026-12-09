@@ -7,6 +7,7 @@ export default function SearchBar({
   label,
   hint,
   maxLength = 100,
+  action = null,
 }) {
   const { t } = useTranslation();
 
@@ -54,6 +55,7 @@ export default function SearchBar({
           </button>
         )}
       </div>
+      {action && <div className="entity-search-add">{action}</div>}
     </form>
   );
 }

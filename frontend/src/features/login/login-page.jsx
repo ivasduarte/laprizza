@@ -144,9 +144,11 @@ export default function LoginPage() {
         <p>
           <Link to="/forgot-password">{t('auth.forgotLink')}</Link>
         </p>
-        <p>
-          {t('auth.registerPrompt')}{' '}
-          <Link to="/register">{t('auth.registerLink')}</Link>
+        <p className="login-register">
+          <span>{t('auth.registerPrompt')}</span>
+          <Link to="/register" className="button secondary small">
+            {t('auth.registerLink')}
+          </Link>
         </p>
       </div>
     </section>

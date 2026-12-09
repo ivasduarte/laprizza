@@ -78,11 +78,6 @@ export default function PizzaComponentTypesPage() {
     <div className="entity-page">
       <header className="entity-header">
         <h1>{t('pizzaComponentTypes.title')}</h1>
-        {canWrite && !panelOpen && (
-          <button type="button" onClick={create}>
-            {t('pizzaComponentTypes.create')}
-          </button>
-        )}
       </header>
 
       {!canWrite && <p className="message">{t('entity.readOnly')}</p>}
@@ -92,6 +87,13 @@ export default function PizzaComponentTypesPage() {
       ) : (
         <>
           <SearchBar
+            action={
+              canWrite && (
+                <button type="button" onClick={create}>
+                  {t('pizzaComponentTypes.create')}
+                </button>
+              )
+            }
             value={q}
             onSearch={search}
             label={t('pizzaComponentTypes.searchLabel')}

@@ -77,11 +77,6 @@ export default function PredefinedPizzasPage() {
     <div className="entity-page">
       <header className="entity-header">
         <h1>{t('predefinedPizzas.title')}</h1>
-        {canWrite && !panelOpen && (
-          <button type="button" onClick={create}>
-            {t('predefinedPizzas.create')}
-          </button>
-        )}
       </header>
 
       {!canWrite && <p className="message">{t('entity.readOnly')}</p>}
@@ -91,6 +86,13 @@ export default function PredefinedPizzasPage() {
       ) : (
         <>
           <SearchBar
+            action={
+              canWrite && (
+                <button type="button" onClick={create}>
+                  {t('predefinedPizzas.create')}
+                </button>
+              )
+            }
             value={q}
             onSearch={search}
             label={t('predefinedPizzas.searchLabel')}

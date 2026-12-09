@@ -54,6 +54,19 @@
   flex-direction: column;
 }
 
+.entity-search select {
+  min-width: 11rem;
+}
+
+.entity-search label {
+  white-space: nowrap;
+}
+
+/* "Add" action: same row as the search, right-aligned; goes to its own line when it wraps. */
+.entity-search > .entity-search-add {
+  margin-left: auto;
+}
+
 .entity-hint {
   margin: 0.25rem 0 0;
   color: var(--color-muted);

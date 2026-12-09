@@ -61,11 +61,6 @@ export default function AllergensPage() {
     <div className="entity-page">
       <header className="entity-header">
         <h1>{t('allergens.title')}</h1>
-        {canWrite && !panelOpen && (
-          <button type="button" onClick={create}>
-            {t('allergens.create')}
-          </button>
-        )}
       </header>
 
       {!canWrite && <p className="message">{t('entity.readOnly')}</p>}
@@ -75,6 +70,13 @@ export default function AllergensPage() {
       ) : (
         <>
           <SearchBar
+            action={
+              canWrite && (
+                <button type="button" onClick={create}>
+                  {t('allergens.create')}
+                </button>
+              )
+            }
             value={q}
             onSearch={search}
             label={t('allergens.searchLabel')}
