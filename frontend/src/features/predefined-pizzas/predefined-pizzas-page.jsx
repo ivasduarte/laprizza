@@ -10,10 +10,11 @@ import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
 import PredefinedPizzaDetail from './predefined-pizzas-detail.jsx';
 import PredefinedPizzaForm from './predefined-pizzas-form.jsx';
 import { usePizzaReferences } from './use-pizza-reference.js';
+import { formatPrice } from '../products/use-product-references.js';
 import '../../shared/ui/entity/entity.css';
 
 export default function PredefinedPizzasPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const canWrite = useCan('pizzas:write');
   const { q, id, mode, search, view, create, edit, closeForm, close, reset } =
     useEntityParams();
@@ -110,21 +111,32 @@ export default function PredefinedPizzasPage() {
                 <thead>
                   <tr>
                     <th scope="col">{t('predefinedPizzas.col.pizza')}</th>
+                    <th scope="col">{t('predefinedPizzas.col.price')}</th>
                     <th scope="col">{t('predefinedPizzas.col.sizes')}</th>
                     <th scope="col">{t('predefinedPizzas.col.components')}</th>
+                    <th scope="col">{t('predefinedPizzas.col.status')}</th>
                     <th scope="col">{t('entity.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {pizzas.map((pizza) => {
+                    const product = refs.productById.get(pizza.productId);
                     const name =
-                      refs.productById.get(pizza.productId)?.name ??
-                      t('predefinedPizzas.unknownProduct');
+                      product?.name ?? t('predefinedPizzas.unknownProduct');
+                    const active = pizza.isActive !== false;
                     const componentIds =
                       pizza.defaultConfiguration?.componentIds ?? [];
                     return (
-                      <tr key={pizza.id}>
+                      <tr
+                        key={pizza.id}
+                        className={active ? undefined : 'is-inactive'}
+                      >
                         <td>{name}</td>
+                        <td className="entity-num">
+                          {product?.price != null
+                            ? formatPrice(product.price, i18n.language)
+                            : '—'}
+                        </td>
                         <td>
                           {(pizza.sizeIds ?? [])
                             .map((sizeId) => refs.sizeById.get(sizeId)?.name)
@@ -135,6 +147,13 @@ export default function PredefinedPizzasPage() {
                           {t('predefinedPizzas.componentCount', {
                             count: componentIds.length,
                           })}
+                        </td>
+                        <td>
+                          <span
+                            className={`entity-badge${active ? '' : ' is-inactive'}`}
+                          >
+                            {t(active ? 'entity.active' : 'entity.inactive')}
+                          </span>
                         </td>
                         <td>
                           <div className="entity-actions">

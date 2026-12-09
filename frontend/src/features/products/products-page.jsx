@@ -173,6 +173,7 @@ export default function ProductsPage() {
                     <th scope="col">{t('products.col.name')}</th>
                     <th scope="col">{t('products.col.category')}</th>
                     <th scope="col">{t('products.col.sellable')}</th>
+                    <th scope="col">{t('products.col.price')}</th>
                     <th scope="col">{t('products.col.stock')}</th>
                     <th scope="col">{t('products.col.component')}</th>
                     <th scope="col">{t('entity.actions')}</th>
@@ -202,9 +203,16 @@ export default function ProductsPage() {
                             t('products.unknownCategory')}
                         </td>
                         <td>
-                          {product.sellable
+                          <span
+                            className={`entity-badge${product.sellable ? '' : ' is-inactive'}`}
+                          >
+                            {t(product.sellable ? 'products.yes' : 'products.no')}
+                          </span>
+                        </td>
+                        <td className="entity-num">
+                          {product.sellable && product.price != null
                             ? formatPrice(product.price, i18n.language)
-                            : t('products.no')}
+                            : '—'}
                         </td>
                         <td>
                           {t(

@@ -151,3 +151,58 @@ tr.is-selected td {
     margin-bottom: 0.5rem;
   }
 }
+/* Numeric columns (prices) align to the right so the decimals line up. */
+.entity-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Stock status: out (0) and low (1) use the error/warning palette; text is always shown. */
+.entity-badge.is-out {
+  border-color: var(--color-error);
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}
+
+.entity-badge.is-low {
+  border-color: var(--color-warning);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+tr.is-out td,
+tr.is-low td {
+  background: var(--color-error-bg);
+}
+
+tr.is-low td {
+  background: var(--color-warning-bg);
+}
+
+/* Secondary row actions grouped behind "More" (expands in place: the table scroll area
+   would clip a floating menu). */
+.entity-more > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.entity-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.entity-more > summary::after {
+  content: '▾';
+  font-size: 0.8em;
+}
+
+.entity-more[open] > summary::after {
+  content: '▴';
+}
+
+.entity-more-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

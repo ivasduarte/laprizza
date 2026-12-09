@@ -9,6 +9,15 @@ import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
 import StockAdjustForm from './stock-adjust-form.jsx';
 import '../../shared/ui/entity/entity.css';
 
+/** Quantities (abstract units) at or below which a product is flagged in the list. */
+const LOW_STOCK_MAX = 1;
+
+function stockLevel(quantity) {
+  if (quantity <= 0) return 'out';
+  if (quantity <= LOW_STOCK_MAX) return 'low';
+  return null;
+}
+
 const byProductName = (a, b) =>
   (a.product?.name ?? '').localeCompare(b.product?.name ?? '');
 
@@ -81,15 +90,18 @@ export default function StockPage() {
                 const name = stock.product?.name ?? stock.productId;
                 const active = stock.product?.isActive !== false;
                 const isEditing = editing?.productId === stock.productId;
+                const level = active ? stockLevel(stock.quantity) : null;
                 return (
                   <tr
                     key={stock.productId}
                     className={
                       isEditing
                         ? 'is-selected'
-                        : active
-                          ? undefined
-                          : 'is-inactive'
+                        : !active
+                          ? 'is-inactive'
+                          : level
+                            ? `is-${level}`
+                            : undefined
                     }
                   >
                     <th scope="row">
@@ -102,6 +114,15 @@ export default function StockPage() {
                     </th>
                     <td>
                       <strong>{stock.quantity}</strong>
+                      {level && (
+                        <>
+                          {' '}
+                          <span className={`entity-badge is-${level}`}>
+                            <span aria-hidden="true">⚠ </span>
+                            {t(level === 'out' ? 'stock.outOfStock' : 'stock.lowStock')}
+                          </span>
+                        </>
+                      )}
                     </td>
                     <td>
                       {isEditing ? (
@@ -113,18 +134,11 @@ export default function StockPage() {
                         />
                       ) : (
                         <div className="entity-actions">
-                          <Link
-                            className="button secondary small"
-                            to={`/products?id=${stock.productId}`}
-                            aria-label={`${t('stock.viewProduct')}: ${name}`}
-                          >
-                            {t('stock.viewProduct')}
-                          </Link>
                           {canWrite && (
                             <>
                               <button
                                 type="button"
-                                className="secondary small"
+                                className="small"
                                 onClick={() =>
                                   setEditing({
                                     productId: stock.productId,
@@ -150,23 +164,42 @@ export default function StockPage() {
                               >
                                 {t('stock.decrease')}
                               </button>
-                              {/* WEB04: record a physical count directly. */}
-                              <button
-                                type="button"
-                                className="secondary small"
-                                onClick={() =>
-                                  setEditing({
-                                    productId: stock.productId,
-                                    operation: 'set',
-                                  })
-                                }
-                                disabled={editing !== null}
-                                aria-label={`${t('stock.set')}: ${name}`}
-                              >
-                                {t('stock.set')}
-                              </button>
                             </>
                           )}
+                          <details className="entity-more">
+                            <summary
+                              className="button ghost small"
+                              aria-label={`${t('stock.moreActions')}: ${name}`}
+                            >
+                              {t('stock.moreActions')}
+                            </summary>
+                            <div className="entity-more-panel">
+                              <Link
+                                className="button secondary small"
+                                to={`/products?id=${stock.productId}`}
+                                aria-label={`${t('stock.viewProduct')}: ${name}`}
+                              >
+                                {t('stock.viewProduct')}
+                              </Link>
+                              {/* WEB04: record a physical count directly. */}
+                              {canWrite && (
+                                <button
+                                  type="button"
+                                  className="secondary small"
+                                  onClick={() =>
+                                    setEditing({
+                                      productId: stock.productId,
+                                      operation: 'set',
+                                    })
+                                  }
+                                  disabled={editing !== null}
+                                  aria-label={`${t('stock.set')}: ${name}`}
+                                >
+                                  {t('stock.set')}
+                                </button>
+                              )}
+                            </div>
+                          </details>
                         </div>
                       )}
                     </td>

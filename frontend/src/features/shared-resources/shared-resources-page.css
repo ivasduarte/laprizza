@@ -55,6 +55,7 @@
 /* Variante destrutiva dos botões */
 .sr-page .danger {
   background: var(--color-danger);
+  color: var(--color-on-primary); /* button.danger sets red text: unreadable on red */
 }
 
 .sr-page .danger:hover {
