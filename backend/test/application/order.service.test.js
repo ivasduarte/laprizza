@@ -51,7 +51,10 @@ function setup(overrides = {}) {
     ...overrides.markerRepository,
   };
   const counterRepository = { nextBlock: mock.fn(async () => 10) };
-  const catalogueRepository = { loadCatalogue: mock.fn(async () => buildCatalogue()) };
+  const catalogueRepository = {
+    loadCatalogue: mock.fn(async () => buildCatalogue()),
+    loadMenuCatalogue: mock.fn(async () => buildCatalogue()),
+  };
   const service = createOrderService({
     orderRepository,
     markerRepository,
@@ -304,4 +307,24 @@ test('hashCommand ignores key order', () => {
     hashCommand({ b: [{ y: 2, x: 1 }], a: 1 }),
   );
   assert.notEqual(hashCommand({ a: 1 }), hashCommand({ a: 2 }));
+});
+
+test('menu: built from the whole orderable catalogue, not from the order loader', async () => {
+  const { service, catalogueRepository } = setup();
+  const menu = await service.menu();
+  assert.equal(catalogueRepository.loadMenuCatalogue.mock.callCount(), 1);
+  assert.equal(catalogueRepository.loadCatalogue.mock.callCount(), 0);
+  assert.deepEqual(
+    menu.pizzas.map((p) => p.productId),
+    [I.MARGHERITA, I.PROSCIUTTO],
+  );
+  assert.equal(menu.pizzas[0].sizes.find((s) => s.sizeId === I.MEDIUM).price, 5.25);
+});
+
+test('menu: a catalogue failure is propagated, not hidden as an empty menu', async () => {
+  const { service, catalogueRepository } = setup();
+  catalogueRepository.loadMenuCatalogue.mock.mockImplementation(async () => {
+    throw new Error('db down');
+  });
+  await assert.rejects(service.menu(), /db down/);
 });

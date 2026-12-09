@@ -293,6 +293,9 @@ export function createApp(config = loadConfig(), repos = {}) {
     '/kitchen-configurations',
     kitchenConfigurationRouterFactory(
       repos.kitchenConfigurationRepository || repos.kitchenRepository,
+      repos.assemblyLineConfigurationRepository || repos.assemblyLineRepository,
+      repos.pizzaComponentTypesRepository || repos.pizzaComponentTypeRepository,
+      repos.sizeRepository || repos.pizzaSizesRepository || repos.pizzaSizeRepository,
     ),
   );
   api.use(

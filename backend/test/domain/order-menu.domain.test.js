@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildOrderMenu } from '../../src/domain/orders/order-menu.domain.js';
+import { IDS as I, PIZZAS, buildCatalogue } from './fixtures/order-catalogue.js';
+
+const pizzaOf = (menu, productId) => menu.pizzas.find((p) => p.productId === productId);
+
+test('menu lists only orderable pizzas, sorted by name', () => {
+  const menu = buildOrderMenu(buildCatalogue());
+  assert.deepEqual(
+    menu.pizzas.map((p) => p.name),
+    ['Margherita', 'Prosciutto'],
+  );
+  assert.equal(pizzaOf(menu, I.INACTIVE_PIZZA), undefined);
+  assert.equal(menu.currency, 'EUR');
+});
+
+test('predefined price per size = sum of the default component prices (ADR-0060)', () => {
+  const menu = buildOrderMenu(buildCatalogue());
+  assert.deepEqual(pizzaOf(menu, I.MARGHERITA).sizes, [
+    { sizeId: I.SMALL, name: 'Small', price: 3.5 },
+    { sizeId: I.MEDIUM, name: 'Medium', price: 5.25 },
+    { sizeId: I.LARGE, name: 'Large', price: 7 },
+  ]);
+  assert.deepEqual(pizzaOf(menu, I.PROSCIUTTO).sizes, [
+    { sizeId: I.MEDIUM, name: 'Medium', price: 6.75 },
+  ]);
+});
+
+test('base recipe and its allergens are exposed for personalization', () => {
+  const margherita = pizzaOf(buildOrderMenu(buildCatalogue()), I.MARGHERITA);
+  assert.deepEqual(margherita.defaultComponentIds, [I.DOUGH, I.SAUCE, I.MOZZARELLA]);
+  assert.deepEqual(
+    margherita.allergens.map((a) => a.name),
+    ['Gluten', 'Lactose'],
+  );
+});
+
+test('a size without a price for a default component is listed with a null price', () => {
+  const catalogue = buildCatalogue();
+  const id = 'aaaaaaaaaaaaaaaaaaaa0010';
+  catalogue.pizzasByProductId.set(id, {
+    ...PIZZAS[0],
+    productId: id,
+    name: 'Truffle',
+    sizeIds: [I.SMALL, I.LARGE],
+    componentIds: [I.DOUGH, I.NO_LARGE],
+  });
+  assert.deepEqual(
+    pizzaOf(buildOrderMenu(catalogue), id).sizes.map((s) => [s.name, s.price]),
+    [
+      ['Small', 5],
+      ['Large', null],
+    ],
+  );
+});
+
+test('inactive sizes are left out, and so are pizzas without any active size', () => {
+  const catalogue = buildCatalogue();
+  catalogue.sizesById.set(I.MEDIUM, { id: I.MEDIUM, name: 'Medium', isActive: false });
+  const menu = buildOrderMenu(catalogue);
+  assert.deepEqual(
+    pizzaOf(menu, I.MARGHERITA).sizes.map((s) => s.name),
+    ['Small', 'Large'],
+  );
+  assert.equal(pizzaOf(menu, I.PROSCIUTTO), undefined);
+  assert.deepEqual(
+    menu.components.find((c) => c.id === I.DOUGH).prices.map((p) => p.sizeId),
+    [I.SMALL, I.LARGE],
+  );
+});
+
+test('components: active and typed, with per-size prices; types by assembly order', () => {
+  const catalogue = buildCatalogue();
+  catalogue.componentsById.set(I.OLIVES, {
+    ...catalogue.componentsById.get(I.OLIVES),
+    isActive: false,
+  });
+  const menu = buildOrderMenu(catalogue);
+  assert.equal(
+    menu.components.some((c) => c.id === I.OLIVES),
+    false,
+  );
+  const truffle = menu.components.find((c) => c.id === I.NO_LARGE);
+  assert.deepEqual(truffle.prices, [{ sizeId: I.SMALL, price: 3 }]);
+  assert.equal(truffle.typeId, I.T_TOPPING);
+  assert.deepEqual(
+    menu.componentTypes.map((t) => [t.name, t.minQuantity, t.maxQuantity]),
+    [
+      ['Base Dough', 1, 1],
+      ['Base Sauce', 0, 1],
+      ['Cheese', 0, 1],
+      ['Topping', 0, null],
+    ],
+  );
+});
+
+test('a recipe using an unavailable component cannot be priced', () => {
+  const catalogue = buildCatalogue();
+  catalogue.componentsById.set(I.HAM, { ...catalogue.componentsById.get(I.HAM), isActive: false });
+  assert.deepEqual(pizzaOf(buildOrderMenu(catalogue), I.PROSCIUTTO).sizes, [
+    { sizeId: I.MEDIUM, name: 'Medium', price: null },
+  ]);
+});

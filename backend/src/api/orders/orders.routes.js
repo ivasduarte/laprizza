@@ -124,7 +124,7 @@ function defaultOrderService(deps) {
 
 /**
  * BCK12 order routes (mounted at /orders).
- * - Guests and Customers (orders:create): quote and submit their own orders.
+ * - Guests and Customers (orders:create): read the order menu, quote and submit their own orders.
  * - GET /orders/:id (orders:read:own): owner, guest with X-Order-Token, or staff; else 404.
  * - Staff (orders:read): internal order view.
  *
@@ -136,6 +136,7 @@ export default function ordersRouterFactory(deps = {}) {
   const router = Router();
   const canCreate = requirePermission(Permission.ORDERS_CREATE);
 
+  router.get('/menu', canCreate, (req, res, next) => controller.menu(req, res, next, orderService));
   router.post('/quote', canCreate, validateBody(quoteSchema), (req, res, next) =>
     controller.quote(req, res, next, orderService),
   );

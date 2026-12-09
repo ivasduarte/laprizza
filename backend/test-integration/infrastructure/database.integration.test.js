@@ -13,6 +13,7 @@ import {
 } from '../../src/infrastructure/seeder.js';
 import { createMongooseHealthProbe } from '../../src/infrastructure/system/database-health.probe.js';
 import Users from '../../src/infrastructure/users/users.model.js';
+import { down, up } from '../../migrations/bck07-system-component-types.js';
 import RoleChange from '../../src/infrastructure/users/role-change.model.js';
 import { startMongo, STARTUP_TIMEOUT_MS } from '../support/mongo-container.js';
 
@@ -73,6 +74,41 @@ test('seedInitialPizzaComponentTypes creates the default types only once', async
 
   const count = await PizzaComponentType.countDocuments();
   assert.equal(count, [...DEFAULT_PIZZA_COMPONENT_TYPES].length);
+  for (const { systemKey, ...values } of DEFAULT_PIZZA_COMPONENT_TYPES) {
+    const type = await PizzaComponentType.findOne({ systemKey, isActive: true }).lean();
+    for (const [field, value] of Object.entries(values)) assert.equal(type[field], value);
+  }
+});
+
+test('the system key of a pizza component type cannot be updated (BCK07)', async () => {
+  await PizzaComponentType.findOneAndUpdate(
+    { systemKey: 'CHEESE' },
+    { $set: { systemKey: 'TOPPING' } },
+  );
+
+  assert.equal(await PizzaComponentType.countDocuments({ systemKey: 'CHEESE' }), 1);
+  assert.equal(await PizzaComponentType.countDocuments({ systemKey: 'TOPPING' }), 1);
+});
+
+test('the BCK07 migration protects existing types and refuses changed ones', async () => {
+  const { db } = mongoose.connection;
+  const types = db.collection('pizza component types');
+  const protectedTypes = () => types.countDocuments({ systemKey: { $type: 'string' } });
+  const before = await types.find().sort({ _id: 1 }).toArray();
+
+  await down(db);
+  assert.equal(await protectedTypes(), 0);
+  await assert.rejects(seedInitialPizzaComponentTypes(), /migrate:up/);
+
+  await types.updateOne({ name: 'Cheese' }, { $set: { maxQuantity: 2 } });
+  await assert.rejects(up(db), /"Cheese": maxQuantity is 2, expected 1/);
+  assert.equal(await protectedTypes(), 0);
+
+  await types.updateOne({ name: 'Cheese' }, { $set: { maxQuantity: 1 } });
+  await up(db);
+  await up(db);
+  await seedInitialPizzaComponentTypes();
+  assert.deepEqual(await types.find().sort({ _id: 1 }).toArray(), before);
 });
 
 test('seedInitialKitchenConfigurations creates two layouts, only one active, only once', async () => {

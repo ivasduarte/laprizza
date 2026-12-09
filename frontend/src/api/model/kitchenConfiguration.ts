@@ -11,6 +11,6 @@ export interface KitchenConfiguration {
   id?: string;
   name?: string;
   isActive?: boolean;
-  /** JSON object defining kitchen dimensions and elements. */
+  /** JSON object defining the kitchen dimensions, walls and elements. */
   content?: KitchenConfigurationContent;
 }

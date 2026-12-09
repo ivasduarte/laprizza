@@ -1,5 +1,9 @@
+export const isSystemTypeError = (error) =>
+  error?.status === 409 && error.code === 'SYSTEM_COMPONENT_TYPE';
+
 export function getPizzaComponentTypeErrorKey(action, error) {
   if (!error || error.global) return null;
+  if (isSystemTypeError(error)) return 'pizzaComponentTypes.errors.systemType';
   if (error.status === 404) return 'pizzaComponentTypes.errors.notFound';
   if (error.status === 409 && action === 'remove') {
     return 'pizzaComponentTypes.errors.inUse';

@@ -6,13 +6,42 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { KitchenAssemblyLinePlacement } from './kitchenAssemblyLinePlacement';
+import type { KitchenConfigurationContentDimensions } from './kitchenConfigurationContentDimensions';
 import type { KitchenConfigurationContentFloor } from './kitchenConfigurationContentFloor';
+import type { KitchenConfigurationContentWallsItem } from './kitchenConfigurationContentWallsItem';
+import type { OperationalResource } from './operationalResource';
+import type { PreparationDefinition } from './preparationDefinition';
+import type { PreparationRuleVersion } from './preparationRuleVersion';
+import type { ResourceAvailabilityOverride } from './resourceAvailabilityOverride';
+import type { ResourceConfigSnapshot } from './resourceConfigSnapshot';
 
 /**
- * JSON object defining kitchen dimensions and elements.
+ * JSON object defining the kitchen dimensions, walls and elements.
  */
 export type KitchenConfigurationContent = {
+  /** Kitchen size in metres: each value greater than 0; width and length at most 50, height at most 5. */
+  dimensions: KitchenConfigurationContentDimensions;
+  /**
+     * Required. Kitchen walls (VIS04): straight segments seen from above (centre line from start to end), built in 3D with their thickness and height. Both ends on the kitchen floor or at most half the thickness outside it (so the inner face can follow the floor edge), at most as high as the kitchen, unique ids and textured material.
+     * @minItems 1
+     */
+  walls: KitchenConfigurationContentWallsItem[];
   /** Kitchen floor (VIS04). */
   floor?: KitchenConfigurationContentFloor;
   assemblyLine?: KitchenAssemblyLinePlacement;
+  /**
+     * Monotonically increasing version of operationalResources and preparationDefinitions (BCK13).
+     * @minimum 1
+     */
+  readonly resourceConfigVersion?: number;
+  /** Immutable historical snapshots of operationalResources and preparationDefinitions (BCK13). */
+  readonly resourceConfigHistory?: readonly ResourceConfigSnapshot[];
+  /** Operational resources linked to this kitchen configuration (BCK13): assembly employees and ovens with pizza slots (finishing employees are excluded). */
+  operationalResources?: OperationalResource[];
+  /** Preparation activity definitions and precedence constraints (BCK13.2). */
+  preparationDefinitions?: PreparationDefinition[];
+  /** Immutable versioned history of preparation and duration rules by pizza size (BCK13.3). */
+  preparationRuleVersions?: PreparationRuleVersion[];
+  /** Immutable history of authorized resource availability changes and blocking intervals (BCK13.4). */
+  resourceAvailabilityOverrides?: ResourceAvailabilityOverride[];
 };

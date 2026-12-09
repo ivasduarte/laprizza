@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_PIZZA_COMPONENT_TYPES,
+  SystemComponentType,
+  isSystemType,
   normalizeName,
   validateName,
   validateAssemblyOrder,
@@ -102,10 +104,22 @@ test('validateQuantityRange accepts any minimum when the maximum is unbounded (n
 
 test('default pizza component types match the ones required by the US (BCK07)', () => {
   assert.deepEqual(DEFAULT_PIZZA_COMPONENT_TYPES, [
-    { name: 'Base Dough', assemblyOrder: 1, minQuantity: 1, maxQuantity: 1 },
-    { name: 'Base Sauce', assemblyOrder: 2, minQuantity: 0, maxQuantity: 1 },
-    { name: 'Cheese', assemblyOrder: 3, minQuantity: 0, maxQuantity: 1 },
-    { name: 'Topping', assemblyOrder: 4, minQuantity: 0, maxQuantity: null },
+    {
+      systemKey: 'BASE_DOUGH',
+      name: 'Base Dough',
+      assemblyOrder: 1,
+      minQuantity: 1,
+      maxQuantity: 1,
+    },
+    {
+      systemKey: 'BASE_SAUCE',
+      name: 'Base Sauce',
+      assemblyOrder: 2,
+      minQuantity: 0,
+      maxQuantity: 1,
+    },
+    { systemKey: 'CHEESE', name: 'Cheese', assemblyOrder: 3, minQuantity: 0, maxQuantity: 1 },
+    { systemKey: 'TOPPING', name: 'Topping', assemblyOrder: 4, minQuantity: 0, maxQuantity: null },
   ]);
 });
  
@@ -132,4 +146,18 @@ test('default pizza component types respect every domain rule', () => {
 test('default pizza component types cannot be modified', () => {
   assert.ok(Object.isFrozen(DEFAULT_PIZZA_COMPONENT_TYPES));
   assert.ok(DEFAULT_PIZZA_COMPONENT_TYPES.every((type) => Object.isFrozen(type)));
+});
+
+test('each system key belongs to exactly one default type', () => {
+  assert.deepEqual(
+    DEFAULT_PIZZA_COMPONENT_TYPES.map((type) => type.systemKey),
+    Object.values(SystemComponentType),
+  );
+});
+
+test('isSystemType is true only for types with a system key', () => {
+  assert.ok(DEFAULT_PIZZA_COMPONENT_TYPES.every(isSystemType));
+  assert.equal(isSystemType({ name: 'Cheese' }), false);
+  assert.equal(isSystemType({ systemKey: null }), false);
+  assert.equal(isSystemType(undefined), false);
 });

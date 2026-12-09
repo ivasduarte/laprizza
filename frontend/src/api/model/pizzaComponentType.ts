@@ -14,4 +14,6 @@ export interface PizzaComponentType {
   /** @nullable */
   maxQuantity?: number | null;
   isActive?: boolean;
+  /** True for the default types, which cannot be changed or removed. */
+  isSystem?: boolean;
 }

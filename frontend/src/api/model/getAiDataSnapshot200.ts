@@ -5,14 +5,16 @@
  * Current API version. Application version 0.1.0.
  * OpenAPI spec version: 2.0.0
  */
+import type { GetAiDataSnapshot200ProductsItem } from './getAiDataSnapshot200ProductsItem';
 import type { PizzaSize } from './pizzaSize';
 import type { PredefinedPizza } from './predefinedPizza';
-import type { Product } from './product';
+import type { SnapshotKitchenConfiguration } from './snapshotKitchenConfiguration';
 import type { Stock } from './stock';
 
 export type GetAiDataSnapshot200 = {
-  products?: Product[];
+  products?: GetAiDataSnapshot200ProductsItem[];
   stock?: Stock[];
   sizes?: PizzaSize[];
   predefinedPizzas?: PredefinedPizza[];
+  kitchenConfiguration?: SnapshotKitchenConfiguration | null;
 };

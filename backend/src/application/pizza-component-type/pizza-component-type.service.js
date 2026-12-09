@@ -8,6 +8,7 @@ import {
   validateMinQuantity,
   validateMaxQuantity,
   validateQuantityRange,
+  isSystemType,
 } from '../../domain/pizza-component-type/pizza-component-types.domain.js';
 import { AppError } from '../app-error.js';
 import { DomainError } from '../../domain/domain-error.js';
@@ -24,7 +25,18 @@ export function toPizzaComponentTypeDTO(type) {
     minQuantity: type.minQuantity,
     maxQuantity: type.maxQuantity,
     isActive: type.isActive ?? true,
+    isSystem: isSystemType(type),
   };
+}
+
+function ensureNotSystemType(type) {
+  if (!isSystemType(type)) return;
+  throw new AppError(
+    'The default pizza component types cannot be changed or removed.',
+    409,
+    null,
+    'SYSTEM_COMPONENT_TYPE',
+  );
 }
 
 function buildValidPizzaComponentType(typeData) {
@@ -72,12 +84,13 @@ export async function listPizzaComponentTypes(
 export async function createPizzaComponentType(
   typeData,
   pizzaComponentTypeRepository = defaultPizzaComponentTypeRepository,
+  invalidateCache = invalidate,
 ) {
   const validData = buildValidPizzaComponentType(typeData);
 
   try {
     const type = await pizzaComponentTypeRepository.create(validData);
-    await invalidate('predefined-pizza');
+    await Promise.all([invalidateCache('predefined-pizza'), invalidateCache('ai-data')]);
     return toPizzaComponentTypeDTO(type);
   } catch (err) {
     return handleDuplicate(err);
@@ -98,11 +111,13 @@ export async function updatePizzaComponentType(
   id,
   updateData,
   pizzaComponentTypeRepository = defaultPizzaComponentTypeRepository,
+  invalidateCache = invalidate,
 ) {
   const validData = buildValidPizzaComponentType(updateData);
 
   const type = await pizzaComponentTypeRepository.findById(id);
   if (!type || !type.isActive) throw new AppError('Pizza Component Type not found.', 404);
+  ensureNotSystemType(type);
 
   let updatedType;
 
@@ -114,7 +129,7 @@ export async function updatePizzaComponentType(
 
   if (!updatedType) throw new AppError('Pizza Component Type not found.', 404);
 
-  await invalidate('predefined-pizza');
+  await Promise.all([invalidateCache('predefined-pizza'), invalidateCache('ai-data')]);
   return toPizzaComponentTypeDTO(updatedType);
 }
 
@@ -122,9 +137,11 @@ export async function removePizzaComponentType(
   id,
   pizzaComponentTypeRepository = defaultPizzaComponentTypeRepository,
   productsRepository = defaultProductsRepository,
+  invalidateCache = invalidate,
 ) {
   const type = await pizzaComponentTypeRepository.findById(id);
   if (!type || !type.isActive) throw new AppError('Pizza Component Type not found.', 404);
+  ensureNotSystemType(type);
 
   const isReferenced = await productsRepository.existsByPizzaComponentType(id);
   if (isReferenced) {
@@ -134,5 +151,5 @@ export async function removePizzaComponentType(
   await pizzaComponentTypeRepository.update(id, {
     isActive: false,
   });
-  await invalidate('predefined-pizza');
+  await Promise.all([invalidateCache('predefined-pizza'), invalidateCache('ai-data')]);
 }

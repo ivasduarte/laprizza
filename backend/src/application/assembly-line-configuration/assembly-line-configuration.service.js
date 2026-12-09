@@ -1,4 +1,5 @@
 import * as defaultAssemblyLineRepo from '../../infrastructure/assembly-line-configuration/assembly-line-configuration.repository.js';
+import * as defaultKitchenRepo from '../../infrastructure/kitchen-configuration/kitchen-configuration.repository.js';
 import {
   createAssemblyLineConfigurationData,
   validateAssemblyLineConfigurationContent,
@@ -9,10 +10,12 @@ import { AppError } from '../app-error.js';
 const NOT_FOUND_MESSAGE = 'Assembly Line configuration not found.';
 
 function toAppError(err) {
-  // DomainError carries the individual violations (with property paths) in `details`.
   return new AppError(err.message, 400, err.details);
 }
 
+/**
+ * Maps a persisted assembly line configuration entity into its API DTO.
+ */
 export function toAssemblyLineConfigurationDto(config) {
   return {
     id: config._id || config.id,
@@ -21,17 +24,26 @@ export function toAssemblyLineConfigurationDto(config) {
   };
 }
 
+/**
+ * Lists all saved assembly line configurations.
+ */
 export async function listConfigurations(assemblyLineRepo = defaultAssemblyLineRepo) {
   const configs = await assemblyLineRepo.list();
   return configs.map(toAssemblyLineConfigurationDto);
 }
 
+/**
+ * Retrieves an assembly line configuration by its identifier.
+ */
 export async function getConfigurationById(id, assemblyLineRepo = defaultAssemblyLineRepo) {
   const config = await assemblyLineRepo.findById(id);
   if (!config) throw new AppError(NOT_FOUND_MESSAGE, 404);
   return toAssemblyLineConfigurationDto(config);
 }
 
+/**
+ * Validates and creates a new assembly line configuration.
+ */
 export async function createConfiguration(data, assemblyLineRepo = defaultAssemblyLineRepo) {
   try {
     const validData = createAssemblyLineConfigurationData(data.name, data.content);
@@ -44,13 +56,14 @@ export async function createConfiguration(data, assemblyLineRepo = defaultAssemb
 }
 
 /**
- * Content changes are fully validated before being saved, so a kitchen configuration
- * that references this line never receives an invalid definition.
+ * Content changes are fully validated before being saved, including checking that no
+ * referencing kitchen configuration loses 3D elements mapped to operational resources (A7).
  */
 export async function updateConfiguration(
   id,
   updateData,
   assemblyLineRepo = defaultAssemblyLineRepo,
+  kitchenRepo = defaultKitchenRepo,
 ) {
   const config = await assemblyLineRepo.findById(id);
   if (!config) throw new AppError(NOT_FOUND_MESSAGE, 404);
@@ -63,9 +76,33 @@ export async function updateConfiguration(
       dataToSave.name = updateData.name.trim();
     }
     if (updateData.content !== undefined) {
-      dataToSave.content = validateAssemblyLineConfigurationContent(updateData.content);
+      const validatedContent = validateAssemblyLineConfigurationContent(updateData.content);
+
+      if (typeof kitchenRepo?.findReferencingAssemblyLine === 'function') {
+        const nextLineElementIds = new Set((validatedContent.elements ?? []).map((el) => el.id));
+        const referencingKitchens = await kitchenRepo.findReferencingAssemblyLine(id);
+
+        for (const kitchen of referencingKitchens) {
+          const kitchenElementIds = new Set((kitchen.content?.elements ?? []).map((el) => el.id));
+          for (const res of kitchen.content?.operationalResources ?? []) {
+            if (
+              res.elementId &&
+              !kitchenElementIds.has(res.elementId) &&
+              !nextLineElementIds.has(res.elementId)
+            ) {
+              throw new AppError(
+                `Cannot remove 3D element '${res.elementId}' referenced by operational resource '${res.id}' in kitchen configuration '${kitchen.name}'.`,
+                409,
+              );
+            }
+          }
+        }
+      }
+
+      dataToSave.content = validatedContent;
     }
   } catch (error) {
+    if (error instanceof AppError) throw error;
     if (error instanceof DomainError) throw toAppError(error);
     throw error;
   }
@@ -75,8 +112,7 @@ export async function updateConfiguration(
 }
 
 /**
- * A line referenced by any kitchen configuration cannot be deleted: the reference
- * would become unresolvable and that kitchen layout could no longer be loaded.
+ * Deletes an assembly line configuration if it is not referenced by any kitchen configuration.
  */
 export async function removeConfiguration(id, assemblyLineRepo = defaultAssemblyLineRepo) {
   const config = await assemblyLineRepo.findById(id);
@@ -91,6 +127,9 @@ export async function removeConfiguration(id, assemblyLineRepo = defaultAssembly
   await assemblyLineRepo.remove(id);
 }
 
+/**
+ * Validates assembly line configuration content without persisting changes.
+ */
 export function validateConfigurationContent(content) {
   try {
     validateAssemblyLineConfigurationContent(content);

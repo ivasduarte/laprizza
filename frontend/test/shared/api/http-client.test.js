@@ -54,6 +54,37 @@ describe('HTTP client', () => {
     assert.equal(calledOptions.body, '{"name":"Gluten"}');
   });
 
+  it('sends extra headers without letting them replace the reserved ones', async () => {
+    let calledOptions;
+    const client = createHttpClient({
+      baseUrl: BASE,
+      getToken: () => 'abc',
+      fetchFn: async (url, options) => {
+        calledOptions = options;
+        return jsonResponse(201, {});
+      },
+    });
+
+    await client.post(
+      '/orders',
+      { items: [] },
+      {
+        headers: {
+          'Idempotency-Key': 'key-1',
+          authorization: 'Bearer forged',
+          'Content-Type': 'text/plain',
+          'X-Empty': '',
+        },
+      }
+    );
+
+    assert.equal(calledOptions.headers['Idempotency-Key'], 'key-1');
+    assert.equal(calledOptions.headers.Authorization, 'Bearer abc');
+    assert.equal(calledOptions.headers.authorization, undefined);
+    assert.equal(calledOptions.headers['Content-Type'], 'application/json');
+    assert.equal(calledOptions.headers['X-Empty'], undefined);
+  });
+
   it('does not send Authorization when there is no token', async () => {
     let calledOptions;
     const client = createHttpClient({

@@ -23,7 +23,6 @@ test('KitchenConfig Controller: getActive returns 200 and the active config', as
   const res = createResponseMock();
   const next = mock.fn();
 
-  // Fazemos mock ao repositório, que o controller injeta no serviço
   const mockRepo = {
     getActive: mock.fn(async () => ({ _id: '1', name: 'Active', content: {}, isActive: true })),
   };
@@ -59,7 +58,6 @@ test('KitchenConfig Controller: catches errors and calls next', async () => {
   const next = mock.fn();
 
   const mockRepo = {
-    // Forçar um erro no repositório para testar se o controller o apanha e passa ao "next"
     findById: mock.fn(async () => {
       throw new Error('Database error');
     }),
@@ -95,7 +93,12 @@ test('KitchenConfig Controller: create returns 201 and new config', async () => 
       content: {
         dimensions: { width: 10, length: 10, height: 3 },
         walls: perimeterWalls({ width: 10, length: 10, height: 3 }),
-        floor: { material: { colorMap: '/textures/tiled_floor_001/diffuse.jpg', normalMap: '/textures/tiled_floor_001/normal.jpg' } },
+        floor: {
+          material: {
+            colorMap: '/textures/tiled_floor_001/diffuse.jpg',
+            normalMap: '/textures/tiled_floor_001/normal.jpg',
+          },
+        },
         elements: [],
       },
     },
@@ -114,12 +117,19 @@ test('KitchenConfig Controller: create returns 201 and new config', async () => 
 
 test('KitchenConfig Controller: validate returns 200 and valid result for correct JSON', async () => {
   const req = {
-    body: { content: {
+    body: {
+      content: {
         dimensions: { width: 10, length: 10, height: 3 },
         walls: perimeterWalls({ width: 10, length: 10, height: 3 }),
-        floor: { material: { colorMap: '/textures/tiled_floor_001/diffuse.jpg', normalMap: '/textures/tiled_floor_001/normal.jpg' } },
+        floor: {
+          material: {
+            colorMap: '/textures/tiled_floor_001/diffuse.jpg',
+            normalMap: '/textures/tiled_floor_001/normal.jpg',
+          },
+        },
         elements: [],
-      } },
+      },
+    },
   };
   const res = createResponseMock();
   const next = mock.fn();
@@ -155,7 +165,12 @@ test('KitchenConfig Controller: update returns 200 and the updated config', asyn
       content: {
         dimensions: { width: 10, length: 10, height: 3 },
         walls: perimeterWalls({ width: 10, length: 10, height: 3 }),
-        floor: { material: { colorMap: '/textures/tiled_floor_001/diffuse.jpg', normalMap: '/textures/tiled_floor_001/normal.jpg' } },
+        floor: {
+          material: {
+            colorMap: '/textures/tiled_floor_001/diffuse.jpg',
+            normalMap: '/textures/tiled_floor_001/normal.jpg',
+          },
+        },
         elements: [],
       },
     })),
@@ -167,4 +182,66 @@ test('KitchenConfig Controller: update returns 200 and the updated config', asyn
   assert.equal(mockRepo.update.mock.calls[0].arguments[0], '1');
   assert.equal(statusOf(res), 200);
   assert.equal(bodyOf(res).name, 'Updated Layout');
+});
+
+test('KitchenConfig Controller (BCK13.1): create resolves operationalResources elementId from placed assembly line', async () => {
+  const lineId = 'a'.repeat(24);
+  const req = {
+    body: {
+      name: 'Automated Kitchen with Resources',
+      content: {
+        dimensions: { width: 10, length: 15, height: 3 },
+        walls: perimeterWalls({ width: 10, length: 15, height: 3 }),
+        floor: {
+          material: {
+            colorMap: '/textures/tiled_floor_001/diffuse.jpg',
+            normalMap: '/textures/tiled_floor_001/normal.jpg',
+          },
+        },
+        elements: [],
+        assemblyLine: {
+          configurationId: lineId,
+          position: { x: 0, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0 },
+        },
+        operationalResources: [
+          {
+            id: 'assembler-01',
+            type: 'ASSEMBLY_EMPLOYEE',
+            capacity: 1,
+            availability: true,
+            elementId: 'assembly-station-1',
+          },
+          {
+            id: 'oven-01',
+            type: 'OVEN',
+            capacity: 4,
+            availability: true,
+            elementId: 'wood-oven-1',
+          },
+        ],
+      },
+    },
+  };
+  const res = createResponseMock();
+  const next = mock.fn();
+  const mockKitchenRepo = { create: mock.fn(async (data) => ({ _id: '10', ...data })) };
+  const mockLineRepo = {
+    findById: mock.fn(async (id) =>
+      id === lineId
+        ? {
+            _id: lineId,
+            content: {
+              elements: [{ id: 'assembly-station-1' }, { id: 'wood-oven-1' }],
+            },
+          }
+        : null,
+    ),
+  };
+
+  await controller.create(req, res, next, mockKitchenRepo, mockLineRepo);
+
+  assert.equal(next.mock.callCount(), 0);
+  assert.equal(statusOf(res), 201);
+  assert.equal(bodyOf(res).content.operationalResources.length, 2);
 });

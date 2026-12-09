@@ -24,4 +24,36 @@ test('Orval mutator delegates to the shared http client', async (t) => {
       ]);
     }
   );
+
+  await t.test(
+    'forwards request headers from the config and the request options',
+    async (t) => {
+      const request = t.mock.method(api, 'request', async () => ({}));
+
+      await axiosInstance(
+        {
+          url: '/orders',
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          data: { items: [] },
+        },
+        { headers: { 'Idempotency-Key': 'key-1' } }
+      );
+
+      assert.deepEqual(request.mock.calls[0].arguments[1].headers, {
+        'Idempotency-Key': 'key-1',
+      });
+    }
+  );
+
+  await t.test('omits headers when there are none to forward', async (t) => {
+    const request = t.mock.method(api, 'request', async () => ({}));
+
+    await axiosInstance(
+      { url: '/orders/1', method: 'GET', headers: { 'Content-Type': 'x' } },
+      { headers: { 'X-Order-Token': '' } }
+    );
+
+    assert.equal('headers' in request.mock.calls[0].arguments[1], false);
+  });
 });

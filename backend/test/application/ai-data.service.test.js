@@ -114,6 +114,15 @@ test('snapshot exposes no customer data', () => {
     'id',
     'isPizzaComponent',
     'name',
+    'pizzaComponentTypeId',
+    'sellable',
+    'stockControlled',
+  ]);
+  const pizzaProduct = snap.products.find((p) => p.id === 'pz');
+  assert.deepEqual(Object.keys(pizzaProduct).sort(), [
+    'id',
+    'isPizzaComponent',
+    'name',
     'sellable',
     'stockControlled',
   ]);
@@ -282,11 +291,7 @@ test('scenario snapshot: scenario, orders, pizzas and sources (stockMode scenari
 });
 
 test('scenario snapshot: the stock is exactly the stock of the scenario', () => {
-  const snap = buildScenarioSnapshot(
-    { ...scenarioData(), scenario: SCENARIO },
-    'scenario',
-    NOW(),
-  );
+  const snap = buildScenarioSnapshot({ ...scenarioData(), scenario: SCENARIO }, 'scenario', NOW());
   assert.deepEqual(snap.stock, [
     { productId: 'dough', quantity: 1 },
     { productId: 'sauce', quantity: 4 },
@@ -313,11 +318,7 @@ test('scenario snapshot: live stock lists every stock-controlled product, 0 when
 });
 
 test('scenario snapshot: the BOM reports components without stock control and no consumption', () => {
-  const snap = buildScenarioSnapshot(
-    { ...scenarioData(), scenario: SCENARIO },
-    'scenario',
-    NOW(),
-  );
+  const snap = buildScenarioSnapshot({ ...scenarioData(), scenario: SCENARIO }, 'scenario', NOW());
   assert.ok(snap.issues.some((i) => i.code === 'UNMEASURED_NON_STOCK_COMPONENT'));
   assert.ok(snap.bom.some((b) => b.componentId === 'sauce'));
 });

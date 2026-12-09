@@ -14,6 +14,8 @@ export function createAiDataRepository({
   forecastModel,
   supplierScenarioModel,
   aiScenarioRepository,
+  kitchenConfigurationModel,
+  pizzaComponentTypeModel,
 }) {
   return {
     listProducts: () =>
@@ -23,6 +25,10 @@ export function createAiDataRepository({
           'name price sellable stockControlled pizzaComponentTypeId sizeConfigurations aggregate',
         )
         .lean(),
+    listPizzaComponentTypes: () =>
+      pizzaComponentTypeModel
+        ? pizzaComponentTypeModel.find(active, 'name systemKey assemblyOrder').lean()
+        : Promise.resolve([]),
     findActiveScenarioByCode: (code) => aiScenarioRepository.findActiveByCode(code),
     listSizes: () => sizeModel.find(active, 'name').lean(),
     listPredefinedPizzas: () =>
@@ -36,5 +42,13 @@ export function createAiDataRepository({
       isObjectId(id) ? forecastModel.findOne({ _id: id, ...active }).lean() : null,
     findSupplierScenarioById: async (id) =>
       isObjectId(id) ? supplierScenarioModel.findOne({ _id: id, ...active }).lean() : null,
+    async getActiveKitchenConfiguration() {
+      if (!kitchenConfigurationModel) return null;
+      return kitchenConfigurationModel.findOne({ isActive: true }).lean();
+    },
+    async findKitchenConfigurationById(id) {
+      if (!kitchenConfigurationModel) return null;
+      return kitchenConfigurationModel.findById(id).lean();
+    },
   };
 }

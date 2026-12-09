@@ -13,11 +13,23 @@ import {
  * the menu must follow them, never role names.
  */
 const PERMISSIONS = {
-  GUEST: ['catalogue:read'],
-  CUSTOMER: ['catalogue:read', 'customers:read:own', 'customers:write:own', 'resources:read'],
+  // BCK12/AA08: Guests (and so every user) create, quote and submit their own orders.
+  GUEST: ['catalogue:read', 'orders:create', 'orders:read:own'],
+  CUSTOMER: [
+    'catalogue:read',
+    'customers:read:own',
+    'customers:write:own',
+    'orders:create',
+    'orders:read:own',
+    'resources:read',
+  ],
   EMPLOYEE: [
     'catalogue:read',
     'kitchen:read',
+    'orders:create',
+    'orders:queue:read',
+    'orders:read',
+    'orders:read:own',
     'products:read',
     'resources:read',
     'stock:read',
@@ -33,6 +45,10 @@ const PERMISSIONS = {
     'forecasts:write',
     'kitchen:read',
     'kitchen:write',
+    'orders:create',
+    'orders:queue:read',
+    'orders:read',
+    'orders:read:own',
     'pizzas:write',
     'planning:execute',
     'products:read',
@@ -47,6 +63,8 @@ const PERMISSIONS = {
   // AA06: user administration only
   ADMINISTRATOR: [
     'catalogue:read',
+    'orders:create',
+    'orders:read:own',
     'resources:read',
     'resources:write',
     'roles:assign:administrator',
@@ -58,7 +76,7 @@ const PERMISSIONS = {
     'users:manage',
     'users:read',
   ],
-  NO_ROLES: ['catalogue:read'],
+  NO_ROLES: ['catalogue:read', 'orders:create', 'orders:read:own'],
 };
 
 const menuOf = (persona) =>
@@ -68,8 +86,8 @@ const menuOf = (persona) =>
   }).map((feature) => feature.id);
 
 describe('Dynamic navigation menu (WEB03)', () => {
-  it('a Guest only sees the public pages (WEB05: the catalogue is public)', () => {
-    assert.deepEqual(menuOf('GUEST'), ['home', 'catalogue']);
+  it('a Guest only sees the public pages (WEB05 catalogue, WEB08 order pages)', () => {
+    assert.deepEqual(menuOf('GUEST'), ['home', 'catalogue', 'new-order', 'my-orders']);
   });
 
   it('a Customer also sees the shared resources (team decision)', () => {
@@ -77,18 +95,22 @@ describe('Dynamic navigation menu (WEB03)', () => {
       'home',
       'shared-resources',
       'catalogue',
+      'new-order',
+      'my-orders',
       'my-data',
     ]);
   });
 
   it('a user without roles sees what a Guest sees', () => {
-    assert.deepEqual(menuOf('NO_ROLES'), ['home', 'catalogue']);
+    assert.deepEqual(menuOf('NO_ROLES'), ['home', 'catalogue', 'new-order', 'my-orders']);
   });
 
   it('an Employee sees the shared resources, the read-only catalogue pages and the kitchen viewer (Table 1)', () => {
     assert.deepEqual(menuOf('EMPLOYEE'), [
       'home',
       'visualization3d',
+      'orders',
+      'pizza-queue',
       'kitchen-configuration',
       'shared-resources',
       'product-categories',
@@ -98,6 +120,8 @@ describe('Dynamic navigation menu (WEB03)', () => {
       'stock',
       'predefined-pizzas',
       'catalogue',
+      'new-order',
+      'my-orders',
     ]);
   });
 
@@ -106,6 +130,8 @@ describe('Dynamic navigation menu (WEB03)', () => {
       'home',
       'visualization3d',
       'ai',
+      'orders',
+      'pizza-queue',
       'kitchen-configuration',
       'shared-resources',
       'product-categories',
@@ -116,6 +142,8 @@ describe('Dynamic navigation menu (WEB03)', () => {
       'stock',
       'predefined-pizzas',
       'catalogue',
+      'new-order',
+      'my-orders',
       'customers',
     ]);
   });
@@ -126,6 +154,8 @@ describe('Dynamic navigation menu (WEB03)', () => {
       'shared-resources',
       'users',
       'catalogue',
+      'new-order',
+      'my-orders',
     ]);
   });
 

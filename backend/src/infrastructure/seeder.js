@@ -3,7 +3,9 @@ import RoleChange from './users/role-change.model.js';
 
 import KitchenConfiguration from './kitchen-configuration/kitchen-configuration.model.js';
 
-import * as pizzaComponentTypesRepository from './pizza-component-type/pizza-component-type.repository.js';
+import PizzaComponentType, {
+  NAME_COLLATION,
+} from './pizza-component-type/pizza-component-type.model.js';
 
 import { passwordHasher } from './security/password-hasher.js';
 import {
@@ -41,7 +43,9 @@ export async function seedInitialAccount() {
   );
 
   if (legacy) {
-    throw new Error('Fatal: users still have the legacy "role" field. Run "npm run migrate:up" (AA05).');
+    throw new Error(
+      'Fatal: users still have the legacy "role" field. Run "npm run migrate:up" (AA05).',
+    );
   }
 
   if (await Users.exists({ roles: Roles.ADMINISTRATOR })) {
@@ -79,17 +83,28 @@ export async function seedInitialAccount() {
 
 export async function seedInitialPizzaComponentTypes() {
   for (const type of DEFAULT_PIZZA_COMPONENT_TYPES) {
-    const existing = await pizzaComponentTypesRepository.searchByName(type.name);
+    if (await PizzaComponentType.exists({ systemKey: type.systemKey })) continue;
 
-    if (existing.length > 0) continue;
+    const unprotected = await PizzaComponentType.findOne({
+      name: type.name,
+      isActive: true,
+      systemKey: null,
+    }).collation(NAME_COLLATION);
+    if (unprotected) {
+      throw new Error(
+        `Fatal: the pizza component type "${type.name}" is not protected. Run "npm run migrate:up".`,
+      );
+    }
 
     try {
-      await pizzaComponentTypesRepository.create({ ...type });
+      await PizzaComponentType.create({ ...type });
       console.log(`Pizza component type "${type.name}" created.`);
     } catch (err) {
       if (err.code !== DUPLICATE_KEY_ERROR_CODE) throw err;
-      console.warn(
-        `Pizza component type "${type.name}" skipped: its assembly order is already in use.`,
+      if (await PizzaComponentType.exists({ systemKey: type.systemKey })) continue;
+      throw new Error(
+        `Fatal: the pizza component type "${type.name}" cannot be created: its name or assembly order (${type.assemblyOrder}) is already in use.`,
+        { cause: err },
       );
     }
   }
@@ -140,4 +155,4 @@ export async function seedInitialKitchenConfigurations() {
   ]);
 
   console.log('Initial Kitchen configurations seeded successfully.');
-}
+}

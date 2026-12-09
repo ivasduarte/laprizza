@@ -347,7 +347,12 @@ test('API GET /pizza-component-type/:id (400, 404, 200)', async (t) => {
 
   const res = await request(port, 'GET', `${BASE_PATH}/${CHEESE_ID}`, { token: managerToken });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { id: CHEESE_ID, ...CHEESE, isActive: true });
+  assert.deepEqual(await res.json(), {
+    id: CHEESE_ID,
+    ...CHEESE,
+    isActive: true,
+    isSystem: false,
+  });
   assert.deepEqual(
     typesRepo.findById.mock.calls.map((c) => c.arguments[0]),
     [NON_EXISTENT_ID, CHEESE_ID],
@@ -373,6 +378,7 @@ test('API PUT /pizza-component-type/:id (200)', async (t) => {
     minQuantity: 1,
     maxQuantity: null,
     isActive: true,
+    isSystem: false,
   });
   assert.deepEqual(typesRepo.update.mock.calls[0].arguments, [
     CHEESE_ID,
@@ -616,4 +622,32 @@ test('API DELETE /pizza-component-type/:id (409)', async (t) => {
     typesRepo.update.mock.calls.map((c) => c.arguments[0]),
     [TOPPING_ID, CHEESE_ID],
   );
+});
+
+test('API PUT and DELETE /pizza-component-type/:id reject a system type (409)', async (t) => {
+  const { server, port, managerToken, typesRepo, productsRepo } = await setupTestServer();
+
+  t.after(() => closeServer(server));
+
+  storeTypes(typesRepo, [cheese({ systemKey: 'CHEESE' })]);
+  const path = `${BASE_PATH}/${CHEESE_ID}`;
+
+  const found = await request(port, 'GET', path, { token: managerToken });
+  const body = await found.json();
+  assert.equal(body.isSystem, true);
+  assert.equal('systemKey' in body, false);
+
+  const responses = [
+    await request(port, 'PUT', path, {
+      token: managerToken,
+      body: { ...CHEESE, maxQuantity: 2, systemKey: null },
+    }),
+    await request(port, 'DELETE', path, { token: managerToken }),
+  ];
+  for (const res of responses) {
+    assert.equal(res.status, 409);
+    assert.equal((await res.json()).error.code, 'SYSTEM_COMPONENT_TYPE');
+  }
+  assert.equal(typesRepo.update.mock.callCount(), 0);
+  assert.equal(productsRepo.existsByPizzaComponentType.mock.callCount(), 0);
 });

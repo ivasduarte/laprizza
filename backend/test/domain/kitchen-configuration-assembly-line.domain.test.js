@@ -9,7 +9,12 @@ import { perimeterWalls } from '../support/kitchen-walls.js';
 const buildKitchen = (assemblyLine) => ({
   dimensions: { width: 12, length: 30, height: 4 },
   walls: perimeterWalls({ width: 12, length: 30, height: 4 }),
-  floor: { material: { colorMap: '/textures/tiled_floor_001/diffuse.jpg', normalMap: '/textures/tiled_floor_001/normal.jpg' } },
+  floor: {
+    material: {
+      colorMap: '/textures/tiled_floor_001/diffuse.jpg',
+      normalMap: '/textures/tiled_floor_001/normal.jpg',
+    },
+  },
   elements: [],
   ...(assemblyLine !== undefined && { assemblyLine }),
 });
@@ -21,8 +26,7 @@ const validPlacement = {
 };
 
 /** Copy of `object` without `key`. */
-const omit = (object, key) =>
-  Object.fromEntries(Object.entries(object).filter(([k]) => k !== key));
+const omit = (object, key) => Object.fromEntries(Object.entries(object).filter(([k]) => k !== key));
 
 const expectSchemaViolation = (content, pathFragment) =>
   assert.throws(
@@ -101,4 +105,3 @@ test('validateKitchenConfigurationContent reports floor material violations with
 test('validateKitchenConfigurationContent rejects unknown floor properties', () => {
   expectSchemaViolation({ ...buildKitchen(), floor: { colour: '#ffffff' } }, 'floor');
 });
-

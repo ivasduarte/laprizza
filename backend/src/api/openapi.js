@@ -1069,7 +1069,7 @@ const baseSpec = {
       put: {
         summary: 'Update pizza component type (MANAGER only)',
         description:
-          'Replaces name, assembly order and quantity limits. Not applicable to removed types.',
+          'Replaces name, assembly order and quantity limits. Not applicable to removed types. The default types (isSystem = true) cannot be changed.',
         security: [{ BearerAuth: [] }],
         parameters: [
           {
@@ -1107,13 +1107,13 @@ const baseSpec = {
           401: errorResponse('Unauthorized'),
           403: errorResponse('Forbidden'),
           404: errorResponse('Pizza component type not found'),
-          409: errorResponse('Name or assembly order already in use'),
+          409: errorResponse('Name or assembly order already in use, or default type'),
         },
       },
       delete: {
         summary: 'Remove pizza component type (MANAGER only)',
         description:
-          'Logical removal (isActive = false). A type referenced by products cannot be removed.',
+          'Logical removal (isActive = false). Default types (isSystem = true) and types referenced by products cannot be removed.',
         security: [{ BearerAuth: [] }],
         parameters: [
           {
@@ -1129,7 +1129,9 @@ const baseSpec = {
           401: errorResponse('Unauthorized'),
           403: errorResponse('Forbidden'),
           404: errorResponse('Pizza component type not found or already removed'),
-          409: errorResponse('Pizza component type is referenced by products'),
+          409: errorResponse(
+            'Pizza component type is referenced by products, or is a default type',
+          ),
         },
       },
     },
@@ -1649,6 +1651,27 @@ const baseSpec = {
             description:
               'Saved supplier scenario version to include. Default: the most recent active one.',
           },
+          {
+            name: 'kitchenConfigurationId',
+            in: 'query',
+            schema: { type: 'string', pattern: '^[0-9a-fA-F]{24}$' },
+            description:
+              'Saved kitchen configuration ID to load for historical/replanning runs (BCK13). Default: the active kitchen configuration.',
+          },
+          {
+            name: 'resourceConfigVersion',
+            in: 'query',
+            schema: { type: 'integer', minimum: 1 },
+            description:
+              'Historical operational resource & preparation definition version to select from the kitchen configuration (BCK13). Default: latest version.',
+          },
+          {
+            name: 'ruleVersion',
+            in: 'query',
+            schema: { type: 'integer', minimum: 1 },
+            description:
+              'Historical preparation rule version to select from the kitchen configuration (BCK13.5). Default: latest version.',
+          },
         ],
         responses: {
           200: {
@@ -1658,12 +1681,37 @@ const baseSpec = {
                 schema: {
                   type: 'object',
                   properties: {
-                    products: { type: 'array', items: { $ref: '#/components/schemas/Product' } },
+                    products: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['id', 'name', 'sellable', 'stockControlled', 'isPizzaComponent'],
+                        properties: {
+                          id: { type: 'string', example: '65231abcd345678901234567' },
+                          name: { type: 'string', example: 'Pizza Dough' },
+                          sellable: { type: 'boolean' },
+                          stockControlled: { type: 'boolean' },
+                          isPizzaComponent: { type: 'boolean' },
+                          pizzaComponentTypeId: {
+                            type: 'string',
+                            pattern: '^[0-9a-fA-F]{24}$',
+                          },
+                          componentCategory: {
+                            type: 'string',
+                            enum: ['BASE_DOUGH', 'BASE_SAUCE', 'CHEESE', 'TOPPING'],
+                            example: 'BASE_DOUGH',
+                          },
+                        },
+                      },
+                    },
                     stock: { type: 'array', items: { $ref: '#/components/schemas/Stock' } },
                     sizes: { type: 'array', items: { $ref: '#/components/schemas/PizzaSize' } },
                     predefinedPizzas: {
                       type: 'array',
                       items: { $ref: '#/components/schemas/PredefinedPizza' },
+                    },
+                    kitchenConfiguration: {
+                      $ref: '#/components/schemas/SnapshotKitchenConfiguration',
                     },
                   },
                 },
@@ -1676,7 +1724,7 @@ const baseSpec = {
           401: errorResponse('Unauthorized'),
           403: errorResponse('Forbidden'),
           404: errorResponse(
-            'AI scenario, forecast or supplier scenario not found (AI_SCENARIO_NOT_FOUND, FORECAST_NOT_FOUND, SUPPLIER_SCENARIO_NOT_FOUND)',
+            'Referenced entity or version not found (AI_SCENARIO_NOT_FOUND, FORECAST_NOT_FOUND, SUPPLIER_SCENARIO_NOT_FOUND, KITCHEN_CONFIGURATION_NOT_FOUND, RESOURCE_CONFIG_VERSION_NOT_FOUND, PREPARATION_RULE_VERSION_NOT_FOUND)',
           ),
         },
       },
@@ -1818,6 +1866,65 @@ const baseSpec = {
         },
       },
     },
+    '/kitchen-configurations/{id}/availability-changes': {
+      post: {
+        summary:
+          'Record an authorized resource availability change or blocking interval (MANAGER only)',
+        description:
+          'Appends an immutable availability override or blocking interval (e.g., maintenance, employee absence, partial oven slot outage) to the kitchen configuration, preserving historical records for replanning and auditability (BCK13.4).',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          {
+            name: 'id',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', pattern: '^[0-9a-fA-F]{24}$' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['resourceId', 'available', 'reason'],
+                properties: {
+                  resourceId: { type: 'string', minLength: 1, example: 'oven-01' },
+                  available: { type: 'boolean', example: false },
+                  effectiveCapacity: {
+                    type: 'integer',
+                    minimum: 0,
+                    nullable: true,
+                    example: 2,
+                    description:
+                      'Optional partial slot capacity during the override window (0 to resource capacity). Defaults to 0 when available is false.',
+                  },
+                  reason: { type: 'string', minLength: 1, example: 'Scheduled oven maintenance' },
+                  effectiveAt: { type: 'string', format: 'date-time', nullable: true },
+                  startAt: { type: 'string', format: 'date-time', nullable: true },
+                  endAt: { type: 'string', format: 'date-time', nullable: true },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Availability record appended',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/KitchenConfiguration' } },
+            },
+          },
+          400: errorResponse('Validation error'),
+          401: errorResponse('Unauthorized'),
+          403: errorResponse('Forbidden'),
+          404: errorResponse('Configuration not found'),
+          409: errorResponse(
+            'Concurrent availability update conflict (AVAILABILITY_UPDATE_CONFLICT)',
+          ),
+        },
+      },
+    },
     '/kitchen-configurations/validate': {
       post: {
         summary: 'Validate kitchen configuration (MANAGER only)',
@@ -1908,6 +2015,9 @@ const baseSpec = {
           401: errorResponse('Unauthorized'),
           403: errorResponse('Forbidden'),
           404: errorResponse('Configuration not found'),
+          409: errorResponse(
+            'Concurrent kitchen configuration update conflict (KITCHEN_CONFIGURATION_UPDATE_CONFLICT)',
+          ),
         },
       },
       delete: {
@@ -2454,6 +2564,10 @@ const baseSpec = {
           minQuantity: { type: 'integer', example: 0 },
           maxQuantity: { type: 'integer', nullable: true, example: 1 },
           isActive: { type: 'boolean' },
+          isSystem: {
+            type: 'boolean',
+            description: 'True for the default types, which cannot be changed or removed.',
+          },
         },
       },
       ComponentSizeConfiguration: {
@@ -2624,6 +2738,44 @@ const baseSpec = {
                 properties: { material: { $ref: '#/components/schemas/Material' } },
               },
               assemblyLine: { $ref: '#/components/schemas/KitchenAssemblyLinePlacement' },
+              resourceConfigVersion: {
+                type: 'integer',
+                minimum: 1,
+                readOnly: true,
+                description:
+                  'Monotonically increasing version of operationalResources and preparationDefinitions (BCK13).',
+              },
+              resourceConfigHistory: {
+                type: 'array',
+                readOnly: true,
+                description:
+                  'Immutable historical snapshots of operationalResources and preparationDefinitions (BCK13).',
+                items: { $ref: '#/components/schemas/ResourceConfigSnapshot' },
+              },
+              operationalResources: {
+                type: 'array',
+                description:
+                  'Operational resources linked to this kitchen configuration (BCK13): assembly employees and ovens with pizza slots (finishing employees are excluded).',
+                items: { $ref: '#/components/schemas/OperationalResource' },
+              },
+              preparationDefinitions: {
+                type: 'array',
+                description:
+                  'Preparation activity definitions and precedence constraints (BCK13.2).',
+                items: { $ref: '#/components/schemas/PreparationDefinition' },
+              },
+              preparationRuleVersions: {
+                type: 'array',
+                description:
+                  'Immutable versioned history of preparation and duration rules by pizza size (BCK13.3).',
+                items: { $ref: '#/components/schemas/PreparationRuleVersion' },
+              },
+              resourceAvailabilityOverrides: {
+                type: 'array',
+                description:
+                  'Immutable history of authorized resource availability changes and blocking intervals (BCK13.4).',
+                items: { $ref: '#/components/schemas/ResourceAvailabilityOverride' },
+              },
             },
           },
         },
@@ -2653,6 +2805,182 @@ const baseSpec = {
           },
           position: { $ref: '#/components/schemas/Vector3' },
           rotation: { $ref: '#/components/schemas/Vector3' },
+        },
+      },
+      OperationalResource: {
+        type: 'object',
+        description:
+          'Operational scheduling resource (BCK13). Finishing employees are excluded from this scheduling model.',
+        required: ['id', 'type', 'capacity', 'availability', 'elementId'],
+        additionalProperties: false,
+        properties: {
+          id: { type: 'string', minLength: 1, example: 'oven-01' },
+          type: {
+            type: 'string',
+            enum: ['ASSEMBLY_EMPLOYEE', 'OVEN'],
+            example: 'OVEN',
+          },
+          capacity: {
+            type: 'integer',
+            minimum: 1,
+            description: '1 for ASSEMBLY_EMPLOYEE; number of pizza slots (>= 1) for OVEN.',
+            example: 4,
+          },
+          availability: { type: 'boolean', example: true },
+          elementId: {
+            type: 'string',
+            minLength: 1,
+            description:
+              'Mandatory mapping to an element id in content.elements or in the placed assembly line configuration.',
+            example: 'oven-01',
+          },
+        },
+      },
+      PreparationDefinition: {
+        type: 'object',
+        required: ['id', 'name', 'stage', 'requiredResourceType'],
+        properties: {
+          id: { type: 'string', example: 'prep-dough' },
+          name: { type: 'string', example: 'Dough Stretching' },
+          stage: { type: 'string', enum: ['ASSEMBLY', 'COOKING'], example: 'ASSEMBLY' },
+          requiredResourceType: {
+            type: 'string',
+            enum: ['ASSEMBLY_EMPLOYEE', 'OVEN'],
+            example: 'ASSEMBLY_EMPLOYEE',
+          },
+          resourceIds: {
+            type: 'array',
+            items: { type: 'string' },
+            example: ['emp-1'],
+          },
+          componentTypeIds: {
+            type: 'array',
+            items: { type: 'string', pattern: '^[0-9a-fA-F]{24}$' },
+          },
+          dependsOn: {
+            type: 'array',
+            items: { type: 'string' },
+            example: [],
+          },
+        },
+      },
+      ResourceConfigSnapshot: {
+        type: 'object',
+        required: ['version', 'recordedAt', 'operationalResources', 'preparationDefinitions'],
+        additionalProperties: false,
+        properties: {
+          version: { type: 'integer', minimum: 1, example: 1 },
+          recordedAt: { type: 'string', format: 'date-time' },
+          operationalResources: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/OperationalResource' },
+          },
+          preparationDefinitions: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/PreparationDefinition' },
+          },
+        },
+      },
+      SizePreparationRule: {
+        type: 'object',
+        required: ['pizzaSizeId', 'assemblyRule', 'cookingRule'],
+        properties: {
+          pizzaSizeId: { type: 'string', pattern: '^[0-9a-fA-F]{24}$' },
+          assemblyRule: {
+            type: 'object',
+            required: [
+              'doughBaseSeconds',
+              'doughPerUnitSeconds',
+              'sauceBaseSeconds',
+              'saucePerDoughUnitSeconds',
+              'perToppingOrCheeseEntrySeconds',
+            ],
+            properties: {
+              doughBaseSeconds: { type: 'integer', minimum: 0, example: 20 },
+              doughPerUnitSeconds: { type: 'integer', minimum: 0, example: 5 },
+              sauceBaseSeconds: { type: 'integer', minimum: 0, example: 10 },
+              saucePerDoughUnitSeconds: { type: 'integer', minimum: 0, example: 3 },
+              perToppingOrCheeseEntrySeconds: { type: 'integer', minimum: 0, example: 3 },
+            },
+          },
+          cookingRule: {
+            type: 'object',
+            required: ['baseDurationSeconds', 'perDoughUnitSeconds', 'perToppingEntrySeconds'],
+            properties: {
+              baseDurationSeconds: { type: 'integer', minimum: 0, example: 50 },
+              perDoughUnitSeconds: { type: 'integer', minimum: 0, example: 10 },
+              perToppingEntrySeconds: { type: 'integer', minimum: 0, example: 5 },
+            },
+          },
+        },
+      },
+      PreparationRuleVersion: {
+        type: 'object',
+        required: ['version', 'effectiveFrom', 'sizeRules'],
+        additionalProperties: false,
+        properties: {
+          version: { type: 'integer', minimum: 1, example: 1 },
+          effectiveFrom: { type: 'string', format: 'date-time' },
+          notes: { type: 'string', example: 'Initial spring menu timing rules' },
+          sizeRules: {
+            type: 'array',
+            minItems: 1,
+            items: { $ref: '#/components/schemas/SizePreparationRule' },
+          },
+        },
+      },
+      ResourceAvailabilityOverride: {
+        type: 'object',
+        required: ['id', 'resourceId', 'available', 'reason'],
+        additionalProperties: false,
+        properties: {
+          id: { type: 'string', minLength: 1, example: 'avail-9f2c1b0a' },
+          resourceId: { type: 'string', minLength: 1, example: 'oven-01' },
+          available: { type: 'boolean', example: false },
+          effectiveCapacity: {
+            type: 'integer',
+            minimum: 0,
+            nullable: true,
+            example: 2,
+          },
+          reason: { type: 'string', minLength: 1, example: 'Oven maintenance' },
+          effectiveAt: { type: 'string', format: 'date-time', nullable: true },
+          startAt: { type: 'string', format: 'date-time', nullable: true },
+          endAt: { type: 'string', format: 'date-time', nullable: true },
+          recordedBy: { type: 'string', nullable: true },
+          recordedAt: { type: 'string', format: 'date-time', nullable: true },
+          correlationId: { type: 'string', nullable: true },
+        },
+      },
+      SnapshotKitchenConfiguration: {
+        type: 'object',
+        nullable: true,
+        description:
+          'Kitchen operational resources, preparation definitions, versioned size/BOM/assembly/cooking rules, and availability constraints exposed to the AI scheduling service (BCK13.5).',
+        properties: {
+          id: { type: 'string', example: '65231abcd345678901234567' },
+          name: { type: 'string', example: 'Main Kitchen' },
+          resourceConfigVersion: { type: 'integer', minimum: 1, example: 1 },
+          operationalResources: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/OperationalResource' },
+          },
+          preparationDefinitions: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/PreparationDefinition' },
+          },
+          activeRuleVersion: {
+            allOf: [{ $ref: '#/components/schemas/PreparationRuleVersion' }],
+            nullable: true,
+          },
+          preparationRuleVersions: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/PreparationRuleVersion' },
+          },
+          resourceAvailabilityOverrides: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/ResourceAvailabilityOverride' },
+          },
         },
       },
       Vector3: {

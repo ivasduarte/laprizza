@@ -81,3 +81,70 @@ export async function loadCatalogue({ pizzaProductIds, sizeIds, componentIds }) 
     })),
   };
 }
+
+const DEFAULT_MENU_SOURCES = Object.freeze({
+  PredefinedPizza,
+  PizzaSize,
+  Products,
+  listComponentTypes: () => componentTypeRepository.listPizzaComponentTypes(),
+});
+
+/**
+ * WEB08: the whole orderable catalogue for a client building an order, in the same shape as
+ * `loadCatalogue` plus the pizza description. Inactive pizzas, sizes and components are not
+ * loaded; the domain (`buildOrderMenu`) applies the order rules on top.
+ *
+ * @param {typeof DEFAULT_MENU_SOURCES} [sources] - models, replaceable in tests.
+ */
+export async function loadMenuCatalogue(sources = DEFAULT_MENU_SOURCES) {
+  const active = { isActive: { $ne: false } };
+  const [pizzaDocs, sizeDocs, componentDocs, types] = await Promise.all([
+    sources.PredefinedPizza.find(active).lean(),
+    sources.PizzaSize.find(active).lean(),
+    sources.Products.find({ ...active, pizzaComponentTypeId: { $ne: null } })
+      .populate('allergenIds', 'name')
+      .lean(),
+    sources.listComponentTypes(),
+  ]);
+  const pizzaProducts = pizzaDocs.length
+    ? await sources.Products.find(
+        { _id: { $in: pizzaDocs.map((p) => p.productId) } },
+        'name description isActive sellable',
+      ).lean()
+    : [];
+  const productById = new Map(pizzaProducts.map((p) => [String(p._id), p]));
+
+  const pizzas = pizzaDocs
+    .filter((p) => productById.has(String(p.productId)))
+    .map((p) => {
+      const product = productById.get(String(p.productId));
+      return {
+        productId: String(p.productId),
+        name: product.name,
+        description: product.description ?? '',
+        isActive: p.isActive !== false,
+        productActive: product.isActive !== false,
+        sellable: product.sellable === true,
+        sizeIds: (p.sizeIds ?? []).map(String),
+        componentIds: (p.defaultConfiguration?.componentIds ?? []).map(String),
+      };
+    });
+
+  return {
+    pizzasByProductId: new Map(pizzas.map((p) => [p.productId, p])),
+    sizesById: new Map(
+      sizeDocs.map((s) => [
+        String(s._id),
+        { id: String(s._id), name: s.name, isActive: s.isActive !== false },
+      ]),
+    ),
+    componentsById: new Map(componentDocs.map((p) => [String(p._id), toComponent(p)])),
+    componentTypes: types.map((t) => ({
+      id: String(t._id),
+      name: t.name,
+      assemblyOrder: t.assemblyOrder,
+      minQuantity: t.minQuantity ?? 0,
+      maxQuantity: t.maxQuantity ?? null,
+    })),
+  };
+}

@@ -21,7 +21,7 @@ export interface AssemblyLineElement {
   type: AssemblyLineElementType;
   /** Optional (kitchen decoration/tool elements). Procedural kitchen furniture built at the size given by scale (metres), standing on y = 0 with its front towards +z. */
   model?: AssemblyLineElementModel;
-  /** Optional imported 3D model: absolute http(s) URL or root-relative path (ADR-0021). Protocol-relative (//) and other schemes are rejected. When absent, the element is created procedurally from its type (VIS03). */
+  /** Optional imported 3D model: absolute http(s) URL or root-relative path (ADR-0026). Protocol-relative (//) and other schemes are rejected. When absent, the element is created procedurally from its type (VIS03). */
   modelReference?: string;
   position: Vector3;
   rotation: Vector3;

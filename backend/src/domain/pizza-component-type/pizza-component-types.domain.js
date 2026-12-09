@@ -1,11 +1,46 @@
 import { DomainError } from '../domain-error.js';
 
+export const SystemComponentType = Object.freeze({
+  BASE_DOUGH: 'BASE_DOUGH',
+  BASE_SAUCE: 'BASE_SAUCE',
+  CHEESE: 'CHEESE',
+  TOPPING: 'TOPPING',
+});
+
 export const DEFAULT_PIZZA_COMPONENT_TYPES = Object.freeze([
-  Object.freeze({ name: 'Base Dough', assemblyOrder: 1, minQuantity: 1, maxQuantity: 1 }),
-  Object.freeze({ name: 'Base Sauce', assemblyOrder: 2, minQuantity: 0, maxQuantity: 1 }),
-  Object.freeze({ name: 'Cheese', assemblyOrder: 3, minQuantity: 0, maxQuantity: 1 }),
-  Object.freeze({ name: 'Topping', assemblyOrder: 4, minQuantity: 0, maxQuantity: null }),
+  Object.freeze({
+    systemKey: SystemComponentType.BASE_DOUGH,
+    name: 'Base Dough',
+    assemblyOrder: 1,
+    minQuantity: 1,
+    maxQuantity: 1,
+  }),
+  Object.freeze({
+    systemKey: SystemComponentType.BASE_SAUCE,
+    name: 'Base Sauce',
+    assemblyOrder: 2,
+    minQuantity: 0,
+    maxQuantity: 1,
+  }),
+  Object.freeze({
+    systemKey: SystemComponentType.CHEESE,
+    name: 'Cheese',
+    assemblyOrder: 3,
+    minQuantity: 0,
+    maxQuantity: 1,
+  }),
+  Object.freeze({
+    systemKey: SystemComponentType.TOPPING,
+    name: 'Topping',
+    assemblyOrder: 4,
+    minQuantity: 0,
+    maxQuantity: null,
+  }),
 ]);
+
+export function isSystemType(type) {
+  return Boolean(type?.systemKey);
+}
 
 export function normalizeName(name) {
   if (typeof name !== 'string') return name;
