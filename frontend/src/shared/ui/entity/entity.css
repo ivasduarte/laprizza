@@ -206,3 +206,23 @@ tr.is-low td {
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
+
+/* Address parts, one per line. */
+.entity-address-line {
+  display: block;
+}
+
+/* Contact note with its next step (button) on the same row. */
+.entity-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.entity-note .entity-hint {
+  margin: 0;
+}

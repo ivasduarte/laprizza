@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useGetCustomersMe } from '../../api/generated/default/default';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import { CustomerContacts } from './customers-detail.jsx';
@@ -31,7 +32,12 @@ export default function MyCustomerPage() {
           <section className="entity-card" aria-labelledby="my-data-title">
             <h2 id="my-data-title">{t('myData.contactsTitle')}</h2>
             <CustomerContacts customer={me.data} />
-            <p className="entity-hint">{t('myData.readOnly')}</p>
+            <div className="entity-note">
+              <p className="entity-hint">{t('myData.readOnly')}</p>
+              <Link className="button secondary small" to="/change-password">
+                {t('nav.changePassword')}
+              </Link>
+            </div>
           </section>
         )}
       </QueryState>

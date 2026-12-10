@@ -14,6 +14,18 @@ import { getCustomerErrorKey } from './customers-errors.js';
 export function CustomerContacts({ customer }) {
   const { t } = useTranslation();
   const address = customer.address ?? {};
+  // One line per part; missing parts are skipped instead of leaving blank gaps.
+  const street = [
+    [address.street, address.houseNumber].filter(Boolean).join(' '),
+    address.complement,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const addressLines = [
+    street,
+    [address.postalCode, address.city].filter(Boolean).join(' '),
+    address.district,
+  ].filter(Boolean);
   return (
     <dl className="entity-fields">
       <dt>{t('customers.fields.name')}</dt>
@@ -21,15 +33,16 @@ export function CustomerContacts({ customer }) {
       <dt>{t('customers.fields.email')}</dt>
       <dd>{customer.email}</dd>
       <dt>{t('customers.fields.phoneNumber')}</dt>
-      <dd>{customer.phoneNumber}</dd>
+      <dd>{customer.phoneNumber || '—'}</dd>
       <dt>{t('customers.fields.address')}</dt>
       <dd>
-        {address.street} {address.houseNumber}
-        {address.complement && `, ${address.complement}`}
-        <br />
-        {address.postalCode} {address.city}
-        <br />
-        {address.district}
+        {addressLines.length === 0
+          ? '—'
+          : addressLines.map((line) => (
+              <span key={line} className="entity-address-line">
+                {line}
+              </span>
+            ))}
       </dd>
     </dl>
   );

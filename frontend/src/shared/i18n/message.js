@@ -55,6 +55,11 @@ const baseMessages = {
       welcome: 'Welcome to LaPrizza',
       description: 'Restaurant information system.',
       quickAccess: 'Quick access',
+      sections: {
+        menu: 'Menu & Catalogue',
+        kitchen: 'Kitchen & 3D',
+        people: 'People & Access',
+      },
     },
     auth: {
       email: 'Email',
@@ -645,6 +650,8 @@ const baseMessages = {
       readOnly:
         'You can view and download these files. Only administrators can add or remove them.',
       unauthorized: 'Access denied. Sign in to view the shared resources.',
+      accessRead: 'Your access: view and download',
+      accessManage: 'Your access: view, download, add, replace and remove',
       listTitle: 'Available files',
       refresh: 'Refresh',
       loading: 'Loading files…',
@@ -751,6 +758,11 @@ const baseMessages = {
       welcome: 'Bem-vindo à LaPrizza',
       description: 'Sistema de informação do restaurante.',
       quickAccess: 'Acesso rápido',
+      sections: {
+        menu: 'Ementa e catálogo',
+        kitchen: 'Cozinha e 3D',
+        people: 'Pessoas e acessos',
+      },
     },
     auth: {
       email: 'Email',
@@ -1341,6 +1353,8 @@ const baseMessages = {
         'Pode ver e descarregar estes ficheiros. Só os administradores os podem adicionar ou remover.',
       unauthorized:
         'Acesso negado. Inicie sessão para ver os recursos partilhados.',
+      accessRead: 'O seu acesso: ver e descarregar',
+      accessManage: 'O seu acesso: ver, descarregar, adicionar, substituir e remover',
       listTitle: 'Ficheiros disponíveis',
       refresh: 'Atualizar',
       loading: 'A carregar ficheiros…',

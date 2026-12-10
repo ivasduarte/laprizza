@@ -156,7 +156,19 @@ export default function SharedResourcesPage() {
     <div className="sr-page">
       <h1>{t('sharedResources.title')}</h1>
       <p>{t('sharedResources.intro')}</p>
-      {!canManage && <p className="message">{t('sharedResources.readOnly')}</p>}
+      <p className="sr-access">
+        <span className="entity-badge">
+          {t(canManage ? 'sharedResources.accessManage' : 'sharedResources.accessRead')}
+        </span>
+        {!canManage && <span>{t('sharedResources.readOnly')}</span>}
+      </p>
+
+      {canManage && (
+        <p className="message message-warning sr-warning" role="note">
+          <span aria-hidden="true">⚠ </span>
+          {t('sharedResources.noPersonalData')}
+        </p>
+      )}
 
       {message && (
         <p
@@ -206,21 +218,21 @@ export default function SharedResourcesPage() {
             <table>
               <thead>
                 <tr>
-                  <th scope="col">{t('sharedResources.col.name')}</th>
-                  <th scope="col">{t('sharedResources.col.size')}</th>
-                  <th scope="col">{t('sharedResources.col.updated')}</th>
-                  <th scope="col">{t('sharedResources.col.actions')}</th>
+                  <th scope="col" className="sr-name">{t('sharedResources.col.name')}</th>
+                  <th scope="col" className="sr-num">{t('sharedResources.col.size')}</th>
+                  <th scope="col" className="sr-date">{t('sharedResources.col.updated')}</th>
+                  <th scope="col" className="sr-actions">{t('sharedResources.col.actions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {files.map((file) => (
                   <tr key={file.name}>
-                    <td>{file.name}</td>
-                    <td>{formatSize(file.size)}</td>
-                    <td>
+                    <td className="sr-name">{file.name}</td>
+                    <td className="sr-num">{formatSize(file.size)}</td>
+                    <td className="sr-date">
                       {new Date(file.updatedAt).toLocaleString(i18n.language)}
                     </td>
-                    <td>
+                    <td className="sr-actions">
                       <div className="sr-row">
                         <button
                           type="button"
@@ -284,10 +296,7 @@ export default function SharedResourcesPage() {
       {canManage && (
         <form className="sr-card" onSubmit={handleUpload} noValidate>
           <h2>{t('sharedResources.uploadTitle')}</h2>
-          <p className="message message-warning">
-            {t('sharedResources.noPersonalData')}
-          </p>
-          <p>
+          <p className="entity-hint">
             {t('sharedResources.allowed', {
               types: ALLOWED_EXTENSIONS.join(', '),
               max: formatSize(MAX_FILE_SIZE),

@@ -28,10 +28,18 @@
   justify-content: space-between;
 }
 
+/* File and file name side by side, same width; one column on narrow screens. */
 .sr-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 40rem) {
+  .sr-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .sr-grid input {
@@ -60,4 +68,46 @@
 
 .sr-page .danger:hover {
   background: var(--color-danger-hover);
+}
+
+/* Role note and sensitive-data warning at the top of the page. */
+.sr-access {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.sr-warning {
+  border-width: 2px;
+  font-weight: 700;
+}
+
+/* Files table: wide name column, fixed-width size/date/actions so rows line up. */
+.sr-scroll table {
+  width: 100%;
+}
+
+.sr-name {
+  overflow-wrap: anywhere;
+}
+
+.sr-num,
+.sr-date,
+.sr-actions {
+  white-space: nowrap;
+}
+
+.sr-num {
+  width: 7rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-date {
+  width: 13rem;
+}
+
+.sr-actions {
+  width: 1%;
 }
