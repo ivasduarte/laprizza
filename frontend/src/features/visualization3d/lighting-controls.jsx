@@ -40,10 +40,12 @@ const LIGHTS = [
  * only switch each light on/off and change its colour(s) and intensity, plus cutoff angle
  * (degrees) and penumbra for the spotlights.
  *
- * Renders the lil-gui panel (open by default) in the top-right corner of the nearest
- * positioned parent. Calls `onChange(lighting)` with a fresh copy on every change.
+ * Renders the lil-gui panel in the top-right corner of the nearest positioned parent, with
+ * every light folder collapsed. `visible` hides it WITHOUT unmounting it, so the edited light
+ * values survive closing and reopening. Calls `onChange(lighting)` with a fresh copy on
+ * every change.
  */
-export default function LightingControls({ onChange }) {
+export default function LightingControls({ onChange, visible = true }) {
   const containerRef = useRef(null);
   const onChangeRef = useRef(onChange);
 
@@ -71,6 +73,7 @@ export default function LightingControls({ onChange }) {
     }) => {
       const light = state[key];
       const folder = gui.addFolder(title);
+      folder.close(); // collapsed: the panel stays short and does not cover the canvas
 
       const enabled = folder.add(light, 'enabled').name('On');
       const controls = [
@@ -118,6 +121,7 @@ export default function LightingControls({ onChange }) {
         top: 8,
         right: 8,
         zIndex: 1,
+        display: visible ? undefined : 'none',
         // The panel is taller than small viewers: scroll inside the viewer instead of being cut.
         maxHeight: 'calc(100% - 16px)',
         overflowY: 'auto',

@@ -4,6 +4,24 @@ export const visViewerMessages = {
     kitchenConfig: {
       viewer: {
         toolbar: '3D viewer tools',
+        camera: 'Camera',
+        lighting: 'Lighting',
+        meta: {
+          title: 'Active layout',
+          dimensions: '{{width}} × {{length}} × {{height}} m',
+          elements_one: '{{count}} element',
+          elements_other: '{{count}} elements',
+          lineElements_one: 'Line: {{count}} element',
+          lineElements_other: 'Line: {{count}} elements',
+          lineWall: 'Line on the {{wall}} wall',
+          walls: {
+            back: 'back',
+            front: 'front',
+            left: 'left',
+            right: 'right',
+            centre: 'central area (no wall)',
+          },
+        },
         views: {
           top: 'Top',
           front: 'Front',
@@ -47,6 +65,24 @@ export const visViewerMessages = {
     kitchenConfig: {
       viewer: {
         toolbar: 'Ferramentas do visualizador 3D',
+        camera: 'Câmara',
+        lighting: 'Iluminação',
+        meta: {
+          title: 'Disposição ativa',
+          dimensions: '{{width}} × {{length}} × {{height}} m',
+          elements_one: '{{count}} elemento',
+          elements_other: '{{count}} elementos',
+          lineElements_one: 'Linha: {{count}} elemento',
+          lineElements_other: 'Linha: {{count}} elementos',
+          lineWall: 'Linha na parede {{wall}}',
+          walls: {
+            back: 'do fundo',
+            front: 'da frente',
+            left: 'esquerda',
+            right: 'direita',
+            centre: 'zona central (sem parede)',
+          },
+        },
         views: {
           top: 'Topo',
           front: 'Frente',

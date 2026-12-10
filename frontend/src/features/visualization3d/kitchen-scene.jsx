@@ -412,6 +412,7 @@ export default function KitchenScene({ config, assemblyLine }) {
     list: false,
     map: true,
     help: !readHelpClosed(),
+    lighting: false, // VIS06 panel starts hidden: the canvas gets the whole viewer
   }));
   const togglePanel = (panel) =>
     setPanels((current) => ({ ...current, [panel]: !current[panel] }));
@@ -746,8 +747,8 @@ export default function KitchenScene({ config, assemblyLine }) {
 
       <ViewerLoading />
 
-      {/* VIS06: lighting controls (lil-gui, open by default) */}
-      <LightingControls onChange={setLighting} />
+      {/* VIS06: lighting controls (lil-gui). Hidden by default, opened from the toolbar. */}
+      <LightingControls onChange={setLighting} visible={panels.lighting} />
     </div>
   );
 }

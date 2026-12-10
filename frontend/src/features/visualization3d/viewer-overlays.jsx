@@ -38,11 +38,18 @@ export function ViewerToolbar({
   );
   return (
     <div
-      className="viewer-toolbar"
+      className={`viewer-toolbar${panels.lighting ? ' has-lighting' : ''}`}
       role="toolbar"
       aria-label={t('kitchenConfig.viewer.toolbar')}
     >
-      <div className="viewer-group">
+      <div
+        className="viewer-group"
+        role="group"
+        aria-label={t('kitchenConfig.viewer.camera')}
+      >
+        <span className="viewer-group-label">
+          {t('kitchenConfig.viewer.camera')}
+        </span>
         <button type="button" className="viewer-tool" onClick={onReset}>
           {t('kitchenConfig.viewer.resetView')}
         </button>
@@ -95,6 +102,7 @@ export function ViewerToolbar({
         </select>
         {toggle('list', t('kitchenConfig.viewer.objects'))}
         {toggle('map', t('kitchenConfig.viewer.minimap'))}
+        {toggle('lighting', t('kitchenConfig.viewer.lighting'))}
         {toggle('help', t('kitchenConfig.viewer.help'))}
         <button
           type="button"
