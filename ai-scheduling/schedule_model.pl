@@ -28,6 +28,9 @@
 % in dispatch (sequence) order.
 
 :- module(schedule_model, [ assembly_seconds/2, cooking_seconds/2, pizza_durations/3,
+                            assembly_seconds/3, cooking_seconds/3, pizza_durations/4,
+                            statement_rule/1, timing_rule_from_dict/2, rule_for_size/3,
+                            recipe_from_components/2,
                             validate_instance/1, instance_pizzas/2,
                             prepare/2, decode/3, decode_prepared/3,
                             objective/3, objective_key/3, key_better/2,
@@ -38,6 +41,7 @@
 :- use_module(library(lists)).
 :- use_module(library(pairs)).
 :- use_module(library(error)).
+:- use_module(library(aggregate)).
 :- use_module(library(yall)).          % compiles the lambdas (no copy at each call)
 
 % ---------------------------------------------------------------------------------------------
@@ -52,19 +56,119 @@
 %          + 3 * (CheeseEntries + ToppingEntries)
 % Cooking  = 60 + 10*(DoughUnits - 1) + 5*ToppingEntries   (sauce and cheese add nothing)
 
-assembly_seconds(recipe(Dough, Sauce, Cheese, Toppings), Seconds) :-
-    check_recipe(recipe(Dough, Sauce, Cheese, Toppings)),
-    DoughTime is 20 + 5 * Dough,
-    (   Sauce > 0 -> SauceTime is 10 + 3 * Dough ; SauceTime = 0 ),
-    Seconds is DoughTime + SauceTime + 3 * (Cheese + Toppings).
+% The numbers come from a timing rule (versioned by the back end, one per pizza size):
+%   timing_rule(DoughBase, DoughPerUnit, SauceBase, SaucePerDoughUnit, PerEntry,
+%               CookBase, CookPerExtraDoughUnit, CookPerTopping)
+% The statement values are kept in one place, statement_rule/1, for the callers that have no
+% snapshot (AI10 benchmark, tests). The AI07 endpoint always uses the rule of the snapshot.
 
-cooking_seconds(recipe(Dough, Sauce, Cheese, Toppings), Seconds) :-
-    check_recipe(recipe(Dough, Sauce, Cheese, Toppings)),
-    Seconds is 60 + 10 * (Dough - 1) + 5 * Toppings.
+statement_rule(timing_rule(20, 5, 10, 3, 3, 60, 10, 5)).
+
+assembly_seconds(Recipe, Seconds) :-
+    statement_rule(Rule),
+    assembly_seconds(Rule, Recipe, Seconds).
+
+cooking_seconds(Recipe, Seconds) :-
+    statement_rule(Rule),
+    cooking_seconds(Rule, Recipe, Seconds).
 
 pizza_durations(Recipe, Assembly, Cooking) :-
-    assembly_seconds(Recipe, Assembly),
-    cooking_seconds(Recipe, Cooking).
+    statement_rule(Rule),
+    pizza_durations(Rule, Recipe, Assembly, Cooking).
+
+assembly_seconds(timing_rule(DoughBase, DoughPer, SauceBase, SaucePer, PerEntry, _, _, _),
+                 recipe(Dough, Sauce, Cheese, Toppings), Seconds) :-
+    check_recipe(recipe(Dough, Sauce, Cheese, Toppings)),
+    DoughTime is DoughBase + DoughPer * Dough,
+    (   Sauce > 0 -> SauceTime is SauceBase + SaucePer * Dough ; SauceTime = 0 ),
+    Seconds is DoughTime + SauceTime + PerEntry * (Cheese + Toppings).
+
+cooking_seconds(timing_rule(_, _, _, _, _, CookBase, CookPerDough, CookPerTopping),
+                recipe(Dough, Sauce, Cheese, Toppings), Seconds) :-
+    check_recipe(recipe(Dough, Sauce, Cheese, Toppings)),
+    Seconds is CookBase + CookPerDough * (Dough - 1) + CookPerTopping * Toppings.
+
+pizza_durations(Rule, Recipe, Assembly, Cooking) :-
+    assembly_seconds(Rule, Recipe, Assembly),
+    cooking_seconds(Rule, Recipe, Cooking).
+
+% timing_rule_from_dict(+SizeRuleDict, -Rule): one element of sizeRules (back-end snapshot).
+% Throws schedule_error(invalid_timing_rule(Problems)) listing every missing/invalid field.
+timing_rule_from_dict(Dict, Rule) :-
+    rule_fields(Fields),
+    maplist(rule_value(Dict), Fields, Results),
+    findall(Field, member(bad(Field), Results), Bad),
+    (   Bad == []
+    ->  findall(V, member(ok(V), Results), Values),
+        Rule =.. [timing_rule|Values]
+    ;   throw(schedule_error(invalid_timing_rule(Bad)))
+    ).
+
+rule_fields([ assemblyRule/doughBaseSeconds, assemblyRule/doughPerUnitSeconds,
+              assemblyRule/sauceBaseSeconds, assemblyRule/saucePerDoughUnitSeconds,
+              assemblyRule/perToppingOrCheeseEntrySeconds,
+              cookingRule/baseDurationSeconds, cookingRule/perDoughUnitSeconds,
+              cookingRule/perToppingEntrySeconds ]).
+
+rule_value(Dict, Group/Key, Result) :-
+    (   is_dict(Dict), get_dict(Group, Dict, G), is_dict(G), get_dict(Key, G, V),
+        integer(V), V >= 0
+    ->  Result = ok(V)
+    ;   Result = bad(Group/Key)
+    ).
+
+% rule_for_size(+RuleVersionDict, +SizeId, -Rule): rule of the pizza size inside one rule version
+% (activeRuleVersion of the snapshot). A size without rule is an error, never a default.
+rule_for_size(RuleVersion, SizeId, Rule) :-
+    (   is_dict(RuleVersion), get_dict(sizeRules, RuleVersion, SizeRules), is_list(SizeRules),
+        member(SizeRule, SizeRules), is_dict(SizeRule), get_dict(pizzaSizeId, SizeRule, Id),
+        same_text(Id, SizeId)
+    ->  timing_rule_from_dict(SizeRule, Rule)
+    ;   throw(schedule_error(missing_size_rule(SizeId)))
+    ).
+
+same_text(A, B) :-
+    text_to_string(A, S),
+    text_to_string(B, S).
+
+% recipe_from_components(+Components, -Recipe): components of a queued pizza, each a dict
+% with id, role (DOUGH | SAUCE | CHEESE | TOPPING) and stockUnits. The role is resolved by the
+% back end; a missing or unknown role (null for custom component types) is an error.
+%   DoughUnits = stockUnits of the single DOUGH entry (positive integer);
+%   sauce, cheese and topping entries are counted once each; quantities are not validated again
+%   (BOM cardinality rules belong to the earlier sprints).
+recipe_from_components(Components, recipe(Units, Sauce, Cheese, Toppings)) :-
+    must_be(list, Components),
+    maplist(component_entry, Components, Entries),
+    findall(Id, member(entry(unknown, Id, _), Entries), Unknown),
+    findall(U, member(entry(dough, _, U), Entries), DoughUnits),
+    entries_count(sauce, Entries, Sauce),
+    entries_count(cheese, Entries, Cheese),
+    entries_count(topping, Entries, Toppings),
+    (   Unknown == [] -> P1 = [] ; P1 = [component_without_known_role(Unknown)] ),
+    dough_problem(DoughUnits, P2),
+    append(P1, P2, Problems),
+    (   Problems == []
+    ->  DoughUnits = [Units]
+    ;   throw(schedule_error(invalid_recipe(Problems)))
+    ).
+
+component_entry(C, entry(Role, Id, Units)) :-
+    (   is_dict(C), get_dict(role, C, R), role_atom(R, Role0) -> Role = Role0 ; Role = unknown ),
+    (   is_dict(C), get_dict(id, C, Id0) -> Id = Id0 ; Id = '?' ),
+    (   is_dict(C), get_dict(stockUnits, C, U0) -> Units = U0 ; Units = none ).
+
+role_atom(Text, Role) :-
+    text_to_string(Text, S),
+    string_upper(S, Upper),
+    memberchk(Upper-Role, ["DOUGH"-dough, "SAUCE"-sauce, "CHEESE"-cheese, "TOPPING"-topping]).
+
+entries_count(Role, Entries, Count) :-
+    aggregate_all(count, member(entry(Role, _, _), Entries), Count).
+
+dough_problem([U], []) :- integer(U), U > 0, !.
+dough_problem([U], [invalid_dough_units(U)]) :- !.
+dough_problem(List, [dough_entries(N)]) :- length(List, N).     % none or more than one
 
 check_recipe(recipe(Dough, Sauce, Cheese, Toppings)) :-
     !,
@@ -103,7 +207,7 @@ group_problems(Groups) -->
 
 group_problem(group(G, Conf)) -->
     !,
-    ( { integer(Conf), Conf >= 0 } -> [] ; [invalid_value(group(G), confirmedAt, Conf)] ).
+    ( { integer(Conf) } -> [] ; [invalid_value(group(G), confirmedAt, Conf)] ).
 group_problem(Other) --> [malformed(group, Other)].
 
 pizza_problems(Pizzas, Groups) -->

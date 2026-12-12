@@ -38,6 +38,24 @@ export const DEFAULT_PIZZA_COMPONENT_TYPES = Object.freeze([
   }),
 ]);
 
+export const PreparationRole = Object.freeze({
+  DOUGH: 'DOUGH',
+  SAUCE: 'SAUCE',
+  CHEESE: 'CHEESE',
+  TOPPING: 'TOPPING',
+});
+
+const ROLE_BY_SYSTEM_KEY = Object.freeze({
+  [SystemComponentType.BASE_DOUGH]: PreparationRole.DOUGH,
+  [SystemComponentType.BASE_SAUCE]: PreparationRole.SAUCE,
+  [SystemComponentType.CHEESE]: PreparationRole.CHEESE,
+  [SystemComponentType.TOPPING]: PreparationRole.TOPPING,
+});
+
+export function preparationRoleOf(type) {
+  return ROLE_BY_SYSTEM_KEY[type?.systemKey] ?? null;
+}
+
 export function isSystemType(type) {
   return Boolean(type?.systemKey);
 }

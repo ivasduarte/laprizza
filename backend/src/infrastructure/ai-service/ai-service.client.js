@@ -1,10 +1,23 @@
 import { AppError } from '../../application/app-error.js';
 
 /** Calculations exposed by the Prolog service (AI05). */
-export const AiCalculation = Object.freeze({ BOM: 'bom', REQUIREMENTS: 'requirements' });
+export const AiCalculation = Object.freeze({
+  BOM: 'bom',
+  REQUIREMENTS: 'requirements',
+  SCHEDULE: 'schedule',
+});
 
 const KNOWN = new Set(Object.values(AiCalculation));
 const RETRY_AFTER_SECONDS = 5;
+// An exhaustive schedule search runs up to its time limit inside the AI service (AI07).
+const SCHEDULE_MARGIN_MS = 10_000;
+
+/** @internal Time the back end waits for one calculation. */
+export function timeoutFor(kind, request, defaultMs) {
+  if (kind !== AiCalculation.SCHEDULE) return defaultMs;
+  const limit = request?.algorithm?.parameters?.timeLimitSeconds;
+  return Number.isFinite(limit) ? Math.max(defaultMs, limit * 1000 + SCHEDULE_MARGIN_MS) : defaultMs;
+}
 
 function unavailable(reason, aiServiceStatus) {
   const details = { reason };
@@ -56,9 +69,11 @@ export function createAiServiceClient({
   const root = baseUrl.replace(/\/+$/, '');
 
   /**
-   * @param {'bom'|'requirements'} kind
-   * @param {{scenarioId: string, stockMode: 'live'|'scenario'}} request
-   * @param {object} snapshot - Result of the ai-data snapshot service.
+   * @param {'bom'|'requirements'|'schedule'} kind
+   * @param {object} request - bom/requirements: {scenarioId, stockMode}; schedule: {planOrigin,
+   *   algorithm: {name, parameters}, simulation} (docs/schedule-contract.md).
+   * @param {object} snapshot - bom/requirements: result of the ai-data snapshot service;
+   *   schedule: {meta, kitchenConfiguration, queue}.
    * @returns {Promise<object>} The calculation result (status "ok").
    */
   async function calculate(kind, request, snapshot) {
@@ -78,7 +93,7 @@ export function createAiServiceClient({
           'X-Api-Key': apiKey,
         },
         body: JSON.stringify({ request, snapshot }),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(timeoutFor(kind, request, timeoutMs)),
       });
     } catch (err) {
       if (err?.name === 'TimeoutError' || err?.name === 'AbortError') throw timedOut();

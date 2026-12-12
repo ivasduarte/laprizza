@@ -1,8 +1,23 @@
 import mongoose from 'mongoose';
 import Order from './order.model.js';
+import { WorkItemStatus } from '../../domain/orders/order.domain.js';
 
 const MAX_LISTED = 100;
 const MAX_QUEUE = 500;
+export const MAX_PENDING_ORDERS = 200;
+
+/** One queue row: the work item with its order references and its item snapshot. */
+const WORK_ITEM_ROW = {
+  $project: {
+    _id: 1,
+    confirmedAt: 1,
+    deliveryType: 1,
+    deliveryMarker: 1,
+    group: 1,
+    workItem: '$workItems',
+    item: { $arrayElemAt: ['$items', '$workItems.itemIndex'] },
+  },
+};
 
 export function newId() {
   return new mongoose.Types.ObjectId().toString();
@@ -58,16 +73,33 @@ export async function listWorkItems({ statuses }) {
     { $match: { 'workItems.status': { $in: statuses } } },
     { $sort: { 'workItems.acceptanceSeq': 1 } },
     { $limit: MAX_QUEUE },
-    {
-      $project: {
-        _id: 1,
-        confirmedAt: 1,
-        deliveryType: 1,
-        deliveryMarker: 1,
-        group: 1,
-        workItem: '$workItems',
-        item: { $arrayElemAt: ['$items', '$workItems.itemIndex'] },
-      },
-    },
+    WORK_ITEM_ROW,
   ]);
+}
+
+/**
+ * Every work item, of any status, of the orders that still have a QUEUED pizza (AI07 planning).
+ * The limit counts orders, not rows: an order is never cut in half, and the completed history of
+ * other orders never takes the place of pending work. Oldest pending order first (smallest
+ * acceptance sequence); `truncated` says that more pending orders exist than were returned.
+ * @param {{maxOrders?: number}} [options]
+ * @returns {Promise<{rows: object[], truncated: boolean, maxOrders: number}>}
+ */
+export async function listWorkItemsOfPendingOrders({ maxOrders = MAX_PENDING_ORDERS } = {}) {
+  const pending = await Order.aggregate([
+    { $match: { 'workItems.status': WorkItemStatus.QUEUED } },
+    { $project: { firstSeq: { $min: '$workItems.acceptanceSeq' } } },
+    { $sort: { firstSeq: 1, _id: 1 } },
+    { $limit: maxOrders + 1 },
+  ]);
+  const truncated = pending.length > maxOrders;
+  const ids = pending.slice(0, maxOrders).map((o) => o._id);
+  if (ids.length === 0) return { rows: [], truncated: false, maxOrders };
+  const rows = await Order.aggregate([
+    { $match: { _id: { $in: ids } } },
+    { $unwind: '$workItems' },
+    { $sort: { 'workItems.acceptanceSeq': 1 } },
+    WORK_ITEM_ROW,
+  ]);
+  return { rows, truncated, maxOrders };
 }

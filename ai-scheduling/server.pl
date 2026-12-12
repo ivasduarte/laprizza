@@ -5,6 +5,8 @@
 %   POST /requirements   same request; requirements planning of the forecast (AI02)
 %   POST /service/bom, POST /service/requirements  (AI05) called by the back end only:
 %        "X-Api-Key: <AI_SERVICE_KEY>" and body {request: {scenarioId, stockMode}, snapshot}
+%   POST /service/schedule  (AI07) same key; body {request: {planOrigin, algorithm, simulation},
+%        snapshot: {kitchenConfiguration, queue}}; contract in docs/schedule-contract.md
 %
 % Start:  swipl ai-scheduling/server.pl      (or ./ai-scheduling/start-server.sh)
 % Configuration (environment, or ai-scheduling/.env for the variables not yet set):
@@ -25,6 +27,7 @@
 :- use_module(kb).
 :- use_module(bom).
 :- use_module(requirements).
+:- use_module(schedule_api).
 
 :- initialization(main, main).
 
@@ -52,7 +55,7 @@ warn_service_key :-
     (   getenv('AI_SERVICE_KEY', Key), atom_length(Key, L), L >= 32
     ->  true
     ;   format(user_error,
-               "Warning: AI_SERVICE_KEY is not set (or has fewer than 32 characters); the back end cannot call /service/bom nor /service/requirements.~n", [])
+               "Warning: AI_SERVICE_KEY is not set (or has fewer than 32 characters); the back end cannot call /service/bom, /service/requirements nor /service/schedule.~n", [])
     ).
 
 %! start_server(+Port) is det.
@@ -149,6 +152,7 @@ check_config(Port) :-
 % AI05: called only by the back end, with the snapshot in the body (no call back to the back end)
 :- http_handler('/service/bom', route(service_bom), []).
 :- http_handler('/service/requirements', route(service_requirements), []).
+:- http_handler('/service/schedule', route(service_schedule), []).
 :- http_handler(/, route(not_found), [prefix]).
 
 route_method(health, get).
@@ -156,6 +160,7 @@ route_method(bom, post).
 route_method(requirements, post).
 route_method(service_bom, post).
 route_method(service_requirements, post).
+route_method(service_schedule, post).
 
 %  Runs the route, sends the JSON reply and writes one line to the console (no headers).
 route(Route, Request) :-
@@ -195,6 +200,15 @@ handle_route(service_bom, Request, Status, Body) :-
     service_authenticated(bom_calculate, Request, Status, Body).
 handle_route(service_requirements, Request, Status, Body) :-
     service_authenticated(requirements_calculate, Request, Status, Body).
+handle_route(service_schedule, Request, Status, Body) :-
+    (   service_key_ok(Request)
+    ->  read_body(Request, Input),
+        schedule_label(Input, Label),
+        nb_setval(ai_request_label, Label),
+        schedule_response(Input, Status, Body)
+    ;   Status = 401,
+        error_body(401, "SERVICE_UNAUTHORIZED", "Service authentication required.", Body)
+    ).
 
 %  Calc is called as call(Calc, Params, Result) inside with_snapshot/2.
 authenticated(Calc, Request, Status, Body) :-

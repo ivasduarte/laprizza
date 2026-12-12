@@ -27,7 +27,7 @@ export function toOrderDto(order) {
 }
 
 /** One row of the preparation feed: the pizza, its order references and its recipe snapshot. */
-export function toQueueItemDto(row) {
+export function toQueueItemDto(row, roleByTypeId = new Map()) {
   const { workItem, item } = row;
   return {
     workItemId: workItem.id,
@@ -47,7 +47,10 @@ export function toQueueItemDto(row) {
       kind: item.kind,
       pizza: item.pizza,
       size: item.size,
-      components: item.components.map(({ price: _price, ...component }) => component),
+      components: item.components.map(({ price: _price, ...component }) => ({
+        ...component,
+        role: roleByTypeId.get(String(component.typeId)) ?? null,
+      })),
       allergens: item.allergens,
     },
   };
