@@ -3,6 +3,7 @@
 
 :- use_module(library(plunit)).
 :- use_module(library(lists)).
+:- use_module(library(http/json)).
 :- use_module('../schedule_model').
 
 % Two groups, one employee, one oven with one slot (hand-checked below).
@@ -155,3 +156,160 @@ test(key_better_is_lexicographic) :-
     assertion(\+ key_better(101-0, 100-90)).
 
 :- end_tests(decoder).
+
+% ---------------------------------------------------------------------------------------------
+% AI07.2: durations from the versioned size rules and the pizza components
+% ---------------------------------------------------------------------------------------------
+
+size_rule_dict(_{ pizzaSizeId: "size-m",
+                  assemblyRule: _{ doughBaseSeconds: 20, doughPerUnitSeconds: 5,
+                                   sauceBaseSeconds: 10, saucePerDoughUnitSeconds: 3,
+                                   perToppingOrCheeseEntrySeconds: 3 },
+                  cookingRule: _{ baseDurationSeconds: 60, perDoughUnitSeconds: 10,
+                                  perToppingEntrySeconds: 5 } }).
+
+comp(Id, Role, Units, _{ id: Id, role: Role, stockUnits: Units }).
+
+components(Dough, Sauce, Cheese, Toppings, Components) :-
+    comp(dough, "DOUGH", Dough, D),
+    findall(C, ( Sauce > 0, comp(sauce, "SAUCE", 1, C) ), Ss),
+    findall(C, ( Cheese > 0, comp(cheese, "CHEESE", 1, C) ), Cs),
+    findall(C, ( between(1, Toppings, I), atom_concat(top, I, Id), comp(Id, "TOPPING", 1, C) ), Ts),
+    append([[D], Ss, Cs, Ts], Components).
+
+:- begin_tests(timing_rules).
+
+test(dict_rule_equals_statement_rule) :-
+    size_rule_dict(D), timing_rule_from_dict(D, Rule), statement_rule(Statement),
+    assertion(Rule == Statement).
+
+test(rule_values_drive_the_durations) :-
+    size_rule_dict(D0),
+    D = D0.put(assemblyRule/doughBaseSeconds, 30).put(cookingRule/baseDurationSeconds, 100),
+    timing_rule_from_dict(D, Rule),
+    pizza_durations(Rule, recipe(2, 1, 1, 2), A, C),
+    assertion(A == 65),                         % 55 + 10 on the dough base
+    assertion(C == 120).                        % 80 + 40 on the cooking base
+
+test(missing_group_is_reported) :-
+    size_rule_dict(D0),
+    del_dict(assemblyRule, D0, _, D1),
+    catch(timing_rule_from_dict(D1, _), schedule_error(invalid_timing_rule(Bad)), true),
+    length(Bad, N),
+    assertion(N == 5).                          % the five assembly fields
+
+test(all_invalid_fields_listed) :-
+    size_rule_dict(D0),
+    D = D0.put(cookingRule/baseDurationSeconds, -1).put(cookingRule/perToppingEntrySeconds, 2.5),
+    catch(timing_rule_from_dict(D, _), schedule_error(invalid_timing_rule(Bad)), true),
+    assertion(Bad == [cookingRule/baseDurationSeconds, cookingRule/perToppingEntrySeconds]).
+
+test(rule_for_size_found_with_text_or_atom) :-
+    size_rule_dict(D), V = _{ version: 2, sizeRules: [D] }, statement_rule(S),
+    rule_for_size(V, "size-m", R1), rule_for_size(V, 'size-m', R2),
+    assertion(R1 == S), assertion(R2 == S).
+
+test(size_without_rule_is_an_error, [throws(schedule_error(missing_size_rule('size-xl')))]) :-
+    size_rule_dict(D), rule_for_size(_{ version: 2, sizeRules: [D] }, 'size-xl', _).
+
+test(no_rule_version_is_an_error, [throws(schedule_error(missing_size_rule(_)))]) :-
+    rule_for_size(_{ version: 2 }, 'size-m', _).
+
+:- end_tests(timing_rules).
+
+:- begin_tests(recipe_from_components).
+
+test(statement_example_two_dough_units) :-
+    components(2, 1, 1, 2, Cs), recipe_from_components(Cs, R),
+    assertion(R == recipe(2, 1, 1, 2)),
+    pizza_durations(R, A, C), assertion(A-C == 55-80).
+
+test(extra_topping_entry) :-
+    components(2, 1, 1, 3, Cs), recipe_from_components(Cs, R),
+    pizza_durations(R, A, C), assertion(A-C == 58-85).
+
+test(three_dough_units) :-
+    components(3, 1, 1, 2, Cs), recipe_from_components(Cs, R),
+    pizza_durations(R, A, C), assertion(A-C == 63-90).
+
+test(no_sauce_no_toppings) :-
+    components(1, 0, 1, 0, Cs), recipe_from_components(Cs, R),
+    assertion(R == recipe(1, 0, 1, 0)).
+
+test(role_is_case_insensitive_and_text_or_atom) :-
+    recipe_from_components([_{ id: d, role: dough, stockUnits: 1 }], R),
+    assertion(R == recipe(1, 0, 0, 0)).
+
+test(null_role_rejected) :-
+    components(1, 1, 1, 0, Cs0), Cs = [_{ id: custom, role: null, stockUnits: 1 }|Cs0],
+    catch(recipe_from_components(Cs, _), schedule_error(invalid_recipe(P)), true),
+    assertion(P == [component_without_known_role([custom])]).
+
+test(no_dough_rejected) :-
+    catch(recipe_from_components([_{ id: s, role: "SAUCE", stockUnits: 1 }], _),
+          schedule_error(invalid_recipe(P)), true),
+    assertion(P == [dough_entries(0)]).
+
+test(two_dough_entries_rejected) :-
+    comp(a, "DOUGH", 1, A), comp(b, "DOUGH", 1, B),
+    catch(recipe_from_components([A, B], _), schedule_error(invalid_recipe(P)), true),
+    assertion(P == [dough_entries(2)]).
+
+test(non_positive_or_missing_dough_units_rejected) :-
+    forall(member(U, [0, -1, 1.5, "2"]),
+           ( catch(recipe_from_components([_{ id: d, role: "DOUGH", stockUnits: U }], _),
+                   schedule_error(invalid_recipe(P)), true),
+             assertion(P == [invalid_dough_units(U)]) )),
+    catch(recipe_from_components([_{ id: d, role: "DOUGH" }], _),
+          schedule_error(invalid_recipe(P2)), true),
+    assertion(P2 == [invalid_dough_units(none)]).
+
+:- end_tests(recipe_from_components).
+
+% The shared example of the contract (fixtures/schedule-example.json): all three pizzas.
+:- begin_tests(contract_example).
+
+test(durations_of_the_shared_example) :-
+    setup_call_cleanup(open('fixtures/schedule-example.json', read, In, [encoding(utf8)]),
+                       json_read_dict(In, Doc), close(In)),
+    Kitchen = Doc.snapshot.kitchenConfiguration,
+    findall(Id-(A-C),
+            ( member(P, Doc.snapshot.queue.pizzas),
+              rule_for_size(Kitchen.activeRuleVersion, P.sizeId, Rule),
+              recipe_from_components(P.components, Recipe),
+              pizza_durations(Rule, Recipe, A, C),
+              Id = P.id ),
+            Got),
+    assertion(Got == ["ord-0001-0-0"-(55-80), "ord-0001-1-0"-(63-90), "ord-0002-0-0"-(41-60)]).
+
+:- end_tests(contract_example).
+
+% ---------------------------------------------------------------------------------------------
+% AI07.4: "available from" of employees and oven slots, in the decoder and in the checker
+% ---------------------------------------------------------------------------------------------
+
+:- begin_tests(availability).
+
+late_instance(instance([group(g, 0)], [pizza(p, g, 0, 55, 80)],
+                       [employee(e1, 50)], [oven(o1, 1, 200)])).
+
+test(decoder_waits_for_the_employee_and_the_oven) :-
+    late_instance(I), instance_pizzas(I, Seq), decode(I, Seq, [op(p, g, e1, AS, AE, o1, 1, CS, CE)]),
+    assertion(AS-AE == 50-105),                 % never before the employee is available
+    assertion(CS-CE == 200-280),                % cooking waits for the oven, after assembly
+    check_schedule(I, [op(p, g, e1, AS, AE, o1, 1, CS, CE)], Problems),
+    assertion(Problems == []).
+
+test(checker_rejects_work_before_availability) :-
+    late_instance(I),
+    check_schedule(I, [op(p, g, e1, 10, 65, o1, 1, 100, 180)], Problems),
+    assertion(memberchk(employee_unavailable(p, e1), Problems)),
+    assertion(memberchk(oven_unavailable(p, o1), Problems)).
+
+test(an_available_employee_is_preferred_over_one_still_unavailable) :-
+    I = instance([group(g, 0)], [pizza(p, g, 0, 55, 80)],
+                 [employee(late, 500), employee(ready, 0)], [oven(o1, 1, 0)]),
+    instance_pizzas(I, Seq), decode(I, Seq, [op(p, g, E, AS, _, _, _, _, _)]),
+    assertion(E-AS == ready-0).
+
+:- end_tests(availability).

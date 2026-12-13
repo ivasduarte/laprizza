@@ -5,10 +5,17 @@ import { joiDetails } from '../middleware/joi-details.js';
 import { requirePermission } from '../middleware/authorization.middleware.js';
 import { Permission } from '../../domain/auth/permissions.domain.js';
 import { createPlanningService } from '../../application/planning/planning.service.js';
-import { getSnapshot } from '../../application/ai-data/ai-data.service.js';
+import { createSchedulePlanningService } from '../../application/planning/schedule-planning.service.js';
+import { createPizzaQueueService } from '../../application/orders/pizza-queue.service.js';
+import {
+  getSnapshot,
+  toSnapshotKitchenConfiguration,
+} from '../../application/ai-data/ai-data.service.js';
 import { createAiServiceClient } from '../../infrastructure/ai-service/ai-service.client.js';
 import { createDefaultAiDataRepository } from '../ai-data/ai-data.routes.js';
 import * as defaultPlanningRunRepository from '../../infrastructure/planning-run/planning-run.repository.js';
+import * as defaultOrderRepository from '../../infrastructure/orders/order.repository.js';
+import * as defaultTypeRepository from '../../infrastructure/pizza-component-type/pizza-component-type.repository.js';
 import * as controller from './planning.controller.js';
 
 /** Same permission as GET /ai-data/snapshot (granted to MANAGER in ROLE_PERMISSIONS). */
@@ -22,6 +29,18 @@ const planningRequestSchema = Joi.object({
   // WEB07: optional saved forecast / supplier scenario; without them the active ones are used.
   forecastId: Joi.string().hex().length(24),
   supplierScenarioId: Joi.string().hex().length(24),
+});
+
+// AI07: the AI service validates the same request; a 400 from it is a contract mismatch (503).
+const scheduleRequestSchema = Joi.object({
+  algorithm: Joi.object({
+    name: Joi.string().valid('baseline', 'exhaustive').required(),
+    parameters: Joi.when('name', {
+      is: 'exhaustive',
+      then: Joi.object({ timeLimitSeconds: Joi.number().min(1).max(300) }).default({}),
+      otherwise: Joi.object({}).default({}),
+    }),
+  }).required(),
 });
 
 const objectId = Joi.string().hex().length(24);
@@ -57,9 +76,20 @@ function validateBody(req, _res, next) {
   next();
 }
 
+function validateScheduleBody(req, _res, next) {
+  const { error, value } = scheduleRequestSchema.validate(req.body ?? {}, { abortEarly: false });
+  if (error)
+    return next(new AppError('Validation failed.', 400, joiDetails(error), 'VALIDATION_ERROR'));
+  req.scheduleParams = value;
+  next();
+}
+
 /**
  * @param {{
  *   planningService?: ReturnType<typeof createPlanningService>,
+ *   schedulePlanningService?: ReturnType<typeof createSchedulePlanningService>,
+ *   orderRepository?: object,
+ *   pizzaComponentTypeRepository?: object,
  *   aiServiceClient?: object,
  *   aiDataRepository?: object,
  *   planningRunRepository?: object,
@@ -68,18 +98,30 @@ function validateBody(req, _res, next) {
  */
 export default function planningRouterFactory(deps = {}) {
   const aiDataRepository = deps.aiDataRepository ?? createDefaultAiDataRepository();
+  const aiServiceClient =
+    deps.aiServiceClient ??
+    createAiServiceClient({
+      baseUrl: deps.aiServiceConfig?.url ?? 'http://127.0.0.1:5000',
+      apiKey: deps.aiServiceConfig?.apiKey,
+      timeoutMs: deps.aiServiceConfig?.timeoutMs,
+    });
   const planningService =
     deps.planningService ??
     createPlanningService({
       loadSnapshot: (params) => getSnapshot(aiDataRepository, undefined, params),
       planningRunRepository: deps.planningRunRepository ?? defaultPlanningRunRepository,
-      aiServiceClient:
-        deps.aiServiceClient ??
-        createAiServiceClient({
-          baseUrl: deps.aiServiceConfig?.url ?? 'http://127.0.0.1:5000',
-          apiKey: deps.aiServiceConfig?.apiKey,
-          timeoutMs: deps.aiServiceConfig?.timeoutMs,
-        }),
+      aiServiceClient,
+    });
+  const schedulePlanningService =
+    deps.schedulePlanningService ??
+    createSchedulePlanningService({
+      pizzaQueueService: createPizzaQueueService({
+        orderRepository: deps.orderRepository ?? defaultOrderRepository,
+        pizzaComponentTypeRepository: deps.pizzaComponentTypeRepository ?? defaultTypeRepository,
+      }),
+      loadKitchenConfiguration: async () =>
+        toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration()),
+      aiServiceClient,
     });
 
   const router = Router();
@@ -91,6 +133,11 @@ export default function planningRouterFactory(deps = {}) {
   );
   router.post('/requirements', ...guard, (req, res, next) =>
     controller.calculateRequirements(req, res, next, planningService, req.planningParams),
+  );
+
+  // AI07: proposed preparation plan for the pending pizzas. A proposal only: nothing is saved.
+  router.post('/schedule', canPlan, validateScheduleBody, (req, res, next) =>
+    controller.proposeSchedule(req, res, next, schedulePlanningService, req.scheduleParams),
   );
 
   // WEB07: results already calculated, with the inputs they used (most recent first).

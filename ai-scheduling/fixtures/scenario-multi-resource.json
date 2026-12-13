@@ -1,0 +1,413 @@
+{
+  "description": "Multi-resource case: two employees, oven-1 with 2 slots and oven-2 with 1 slot, two two-pizza tables (M07, M12) and a one-pizza table (M15, confirmed 30 s later), dough of 1, 2 and 3 units, toppings from 0 to 3 entries. Pizzas cook at the same time in both ovens.",
+  "request": {
+    "planOrigin": "2026-12-10T10:00:00+00:00",
+    "algorithm": {
+      "name": "baseline",
+      "parameters": {}
+    },
+    "simulation": true
+  },
+  "snapshot": {
+    "meta": {
+      "snapshotId": "snap-demo",
+      "retrievedAt": "2026-12-10T10:00:00+00:00",
+      "simulated": true
+    },
+    "kitchenConfiguration": {
+      "id": "kc-demo",
+      "resourceConfigVersion": 3,
+      "operationalResources": [
+        {
+          "id": "emp-1",
+          "type": "ASSEMBLY_EMPLOYEE",
+          "capacity": 1,
+          "availability": true
+        },
+        {
+          "id": "emp-2",
+          "type": "ASSEMBLY_EMPLOYEE",
+          "capacity": 1,
+          "availability": true
+        },
+        {
+          "id": "oven-1",
+          "type": "OVEN",
+          "capacity": 2,
+          "availability": true
+        },
+        {
+          "id": "oven-2",
+          "type": "OVEN",
+          "capacity": 1,
+          "availability": true
+        }
+      ],
+      "resourceAvailabilityOverrides": [],
+      "activeRuleVersion": {
+        "version": 2,
+        "sizeRules": [
+          {
+            "pizzaSizeId": "size-m",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": {
+              "baseDurationSeconds": 60,
+              "perDoughUnitSeconds": 10,
+              "perToppingEntrySeconds": 5
+            }
+          }
+        ]
+      }
+    },
+    "queue": {
+      "groups": [
+        {
+          "id": "grp-t1",
+          "orderId": "ord-grp-t1",
+          "deliveryMarker": "M07",
+          "confirmedAt": "2026-12-10T10:00:00+00:00"
+        },
+        {
+          "id": "grp-t2",
+          "orderId": "ord-grp-t2",
+          "deliveryMarker": "M12",
+          "confirmedAt": "2026-12-10T10:00:00+00:00"
+        },
+        {
+          "id": "grp-t3",
+          "orderId": "ord-grp-t3",
+          "deliveryMarker": "M15",
+          "confirmedAt": "2026-12-10T10:00:30+00:00"
+        }
+      ],
+      "pizzas": [
+        {
+          "id": "a1",
+          "groupId": "grp-t1",
+          "acceptanceSeq": 1,
+          "releaseAt": "2026-12-10T10:00:00+00:00",
+          "status": "QUEUED",
+          "sizeId": "size-m",
+          "components": [
+            {
+              "id": "c-dough",
+              "role": "DOUGH",
+              "stockUnits": 2
+            },
+            {
+              "id": "c-tomato",
+              "role": "SAUCE",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-mozzarella",
+              "role": "CHEESE",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-ham",
+              "role": "TOPPING",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-olives",
+              "role": "TOPPING",
+              "stockUnits": 1
+            }
+          ]
+        },
+        {
+          "id": "b1",
+          "groupId": "grp-t2",
+          "acceptanceSeq": 2,
+          "releaseAt": "2026-12-10T10:00:00+00:00",
+          "status": "QUEUED",
+          "sizeId": "size-m",
+          "components": [
+            {
+              "id": "c-dough",
+              "role": "DOUGH",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-tomato",
+              "role": "SAUCE",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-mozzarella",
+              "role": "CHEESE",
+              "stockUnits": 1
+            }
+          ]
+        },
+        {
+          "id": "a2",
+          "groupId": "grp-t1",
+          "acceptanceSeq": 3,
+          "releaseAt": "2026-12-10T10:00:00+00:00",
+          "status": "QUEUED",
+          "sizeId": "size-m",
+          "components": [
+            {
+              "id": "c-dough",
+              "role": "DOUGH",
+              "stockUnits": 3
+            },
+            {
+              "id": "c-tomato",
+              "role": "SAUCE",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-mozzarella",
+              "role": "CHEESE",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-ham",
+              "role": "TOPPING",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-olives",
+              "role": "TOPPING",
+              "stockUnits": 1
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "groupId": "grp-t2",
+          "acceptanceSeq": 4,
+          "releaseAt": "2026-12-10T10:00:00+00:00",
+          "status": "QUEUED",
+          "sizeId": "size-m",
+          "components": [
+            {
+              "id": "c-dough",
+              "role": "DOUGH",
+              "stockUnits": 2
+            },
+            {
+              "id": "c-tomato",
+              "role": "SAUCE",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-mozzarella",
+              "role": "CHEESE",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-ham",
+              "role": "TOPPING",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-olives",
+              "role": "TOPPING",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-mushrooms",
+              "role": "TOPPING",
+              "stockUnits": 1
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "groupId": "grp-t3",
+          "acceptanceSeq": 5,
+          "releaseAt": "2026-12-10T10:00:30+00:00",
+          "status": "QUEUED",
+          "sizeId": "size-m",
+          "components": [
+            {
+              "id": "c-dough",
+              "role": "DOUGH",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-mozzarella",
+              "role": "CHEESE",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-ham",
+              "role": "TOPPING",
+              "stockUnits": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expected": {
+    "durations": {
+      "a1": [
+        55,
+        80
+      ],
+      "b1": [
+        41,
+        60
+      ],
+      "a2": [
+        63,
+        90
+      ],
+      "b2": [
+        58,
+        85
+      ],
+      "c": [
+        31,
+        65
+      ]
+    },
+    "baseline": {
+      "dispatchSequence": [
+        "a1",
+        "b1",
+        "a2",
+        "b2",
+        "c"
+      ],
+      "totalWaitingSeconds": 562,
+      "totalReadinessGapSeconds": 156,
+      "planFinishSeconds": 200,
+      "tables": {
+        "grp-t1": {
+          "waiting": 194,
+          "gap": 59
+        },
+        "grp-t2": {
+          "waiting": 198,
+          "gap": 97
+        },
+        "grp-t3": {
+          "waiting": 170,
+          "gap": 0
+        }
+      },
+      "activities": [
+        {
+          "pizzaId": "a1",
+          "employeeId": "emp-1",
+          "assembly": [
+            0,
+            55
+          ],
+          "ovenId": "oven-1",
+          "slot": 1,
+          "cooking": [
+            55,
+            135
+          ]
+        },
+        {
+          "pizzaId": "b1",
+          "employeeId": "emp-2",
+          "assembly": [
+            0,
+            41
+          ],
+          "ovenId": "oven-1",
+          "slot": 2,
+          "cooking": [
+            41,
+            101
+          ]
+        },
+        {
+          "pizzaId": "a2",
+          "employeeId": "emp-2",
+          "assembly": [
+            41,
+            104
+          ],
+          "ovenId": "oven-1",
+          "slot": 2,
+          "cooking": [
+            104,
+            194
+          ]
+        },
+        {
+          "pizzaId": "b2",
+          "employeeId": "emp-1",
+          "assembly": [
+            55,
+            113
+          ],
+          "ovenId": "oven-2",
+          "slot": 1,
+          "cooking": [
+            113,
+            198
+          ]
+        },
+        {
+          "pizzaId": "c",
+          "employeeId": "emp-2",
+          "assembly": [
+            104,
+            135
+          ],
+          "ovenId": "oven-1",
+          "slot": 1,
+          "cooking": [
+            135,
+            200
+          ]
+        }
+      ]
+    },
+    "exhaustive": {
+      "note": "Optimum found by complete enumeration of the 120 sequences and cross-checked with an independent implementation of the decoder (not calculated by hand). Two sequences tie on both objectives.",
+      "totalWaitingSeconds": 467,
+      "totalReadinessGapSeconds": 48,
+      "planFinishSeconds": 217,
+      "optimalSequences": [
+        [
+          "b1",
+          "b2",
+          "c",
+          "a2",
+          "a1"
+        ],
+        [
+          "b2",
+          "b1",
+          "c",
+          "a2",
+          "a1"
+        ]
+      ],
+      "evaluated": 120,
+      "theoreticalPermutations": 120,
+      "tables": {
+        "grp-t1": {
+          "waiting": 217,
+          "gap": 6
+        },
+        "grp-t2": {
+          "waiting": 143,
+          "gap": 42
+        },
+        "grp-t3": {
+          "waiting": 107,
+          "gap": 0
+        }
+      }
+    }
+  }
+}

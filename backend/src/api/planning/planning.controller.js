@@ -16,6 +16,14 @@ export async function calculateRequirements(req, res, next, planningService, par
   }
 }
 
+export async function proposeSchedule(req, res, next, schedulePlanningService, params) {
+  try {
+    res.json(await schedulePlanningService.proposePlan(params, context(req)));
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function listRuns(req, res, next, planningService, filters) {
   try {
     res.json(await planningService.listRuns(filters));

@@ -1,0 +1,269 @@
+{
+  "description": "Small exhaustive-search case: one employee, one oven with 3 slots (no oven queueing), a two-pizza table (M07), a one-pizza table (M12), three different recipes, one with two separate topping entries. Total waiting ties at 319 and at 333 and is resolved by the readiness gap.",
+  "request": {
+    "planOrigin": "2026-12-10T10:00:00+00:00",
+    "algorithm": {
+      "name": "baseline",
+      "parameters": {}
+    },
+    "simulation": true
+  },
+  "snapshot": {
+    "meta": {
+      "snapshotId": "snap-demo",
+      "retrievedAt": "2026-12-10T10:00:00+00:00",
+      "simulated": true
+    },
+    "kitchenConfiguration": {
+      "id": "kc-demo",
+      "resourceConfigVersion": 3,
+      "operationalResources": [
+        {
+          "id": "emp-1",
+          "type": "ASSEMBLY_EMPLOYEE",
+          "capacity": 1,
+          "availability": true
+        },
+        {
+          "id": "oven-1",
+          "type": "OVEN",
+          "capacity": 3,
+          "availability": true
+        }
+      ],
+      "resourceAvailabilityOverrides": [],
+      "activeRuleVersion": {
+        "version": 2,
+        "sizeRules": [
+          {
+            "pizzaSizeId": "size-m",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": {
+              "baseDurationSeconds": 60,
+              "perDoughUnitSeconds": 10,
+              "perToppingEntrySeconds": 5
+            }
+          }
+        ]
+      }
+    },
+    "queue": {
+      "groups": [
+        {
+          "id": "grp-t1",
+          "orderId": "ord-grp-t1",
+          "deliveryMarker": "M07",
+          "confirmedAt": "2026-12-10T10:00:00+00:00"
+        },
+        {
+          "id": "grp-t2",
+          "orderId": "ord-grp-t2",
+          "deliveryMarker": "M12",
+          "confirmedAt": "2026-12-10T10:00:00+00:00"
+        }
+      ],
+      "pizzas": [
+        {
+          "id": "p1",
+          "groupId": "grp-t1",
+          "acceptanceSeq": 1,
+          "releaseAt": "2026-12-10T10:00:00+00:00",
+          "status": "QUEUED",
+          "sizeId": "size-m",
+          "components": [
+            {
+              "id": "c-dough",
+              "role": "DOUGH",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-tomato",
+              "role": "SAUCE",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-mozzarella",
+              "role": "CHEESE",
+              "stockUnits": 1
+            }
+          ]
+        },
+        {
+          "id": "m1",
+          "groupId": "grp-t1",
+          "acceptanceSeq": 2,
+          "releaseAt": "2026-12-10T10:00:00+00:00",
+          "status": "QUEUED",
+          "sizeId": "size-m",
+          "components": [
+            {
+              "id": "c-dough",
+              "role": "DOUGH",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-mozzarella",
+              "role": "CHEESE",
+              "stockUnits": 1
+            }
+          ]
+        },
+        {
+          "id": "b1",
+          "groupId": "grp-t2",
+          "acceptanceSeq": 3,
+          "releaseAt": "2026-12-10T10:00:00+00:00",
+          "status": "QUEUED",
+          "sizeId": "size-m",
+          "components": [
+            {
+              "id": "c-dough",
+              "role": "DOUGH",
+              "stockUnits": 2
+            },
+            {
+              "id": "c-tomato",
+              "role": "SAUCE",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-mozzarella",
+              "role": "CHEESE",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-ham",
+              "role": "TOPPING",
+              "stockUnits": 1
+            },
+            {
+              "id": "c-olives",
+              "role": "TOPPING",
+              "stockUnits": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expected": {
+    "durations": {
+      "p1": [
+        41,
+        60
+      ],
+      "m1": [
+        28,
+        60
+      ],
+      "b1": [
+        55,
+        80
+      ]
+    },
+    "everySequence": [
+      {
+        "sequence": [
+          "b1",
+          "p1",
+          "m1"
+        ],
+        "waiting": 319,
+        "gap": 28
+      },
+      {
+        "sequence": [
+          "b1",
+          "m1",
+          "p1"
+        ],
+        "waiting": 319,
+        "gap": 41
+      },
+      {
+        "sequence": [
+          "p1",
+          "m1",
+          "b1"
+        ],
+        "waiting": 333,
+        "gap": 28
+      },
+      {
+        "sequence": [
+          "m1",
+          "p1",
+          "b1"
+        ],
+        "waiting": 333,
+        "gap": 41
+      },
+      {
+        "sequence": [
+          "m1",
+          "b1",
+          "p1"
+        ],
+        "waiting": 347,
+        "gap": 96
+      },
+      {
+        "sequence": [
+          "p1",
+          "b1",
+          "m1"
+        ],
+        "waiting": 360,
+        "gap": 83
+      }
+    ],
+    "baseline": {
+      "dispatchSequence": [
+        "p1",
+        "m1",
+        "b1"
+      ],
+      "totalWaitingSeconds": 333,
+      "totalReadinessGapSeconds": 28,
+      "planFinishSeconds": 204,
+      "tables": {
+        "grp-t1": {
+          "waiting": 129,
+          "gap": 28
+        },
+        "grp-t2": {
+          "waiting": 204,
+          "gap": 0
+        }
+      }
+    },
+    "exhaustive": {
+      "dispatchSequence": [
+        "b1",
+        "p1",
+        "m1"
+      ],
+      "totalWaitingSeconds": 319,
+      "totalReadinessGapSeconds": 28,
+      "planFinishSeconds": 184,
+      "evaluated": 6,
+      "theoreticalPermutations": 6,
+      "tables": {
+        "grp-t1": {
+          "waiting": 184,
+          "gap": 28
+        },
+        "grp-t2": {
+          "waiting": 135,
+          "gap": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+import { describe, it, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  AiCalculation,
+  createAiServiceClient,
+  timeoutFor,
+} from '../../src/infrastructure/ai-service/ai-service.client.js';
+
+const jsonResponse = (status, body) => ({ status, json: async () => body });
+const silent = { error: () => {} };
+const request = { planOrigin: '2026-12-10T10:00:00Z', algorithm: { name: 'baseline', parameters: {} }, simulation: false };
+
+function client(fetchImpl) {
+  return createAiServiceClient({ baseUrl: 'http://ai/', apiKey: 'k'.repeat(32), fetchImpl, logger: silent });
+}
+
+describe('AI client: schedule', () => {
+  it('is a known calculation', () => {
+    assert.equal(AiCalculation.SCHEDULE, 'schedule');
+  });
+
+  it('posts {request, snapshot} to /service/schedule with the service key', async () => {
+    const fetchImpl = mock.fn(async () => jsonResponse(200, { status: 'ok', objective: {} }));
+    const result = await client(fetchImpl).calculate('schedule', request, { queue: {} });
+    assert.equal(result.status, 'ok');
+    const [url, init] = fetchImpl.mock.calls[0].arguments;
+    assert.equal(url, 'http://ai/service/schedule');
+    assert.equal(init.method, 'POST');
+    assert.equal(init.headers['X-Api-Key'], 'k'.repeat(32));
+    assert.deepEqual(JSON.parse(init.body), { request, snapshot: { queue: {} } });
+  });
+
+  it('passes a 422 of the AI service through with its code and details', async () => {
+    const body = { error: { code: 'AI_INVALID_DATA', message: 'bad', details: { kind: 'snapshot', problems: [] } } };
+    await assert.rejects(
+      client(async () => jsonResponse(422, body)).calculate('schedule', request, {}),
+      (err) => err.status === 422 && err.code === 'AI_INVALID_DATA' && err.details.kind === 'snapshot',
+    );
+  });
+
+  it('answers 503 when the AI service rejects the request contract (400)', async () => {
+    await assert.rejects(
+      client(async () => jsonResponse(400, { error: { code: 'VALIDATION_ERROR', details: [] } })).calculate('schedule', request, {}),
+      (err) => err.status === 503 && err.details.reason === 'ai_service_error',
+    );
+  });
+});
+
+describe('timeoutFor', () => {
+  it('keeps the default for the other calculations', () => {
+    assert.equal(timeoutFor('bom', {}, 15_000), 15_000);
+    assert.equal(timeoutFor('requirements', {}, 15_000), 15_000);
+  });
+
+  it('keeps the default for a schedule without time limit (baseline)', () => {
+    assert.equal(timeoutFor('schedule', request, 15_000), 15_000);
+  });
+
+  it('waits for the exhaustive time limit plus a margin', () => {
+    const exhaustive = { algorithm: { name: 'exhaustive', parameters: { timeLimitSeconds: 60 } } };
+    assert.equal(timeoutFor('schedule', exhaustive, 15_000), 70_000);
+  });
+
+  it('never goes below the default', () => {
+    const exhaustive = { algorithm: { name: 'exhaustive', parameters: { timeLimitSeconds: 1 } } };
+    assert.equal(timeoutFor('schedule', exhaustive, 15_000), 15_000);
+  });
+});
