@@ -37,15 +37,35 @@ import productCategoriesRouterFactory from './api/product-categories/product-cat
 import stockRouterFactory from './api/stock/stock.routes.js';
 import componentSizeConfigurationRouterFactory from './api/component-size-configuration/component-size-configuration.routes.js';
 import productCatalogueRouterFactory from './api/product-catalogue/product-catalogue.route.js';
-import aiDataRouterFactory from './api/ai-data/ai-data.routes.js';
+import aiDataRouterFactory, {
+  createDefaultAiDataRepository,
+} from './api/ai-data/ai-data.routes.js';
+import { toSnapshotKitchenConfiguration } from './application/ai-data/ai-data.service.js';
 import kitchenConfigurationRouterFactory from './api/kitchen-configuration/kitchen-configuration.routes.js';
 import assemblyLineConfigurationRouterFactory from './api/assembly-line-configuration/assembly-line-configuration.routes.js';
 import systemRouterFactory from './api/system/system.routes.js';
 import forecastRouterFactory from './api/forecast/forecast.routes.js';
 import supplierScenarioRouterFactory from './api/supplier-scenario/supplier-scenario.routes.js';
 import sharedResourcesRouterFactory from './api/shared-resources/shared-resources.routes.js';
-import planningRouterFactory from './api/planning/planning.routes.js';
+import planningRouterFactory, {
+  createDefaultSchedulePlanningService,
+} from './api/planning/planning.routes.js';
 import ordersRouterFactory, { pizzaQueueRouterFactory } from './api/orders/orders.routes.js';
+import preparationPlansRouterFactory from './api/preparation-plans/preparation-plans.routes.js';
+import { createActivationChecks } from './application/preparation-plan/activation-checks.js';
+import { createPlanningAlertNotifier } from './application/preparation-plan/planning-alert-notifier.service.js';
+import { createPlanningAlertService } from './application/preparation-plan/planning-alert.service.js';
+import { createPreparationPlanService } from './application/preparation-plan/preparation-plan.service.js';
+import { createAutomaticGenerationService } from './application/preparation-plan/automatic-generation.service.js';
+import { createPlanGenerationService } from './application/preparation-plan/plan-generation.service.js';
+import {
+  DEFAULT_ALERT_MAX_WAIT_SECONDS,
+  DEFAULT_ALERT_MIN_ORDERS,
+} from './domain/preparation-plan/planning-alert.domain.js';
+import { GenerationMode } from './domain/preparation-plan/preparation-plan.domain.js';
+import { createEmailService } from './infrastructure/email/email.service.js';
+import * as defaultOrderRepository from './infrastructure/orders/order.repository.js';
+import { listActiveManagerEmails } from './infrastructure/users/users.repository.js';
 
 const toInt = (value, fallback) => {
   const n = Number.parseInt(value, 10);
@@ -126,6 +146,10 @@ export function loadConfig(env = process.env) {
       url: env.AI_SERVICE_URL ?? 'http://127.0.0.1:5000',
       apiKey: env.AI_SERVICE_KEY || undefined,
       timeoutMs: toInt(env.AI_SERVICE_TIMEOUT_SECONDS, 15) * 1000,
+    },
+    planningAlert: {
+      minOrders: DEFAULT_ALERT_MIN_ORDERS,
+      maxWaitSeconds: DEFAULT_ALERT_MAX_WAIT_SECONDS,
     },
     mail: {
       host: env.SMTP_HOST ?? 'localhost',
@@ -311,17 +335,23 @@ export function createApp(config = loadConfig(), repos = {}) {
     supplierScenarioRouterFactory(repos.supplierScenarioRepository, repos.aiDataRepository),
   );
   api.use('/shared-resources', sharedResourcesRouterFactory(repos.sharedResourcesStorage));
+  const scheduleDeps = {
+    orderRepository: repos.orderRepository,
+    pizzaComponentTypeRepository:
+      repos.pizzaComponentTypesRepository || repos.pizzaComponentTypeRepository,
+    aiServiceClient: repos.aiServiceClient,
+    aiDataRepository: repos.aiDataRepository,
+    aiServiceConfig: config.aiService,
+  };
+  const schedulePlanningService =
+    repos.schedulePlanningService ?? createDefaultSchedulePlanningService(scheduleDeps);
   api.use(
     '/planning',
     planningRouterFactory({
+      ...scheduleDeps,
       planningService: repos.planningService,
-      schedulePlanningService: repos.schedulePlanningService,
-      orderRepository: repos.orderRepository,
-      pizzaComponentTypeRepository: repos.pizzaComponentTypesRepository || repos.pizzaComponentTypeRepository,
-      aiServiceClient: repos.aiServiceClient,
-      aiDataRepository: repos.aiDataRepository,
+      schedulePlanningService,
       planningRunRepository: repos.planningRunRepository,
-      aiServiceConfig: config.aiService,
     }),
   );
   const orderRepos = {
@@ -346,6 +376,61 @@ export function createApp(config = loadConfig(), repos = {}) {
         repos.pizzaComponentTypesRepository || repos.pizzaComponentTypeRepository,
     }),
   );
+  const planGenerationService =
+    repos.planGenerationService ??
+    createPlanGenerationService({
+      schedulePlanningService,
+      planRepository: repos.preparationPlanRepository,
+    });
+  const aiDataRepository = repos.aiDataRepository ?? createDefaultAiDataRepository();
+  const activationChecks = createActivationChecks({
+    loadKitchenConfiguration: async () =>
+      toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration()),
+    orderRepository: repos.orderRepository ?? defaultOrderRepository,
+  });
+  const planningAlertService =
+    repos.planningAlertService ??
+    createPlanningAlertService({
+      orderRepository: repos.orderRepository,
+      controlRepository: repos.activePlanControlRepository,
+      planRepository: repos.preparationPlanRepository,
+      ...config.planningAlert,
+    });
+    // Started only by the server (see the end of this file), never by the tests.
+  app.locals.planningAlertNotifier = createPlanningAlertNotifier({
+    planningAlertService,
+    listManagerEmails: repos.listManagerEmails ?? listActiveManagerEmails,
+    emailService: repos.emailService ?? createEmailService(config.mail),
+    noticeRepository: repos.planningAlertNoticeRepository,
+  });
+  const automaticGenerationService =
+    repos.automaticGenerationService ??
+    createAutomaticGenerationService({
+      generatePlan: ({ correlationId, signal }) =>
+        planGenerationService.generatePlan({
+          generationMode: GenerationMode.AUTOMATIC,
+          correlationId,
+          signal,
+        }),
+      hasWaitingOrders: planningAlertService.hasWaitingOrders,
+      generationRepository: repos.planGenerationRepository,
+    });
+  app.locals.automaticGenerationService = automaticGenerationService;
+  api.use(
+    '/preparation-plans',
+    preparationPlansRouterFactory({
+      preparationPlanService:
+        repos.preparationPlanService ??
+        createPreparationPlanService({
+          planRepository: repos.preparationPlanRepository,
+          controlRepository: repos.activePlanControlRepository,
+          activationChecks,
+        }),
+      automaticGenerationService,
+      planGenerationService,
+      planningAlertService,
+    }),
+  );
   // Every version shares the same router (and the same rate-limit state);
   // only the OpenAPI document and the deprecation headers differ.
   for (const version of SUPPORTED_API_VERSIONS) {
@@ -363,6 +448,27 @@ export function createApp(config = loadConfig(), repos = {}) {
   return app;
 }
 
+export async function startAutomaticGeneration(service, logger = console) {
+  try {
+    return await service.start();
+  } catch (err) {
+    logger.error('Automatic plan generation: could not check interrupted generations.', err);
+    return null;
+  }
+}
+
+export async function reconcilePreparationPlans(
+  service = createPreparationPlanService(),
+  logger = console,
+) {
+  try {
+    return await service.reconcileWithControl();
+  } catch (err) {
+    logger.error('Preparation plans: could not reconcile the plan states at start-up.', err);
+    return null;
+  }
+}
+
 // Start the server only when this file is run directly (not when imported by tests)
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
@@ -375,8 +481,12 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     await seedInitialAccount();
     await seedInitialPizzaComponentTypes();
     await seedInitialKitchenConfigurations();
+    await reconcilePreparationPlans();
 
-    createApp(config).listen(config.port, config.host, () => {
+    const app = createApp(config);
+    await startAutomaticGeneration(app.locals.automaticGenerationService);
+    app.locals.planningAlertNotifier.start();
+    app.listen(config.port, config.host, () => {
       console.log(
         `LaPrizza API listening on http://${config.host ?? 'localhost'}:${config.port}${API_PREFIX}`,
       );

@@ -285,3 +285,38 @@ describe('orders that cannot be planned yet (AI07)', () => {
     assert.equal(await service.proposePlan({ algorithm: { name: 'baseline', parameters: {} } }), result);
   });
 });
+
+describe('calculatePlan (BCK14)', () => {
+  const baseline = { name: 'baseline', parameters: {} };
+
+  it('returns the result with the exact input sent to the AI service', async () => {
+    const { service, aiServiceClient } = build();
+    const plan = await service.calculatePlan({ algorithm: baseline });
+
+    const [, request, snapshot] = aiServiceClient.calculate.mock.calls[0].arguments;
+    assert.equal(plan.input.request, request);
+    assert.equal(plan.input.snapshot, snapshot);
+    assert.deepEqual(plan.result, { status: 'ok' });
+    assert.equal(plan.snapshotAt, NOW);
+    assert.equal(plan.planOrigin, NOW);
+  });
+
+  it('starts the plan at planOriginFor, and keeps the time when the data was read', async () => {
+    const { service } = build();
+    const plan = await service.calculatePlan({
+      algorithm: baseline,
+      planOriginFor: (at) => new Date(at.getTime() + 90_000),
+    });
+
+    assert.equal(plan.planOrigin.toISOString(), '2026-12-10T10:06:30.000Z');
+    assert.equal(plan.input.request.planOrigin, '2026-12-10T10:06:30.000Z');
+    assert.equal(plan.input.snapshot.meta.retrievedAt, '2026-12-10T10:05:00.000Z');
+  });
+
+  it('passes the signal to the AI service client', async () => {
+    const { service, aiServiceClient } = build();
+    const { signal } = new AbortController();
+    await service.calculatePlan({ algorithm: baseline, signal });
+    assert.equal(aiServiceClient.calculate.mock.calls[0].arguments[3].signal, signal);
+  });
+});

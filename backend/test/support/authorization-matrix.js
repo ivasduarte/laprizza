@@ -81,6 +81,18 @@ export const AUTHORIZATION_MATRIX = Object.freeze([
   ['GET', '/orders', STAFF],
   ['GET', '/pizza-queue', STAFF],
 
+  // BCK14: staff consult the preparation plans; only the Manager generates, saves and
+  // activates them.
+  ['GET', '/preparation-plans', STAFF],
+  ['POST', '/preparation-plans', MANAGER_ONLY],
+  // BCK14 (D10): only the Manager reads and changes the automatic generation option.
+  ['GET', '/preparation-plans/automatic-generation', MANAGER_ONLY],
+  ['PUT', '/preparation-plans/automatic-generation', MANAGER_ONLY],
+  ['GET', '/preparation-plans/planning-alert', MANAGER_ONLY],
+  ['GET', '/preparation-plans/:id', STAFF],
+  ['POST', '/preparation-plans/:id/save', MANAGER_ONLY],
+  ['POST', '/preparation-plans/:id/activate', MANAGER_ONLY],
+
   // Stock: staff read, changes require the manager role
   ['GET', '/stock', STAFF],
   ['GET', '/stock/:productId', STAFF],

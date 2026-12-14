@@ -8572,6 +8572,2144 @@
         }
       }
     },
+    "/preparation-plans": {
+      "get": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "List preparation plans (EMPLOYEE, MANAGER)",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PROPOSED",
+                "SAVED",
+                "ACTIVE",
+                "SUPERSEDED"
+              ]
+            }
+          },
+          {
+            "name": "expired",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "true: validity ended; false: can still be saved or activated."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Most recent first (max 100), without input and result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "PROPOSED",
+                          "SAVED",
+                          "ACTIVE",
+                          "SUPERSEDED"
+                        ],
+                        "description": "Follows the control document; use `active` to know whether the plan is the ACTIVE one."
+                      },
+                      "active": {
+                        "type": "boolean",
+                        "description": "Whether the control document holds this plan as the ACTIVE plan."
+                      },
+                      "generationMode": {
+                        "type": "string",
+                        "enum": [
+                          "AUTOMATIC",
+                          "MANUAL"
+                        ]
+                      },
+                      "simulated": {
+                        "type": "boolean",
+                        "description": "Simulations can never be saved or activated."
+                      },
+                      "feasible": {
+                        "type": "boolean"
+                      },
+                      "snapshotAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "When the input was read."
+                      },
+                      "planOrigin": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Offset 0 of the plan: snapshotAt + computation budget (30 s) + review time (60 s). Every offset is in whole seconds from it."
+                      },
+                      "validUntil": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Always equal to planOrigin: the plan can be saved or activated only before it."
+                      },
+                      "expired": {
+                        "type": "boolean",
+                        "description": "validUntil has passed (backend clock)."
+                      },
+                      "computationBudgetSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "example": 30
+                      },
+                      "horizonSeconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "example": 1800
+                      },
+                      "algorithm": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "enum": [
+                              "baseline",
+                              "exhaustive"
+                            ],
+                            "example": "baseline"
+                          },
+                          "parameters": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        }
+                      },
+                      "inputVersions": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "description": "Versions of the inputs used (kitchen configuration, rules, snapshot)."
+                      },
+                      "correlationId": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "generatedBy": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$",
+                        "description": "null when the system generated it.",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "planVersion": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Assigned when the plan is saved: increasing, possibly with gaps.",
+                        "nullable": true
+                      },
+                      "savedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                      },
+                      "savedBy": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$",
+                        "nullable": true
+                      },
+                      "activatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                      },
+                      "activatedBy": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$",
+                        "nullable": true
+                      },
+                      "activationReason": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "supersededAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                      },
+                      "supersededBy": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$",
+                        "nullable": true
+                      },
+                      "replacedByPlanId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$",
+                        "nullable": true
+                      },
+                      "input": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "description": "Detail only: the exact same input sent to the AI service. Never changes."
+                      },
+                      "result": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "description": "Detail only: the schedule returned by the AI service. Never changes."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: invalid filter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff (plans:read).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Generate a preparation plan (MANAGER)",
+        "description": "Calculates a PROPOSED plan for the waiting pizzas, with the active kitchen configuration. It never saves or activates the plan, nor changes orders or stock. Orders that cannot be planned yet are listed in result.diagnostics.warnings (order_left_out).",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID generated once per request and reused on its retries. A retry returns the original result; the same key with another plan, body or user is 409 IDEMPOTENCY_KEY_REUSED."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "description": "baseline (default): acceptance order. exhaustive: the best order found within timeLimitSeconds, only for a few pizzas.",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "enum": [
+                          "baseline",
+                          "exhaustive"
+                        ]
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "properties": {
+                          "timeLimitSeconds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 30,
+                            "default": 10,
+                            "description": "Only for exhaustive."
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "horizonSeconds": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 14400,
+                    "default": 1800,
+                    "description": "Counted from planOrigin. Orders that finish later stay in the plan, with finishesAfterHorizon: true."
+                  }
+                },
+                "example": {
+                  "algorithm": {
+                    "name": "exhaustive",
+                    "parameters": {
+                      "timeLimitSeconds": 20
+                    }
+                  },
+                  "horizonSeconds": 1800
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Retry with the same key: the plan already generated, even if it expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PROPOSED",
+                        "SAVED",
+                        "ACTIVE",
+                        "SUPERSEDED"
+                      ],
+                      "description": "Follows the control document; use `active` to know whether the plan is the ACTIVE one."
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "Whether the control document holds this plan as the ACTIVE plan."
+                    },
+                    "generationMode": {
+                      "type": "string",
+                      "enum": [
+                        "AUTOMATIC",
+                        "MANUAL"
+                      ]
+                    },
+                    "simulated": {
+                      "type": "boolean",
+                      "description": "Simulations can never be saved or activated."
+                    },
+                    "feasible": {
+                      "type": "boolean"
+                    },
+                    "snapshotAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the input was read."
+                    },
+                    "planOrigin": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Offset 0 of the plan: snapshotAt + computation budget (30 s) + review time (60 s). Every offset is in whole seconds from it."
+                    },
+                    "validUntil": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Always equal to planOrigin: the plan can be saved or activated only before it."
+                    },
+                    "expired": {
+                      "type": "boolean",
+                      "description": "validUntil has passed (backend clock)."
+                    },
+                    "computationBudgetSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 30
+                    },
+                    "horizonSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 1800
+                    },
+                    "algorithm": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "baseline",
+                            "exhaustive"
+                          ],
+                          "example": "baseline"
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "additionalProperties": true
+                        }
+                      }
+                    },
+                    "inputVersions": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Versions of the inputs used (kitchen configuration, rules, snapshot)."
+                    },
+                    "correlationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "generatedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "null when the system generated it.",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "planVersion": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Assigned when the plan is saved: increasing, possibly with gaps.",
+                      "nullable": true
+                    },
+                    "savedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "savedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "activatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "activatedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "activationReason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "supersededAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "supersededBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "replacedByPlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "input": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Detail only: the exact same input sent to the AI service. Never changes."
+                    },
+                    "result": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Detail only: the schedule returned by the AI service. Never changes."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The new PROPOSED plan, with its input and result.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "URL of the plan."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PROPOSED",
+                        "SAVED",
+                        "ACTIVE",
+                        "SUPERSEDED"
+                      ],
+                      "description": "Follows the control document; use `active` to know whether the plan is the ACTIVE one."
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "Whether the control document holds this plan as the ACTIVE plan."
+                    },
+                    "generationMode": {
+                      "type": "string",
+                      "enum": [
+                        "AUTOMATIC",
+                        "MANUAL"
+                      ]
+                    },
+                    "simulated": {
+                      "type": "boolean",
+                      "description": "Simulations can never be saved or activated."
+                    },
+                    "feasible": {
+                      "type": "boolean"
+                    },
+                    "snapshotAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the input was read."
+                    },
+                    "planOrigin": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Offset 0 of the plan: snapshotAt + computation budget (30 s) + review time (60 s). Every offset is in whole seconds from it."
+                    },
+                    "validUntil": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Always equal to planOrigin: the plan can be saved or activated only before it."
+                    },
+                    "expired": {
+                      "type": "boolean",
+                      "description": "validUntil has passed (backend clock)."
+                    },
+                    "computationBudgetSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 30
+                    },
+                    "horizonSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 1800
+                    },
+                    "algorithm": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "baseline",
+                            "exhaustive"
+                          ],
+                          "example": "baseline"
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "additionalProperties": true
+                        }
+                      }
+                    },
+                    "inputVersions": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Versions of the inputs used (kitchen configuration, rules, snapshot)."
+                    },
+                    "correlationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "generatedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "null when the system generated it.",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "planVersion": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Assigned when the plan is saved: increasing, possibly with gaps.",
+                      "nullable": true
+                    },
+                    "savedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "savedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "activatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "activatedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "activationReason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "supersededAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "supersededBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "replacedByPlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "input": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Detail only: the exact same input sent to the AI service. Never changes."
+                    },
+                    "result": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Detail only: the schedule returned by the AI service. Never changes."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED when the header is missing or not a UUID; VALIDATION_ERROR for an invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "keyRequired": {
+                    "value": {
+                      "error": {
+                        "status": 400,
+                        "code": "IDEMPOTENCY_KEY_REQUIRED",
+                        "message": "Header Idempotency-Key (a UUID generated once per request) is required."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (plans:generate).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There is nothing to plan, no active kitchen, or the key was reused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "noPendingPizzas": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "NO_PENDING_PIZZAS",
+                        "message": "There are no pending pizzas to plan."
+                      }
+                    }
+                  },
+                  "noPlannablePizzas": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "NO_PLANNABLE_PIZZAS",
+                        "message": "None of the pending orders can be planned yet."
+                      }
+                    }
+                  },
+                  "kitchenNotActive": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "KITCHEN_CONFIGURATION_NOT_ACTIVE",
+                        "message": "There is no active kitchen configuration to plan with."
+                      }
+                    }
+                  },
+                  "keyReused": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "IDEMPOTENCY_KEY_REUSED",
+                        "message": "This Idempotency-Key was already used for a different request."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The data is incomplete, or the search had no time to find a plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalidData": {
+                    "value": {
+                      "error": {
+                        "status": 422,
+                        "code": "AI_INVALID_DATA",
+                        "message": "The data needed for the calculation is invalid or incomplete."
+                      }
+                    }
+                  },
+                  "searchBudget": {
+                    "value": {
+                      "error": {
+                        "status": 422,
+                        "code": "AI_SEARCH_BUDGET_EXHAUSTED",
+                        "message": "The search did not evaluate any sequence within the time limit."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The AI service is not available. Sends Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "unavailable": {
+                    "value": {
+                      "error": {
+                        "status": 503,
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "Service Unavailable"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The AI service did not answer in time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "timeout": {
+                    "value": {
+                      "error": {
+                        "status": 504,
+                        "code": "GATEWAY_TIMEOUT",
+                        "message": "Gateway Timeout"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preparation-plans/automatic-generation": {
+      "get": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Get the automatic plan generation option (MANAGER)",
+        "description": "While the option is on, a PROPOSED plan is generated at the start of each one-minute slot in which orders are waiting. Plans are never saved or activated automatically.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The option and the last generation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Always false when the backend starts."
+                    },
+                    "changedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "changedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "nextSlotAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Start of the next one-minute slot while the option is on; else null.",
+                      "nullable": true
+                    },
+                    "lastSlot": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Slot of the last generation.",
+                      "nullable": true
+                    },
+                    "lastStatus": {
+                      "type": "string",
+                      "enum": [
+                        "RUNNING",
+                        "CREATED",
+                        "FAILED",
+                        "DISCARDED"
+                      ],
+                      "description": "DISCARDED: the option was turned off while the calculation was running.",
+                      "nullable": true
+                    },
+                    "lastErrorCode": {
+                      "type": "string",
+                      "example": "AI_SERVICE_UNAVAILABLE",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (plans:generate).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Turn the automatic plan generation on or off (MANAGER)",
+        "description": "For the whole kitchen, until the back end restarts (it always starts off). Repeating the current value changes nothing. Turning it off stops the next slots and discards a calculation still running.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "true or false, not text."
+                  }
+                },
+                "example": {
+                  "enabled": true
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The option and the last generation, also when nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Always false when the backend starts."
+                    },
+                    "changedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "changedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "nextSlotAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Start of the next one-minute slot while the option is on; else null.",
+                      "nullable": true
+                    },
+                    "lastSlot": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Slot of the last generation.",
+                      "nullable": true
+                    },
+                    "lastStatus": {
+                      "type": "string",
+                      "enum": [
+                        "RUNNING",
+                        "CREATED",
+                        "FAILED",
+                        "DISCARDED"
+                      ],
+                      "description": "DISCARDED: the option was turned off while the calculation was running.",
+                      "nullable": true
+                    },
+                    "lastErrorCode": {
+                      "type": "string",
+                      "example": "AI_SERVICE_UNAVAILABLE",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: enabled is missing or not a boolean.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (plans:generate).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preparation-plans/planning-alert": {
+      "get": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Get the plan confirmation alert (MANAGER)",
+        "description": "Reminds the Manager to confirm a plan while orders are waiting. Calculated on each request, so it can be refreshed regularly. Only activating a plan stops the timer of its orders. No customer data.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The alert, also when it is off, and the automatic generation option.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "active": {
+                      "type": "boolean",
+                      "description": "Whether the alert must be shown."
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "WAIT_TIME",
+                        "ORDER_COUNT"
+                      ],
+                      "description": "WAIT_TIME: the oldest order waited maxWaitSeconds. ORDER_COUNT: minOrders are waiting. WAIT_TIME when both are true; null when the alert is off.",
+                      "nullable": true
+                    },
+                    "waitingOrders": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Orders with queued pizzas that are not in the ACTIVE plan."
+                    },
+                    "oldestOrder": {
+                      "type": "object",
+                      "description": "The order waiting the longest, also when the alert is off.",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$"
+                        },
+                        "deliveryMarker": {
+                          "type": "string",
+                          "example": "M07",
+                          "nullable": true
+                        },
+                        "confirmedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "waitingSeconds": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "example": 200
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "minOrders": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 5
+                    },
+                    "maxWaitSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 180
+                    },
+                    "latestValidPlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "The most recent PROPOSED or SAVED plan that can still be confirmed.",
+                      "nullable": true
+                    },
+                    "automaticGeneration": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean",
+                          "description": "Always false when the backend starts."
+                        },
+                        "changedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "changedBy": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$",
+                          "nullable": true
+                        },
+                        "nextSlotAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "Start of the next one-minute slot while the option is on; else null.",
+                          "nullable": true
+                        },
+                        "lastSlot": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "Slot of the last generation.",
+                          "nullable": true
+                        },
+                        "lastStatus": {
+                          "type": "string",
+                          "enum": [
+                            "RUNNING",
+                            "CREATED",
+                            "FAILED",
+                            "DISCARDED"
+                          ],
+                          "description": "DISCARDED: the option was turned off while the calculation was running.",
+                          "nullable": true
+                        },
+                        "lastErrorCode": {
+                          "type": "string",
+                          "example": "AI_SERVICE_UNAVAILABLE",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (plans:generate).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preparation-plans/{id}": {
+      "get": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Get a preparation plan (EMPLOYEE, MANAGER)",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The plan, with its input and result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PROPOSED",
+                        "SAVED",
+                        "ACTIVE",
+                        "SUPERSEDED"
+                      ],
+                      "description": "Follows the control document; use `active` to know whether the plan is the ACTIVE one."
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "Whether the control document holds this plan as the ACTIVE plan."
+                    },
+                    "generationMode": {
+                      "type": "string",
+                      "enum": [
+                        "AUTOMATIC",
+                        "MANUAL"
+                      ]
+                    },
+                    "simulated": {
+                      "type": "boolean",
+                      "description": "Simulations can never be saved or activated."
+                    },
+                    "feasible": {
+                      "type": "boolean"
+                    },
+                    "snapshotAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the input was read."
+                    },
+                    "planOrigin": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Offset 0 of the plan: snapshotAt + computation budget (30 s) + review time (60 s). Every offset is in whole seconds from it."
+                    },
+                    "validUntil": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Always equal to planOrigin: the plan can be saved or activated only before it."
+                    },
+                    "expired": {
+                      "type": "boolean",
+                      "description": "validUntil has passed (backend clock)."
+                    },
+                    "computationBudgetSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 30
+                    },
+                    "horizonSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 1800
+                    },
+                    "algorithm": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "baseline",
+                            "exhaustive"
+                          ],
+                          "example": "baseline"
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "additionalProperties": true
+                        }
+                      }
+                    },
+                    "inputVersions": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Versions of the inputs used (kitchen configuration, rules, snapshot)."
+                    },
+                    "correlationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "generatedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "null when the system generated it.",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "planVersion": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Assigned when the plan is saved: increasing, possibly with gaps.",
+                      "nullable": true
+                    },
+                    "savedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "savedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "activatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "activatedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "activationReason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "supersededAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "supersededBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "replacedByPlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "input": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Detail only: the exact same input sent to the AI service. Never changes."
+                    },
+                    "result": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Detail only: the schedule returned by the AI service. Never changes."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff (plans:read).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The plan does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "planNotFound": {
+                    "value": {
+                      "error": {
+                        "status": 404,
+                        "code": "PLAN_NOT_FOUND",
+                        "message": "Preparation plan not found."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preparation-plans/{id}/save": {
+      "post": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Save a PROPOSED plan (MANAGER)",
+        "description": "Manager confirmation: PROPOSED to SAVED, with the next planVersion. Only valid (before validUntil), feasible, operational plans. Saving never activates the plan, creates an execution or changes stock.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID generated once per request and reused on its retries. A retry returns the original result; the same key with another plan, body or user is 409 IDEMPOTENCY_KEY_REUSED."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The saved plan; also the answer to a retry with the same key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PROPOSED",
+                        "SAVED",
+                        "ACTIVE",
+                        "SUPERSEDED"
+                      ],
+                      "description": "Follows the control document; use `active` to know whether the plan is the ACTIVE one."
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "Whether the control document holds this plan as the ACTIVE plan."
+                    },
+                    "generationMode": {
+                      "type": "string",
+                      "enum": [
+                        "AUTOMATIC",
+                        "MANUAL"
+                      ]
+                    },
+                    "simulated": {
+                      "type": "boolean",
+                      "description": "Simulations can never be saved or activated."
+                    },
+                    "feasible": {
+                      "type": "boolean"
+                    },
+                    "snapshotAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the input was read."
+                    },
+                    "planOrigin": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Offset 0 of the plan: snapshotAt + computation budget (30 s) + review time (60 s). Every offset is in whole seconds from it."
+                    },
+                    "validUntil": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Always equal to planOrigin: the plan can be saved or activated only before it."
+                    },
+                    "expired": {
+                      "type": "boolean",
+                      "description": "validUntil has passed (backend clock)."
+                    },
+                    "computationBudgetSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 30
+                    },
+                    "horizonSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 1800
+                    },
+                    "algorithm": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "baseline",
+                            "exhaustive"
+                          ],
+                          "example": "baseline"
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "additionalProperties": true
+                        }
+                      }
+                    },
+                    "inputVersions": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Versions of the inputs used (kitchen configuration, rules, snapshot)."
+                    },
+                    "correlationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "generatedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "null when the system generated it.",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "planVersion": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Assigned when the plan is saved: increasing, possibly with gaps.",
+                      "nullable": true
+                    },
+                    "savedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "savedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "activatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "activatedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "activationReason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "supersededAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "supersededBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "replacedByPlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "input": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Detail only: the exact same input sent to the AI service. Never changes."
+                    },
+                    "result": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Detail only: the schedule returned by the AI service. Never changes."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, or IDEMPOTENCY_KEY_REQUIRED when the header is missing or not a UUID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "keyRequired": {
+                    "value": {
+                      "error": {
+                        "status": 400,
+                        "code": "IDEMPOTENCY_KEY_REQUIRED",
+                        "message": "Header Idempotency-Key (a UUID generated once per request) is required."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (plans:save).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The plan does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "planNotFound": {
+                    "value": {
+                      "error": {
+                        "status": 404,
+                        "code": "PLAN_NOT_FOUND",
+                        "message": "Preparation plan not found."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The plan is not PROPOSED, its validity ended, or the key was reused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalidTransition": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "INVALID_PLAN_TRANSITION",
+                        "message": "Invalid preparation plan: A SUPERSEDED plan cannot become ACTIVE."
+                      }
+                    }
+                  },
+                  "stalePlan": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "STALE_PLAN",
+                        "message": "Invalid preparation plan: Its validity ended; generate a new plan."
+                      }
+                    }
+                  },
+                  "keyReused": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "IDEMPOTENCY_KEY_REUSED",
+                        "message": "This Idempotency-Key was already used for a different request."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The plan is a simulation or is infeasible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "simulatedPlan": {
+                    "value": {
+                      "error": {
+                        "status": 422,
+                        "code": "SIMULATED_PLAN",
+                        "message": "Invalid preparation plan: A simulated plan cannot be saved or activated."
+                      }
+                    }
+                  },
+                  "planInfeasible": {
+                    "value": {
+                      "error": {
+                        "status": 422,
+                        "code": "PLAN_INFEASIBLE",
+                        "message": "Invalid preparation plan: An infeasible plan cannot be saved."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preparation-plans/{id}/activate": {
+      "post": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Activate a SAVED plan (MANAGER)",
+        "description": "Separate Manager confirmation: SAVED to ACTIVE. The Active plan is replaced atomically, only if it is still expectedActivePlanId (the plan the Manager reviewed); the replaced plan and the other plans saved before become SUPERSEDED. The kitchen must be the one used in the calculation, the pizzas of the plan must still be waiting, and it must include every unfinished pizza of the Active plan. Work in progress is never stopped.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID generated once per request and reused on its retries. A retry returns the original result; the same key with another plan, body or user is 409 IDEMPOTENCY_KEY_REUSED."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "expectedActivePlanId",
+                  "reason"
+                ],
+                "properties": {
+                  "expectedActivePlanId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-fA-F]{24}$",
+                    "description": "The Active plan the Manager reviewed; null when there is none.",
+                    "nullable": true
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "example": "Lunch rush"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The activated plan; also the answer to a retry with the same key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PROPOSED",
+                        "SAVED",
+                        "ACTIVE",
+                        "SUPERSEDED"
+                      ],
+                      "description": "Follows the control document; use `active` to know whether the plan is the ACTIVE one."
+                    },
+                    "active": {
+                      "type": "boolean",
+                      "description": "Whether the control document holds this plan as the ACTIVE plan."
+                    },
+                    "generationMode": {
+                      "type": "string",
+                      "enum": [
+                        "AUTOMATIC",
+                        "MANUAL"
+                      ]
+                    },
+                    "simulated": {
+                      "type": "boolean",
+                      "description": "Simulations can never be saved or activated."
+                    },
+                    "feasible": {
+                      "type": "boolean"
+                    },
+                    "snapshotAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When the input was read."
+                    },
+                    "planOrigin": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Offset 0 of the plan: snapshotAt + computation budget (30 s) + review time (60 s). Every offset is in whole seconds from it."
+                    },
+                    "validUntil": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Always equal to planOrigin: the plan can be saved or activated only before it."
+                    },
+                    "expired": {
+                      "type": "boolean",
+                      "description": "validUntil has passed (backend clock)."
+                    },
+                    "computationBudgetSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 30
+                    },
+                    "horizonSeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 1800
+                    },
+                    "algorithm": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "baseline",
+                            "exhaustive"
+                          ],
+                          "example": "baseline"
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "additionalProperties": true
+                        }
+                      }
+                    },
+                    "inputVersions": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Versions of the inputs used (kitchen configuration, rules, snapshot)."
+                    },
+                    "correlationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "generatedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "null when the system generated it.",
+                      "nullable": true
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "planVersion": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Assigned when the plan is saved: increasing, possibly with gaps.",
+                      "nullable": true
+                    },
+                    "savedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "savedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "activatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "activatedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "activationReason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "supersededAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "supersededBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "replacedByPlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "input": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Detail only: the exact same input sent to the AI service. Never changes."
+                    },
+                    "result": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "Detail only: the schedule returned by the AI service. Never changes."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, or IDEMPOTENCY_KEY_REQUIRED when the header is missing or not a UUID. VALIDATION_ERROR for an invalid body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "keyRequired": {
+                    "value": {
+                      "error": {
+                        "status": 400,
+                        "code": "IDEMPOTENCY_KEY_REQUIRED",
+                        "message": "Header Idempotency-Key (a UUID generated once per request) is required."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (plans:activate).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The plan does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "planNotFound": {
+                    "value": {
+                      "error": {
+                        "status": 404,
+                        "code": "PLAN_NOT_FOUND",
+                        "message": "Preparation plan not found."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Active plan changed, the plan is not SAVED, it is out of date, it loses unfinished work, or the key was reused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "activePlanChanged": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "ACTIVE_PLAN_CHANGED",
+                        "message": "The Active plan changed since it was reviewed. Review the current plan and try again."
+                      }
+                    }
+                  },
+                  "invalidTransition": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "INVALID_PLAN_TRANSITION",
+                        "message": "Invalid preparation plan: A SUPERSEDED plan cannot become ACTIVE."
+                      }
+                    }
+                  },
+                  "stalePlan": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "STALE_PLAN",
+                        "message": "Invalid preparation plan: Its validity ended; generate a new plan."
+                      }
+                    }
+                  },
+                  "kitchenChanged": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "STALE_PLAN",
+                        "message": "The kitchen changed since the plan was calculated; generate a new plan."
+                      }
+                    }
+                  },
+                  "pizzasNotWaiting": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "STALE_PLAN",
+                        "message": "Some pizzas of the plan are no longer waiting; generate a new plan."
+                      }
+                    }
+                  },
+                  "allocationConflict": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "PLAN_ALLOCATION_CONFLICT",
+                        "message": "The plan does not include unfinished pizzas of the Active plan."
+                      }
+                    }
+                  },
+                  "keyReused": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "IDEMPOTENCY_KEY_REUSED",
+                        "message": "This Idempotency-Key was already used for a different request."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The plan is a simulation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "simulatedPlan": {
+                    "value": {
+                      "error": {
+                        "status": 422,
+                        "code": "SIMULATED_PLAN",
+                        "message": "Invalid preparation plan: A simulated plan cannot be saved or activated."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/kitchen-configurations": {
       "get": {
         "summary": "List kitchen configurations (MANAGER)",

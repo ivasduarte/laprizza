@@ -120,11 +120,17 @@ export function createSchedulePlanningService({
   clock = () => new Date(),
   newId = randomUUID,
 }) {
+  async function proposePlan({ algorithm }) {
+    return (await calculatePlan({ algorithm })).result;
+  }
+
   /**
-   * @param {{algorithm: {name: 'baseline'|'exhaustive', parameters?: object}}} params
+   * @param {{algorithm: {name: 'baseline'|'exhaustive', parameters?: object},
+   *          planOriginFor?: (snapshotAt: Date) => Date, signal?: AbortSignal}} params
+   *          - By default, the plan starts when the data is read.
    * @returns {Promise<object>} The plan of the AI service (status "ok").
    */
-  async function proposePlan({ algorithm }) {
+  async function calculatePlan({ algorithm, planOriginFor = (snapshotAt) => snapshotAt, signal }) {
     const kitchenConfiguration = await loadKitchenConfiguration();
     if (!kitchenConfiguration) {
       throw new AppError(
@@ -149,29 +155,35 @@ export function createSchedulePlanningService({
       );
     }
 
-    const now = clock().toISOString();
+    const snapshotAt = clock();
+    const planOrigin = planOriginFor(snapshotAt);
     const parameters =
       algorithm.name === 'exhaustive'
         ? { timeLimitSeconds: DEFAULT_TIME_LIMIT_SECONDS, ...algorithm.parameters }
         : { ...algorithm.parameters };
     const request = {
-      planOrigin: now,
+      planOrigin: planOrigin.toISOString(),
       algorithm: { name: algorithm.name, parameters },
       simulation: false,
     };
     const snapshot = {
-      meta: { snapshotId: newId(), retrievedAt: now, simulated: false },
+      meta: { snapshotId: newId(), retrievedAt: snapshotAt.toISOString(), simulated: false },
       kitchenConfiguration,
       queue: toSchedulingQueue(plannable),
     };
-    const result = await aiServiceClient.calculate(SCHEDULE, request, snapshot);
-    return withWarnings(result, [
-      ...queueWarnings,
-      ...leftOut.map((entry) => ({ code: 'order_left_out', ...entry })),
-    ]);
+    const result = await aiServiceClient.calculate(SCHEDULE, request, snapshot, { signal });
+    return {
+      snapshotAt, 
+      planOrigin,
+      input: { request, snapshot },
+      result: withWarnings(result, [
+        ...queueWarnings,
+        ...leftOut.map((entry) => ({ code: 'order_left_out', ...entry })),
+      ]),
+    };
   }
 
-  return { proposePlan };
+  return { proposePlan, calculatePlan };
 }
 
 /**

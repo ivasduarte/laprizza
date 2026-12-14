@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import PizzaComponentType from '../../src/infrastructure/pizza-component-type/pizza-component-type.model.js';
 import { AppError } from '../../src/application/app-error.js';
 import * as service from '../../src/application/kitchen-configuration/kitchen-configuration.service.js';
 import * as assemblyLineService from '../../src/application/assembly-line-configuration/assembly-line-configuration.service.js';
@@ -377,6 +378,24 @@ test('validateConfigurationContent accepts sizes with active BASE_DOUGH configur
     productsRepoOnlySmall,
   );
   assert.equal(ok.valid, true);
+
+  // 1b) The real repository populates the component type: the product has its document, not its id
+  const [dough] = await productsRepoOnlySmall.listProducts();
+  const populated = await service.validateConfigurationContent(
+    contentWithRuleSizes([sizeS]),
+    undefined,
+    componentTypeRepoOk,
+    pizzaSizeRepo,
+    {
+      listProducts: async () => [
+        {
+          ...dough,
+          pizzaComponentTypeId: new PizzaComponentType({ _id: doughTypeId, name: 'Base Dough' }),
+        },
+      ],
+    },
+  );
+  assert.equal(populated.valid, true);
 
   // 2) Size M has no dough configuration -> 400
   await assert.rejects(

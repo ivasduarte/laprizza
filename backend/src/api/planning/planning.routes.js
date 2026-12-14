@@ -84,6 +84,30 @@ function validateScheduleBody(req, _res, next) {
   next();
 }
 
+function aiServiceClientFrom({ aiServiceClient, aiServiceConfig }) {
+  return (
+    aiServiceClient ??
+    createAiServiceClient({
+      baseUrl: aiServiceConfig?.url ?? 'http://127.0.0.1:5000',
+      apiKey: aiServiceConfig?.apiKey,
+      timeoutMs: aiServiceConfig?.timeoutMs,
+    })
+  );
+}
+
+export function createDefaultSchedulePlanningService(deps = {}) {
+  const aiDataRepository = deps.aiDataRepository ?? createDefaultAiDataRepository();
+  return createSchedulePlanningService({
+    pizzaQueueService: createPizzaQueueService({
+      orderRepository: deps.orderRepository ?? defaultOrderRepository,
+      pizzaComponentTypeRepository: deps.pizzaComponentTypeRepository ?? defaultTypeRepository,
+    }),
+    loadKitchenConfiguration: async () =>
+      toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration()),
+    aiServiceClient: aiServiceClientFrom(deps),
+  });
+}
+
 /**
  * @param {{
  *   planningService?: ReturnType<typeof createPlanningService>,
@@ -98,31 +122,15 @@ function validateScheduleBody(req, _res, next) {
  */
 export default function planningRouterFactory(deps = {}) {
   const aiDataRepository = deps.aiDataRepository ?? createDefaultAiDataRepository();
-  const aiServiceClient =
-    deps.aiServiceClient ??
-    createAiServiceClient({
-      baseUrl: deps.aiServiceConfig?.url ?? 'http://127.0.0.1:5000',
-      apiKey: deps.aiServiceConfig?.apiKey,
-      timeoutMs: deps.aiServiceConfig?.timeoutMs,
-    });
   const planningService =
     deps.planningService ??
     createPlanningService({
       loadSnapshot: (params) => getSnapshot(aiDataRepository, undefined, params),
       planningRunRepository: deps.planningRunRepository ?? defaultPlanningRunRepository,
-      aiServiceClient,
+      aiServiceClient: aiServiceClientFrom(deps),
     });
   const schedulePlanningService =
-    deps.schedulePlanningService ??
-    createSchedulePlanningService({
-      pizzaQueueService: createPizzaQueueService({
-        orderRepository: deps.orderRepository ?? defaultOrderRepository,
-        pizzaComponentTypeRepository: deps.pizzaComponentTypeRepository ?? defaultTypeRepository,
-      }),
-      loadKitchenConfiguration: async () =>
-        toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration()),
-      aiServiceClient,
-    });
+    deps.schedulePlanningService ?? createDefaultSchedulePlanningService(deps);
 
   const router = Router();
   const canPlan = requirePermission(PLANNING_PERMISSION);

@@ -130,3 +130,55 @@ test('is empty and not truncated when nothing is pending', async () => {
     maxOrders: orderRepository.MAX_PENDING_ORDERS,
   });
 });
+
+test('lists the current state of every pizza of the given orders only (BCK14)', async () => {
+  const first = await createOrder('first', ['COMPLETED', 'IN_PROGRESS', 'QUEUED']);
+  const second = await createOrder('second', ['QUEUED']);
+  await createOrder('other', ['QUEUED']);
+  await Order.updateOne({ _id: second._id }, { status: 'CANCELLED' });
+
+  const states = await orderRepository.listWorkItemStates([
+    String(first._id),
+    String(second._id),
+    'not-an-id',
+    '6750a1b2c3d4e5f6a7b8c901', // does not exist
+  ]);
+
+  assert.deepEqual(
+    states.sort((a, b) => a.id.localeCompare(b.id)),
+    [
+      { id: 'first-0-0', status: 'COMPLETED', orderStatus: 'CONFIRMED' },
+      { id: 'first-0-1', status: 'IN_PROGRESS', orderStatus: 'CONFIRMED' },
+      { id: 'first-0-2', status: 'QUEUED', orderStatus: 'CONFIRMED' },
+      { id: 'second-0-0', status: 'QUEUED', orderStatus: 'CANCELLED' },
+    ],
+  );
+  assert.deepEqual(await orderRepository.listWorkItemStates([]), []);
+  assert.deepEqual(await orderRepository.listWorkItemStates(['not-an-id']), []);
+});
+
+test('lists the orders with queued pizzas, with the state of all their pizzas (BCK14)', async () => {
+  const first = await createOrder('first', ['COMPLETED', 'QUEUED']);
+  await createOrder('started', ['IN_PROGRESS', 'COMPLETED']);
+  const cancelled = await createOrder('cancelled', ['QUEUED']);
+  await Order.updateOne({ _id: cancelled._id }, { status: 'CANCELLED' });
+  await Order.updateOne(
+    { _id: first._id },
+    { deliveryMarker: { code: 'M07', assignedAt: new Date() } },
+  );
+
+  const orders = await orderRepository.listOrdersWithQueuedPizzas();
+
+  assert.deepEqual(orders, [
+    {
+      id: String(first._id),
+      confirmedAt: first.confirmedAt,
+      deliveryMarker: 'M07',
+      pizzas: first.workItems.map(({ id, status, acceptanceSeq }) => ({
+        id,
+        status,
+        acceptanceSeq,
+      })),
+    },
+  ]);
+});

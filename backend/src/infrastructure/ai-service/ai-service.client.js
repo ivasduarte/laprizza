@@ -74,15 +74,17 @@ export function createAiServiceClient({
    *   algorithm: {name, parameters}, simulation} (docs/schedule-contract.md).
    * @param {object} snapshot - bom/requirements: result of the ai-data snapshot service;
    *   schedule: {meta, kitchenConfiguration, queue}.
+   * @param {{signal?: AbortSignal}} [options] - Stops the request before its time limit.
    * @returns {Promise<object>} The calculation result (status "ok").
    */
-  async function calculate(kind, request, snapshot) {
+  async function calculate(kind, request, snapshot, { signal } = {}) {
     if (!KNOWN.has(kind)) throw new Error(`Unknown AI calculation: ${kind}`);
     if (!apiKey) {
       logger.error('AI_SERVICE_KEY is not configured: AI calculations are disabled.');
       throw unavailable('not_configured');
     }
 
+    const timeout = AbortSignal.timeout(timeoutFor(kind, request, timeoutMs));
     let response;
     try {
       response = await fetchImpl(`${root}/service/${kind}`, {
@@ -93,7 +95,7 @@ export function createAiServiceClient({
           'X-Api-Key': apiKey,
         },
         body: JSON.stringify({ request, snapshot }),
-        signal: AbortSignal.timeout(timeoutFor(kind, request, timeoutMs)),
+        signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
       });
     } catch (err) {
       if (err?.name === 'TimeoutError' || err?.name === 'AbortError') throw timedOut();

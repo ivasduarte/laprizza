@@ -85,7 +85,7 @@ async function validateDoughConfiguredForSizes(
         (p) =>
           p?.isActive !== false &&
           p?.pizzaComponentTypeId &&
-          doughTypeIds.has(String(p.pizzaComponentTypeId)),
+          doughTypeIds.has(String(p.pizzaComponentTypeId._id ?? p.pizzaComponentTypeId)),
       );
     }
   }
