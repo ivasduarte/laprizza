@@ -327,7 +327,7 @@ export function createApp(config = loadConfig(), repos = {}) {
       repos.assemblyLineConfigurationRepository || repos.assemblyLineRepository,
       repos.pizzaComponentTypesRepository || repos.pizzaComponentTypeRepository,
       repos.sizeRepository || repos.pizzaSizesRepository || repos.pizzaSizeRepository,
-      (params) => app.locals.availabilityReplanService?.onAvailability(params),
+      (params) => app.locals.availabilityReplanService?.onAvailabilityChanged(params),
     ),
   );
   api.use(
@@ -391,7 +391,7 @@ export function createApp(config = loadConfig(), repos = {}) {
       planRepository: repos.preparationPlanRepository,
       controlRepository: repos.activePlanControlRepository,
     });
-    // AI08 / VIS10: a special pizza simulated against the active plan; nothing is stored.
+  // AI08 / VIS10: a special pizza simulated against the active plan; nothing is stored.
   const specialPizzaSimulationService =
     repos.specialPizzaSimulationService ??
     createSpecialPizzaSimulationService({

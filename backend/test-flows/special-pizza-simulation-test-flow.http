@@ -16,7 +16,8 @@
 # - seed AI01 (`npm run seed:ai01-demo`) e contas de desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword);
 # - uma cozinha ativa com recursos BCK13 e regras AI07: correr antes o plan-amendments-test-flow.http,
 #   que a cria e deixa também um plano Active (sem plano Active a simulação funciona na mesma,
-#   com previousPlanId null e sem comparison);
+#   com previousPlanId null e sem comparison). Essa cozinha só tem regras de tempos para os tamanhos
+#   S e M: o tamanho L serve para o caso de erro 4.8;
 # - serviço Prolog (ai-scheduling) a correr e AI_SERVICE_KEY igual nos dois lados.
 
 @margherita = de01b000000000000000000b
@@ -89,7 +90,7 @@ Authorization: Bearer {{managerToken}}
 ### 2: SIMULAÇÃO (POST /preparation-plans/special-pizza-simulations)
 ### ==========================================
 
-### 2.1 Margherita L personalizada com fiambre e cogumelos, sem Idempotency-Key (200 OK, nada gravado)
+### 2.1 Margherita M personalizada com fiambre e cogumelos, sem Idempotency-Key (200 OK, nada gravado)
 # @name simulation
 POST {{baseUrl}}/preparation-plans/special-pizza-simulations
 Authorization: Bearer {{managerToken}}
@@ -99,7 +100,7 @@ Content-Type: application/json
   "pizza": {
     "kind": "PERSONALIZED",
     "pizzaProductId": "{{margherita}}",
-    "sizeId": "{{sizeL}}",
+    "sizeId": "{{sizeM}}",
     "componentIds": ["{{massa}}", "{{molho}}", "{{mozzarella}}", "{{fiambre}}", "{{cogumelos}}"]
   }
 }
@@ -117,6 +118,8 @@ Content-Type: application/json
 
 ### 2.2 Com plano Active: comparação com o motivo SPECIAL_PIZZA e as encomendas aceites protegidas (200 OK)
 # Sem plano Active, a comparison não existe e as verificações seguintes são saltadas (true).
+# O motivo é SPECIAL_PIZZA, ou RESOURCE_AVAILABILITY / RULE_CHANGE se a cozinha mudou depois de o plano Active
+# ser calculado (a mudança da cozinha ganha; o flow do BCK15 deixa uma alteração de disponibilidade).
 POST {{baseUrl}}/preparation-plans/special-pizza-simulations
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json
@@ -125,12 +128,12 @@ Content-Type: application/json
   "pizza": {
     "kind": "PERSONALIZED",
     "pizzaProductId": "{{margherita}}",
-    "sizeId": "{{sizeL}}",
+    "sizeId": "{{sizeM}}",
     "componentIds": ["{{massa}}", "{{molho}}", "{{mozzarella}}", "{{fiambre}}", "{{cogumelos}}"]
   }
 }
 ?? status == 200
-?? js activeBefore.length === 0 || response.parsedBody.result.comparison.reason === 'SPECIAL_PIZZA' == true
+?? js activeBefore.length === 0 || ['SPECIAL_PIZZA', 'RESOURCE_AVAILABILITY', 'RULE_CHANGE'].includes(response.parsedBody.result.comparison.reason) == true
 ?? js activeBefore.length === 0 || response.parsedBody.result.comparison.addedGroups.includes(response.parsedBody.specialPizza.groupId) == true
 ?? js response.parsedBody.result.tables.filter((t) => t.protectedDeadlineOffset != null).every((t) => t.lastReadyOffset <= t.protectedDeadlineOffset) == true
 
@@ -268,3 +271,15 @@ Content-Type: application/json
 }
 ?? status == 400
 ?? js response.parsedBody.error.code == VALIDATION_ERROR
+
+### 4.8 Tamanho sem regra de tempos na cozinha ativa (422 AI_INVALID_DATA, missing_size_rule; nada é inventado)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "pizza": { "kind": "PREDEFINED", "pizzaProductId": "{{margherita}}", "sizeId": "{{sizeL}}" }
+}
+?? status == 422
+?? js response.parsedBody.error.code == AI_INVALID_DATA
+?? js JSON.stringify(response.parsedBody.error.details).includes('missing_size_rule') == true

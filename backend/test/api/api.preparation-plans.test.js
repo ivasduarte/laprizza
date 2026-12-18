@@ -1126,3 +1126,60 @@ test('AI08: the app mounts the special pizza simulation in every API version', a
     SUPPORTED_API_VERSIONS.length,
   );
 });
+
+test('AI08: an availability change recorded through the API asks for a revised plan', async (t) => {
+  const KITCHEN = '6750a1b2c3d4e5f6a7b8c9aa';
+  const kitchen = {
+    _id: KITCHEN,
+    __v: 0,
+    name: 'Kitchen',
+    isActive: true,
+    content: {
+      operationalResources: [
+        { id: 'oven-01', type: 'OVEN', capacity: 4, availability: true, elementId: 'oven-01' },
+      ],
+    },
+  };
+  const availabilityReplanService = { onAvailabilityChanged: mock.fn(async () => 'PROPOSED') };
+  const app = createApp(loadConfig({ NODE_ENV: 'test', JWT_SECRET: TEST_JWT_SECRET }), {
+    ...createAuthMocks(),
+    availabilityReplanService,
+    kitchenConfigurationRepository: {
+      findById: async () => kitchen,
+      appendAvailabilityOverrideAtomic: async (_id, _version, override) => ({
+        ...kitchen,
+        content: { ...kitchen.content, resourceAvailabilityOverrides: [override] },
+      }),
+    },
+  });
+  const server = app.listen(0);
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  await once(server, 'listening');
+
+  const res = await fetch(
+    `http://127.0.0.1:${server.address().port}${apiPrefix('v2')}/kitchen-configurations/${KITCHEN}/availability-changes`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenFor('MANAGER')}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        resourceId: 'oven-01',
+        available: false,
+        reason: 'Maintenance',
+        effectiveAt: new Date(Date.now() + 600_000).toISOString(),
+      }),
+    },
+  );
+
+  assert.equal(res.status, 201, JSON.stringify(await res.clone().json()));
+  assert.equal(availabilityReplanService.onAvailabilityChanged.mock.callCount(), 1);
+  const [params] = availabilityReplanService.onAvailabilityChanged.mock.calls[0].arguments;
+  assert.equal(params.kitchenConfiguration.isActive, true);
+  assert.equal(params.change.resourceId, 'oven-01');
+  assert.equal(params.change.available, false);
+});
