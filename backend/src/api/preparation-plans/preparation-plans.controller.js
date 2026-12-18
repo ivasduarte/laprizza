@@ -77,6 +77,18 @@ export async function generate(req, res, next, generation, service) {
   }
 }
 
+/**
+ * AI08 / VIS10: 200 with the simulated plan of a special pizza. Nothing is stored, so there is no
+ * plan id nor Location.
+ */
+export async function simulateSpecialPizza(req, res, next, simulation) {
+  try {
+    res.json(await simulation.simulate(req.simulation));
+  } catch (err) {
+    next(err);
+  }
+}
+
 /** 200 with the saved plan, also when the same request is retried. */
 export async function save(req, res, next, service) {
   try {

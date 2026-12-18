@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_ALGORITHM,
   DEFAULT_HORIZON_SECONDS,
+  ReplanReason,
   createPlanGenerationService,
+  replanReason,
 } from '../../src/application/preparation-plan/plan-generation.service.js';
 import { GenerationMode } from '../../src/domain/preparation-plan/preparation-plan.domain.js';
 import PreparationPlan from '../../src/infrastructure/preparation-plan/preparation-plan.model.js';
@@ -12,6 +14,9 @@ const SNAPSHOT_AT = new Date('2026-12-13T12:00:00.000Z');
 const MANAGER = '6750a1b2c3d4e5f6a7b8c9ff';
 
 const activity = (pizzaId) => ({ pizzaId, assembly: {}, cooking: {} });
+
+// AI08: generatePlan reads the ACTIVE plan; these tests run without one unless they say so.
+const NO_ACTIVE_PLAN = { findControl: async () => ({ activePlanId: null }) };
 
 const calculated = (overrides = {}) => ({
   status: 'ok',
@@ -46,6 +51,7 @@ function setup({ result = calculated(), activeRuleVersion = { version: 2 }, opti
   const service = createPlanGenerationService({
     schedulePlanningService,
     planRepository,
+    controlRepository: NO_ACTIVE_PLAN,
     ...options,
   });
   return { service, schedulePlanningService, planRepository };
@@ -184,6 +190,7 @@ test('BCK14: nothing is stored when the generation is cancelled during the calcu
       },
     },
     planRepository,
+    controlRepository: NO_ACTIVE_PLAN,
   });
 
   await assert.rejects(cancelling.generatePlan({ ...automatic, signal: controller.signal }), {
@@ -203,6 +210,7 @@ test('BCK14: calculation errors reach the caller unchanged and nothing is stored
       },
     },
     planRepository,
+    controlRepository: NO_ACTIVE_PLAN,
   });
 
   await assert.rejects(service.generatePlan(automatic), (err) => err === error);
@@ -285,6 +293,7 @@ test('BCK14: a retry returns the first plan without calculating again, even afte
   const later = createPlanGenerationService({
     schedulePlanningService,
     planRepository,
+    controlRepository: NO_ACTIVE_PLAN,
     clock: { now: () => new Date('2026-12-13T12:05:00.000Z') },
   });
   const expired = await later.generateManualPlan(manual);
@@ -352,4 +361,253 @@ test('BCK14: a duplicate key whose plan is not found is not hidden', async () =>
   });
 
   await assert.rejects(service.generateManualPlan(manual), (err) => err.code === 11000);
+});
+
+// ---------------------------------------------------------------------------------------------
+// AI08: replanning (scheduling contract 1.1) and blocked work
+// ---------------------------------------------------------------------------------------------
+
+const KITCHEN = {
+  id: 'kc-1',
+  resourceConfigVersion: 3,
+  operationalResources: [{ id: 'oven-1', type: 'OVEN', capacity: 2, availability: true }],
+  resourceAvailabilityOverrides: [],
+  activeRuleVersion: { version: 2 },
+};
+
+const ACTIVE_PLAN = {
+  id: 'plan-0',
+  planOrigin: new Date('2026-12-13T11:58:00.000Z'),
+  input: { snapshot: { kitchenConfiguration: KITCHEN } },
+  result: {
+    dispatchSequence: ['p1'],
+    activities: [{ pizzaId: 'p1', groupId: 'g1', assembly: {}, cooking: {} }],
+  },
+};
+
+/** A generation with an ACTIVE plan; the calculation records the replan it would send. */
+function setupReplan({ kitchen = KITCHEN, activePlan = ACTIVE_PLAN, result = calculated() } = {}) {
+  const sent = [];
+  const schedulePlanningService = {
+    calculatePlan: mock.fn(async ({ algorithm, planOriginFor, replanFor }) => {
+      const replan = replanFor(kitchen);
+      sent.push(replan);
+      const planOrigin = planOriginFor(SNAPSHOT_AT);
+      return {
+        snapshotAt: SNAPSHOT_AT,
+        planOrigin,
+        input: {
+          request: {
+            planOrigin: planOrigin.toISOString(),
+            algorithm,
+            simulation: false,
+            ...(replan ? { replan } : {}),
+          },
+          snapshot: {
+            meta: { snapshotId: 'snap-1' },
+            kitchenConfiguration: kitchen,
+            queue: { groups: [{ id: 'g1' }], pizzas: [{ id: 'p1' }, { id: 'p2' }] },
+          },
+        },
+        result,
+      };
+    }),
+  };
+  const planRepository = {
+    findPlanById: mock.fn(async (id) => (activePlan && id === activePlan.id ? activePlan : null)),
+    createPlan: mock.fn(async (data) => ({ id: 'plan-1', ...data })),
+  };
+  const controlRepository = {
+    findControl: mock.fn(async () => ({ activePlanId: activePlan?.id ?? null })),
+  };
+  const service = createPlanGenerationService({
+    schedulePlanningService,
+    planRepository,
+    controlRepository,
+  });
+  return { service, sent, planRepository };
+}
+
+test('AI08: without an ACTIVE plan the request is a first plan (no replan)', async () => {
+  const { service, sent } = setupReplan({ activePlan: null });
+  await service.generatePlan(automatic);
+  assert.deepEqual(sent, [null]);
+});
+
+test('AI08: the ACTIVE plan is sent as the previous plan, in its own offsets', async () => {
+  const { service, sent, planRepository } = setupReplan();
+  await service.generatePlan(automatic);
+  assert.deepEqual(sent[0], {
+    reason: ReplanReason.NEW_WORK,
+    previousPlan: {
+      planId: 'plan-0',
+      planOrigin: '2026-12-13T11:58:00.000Z',
+      dispatchSequence: ['p1'],
+      activities: ACTIVE_PLAN.result.activities,
+    },
+  });
+  // The request with its replan is stored with the plan (input), so it can be audited.
+  const [stored] = planRepository.createPlan.mock.calls[0].arguments;
+  assert.equal(stored.input.request.replan.previousPlan.planId, 'plan-0');
+});
+
+test('AI08: a manual generation is MANUAL, and an explicit reason is kept', async () => {
+  const manualRun = setupReplan();
+  await manualRun.service.generatePlan({ generationMode: GenerationMode.MANUAL });
+  assert.equal(manualRun.sent[0].reason, ReplanReason.MANUAL);
+
+  const special = setupReplan();
+  await special.service.generatePlan({
+    generationMode: GenerationMode.MANUAL,
+    replanReason: ReplanReason.SPECIAL_PIZZA,
+  });
+  assert.equal(special.sent[0].reason, ReplanReason.SPECIAL_PIZZA);
+});
+
+test('AI08: a change of availability or resources since the ACTIVE plan is a disruption', async () => {
+  const override = {
+    id: 'ov-1',
+    resourceId: 'oven-1',
+    available: false,
+    effectiveAt: '2026-12-13T12:01:00.000Z',
+  };
+  const changed = setupReplan({
+    kitchen: { ...KITCHEN, resourceAvailabilityOverrides: [override] },
+  });
+  await changed.service.generatePlan(automatic);
+  assert.equal(changed.sent[0].reason, ReplanReason.RESOURCE_AVAILABILITY);
+
+  // Even when the caller asked for another reason: the disruption explains the delays.
+  const asked = setupReplan({ kitchen: { ...KITCHEN, resourceConfigVersion: 4 } });
+  await asked.service.generatePlan({
+    generationMode: GenerationMode.MANUAL,
+    replanReason: ReplanReason.MANUAL,
+  });
+  assert.equal(asked.sent[0].reason, ReplanReason.RESOURCE_AVAILABILITY);
+});
+
+test('AI08: a new timing-rule version is a RULE_CHANGE', async () => {
+  const { service, sent } = setupReplan({
+    kitchen: { ...KITCHEN, activeRuleVersion: { version: 3 } },
+  });
+  await service.generatePlan(automatic);
+  assert.equal(sent[0].reason, ReplanReason.RULE_CHANGE);
+});
+
+test('AI08: replanReason compares the kitchen of the previous plan with the current one', () => {
+  assert.equal(replanReason(KITCHEN, KITCHEN, ReplanReason.NEW_WORK), ReplanReason.NEW_WORK);
+  assert.equal(
+    replanReason(KITCHEN, { ...KITCHEN, operationalResources: [] }, ReplanReason.NEW_WORK),
+    ReplanReason.RESOURCE_AVAILABILITY,
+  );
+  // A plan stored without its kitchen claims no change: the reason asked for is kept.
+  assert.equal(replanReason(undefined, KITCHEN, ReplanReason.MANUAL), ReplanReason.MANUAL);
+});
+
+test('AI08: blocked work is stored as an infeasible plan, not refused as a lost pizza', async () => {
+  const { service, planRepository } = setupReplan({
+    activePlan: null,
+    result: calculated({
+      dispatchSequence: ['p1'],
+      activities: [activity('p1')],
+      diagnostics: {
+        feasible: false,
+        errors: [],
+        warnings: [],
+        blocked: [
+          { pizzaId: 'p2', groupId: 'g1', activity: 'cooking', reason: 'no_oven_available' },
+        ],
+      },
+    }),
+  });
+  const plan = await service.generatePlan(automatic);
+  assert.equal(plan.feasible, false);
+  assert.equal(planRepository.createPlan.mock.callCount(), 1);
+});
+
+test('AI08: a pizza both planned and blocked, or neither, is still refused', async () => {
+  const blockedP2 = [
+    { pizzaId: 'p2', groupId: 'g1', activity: 'cooking', reason: 'no_oven_available' },
+  ];
+  for (const result of [
+    calculated({ diagnostics: { feasible: false, blocked: blockedP2 } }), // p2 twice
+    calculated({
+      dispatchSequence: ['p1'],
+      activities: [activity('p1')],
+      diagnostics: { feasible: false, blocked: [] },
+    }), // p2 lost
+  ]) {
+    const { service, planRepository } = setupReplan({ activePlan: null, result });
+    await assert.rejects(service.generatePlan(automatic), { status: 503 });
+    assert.equal(planRepository.createPlan.mock.callCount(), 0);
+  }
+});
+
+test('AI08: a simulation is calculated against the ACTIVE plan, as a SPECIAL_PIZZA replan', async () => {
+  const sent = [];
+  const special = { id: 'special-1', groupId: 'special-group-1', item: { components: [] } };
+  const schedulePlanningService = {
+    calculatePlan: mock.fn(async ({ algorithm, planOriginFor, replanFor, simulatedPizzas }) => {
+      const replan = replanFor(KITCHEN);
+      sent.push({ replan, simulatedPizzas });
+      const planOrigin = planOriginFor(SNAPSHOT_AT);
+      return {
+        snapshotAt: SNAPSHOT_AT,
+        planOrigin,
+        input: {
+          request: { planOrigin: planOrigin.toISOString(), algorithm, simulation: true, replan },
+          snapshot: {
+            meta: { snapshotId: 'snap-9', simulated: true },
+            kitchenConfiguration: KITCHEN,
+            queue: { groups: [], pizzas: [{ id: 'p1' }, { id: 'special-1' }] },
+          },
+        },
+        result: calculated({
+          dispatchSequence: ['p1', 'special-1'],
+          activities: [activity('p1'), activity('special-1')],
+          tables: [{ groupId: 'special-group-1', lastReadyOffset: 4000 }],
+        }),
+      };
+    }),
+  };
+  const planRepository = {
+    findPlanById: mock.fn(async () => ACTIVE_PLAN),
+    createPlan: mock.fn(async () => assert.fail('a simulation is never stored')),
+  };
+  const service = createPlanGenerationService({
+    schedulePlanningService,
+    planRepository,
+    controlRepository: { findControl: async () => ({ activePlanId: 'plan-0' }) },
+  });
+
+  const simulation = await service.simulatePlan({ simulatedPizzas: [special] });
+
+  assert.equal(planRepository.createPlan.mock.callCount(), 0);
+  assert.deepEqual(sent[0].simulatedPizzas, [special]);
+  assert.equal(sent[0].replan.reason, ReplanReason.SPECIAL_PIZZA);
+  assert.equal(sent[0].replan.previousPlan.planId, 'plan-0');
+  assert.equal(simulation.simulated, true);
+  assert.equal(simulation.feasible, true);
+  assert.equal(simulation.previousPlanId, 'plan-0');
+  assert.deepEqual(simulation.algorithm, DEFAULT_ALGORITHM);
+  assert.equal(simulation.horizonSeconds, DEFAULT_HORIZON_SECONDS);
+  assert.equal(simulation.inputVersions.snapshotId, 'snap-9');
+  assert.equal(simulation.result.tables[0].finishesAfterHorizon, true);
+  assert.equal('input' in simulation, false);
+});
+
+test('AI08: a simulation without an ACTIVE plan is a first plan, with no previous plan', async () => {
+  const { service, sent } = setupReplan({ activePlan: null });
+  const simulation = await service.simulatePlan({ simulatedPizzas: [] });
+  assert.deepEqual(sent, [null]);
+  assert.equal(simulation.previousPlanId, null);
+});
+
+test('AI08: a simulation that loses a pizza is refused, like a plan', async () => {
+  const { service } = setupReplan({
+    result: calculated({ dispatchSequence: ['p1'], activities: [activity('p1')] }),
+  });
+  await assert.rejects(service.simulatePlan({ simulatedPizzas: [] }), {
+    code: 'AI_SERVICE_UNAVAILABLE',
+  });
 });

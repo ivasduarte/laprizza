@@ -10,6 +10,7 @@ import {
   createPreparationPlanService,
 } from '../../application/preparation-plan/preparation-plan.service.js';
 import { Permission } from '../../domain/auth/permissions.domain.js';
+import { ItemKind } from '../../domain/orders/order.domain.js';
 import {
   DEFAULT_COMPUTATION_BUDGET_SECONDS,
   PlanStatus,
@@ -49,6 +50,29 @@ const generateSchema = Joi.object({
     .default(DEFAULT_HORIZON_SECONDS),
 });
 
+/** Same limit as an order item (BCK12). */
+const MAX_COMPONENTS = 30;
+
+/**
+ * AI08 / VIS10: the special pizza, with the fields of an order item but no quantity, and the
+ * options of a generation. Unknown fields are refused.
+ */
+const simulationSchema = generateSchema.keys({
+  pizza: Joi.object({
+    kind: Joi.string()
+      .valid(...Object.values(ItemKind))
+      .required(),
+    pizzaProductId: objectId.required(),
+    sizeId: objectId.required(),
+    // Personalized pizzas: the chosen components. Predefined pizzas use their default recipe.
+    componentIds: Joi.when('kind', {
+      is: ItemKind.PERSONALIZED,
+      then: Joi.array().items(objectId).min(1).max(MAX_COMPONENTS).required(),
+      otherwise: Joi.forbidden(),
+    }),
+  }).required(),
+});
+
 const activateSchema = Joi.object({
   expectedActivePlanId: objectId.allow(null).required(),
   reason: Joi.string().trim().min(1).max(MAX_ACTIVATION_REASON_LENGTH).required(),
@@ -80,6 +104,13 @@ function validateGeneration(req, _res, next) {
   const { error, value } = generateSchema.validate(req.body ?? {}, { abortEarly: false });
   if (error) return next(validationError(error));
   req.generation = value;
+  next();
+}
+
+function validateSimulation(req, _res, next) {
+  const { error, value } = simulationSchema.validate(req.body ?? {}, { abortEarly: false });
+  if (error) return next(validationError(error));
+  req.simulation = value;
   next();
 }
 
@@ -118,16 +149,18 @@ function requireIdempotencyKey(req, _res, next) {
   req.idempotencyKey = key.toLowerCase();
   next();
 }
-
-/**
- * @param {{preparationPlanService?: object, automaticGenerationService?: object}} [deps]
- * The automatic generation routes exist only when its service is given (by index.js).
+/** 
+ * @param {{preparationPlanService?: object, automaticGenerationService?: object,
+ *          specialPizzaSimulationService?: object}} [deps]
+ * The automatic generation and the special pizza simulation routes exist only when their
+ * services are given (by index.js).
  */
 export default function preparationPlansRouterFactory(deps = {}) {
   const service = deps.preparationPlanService ?? createPreparationPlanService();
   const automatic = deps.automaticGenerationService;
   const generation = deps.planGenerationService;
   const alert = deps.planningAlertService;
+    const simulation = deps.specialPizzaSimulationService;
   const router = Router();
   const canRead = requirePermission(Permission.PLANS_READ);
   const canGenerate = requirePermission(Permission.PLANS_GENERATE);
@@ -157,6 +190,13 @@ export default function preparationPlansRouterFactory(deps = {}) {
   if (alert && automatic) {
     router.get('/planning-alert', canGenerate, (req, res, next) =>
       controller.getPlanningAlert(req, res, next, alert, automatic),
+    );
+  }
+
+  // AI08 / VIS10: nothing is stored, so no Idempotency-Key is needed.
+  if (simulation) {
+    router.post('/special-pizza-simulations', canGenerate, validateSimulation, (req, res, next) =>
+      controller.simulateSpecialPizza(req, res, next, simulation),
     );
   }
 

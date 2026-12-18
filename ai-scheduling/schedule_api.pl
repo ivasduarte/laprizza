@@ -65,6 +65,8 @@ schedule_error_response(invalid_snapshot(Problems), 422, Body) :- !,
     invalid_data(snapshot, Problems, Body).
 schedule_error_response(invalid_instance(Problems), 422, Body) :- !,
     invalid_data(instance, Problems, Body).
+schedule_error_response(invalid_replan(Problems), 422, Body) :- !,     % AI08
+    invalid_data(replan, Problems, Body).
 schedule_error_response(search_budget_exhausted(Seconds), 422, Body) :- !,
     error_body(422, "AI_SEARCH_BUDGET_EXHAUSTED",
                "The search did not evaluate any sequence within the time limit.",

@@ -948,3 +948,181 @@ test('BCK14: the app e-mails the Managers about its waiting orders, once', async
   assert.equal(message.to, 'manager@laprizza.pt');
   assert.match(message.text, /A encomenda M07 está à espera há 3 minutos\./);
 });
+
+// --- AI08 / VIS10: special pizza simulation -------------------------------------------------
+
+const MARGHERITA = 'de01b000000000000000000b';
+const SIZE_L = 'de01a0000000000000000003';
+const DOUGH = 'de01b0000000000000000001';
+const HAM = 'de01b0000000000000000004';
+
+function fakeSimulation() {
+  return {
+    simulate: mock.fn(async () => ({
+      simulated: true,
+      feasible: true,
+      previousPlanId: ACTIVE,
+      specialPizza: { pizzaId: 'special-1', groupId: 'special-group-1' },
+      result: { activities: [] },
+    })),
+  };
+}
+
+/** The router alone with the simulation service, like start(). */
+async function startSimulation(simulation = fakeSimulation(), roles = [Roles.MANAGER]) {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    req.principal = { guest: false, userId: MANAGER, roles, permissions: permissionsFor(roles) };
+    next();
+  });
+  app.use(
+    '/preparation-plans',
+    preparationPlansRouterFactory({
+      preparationPlanService: fakeService(),
+      specialPizzaSimulationService: simulation,
+    }),
+  );
+  app.use(errorHandler);
+  const server = app.listen(0);
+  await once(server, 'listening');
+  const url = `http://127.0.0.1:${server.address().port}/preparation-plans/special-pizza-simulations`;
+  const post = async (body) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return {
+      status: res.status,
+      body: await res.json().catch(() => null),
+      location: res.headers.get('location'),
+    };
+  };
+  return { simulation, post, close: () => server.close() };
+}
+
+const personalized = {
+  kind: 'PERSONALIZED',
+  pizzaProductId: MARGHERITA,
+  sizeId: SIZE_L,
+  componentIds: [DOUGH, HAM],
+};
+
+test('AI08 API: the Manager simulates a special pizza without an Idempotency-Key; nothing is stored', async (t) => {
+  const { simulation, post, close } = await startSimulation();
+  t.after(close);
+
+  const res = await post({ pizza: personalized });
+
+  assert.equal(res.status, 200);
+  assert.equal(res.location, null);
+  assert.equal(res.body.simulated, true);
+  assert.deepEqual(res.body.specialPizza, { pizzaId: 'special-1', groupId: 'special-group-1' });
+  const [params] = simulation.simulate.mock.calls[0].arguments;
+  // The defaults of a generation.
+  assert.deepEqual(params, {
+    pizza: personalized,
+    algorithm: { name: 'baseline', parameters: {} },
+    horizonSeconds: 1800,
+  });
+});
+
+test('AI08 API: a predefined special pizza and the generation options are passed on', async (t) => {
+  const { simulation, post, close } = await startSimulation();
+  t.after(close);
+  const body = {
+    pizza: { kind: 'PREDEFINED', pizzaProductId: MARGHERITA, sizeId: SIZE_L },
+    algorithm: { name: 'exhaustive', parameters: { timeLimitSeconds: 5 } },
+    horizonSeconds: 600,
+  };
+
+  assert.equal((await post(body)).status, 200);
+  assert.deepEqual(simulation.simulate.mock.calls[0].arguments[0], body);
+});
+
+test('AI08 API: an invalid simulation is 400 and never reaches the service', async (t) => {
+  const { simulation, post, close } = await startSimulation();
+  t.after(close);
+  const predefined = { kind: 'PREDEFINED', pizzaProductId: MARGHERITA, sizeId: SIZE_L };
+
+  const invalid = [
+    undefined,
+    {},
+    { pizza: { ...personalized, kind: 'HALF_AND_HALF' } },
+    { pizza: { ...personalized, componentIds: [] } },
+    { pizza: { ...personalized, componentIds: undefined } }, // personalized without components
+    { pizza: { ...predefined, componentIds: [DOUGH] } }, // predefined with components
+    { pizza: { ...personalized, sizeId: 'L' } },
+    { pizza: { ...personalized, quantity: 2 } },
+    { pizza: personalized, horizonSeconds: 59 },
+    { pizza: personalized, delivery: { type: 'TABLE', marker: 'M01' } },
+  ];
+  for (const body of invalid) {
+    const res = await post(body);
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+  }
+  assert.equal(simulation.simulate.mock.callCount(), 0);
+});
+
+test('AI08 API: only the Manager (plans:generate) simulates', async (t) => {
+  const { simulation, post, close } = await startSimulation(fakeSimulation(), [Roles.EMPLOYEE]);
+  t.after(close);
+
+  assert.equal((await post({ pizza: personalized })).status, 403);
+  assert.equal(simulation.simulate.mock.callCount(), 0);
+});
+
+test('AI08 API: the errors of the simulation keep their status and code', async (t) => {
+  const simulation = {
+    simulate: mock.fn(async () => {
+      throw new AppError(
+        'The special pizza has components that the preparation rules do not cover.',
+        422,
+        { componentTypes: ['Extras'] },
+        'SPECIAL_PIZZA_NOT_PLANNABLE',
+      );
+    }),
+  };
+  const { post, close } = await startSimulation(simulation);
+  t.after(close);
+
+  const res = await post({ pizza: personalized });
+  assert.equal(res.status, 422);
+  assert.equal(res.body.error.code, 'SPECIAL_PIZZA_NOT_PLANNABLE');
+});
+
+test('AI08: the app mounts the special pizza simulation in every API version', async (t) => {
+  const specialPizzaSimulationService = fakeSimulation();
+  const app = createApp(loadConfig({ NODE_ENV: 'test', JWT_SECRET: TEST_JWT_SECRET }), {
+    ...createAuthMocks(),
+    specialPizzaSimulationService,
+  });
+  const server = app.listen(0);
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  for (const version of SUPPORTED_API_VERSIONS) {
+    const res = await fetch(
+      `${base}${apiPrefix(version)}/preparation-plans/special-pizza-simulations`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${tokenFor('MANAGER')}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ pizza: personalized }),
+      },
+    );
+    assert.equal(res.status, 200, version);
+  }
+  assert.equal(
+    specialPizzaSimulationService.simulate.mock.callCount(),
+    SUPPORTED_API_VERSIONS.length,
+  );
+});

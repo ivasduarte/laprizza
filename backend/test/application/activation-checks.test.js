@@ -170,3 +170,89 @@ test('BCK14: errors while reading the current data stop the activation', async (
     (err) => err === offline,
   );
 });
+
+// ---------------------------------------------------------------------------------------------
+// AI08: plans with started work (contract 1.1): the work must still be as the plan saw it
+// ---------------------------------------------------------------------------------------------
+
+const RUNNING = {
+  assembly: { employeeId: 'emp-1', startedAt: '2026-12-10T10:01:00.000Z', endedAt: null },
+  cooking: null,
+};
+
+/** A plan whose pizza 'o1-1' was IN_PROGRESS (with RUNNING) and 'o1-2' waiting. */
+const planWithStartedWork = () => {
+  const plan = planOf(['o1-1', 'o1-2']);
+  plan.input.snapshot.queue.pizzas = [
+    { id: 'o1-1', status: 'IN_PROGRESS', execution: RUNNING },
+    { id: 'o1-2', status: 'QUEUED' },
+  ];
+  return plan;
+};
+
+function setupWithExecutions({ states, executions }) {
+  const orderRepository = {
+    listWorkItemStates: mock.fn(async () =>
+      Object.entries(states).map(([id, status]) => ({ id, status, orderStatus: 'CONFIRMED' })),
+    ),
+  };
+  const listExecutions = mock.fn(
+    async (ids) => new Map(ids.filter((id) => executions[id]).map((id) => [id, executions[id]])),
+  );
+  const checks = createActivationChecks({
+    loadKitchenConfiguration: async () => kitchen(),
+    orderRepository,
+    listExecutions,
+  });
+  return { checks, listExecutions };
+}
+
+test('AI08: a plan with started work can be activated while that work is unchanged', async () => {
+  const { checks, listExecutions } = setupWithExecutions({
+    states: { 'o1-1': 'IN_PROGRESS', 'o1-2': 'QUEUED' },
+    executions: { 'o1-1': RUNNING },
+  });
+  await checks({ plan: planWithStartedWork(), activePlan: null });
+  assert.deepEqual(listExecutions.mock.calls[0].arguments, [['o1-1']]);
+});
+
+test('AI08: work that progressed since the plan makes it stale, never rewritten', async () => {
+  const ended = {
+    ...RUNNING,
+    assembly: { ...RUNNING.assembly, endedAt: '2026-12-10T10:01:55.000Z' },
+  };
+  const { checks } = setupWithExecutions({
+    states: { 'o1-1': 'IN_PROGRESS', 'o1-2': 'QUEUED' },
+    executions: { 'o1-1': ended },
+  });
+  await assert.rejects(
+    checks({ plan: planWithStartedWork(), activePlan: null }),
+    (err) =>
+      isStale('execution_changed')(err) &&
+      assert.deepEqual(err.details.pizzaIds, ['o1-1']) === undefined,
+  );
+});
+
+test('AI08: a started pizza whose status changed (or lost its execution) makes it stale', async () => {
+  for (const [states, executions] of [
+    [{ 'o1-1': 'COMPLETED', 'o1-2': 'QUEUED' }, { 'o1-1': RUNNING }],
+    [{ 'o1-1': 'IN_PROGRESS', 'o1-2': 'QUEUED' }, {}],
+  ]) {
+    const { checks } = setupWithExecutions({ states, executions });
+    await assert.rejects(
+      checks({ plan: planWithStartedWork(), activePlan: null }),
+      isStale('execution_changed'),
+    );
+  }
+});
+
+test('AI08: the waiting pizzas of a plan with started work are still checked', async () => {
+  const { checks } = setupWithExecutions({
+    states: { 'o1-1': 'IN_PROGRESS', 'o1-2': 'IN_PROGRESS' },
+    executions: { 'o1-1': RUNNING },
+  });
+  await assert.rejects(
+    checks({ plan: planWithStartedWork(), activePlan: null }),
+    isStale('pizzas_not_waiting'),
+  );
+});

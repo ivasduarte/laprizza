@@ -11,6 +11,7 @@ export default function kitchenConfigurationRouterFactory(
   assemblyLineRepo,
   pizzaComponentTypeRepo,
   pizzaSizeRepo,
+  onAvailabilityChanged = null,
 ) {
   const router = Router();
   const canRead = requirePermission(Permission.KITCHEN_READ);
@@ -134,7 +135,7 @@ export default function kitchenConfigurationRouterFactory(
         next(err);
       }
     },
-    (req, res, next) => controller.recordAvailabilityChange(req, res, next, kitchenRepo),
+    (req, res, next) => controller.recordAvailabilityChange(req, res, next, kitchenRepo, onAvailabilityChanged),
   );
 
   router.delete('/:id', canWrite, validateId, (req, res, next) =>

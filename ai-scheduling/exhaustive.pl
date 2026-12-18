@@ -24,6 +24,7 @@
 :- use_module(schedule_model).
 :- use_module(library(apply)).
 :- use_module(library(lists)).
+:- use_module(library(aggregate)).
 :- use_module(library(option)).
 :- use_module(library(time)).
 :- use_module(library(yall)).
@@ -41,45 +42,69 @@ numlist_product(N, Acc0, Acc) :-
 
 % exhaustive_best(+Instance, -Result, +Options)
 %   Options: time_limit(Seconds) (default: none)
+%            accept(Goal) (AI08): call(Goal, Schedule) must succeed for a sequence to be a
+%            candidate (the D11 protection); a rejected sequence still counts as evaluated
 %   Result:  _{ status: complete | timed_out, n, theoretical, evaluated,
 %               best | bestEvaluated: _{ sequence, waiting, gap, schedule, metrics } }
+%            plus rejected: Count when accept/1 is given
 exhaustive_best(Instance, Result, Options) :-
     prepare(Instance, Prepared),
     Instance = instance(Groups, Pizzas, _, _),
     length(Pizzas, N),
     permutation_count(N, Theoretical),
-    State = state(0, none, none),                 % evaluated, best key, best sequence
+    option(accept(Accept), Options, accept_all),
+    State = state(0, none, none, 0),              % evaluated, best key, best sequence, rejected
     (   option(time_limit(Limit), Options), Limit \== inf
-    ->  catch(call_with_time_limit(Limit, enumerate(Prepared, Groups, Pizzas, State)),
+    ->  catch(call_with_time_limit(Limit, enumerate(Prepared, Groups, Pizzas, Accept, State)),
               time_limit_exceeded, true)
-    ;   enumerate(Prepared, Groups, Pizzas, State)
+    ;   enumerate(Prepared, Groups, Pizzas, Accept, State)
     ),
-    State = state(Evaluated, BestKey, BestSeq),
+    State = state(Evaluated, BestKey, BestSeq, Rejected),
     (   Evaluated =:= Theoretical -> Status = complete ; Status = timed_out ),
     best_entry(Instance, Prepared, BestKey, BestSeq, Entry),
     (   Status == complete
-    ->  Result = _{ status: complete, n: N, theoretical: Theoretical,
-                    evaluated: Evaluated, best: Entry }
-    ;   Result = _{ status: timed_out, n: N, theoretical: Theoretical,
-                    evaluated: Evaluated, bestEvaluated: Entry }
+    ->  Result0 = _{ status: complete, n: N, theoretical: Theoretical,
+                     evaluated: Evaluated, best: Entry }
+    ;   Result0 = _{ status: timed_out, n: N, theoretical: Theoretical,
+                     evaluated: Evaluated, bestEvaluated: Entry }
+    ),
+    (   option(accept(_), Options) -> Result = Result0.put(rejected, Rejected) ; Result = Result0 ).
+
+accept_all(_).
+
+% search_key(+Schedule, +Objective, -Key): Blocked-(Wait-Gap). Blocked work (AI08) makes the
+% waiting infinite, so plans that cannot be done are first compared by the number of blocked
+% activities (fewer is better); they are only counted when the waiting is infinite.
+search_key(Schedule, Wait-Gap, Blocked-(Wait-Gap)) :-
+    (   integer(Wait) -> Blocked = 0
+    ;   aggregate_all(count, ( member(Op, Schedule), op_blocked(Op, _) ), Blocked)
+    ).
+
+search_better(B1-K1, B2-K2) :-
+    (   B1 < B2 -> true
+    ;   B1 =:= B2, key_better(K1, K2)
     ).
 
 % Failure-driven loop: one permutation at a time, nothing kept on backtracking.
-enumerate(Prepared, Groups, Pizzas, State) :-
+enumerate(Prepared, Groups, Pizzas, Accept, State) :-
     (   permutation(Pizzas, Seq),
         decode_prepared(Prepared, Seq, Schedule),
-        objective_key(Groups, Schedule, Key),
         arg(1, State, C0), C1 is C0 + 1, nb_setarg(1, State, C1),
-        arg(2, State, Best),
-        (   Best == none -> true ; key_better(Key, Best) ),
-        nb_setarg(2, State, Key),
-        nb_setarg(3, State, Seq),
+        (   call(Accept, Schedule)
+        ->  objective_key(Groups, Schedule, Objective),
+            search_key(Schedule, Objective, Key),
+            arg(2, State, Best),
+            (   Best == none -> true ; search_better(Key, Best) ),
+            nb_setarg(2, State, Key),
+            nb_setarg(3, State, Seq)
+        ;   arg(4, State, R0), R1 is R0 + 1, nb_setarg(4, State, R1)
+        ),
         fail
     ;   true
     ).
 
 best_entry(_, _, none, none, none) :- !.
-best_entry(Instance, Prepared, Wait-Gap, Seq, Entry) :-
+best_entry(Instance, Prepared, _-(Wait-Gap), Seq, Entry) :-
     decode_prepared(Prepared, Seq, Schedule),
     schedule_metrics(Instance, Schedule, Metrics),
     maplist([pizza(P, _, _, _, _), P]>>true, Seq, Ids),

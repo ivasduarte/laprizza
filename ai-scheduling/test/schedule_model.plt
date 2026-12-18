@@ -109,15 +109,15 @@ test(hand_checked_objective) :-
 
 % Best fit: a slot freed at 50 is used for a pizza ready at 60, leaving the slot freed at 0.
 test(best_fit_prefers_resource_freed_last) :-
-    schedule_model:best_fit([s1-0, s2-50], 60, R, F),
-    assertion(R-F == s2-50).
+    schedule_model:best_fit([s1-res(0, []), s2-res(50, [])], 60, 10, R, Start),
+    assertion(R-Start == s2-60).
 
 test(best_fit_when_none_free_takes_earliest) :-
-    schedule_model:best_fit([s1-90, s2-70, s3-70], 60, R, F),
-    assertion(R-F == s2-70).
+    schedule_model:best_fit([s1-res(90, []), s2-res(70, []), s3-res(70, [])], 60, 10, R, Start),
+    assertion(R-Start == s2-70).
 
 test(best_fit_ties_keep_declaration_order) :-
-    schedule_model:best_fit([s1-0, s2-0], 10, R, _),
+    schedule_model:best_fit([s1-res(0, []), s2-res(0, [])], 10, 10, R, _),
     assertion(R == s1).
 
 % Every sequence of the medium instance decodes into a feasible schedule.
@@ -313,3 +313,301 @@ test(an_available_employee_is_preferred_over_one_still_unavailable) :-
     assertion(E-AS == ready-0).
 
 :- end_tests(availability).
+
+% ---------------------------------------------------------------------------------------------
+% AI08 (#559): busy periods of employees and oven slots (blocking intervals, capacity reductions)
+% ---------------------------------------------------------------------------------------------
+
+% One pizza (assembly 55, cooking 80), one employee and one oven; busy periods given per test.
+one_pizza(EmployeeBusy, OvenSlots, OvenBusy,
+          instance([group(g, 0)], [pizza(p, g, 0, 55, 80)],
+                   [employee(e1, 0, EmployeeBusy)], [oven(o1, OvenSlots, 0, OvenBusy)])).
+
+decoded_one(I, Op) :-
+    instance_pizzas(I, Seq), decode(I, Seq, [Op]),
+    check_schedule(I, [Op], Problems),
+    assertion(Problems == []).
+
+:- begin_tests(busy_periods).
+
+test(empty_calendars_give_the_ai07_schedule_for_every_sequence) :-
+    medium(I), I = instance(Gs, Pizzas, Es, Os),
+    maplist([employee(E, F), employee(E, F, [])]>>true, Es, Es1),
+    maplist([oven(O, N, F), oven(O, N, F, [])]>>true, Os, Os1),
+    I1 = instance(Gs, Pizzas, Es1, Os1),
+    prepare(I, P), prepare(I1, P1),
+    forall(permutation(Pizzas, Seq),
+           ( decode_prepared(P, Seq, S), decode_prepared(P1, Seq, S1), assertion(S == S1) )).
+
+test(assembly_waits_for_the_end_of_a_blocking_interval) :-
+    one_pizza([10-100], 1, [], I),
+    decoded_one(I, op(p, g, e1, AS, AE, o1, 1, CS, CE)),
+    assertion(AS-AE == 100-155),               % 0..55 would overlap 10..100: never split
+    assertion(CS-CE == 155-235).
+
+test(activity_that_ends_before_the_interval_is_not_delayed) :-
+    one_pizza([60-100], 1, [], I),
+    decoded_one(I, op(p, g, e1, AS, AE, _, _, _, _)),
+    assertion(AS-AE == 0-55).
+
+test(activity_may_end_exactly_when_the_interval_starts) :-
+    one_pizza([55-100], 1, [], I),
+    decoded_one(I, op(p, g, e1, 0, 55, _, _, _, _)).
+
+test(overlapping_intervals_are_waited_together) :-
+    one_pizza([40-120, 10-50], 1, [], I),       % unsorted and overlapping
+    decoded_one(I, op(p, g, e1, AS, _, _, _, _, _)),
+    assertion(AS == 120).
+
+test(intervals_in_the_past_are_ignored) :-
+    one_pizza([-300- -10], 1, [], I),
+    decoded_one(I, op(p, g, e1, 0, 55, _, _, _, _)).
+
+test(blocked_slot_sends_the_pizza_to_another_slot) :-
+    one_pizza([], 2, [busy(1, 0, 500)], I),      % capacity reduced from 2 to 1
+    decoded_one(I, op(p, g, e1, 0, 55, o1, S, CS, CE)),
+    assertion(S-CS-CE == 2-55-135).
+
+test(whole_oven_blocked_delays_cooking) :-
+    one_pizza([], 2, [busy(1, 50, 300), busy(2, 50, 300)], I),
+    decoded_one(I, op(p, g, e1, 0, 55, o1, 1, CS, CE)),
+    assertion(CS-CE == 300-380).
+
+test(employee_without_interval_is_preferred) :-
+    I = instance([group(g, 0)], [pizza(p, g, 0, 55, 80)],
+                 [employee(blocked, 0, [10-200]), employee(free, 0)], [oven(o1, 1, 0)]),
+    decoded_one(I, op(p, g, E, AS, _, _, _, _, _)),
+    assertion(E-AS == free-0).
+
+test(every_sequence_with_busy_periods_is_feasible) :-
+    I = instance([group(t1, 0), group(t2, 5)],
+                 [pizza(p1, t1, 0, 55, 80), pizza(p2, t1, 0, 63, 90),
+                  pizza(p3, t2, 5, 49, 65), pizza(p4, t2, 5, 41, 60)],
+                 [employee(e1, 0, [30-90]), employee(e2, 0)],
+                 [oven(o1, 2, 0, [busy(2, 0, 400)]), oven(o2, 1, 0, [busy(1, 100, 200)])]),
+    I = instance(_, Pizzas, _, _),
+    prepare(I, P),
+    forall(permutation(Pizzas, Seq),
+           ( decode_prepared(P, Seq, S), check_schedule(I, S, Problems),
+             assertion(Problems == []) )).
+
+test(checker_rejects_work_inside_busy_periods) :-
+    one_pizza([10-100], 2, [busy(1, 60, 200)], I),
+    check_schedule(I, [op(p, g, e1, 0, 55, o1, 1, 55, 135)], Problems),
+    assertion(memberchk(employee_busy(p, e1), Problems)),
+    assertion(memberchk(oven_busy(p, o1, 1), Problems)).
+
+test(invalid_busy_periods_are_reported_together) :-
+    I = instance([group(g, 0)], [pizza(p, g, 0, 55, 80)],
+                 [employee(e1, 0, [50-50, x])], [oven(o1, 2, 0, [busy(3, 0, 10), busy(1, 20, 5)])]),
+    catch(validate_instance(I), schedule_error(invalid_instance(Ps)), true),
+    assertion(Ps == [ invalid_busy_period(employee(e1), 50-50),
+                      invalid_busy_period(employee(e1), x),
+                      invalid_busy_slot(oven(o1), 3),
+                      invalid_busy_period(oven(o1), 20-5) ]).
+
+test(period_without_end_sends_the_work_to_another_employee) :-
+    Inf is inf,
+    I = instance([group(g, 0)], [pizza(p1, g, 0, 55, 80), pizza(p2, g, 0, 55, 80)],
+                 [employee(leaving, 0, [60-Inf]), employee(staying, 30)], [oven(o1, 2, 0)]),
+    instance_pizzas(I, Seq), decode(I, Seq, S),
+    assertion(S = [op(p1, g, leaving, 0, 55, _, _, _, _), op(p2, g, staying, 30, 85, _, _, _, _)]),
+    check_schedule(I, S, Problems),
+    assertion(Problems == []).
+
+test(checker_rejects_work_after_a_period_without_end) :-
+    Inf is inf,
+    one_pizza([30-Inf], 1, [], I),
+    check_schedule(I, [op(p, g, e1, 40, 95, o1, 1, 95, 175)], Problems),
+    assertion(Problems == [employee_busy(p, e1)]).
+
+test(only_the_end_may_be_infinite) :-
+    Inf is inf,
+    I = instance([group(g, 0)], [pizza(p, g, 0, 55, 80)],
+                 [employee(e1, 0, [Inf-Inf, 10-Inf])], [oven(o1, 1, 0)]),
+    catch(validate_instance(I), schedule_error(invalid_instance(Ps)), true),
+    assertion(Ps == [invalid_busy_period(employee(e1), Inf-Inf)]).
+
+test(busy_must_be_a_list) :-
+    I = instance([group(g, 0)], [pizza(p, g, 0, 55, 80)],
+                 [employee(e1, 0, none)], [oven(o1, 1, 0)]),
+    catch(validate_instance(I), schedule_error(invalid_instance(Ps)), true),
+    assertion(Ps == [invalid_value(employee(e1), busy, none)]).
+
+:- end_tests(busy_periods).
+
+% ---------------------------------------------------------------------------------------------
+% AI08 (#560): fixed work (assemblies and cookings that already started) is never moved
+% ---------------------------------------------------------------------------------------------
+
+:- use_module('../exhaustive').
+
+% p0 was assembled and cooked before the origin (ready at -15); p1 is still to plan.
+ready_before_origin(instance([group(g, -200, [fixed(p0, e1, -150, -95, o1, 1, -95, -15)])],
+                             [pizza(p1, g, 0, 55, 80)],
+                             [employee(e1, 0)], [oven(o1, 1, 0)])).
+
+:- begin_tests(fixed_work).
+
+% g: first ready -15 (p0, real), last 135 (p1, planned); waiting 135 + 200, gap 135 + 15.
+test(completed_pizza_keeps_the_first_readiness_and_the_waiting) :-
+    ready_before_origin(I),
+    instance_pizzas(I, Seq), decode(I, Seq, S),
+    assertion(S == [op(p1, g, e1, 0, 55, o1, 1, 55, 135)]),
+    schedule_metrics(I, S, M),
+    assertion(M.totalWaitingSeconds == 335),
+    assertion(M.totalReadinessGapSeconds == 150),
+    assertion(M.planFinishSeconds == 135),
+    assertion(M.tables = [_{ groupId: g, confirmedAt: -200, firstReadyAt: -15, lastReadyAt: 135,
+                             waitingSeconds: 335, readinessGapSeconds: 150 }]),
+    check_schedule(I, S, Problems), assertion(Problems == []).
+
+test(cooking_in_progress_keeps_its_slot) :-
+    I = instance([group(g, -100, [fixed(p0, e1, -90, -30, o1, 1, -30, 50)])],
+                 [pizza(p1, g, 0, 20, 60)], [employee(e1, 0)], [oven(o1, 1, 0)]),
+    instance_pizzas(I, Seq), decode(I, Seq, S),
+    assertion(S == [op(p1, g, e1, 0, 20, o1, 1, 50, 110)]),     % waits for the slot
+    check_schedule(I, S, Problems), assertion(Problems == []).
+
+test(assembly_in_progress_keeps_its_employee_and_only_cooking_is_planned) :-
+    I = instance([group(g, -20)],
+                 [pizza(p1, g, 0, assembled(e1, -10, 45), 80), pizza(p2, g, 0, 30, 60)],
+                 [employee(e1, 0)], [oven(o1, 2, 0)]),
+    instance_pizzas(I, Seq), decode(I, Seq, S),
+    assertion(S == [op(p1, g, e1, -10, 45, o1, 1, 45, 125),
+                    op(p2, g, e1, 45, 75, o1, 2, 75, 135)]),     % e1 is busy until 45
+    check_schedule(I, S, Problems), assertion(Problems == []).
+
+test(assembly_done_before_the_origin_cooks_from_the_origin) :-
+    I = instance([group(g, -200)], [pizza(p1, g, 0, assembled(e1, -100, -40), 80)],
+                 [employee(e1, 0)], [oven(o1, 1, 0)]),
+    instance_pizzas(I, Seq), decode(I, Seq, [op(p1, g, e1, -100, -40, o1, 1, CS, CE)]),
+    assertion(CS-CE == 0-80).
+
+test(only_fixed_work_is_a_valid_instance) :-
+    I = instance([group(g, -300, [fixed(p0, e1, -200, -150, o1, 1, -150, -60)])], [],
+                 [employee(e1, 0)], [oven(o1, 1, 0)]),
+    validate_instance(I),
+    decode(I, [], S), assertion(S == []),
+    schedule_metrics(I, S, M),
+    assertion(M.totalWaitingSeconds == 240),
+    assertion(M.totalReadinessGapSeconds == 0),
+    assertion(M.planFinishSeconds == -60).
+
+test(group_with_only_fixed_work_is_not_empty) :-
+    I = instance([group(g1, -300, [fixed(p0, e1, -200, -150, o1, 1, -150, -60)]), group(g2, 0)],
+                 [pizza(p1, g2, 0, 55, 80)], [employee(e1, 0)], [oven(o1, 1, 0)]),
+    validate_instance(I).
+
+test(every_sequence_with_fixed_work_is_feasible) :-
+    I = instance([group(t1, -120, [fixed(p0, e2, -110, -60, o1, 1, -60, 30)]), group(t2, 0)],
+                 [pizza(p1, t1, 0, assembled(e1, -20, 35), 80), pizza(p2, t1, 0, 63, 90),
+                  pizza(p3, t2, 0, 49, 65), pizza(p4, t2, 0, 41, 60)],
+                 [employee(e1, 0), employee(e2, 0, [100-160])],
+                 [oven(o1, 2, 0), oven(o2, 1, 0, [busy(1, 0, 40)])]),
+    I = instance(_, Pizzas, _, _),
+    prepare(I, P),
+    forall(permutation(Pizzas, Seq),
+           ( decode_prepared(P, Seq, S), check_schedule(I, S, Problems),
+             assertion(Problems == []) )).
+
+test(exhaustive_search_only_permutes_the_work_still_to_plan) :-
+    I = instance([group(g, -200, [fixed(p0, e1, -150, -95, o1, 1, -95, -15)])],
+                 [pizza(p1, g, 0, 55, 80), pizza(p2, g, 0, 41, 60)],
+                 [employee(e1, 0)], [oven(o1, 1, 0)]),
+    exhaustive_best(I, R, []),
+    assertion(R.theoretical == 2),
+    assertion(R.evaluated == 2),
+    assertion(\+ memberchk(p0, R.best.sequence)).
+
+test(checker_rejects_changes_to_fixed_work) :-
+    I = instance([group(g, -100, [fixed(p0, e1, -90, -30, o1, 1, -30, 50)])],
+                 [pizza(p1, g, 0, assembled(e1, -10, 20), 60)],
+                 [employee(e1, 0)], [oven(o1, 1, 0)]),
+    check_schedule(I, [op(p1, g, e1, -5, 20, o1, 1, 20, 80)], Problems),
+    assertion(memberchk(fixed_assembly_changed(p1), Problems)),
+    assertion(memberchk(overlap(slot, o1/1, p0, p1), Problems)).
+
+test(checker_rejects_cooking_in_the_past) :-
+    I = instance([group(g, -200)], [pizza(p1, g, 0, assembled(e1, -100, -40), 80)],
+                 [employee(e1, 0)], [oven(o1, 1, 0)]),
+    check_schedule(I, [op(p1, g, e1, -100, -40, o1, 1, -40, 40)], Problems),
+    assertion(memberchk(cooking_in_the_past(p1), Problems)),
+    assertion(\+ memberchk(wrong_assembly_duration(p1), Problems)).
+
+test(invalid_fixed_work_is_reported_together) :-
+    I = instance([group(g, -100, [fixed(p0, e1, -90, -30, o1, 1, -40, 50), not_fixed]),
+                  group(h, 0, none)],
+                 [pizza(p0, g, 0, 55, 80), pizza(p2, g, 0, assembled(e1, 30, 30), 60),
+                  pizza(p3, h, 0, 41, 60)],
+                 [employee(e1, 0)], [oven(o1, 1, 0)]),
+    catch(validate_instance(I), schedule_error(invalid_instance(Ps)), true),
+    assertion(Ps == [ invalid_fixed_work(p0),                  % cooking before assembly end
+                      malformed(fixed, g, not_fixed),
+                      invalid_value(group(h), fixed, none),
+                      duplicate_ids(pizza, [p0]),
+                      invalid_value(pizza(p2), assembly, assembled(30, 30)) ]).
+
+:- end_tests(fixed_work).
+
+% ---------------------------------------------------------------------------------------------
+% AI08 (#561): blocked work (no resource of the needed type will ever be usable)
+% ---------------------------------------------------------------------------------------------
+
+:- begin_tests(blocked_work).
+
+test(activity_that_no_oven_can_take_is_blocked) :-
+    Inf is inf,
+    I = instance([group(g, 0)], [pizza(p1, g, 0, 55, 80), pizza(p2, g, 0, 41, 60)],
+                 [employee(e1, 0)], [oven(o1, 1, 0, [busy(1, 140, Inf)])]),
+    instance_pizzas(I, Seq), decode(I, Seq, [Op1, Op2]),
+    assertion(Op1 == op(p1, g, e1, 0, 55, o1, 1, 55, 135)),
+    Op2 = op(p2, g, e1, 55, 96, o1, 1, CS, CE),                % 96 + 60 > 140: never
+    assertion(CS =:= inf), assertion(CE =:= inf),
+    assertion(op_blocked(Op2, cooking)),
+    assertion(\+ op_blocked(Op1, _)).
+
+test(blocked_work_takes_no_resource) :-
+    Inf is inf,                                                 % p1 needs 100 s, only 90 fit
+    I = instance([group(g, 0)], [pizza(p1, g, 0, 10, 100), pizza(p2, g, 0, 10, 60)],
+                 [employee(e1, 0)], [oven(o1, 1, 0, [busy(1, 100, Inf)])]),
+    instance_pizzas(I, Seq), decode(I, Seq, [Op1, Op2]),
+    assertion(op_blocked(Op1, cooking)),
+    assertion(Op2 == op(p2, g, e1, 10, 20, o1, 1, 20, 80)).    % the slot is still free
+
+test(assembly_without_employee_is_blocked) :-
+    Inf is inf,
+    I = instance([group(g, 0)], [pizza(p1, g, 0, 55, 80)],
+                 [employee(e1, 0, [0-Inf])], [oven(o1, 1, 0)]),
+    instance_pizzas(I, Seq), decode(I, Seq, [Op]),
+    assertion(op_blocked(Op, assembly)).
+
+test(objective_and_metrics_of_blocked_work_are_infinite_not_errors) :-
+    Inf is inf,
+    I = instance([group(g, 0), group(h, 0)], [pizza(p1, g, 0, 55, 80), pizza(p2, h, 0, 41, 60)],
+                 [employee(e1, 0)], [oven(o1, 1, 0, [busy(1, 140, Inf)])]),
+    instance_pizzas(I, Seq), decode(I, Seq, S),
+    objective(I, S, W-G),
+    assertion(W =:= inf), assertion(G =:= inf),                  % a blocked group has no gap value
+    schedule_metrics(I, S, M),
+    assertion(M.planFinishSeconds =:= inf),
+    maplist(op_dict, S, _).
+
+% The oven stops for ever at 140: in acceptance order two pizzas are blocked, but putting p3
+% (60 s of cooking) before p2 blocks only one.
+test(exhaustive_prefers_fewer_blocked_activities) :-
+    Inf is inf,
+    I = instance([group(g, 0), group(h, 0)],
+                 [pizza(p1, g, 0, 55, 80), pizza(p2, g, 0, 63, 90), pizza(p3, h, 0, 41, 60)],
+                 [employee(e1, 0), employee(e2, 0)],
+                 [oven(o1, 2, 0, [busy(1, 140, Inf), busy(2, 140, Inf)])]),
+    instance_pizzas(I, Seq), decode(I, Seq, S0),
+    aggregate_all(count, ( member(Op, S0), op_blocked(Op, _) ), InOrder),
+    assertion(InOrder == 2),
+    exhaustive_best(I, R, []),
+    findall(P, ( member(Id, R.best.sequence), member(P, Seq), arg(1, P, Id) ), Best),
+    decode(I, Best, S),
+    aggregate_all(count, ( member(Op, S), op_blocked(Op, _) ), Blocked),
+    assertion(Blocked == 1).
+
+:- end_tests(blocked_work).

@@ -32,6 +32,8 @@ table_values(T, W-G) :- W = T.waitingSeconds, G = T.readinessGapSeconds.
 
 assembly_employee(A, E) :- E = A.assembly.employeeId.
 
+assembly_end(A, E) :- E = A.assembly.endOffset.
+
 caught(Body, Error) :-
     catch(( plan_schedule(Body, _), Error = none ), schedule_error(Error), true).
 
@@ -175,12 +177,403 @@ test(snapshot_errors_pass_through) :-
 test(resources_left_out_are_reported_as_warnings) :-
     body(B0),
     O = _{ id: "o1", resourceId: "emp-2", available: false, reason: "t",
-           effectiveAt: "2026-12-10T10:05:00+00:00" },
+           effectiveAt: "2026-12-10T09:00:00+00:00" },
     B = B0.put(snapshot/kitchenConfiguration/resourceAvailabilityOverrides, [O]),
     plan_schedule(B, R),
     assertion(R.diagnostics.feasible == true),
     assertion(same_json(R.diagnostics.warnings,
-                        [_{ code: future_change_not_supported, resourceId: 'emp-2' }])),
+                        [_{ code: unavailable, resourceId: 'emp-2' }])),
     assertion(forall(member(A, R.activities), assembly_employee(A, 'emp-1'))).
 
+% AI08 (#559): a period without end is a warning with endOffset null, and the result is JSON.
+test(busy_periods_are_reported_as_warnings_and_respected) :-
+    body(B0),
+    O = _{ id: "o1", resourceId: "emp-2", available: false, reason: "t",
+           effectiveAt: "2026-12-10T10:01:00+00:00" },
+    B = B0.put(snapshot/kitchenConfiguration/resourceAvailabilityOverrides, [O]),
+    plan_schedule(B, R),
+    assertion(R.diagnostics.feasible == true),
+    assertion(same_json(R.diagnostics.warnings,
+                        [_{ code: unavailable_during, resourceId: 'emp-2',
+                            periods: [_{ startOffset: 60, endOffset: null }] }])),
+    assertion(\+ ( member(A, R.activities), assembly_employee(A, 'emp-2'),
+                   assembly_end(A, End), End > 60 )),
+    with_output_to(string(Json), json_write_dict(current_output, R, [width(0)])),
+    assertion(\+ sub_string(Json, _, _, _, "Inf")).
+
 :- end_tests(diagnostics).
+
+% ---------------------------------------------------------------------------------------------
+% AI08 (#560): results with fixed work (contract 1.1)
+% ---------------------------------------------------------------------------------------------
+
+later_body(B) :- body(B0), B = B0.put(request/planOrigin, "2026-12-10T10:02:00+00:00").
+
+at(Clock, Text) :- format(string(Text), "2026-12-10T~w+00:00", [Clock]).
+
+execution(Id, Status, Execution, B0, B) :-
+    Pizzas0 = B0.snapshot.queue.pizzas,
+    findall(P, ( member(P0, Pizzas0),
+                 (   get_dict(id, P0, Id)
+                 ->  P = P0.put(status, Status).put(execution, Execution)
+                 ;   P = P0 ) ),
+            Pizzas),
+    B = B0.put(snapshot/queue/pizzas, Pizzas).
+
+activity_of(R, Id, A) :- member(A, R.activities), get_dict(pizzaId, A, Id0), atom_string(Id0, S),
+    atom_string(Id, S), !.
+
+states_of(A, AS-CS) :- AS = A.assembly.state, CS = A.cooking.state.
+
+% ord-0001-0-0 is cooking on oven-1/1 until 50; ord-0001-1-0 is being assembled by emp-2 until 33.
+with_started_work(B) :-
+    later_body(B0),
+    at("09:59:30", S1), at("10:00:25", E1), at("10:01:30", C1), at("10:01:30", S2),
+    execution("ord-0001-0-0", "IN_PROGRESS",
+              _{ assembly: _{ employeeId: "emp-1", startedAt: S1, endedAt: E1 },
+                 cooking: _{ ovenId: "oven-1", slot: 1, startedAt: C1, endedAt: null } }, B0, B1),
+    execution("ord-0001-1-0", "IN_PROGRESS",
+              _{ assembly: _{ employeeId: "emp-2", startedAt: S2, endedAt: null }, cooking: null },
+              B1, B).
+
+:- begin_tests(fixed_work_results).
+
+test(fixed_work_comes_first_with_its_states) :-
+    with_started_work(B), plan_schedule(B, R),
+    assertion(R.contractVersion == "1.1"),
+    assertion(R.diagnostics.feasible == true),
+    assertion(R.dispatchSequence = ['ord-0001-0-0'|_]),
+    assertion(length(R.activities, 3)),
+    activity_of(R, 'ord-0001-0-0', A0), states_of(A0, S0),
+    assertion(S0 == completed-in_progress),
+    assertion(A0.cooking.startOffset-A0.cooking.endOffset == -30-50),
+    activity_of(R, 'ord-0001-1-0', A1), states_of(A1, S1),
+    assertion(S1 == in_progress-planned),
+    assertion(A1.assembly.startOffset-A1.assembly.endOffset == -30-33),
+    assertion(A1.cooking.startOffset >= 33),
+    activity_of(R, 'ord-0002-0-0', A2), states_of(A2, S2),
+    assertion(S2 == planned-planned).
+
+test(planned_work_never_overlaps_fixed_work) :-
+    with_started_work(B), plan_schedule(B, R),
+    activity_of(R, 'ord-0002-0-0', A2),
+    assertion(\+ ( A2.assembly.employeeId == 'emp-2', A2.assembly.startOffset < 33 )),
+    assertion(\+ ( A2.cooking.ovenId == 'oven-1', A2.cooking.slot == 1,
+                   A2.cooking.startOffset < 50 )).
+
+test(waiting_counts_from_the_original_confirmation) :-
+    with_started_work(B), plan_schedule(B, R),
+    member(T, R.tables), T.groupId == 'grp-t01', !,
+    assertion(T.confirmedOffset == -120),
+    assertion(T.waitingSeconds =:= T.lastReadyOffset + 120).
+
+test(overrun_is_a_warning_of_the_result) :-
+    later_body(B0), at("10:00:30", S),
+    execution("ord-0001-0-0", "IN_PROGRESS",
+              _{ assembly: _{ employeeId: "emp-1", startedAt: S, endedAt: null }, cooking: null },
+              B0, B),
+    plan_schedule(B, R),
+    assertion(same_json(R.diagnostics.warnings,
+                        [_{ code: activity_overrun, pizzaId: 'ord-0001-0-0', activity: assembly,
+                            overrunSeconds: 35 }])).
+
+test(only_fixed_work_still_gives_a_plan) :-
+    later_body(B0),
+    [_, G2] = B0.snapshot.queue.groups,
+    B1 = B0.put(snapshot/queue/groups, [G2]),
+    [_, _, P2] = B0.snapshot.queue.pizzas,
+    B2 = B1.put(snapshot/queue/pizzas, [P2]),
+    at("10:00:00", S), at("10:00:41", E), at("10:01:00", C),
+    execution("ord-0002-0-0", "IN_PROGRESS",
+              _{ assembly: _{ employeeId: "emp-1", startedAt: S, endedAt: E },
+                 cooking: _{ ovenId: "oven-2", slot: 1, startedAt: C, endedAt: null } }, B2, B),
+    forall(member(Name, ["baseline", "exhaustive"]),
+           ( with_algorithm(Name, _{}, B, BA), plan_schedule(BA, R),
+             assertion(R.dispatchSequence == ['ord-0002-0-0']),
+             assertion(R.objective.totalWaitingSeconds == 110),     % ends at 0, confirmed -110
+             assertion(R.objective.totalReadinessGapSeconds == 0) )).
+
+test(result_with_fixed_work_is_json) :-
+    with_started_work(B), plan_schedule(B, R),
+    with_output_to(string(Json), json_write_dict(current_output, R, [width(0)])),
+    assertion(sub_string(Json, _, _, _, "\"state\":\"in_progress\"")).
+
+:- end_tests(fixed_work_results).
+
+% ---------------------------------------------------------------------------------------------
+% AI08 (#561): replanning protects the orders of the previous plan (D11)
+% ---------------------------------------------------------------------------------------------
+
+:- use_module('../schedule_api').
+
+with_replan(Reason, PreviousSequence, B0, B) :-
+    B = B0.put(request/replan,
+               _{ reason: Reason,
+                  previousPlan: _{ planId: "plan-0007", planOrigin: "2026-12-10T10:00:00+00:00",
+                                   dispatchSequence: PreviousSequence, activities: [] } }).
+
+unavailable(Resource, B0, B) :-
+    O = _{ id: "o1", resourceId: Resource, available: false, reason: "t",
+           effectiveAt: "2026-12-10T09:00:00+00:00" },
+    B = B0.put(snapshot/kitchenConfiguration/resourceAvailabilityOverrides, [O]).
+
+last_ready(R, Group, Last) :-
+    member(T, R.tables), atom_string(T.groupId, S), atom_string(Group, S), !, Last = T.lastReadyOffset.
+
+exhaustive_body(B) :- body(B0), with_algorithm("exhaustive", _{}, B0, B).
+
+:- begin_tests(replan_protection).
+
+% Without protection the best plan makes grp-t01 ready at 186 (it lets grp-t02 go first);
+% grp-t01 was accepted in the previous plan, whose order gives 153: that is its deadline.
+test(new_orders_never_delay_an_accepted_order) :-
+    exhaustive_body(B0), plan_schedule(B0, Free),
+    last_ready(Free, 'grp-t01', FreeLast), assertion(FreeLast == 186),
+    with_replan("NEW_WORK", ["ord-0001-0-0", "ord-0001-1-0"], B0, B),
+    plan_schedule(B, R),
+    last_ready(R, 'grp-t01', Last), assertion(Last == 153),
+    assertion(R.objective.totalWaitingSeconds-R.objective.totalReadinessGapSeconds == 299-18),
+    assertion(R.algorithm.search.rejectedByProtection == 4),
+    assertion(R.algorithm.search.evaluated == 6),
+    assertion(sub_string(R.algorithm.restriction, _, _, _, "delay an accepted order")).
+
+test(delays_caused_by_a_disruption_are_allowed) :-
+    exhaustive_body(B0), unavailable("emp-2", B0, B1),
+    with_replan("RESOURCE_AVAILABILITY", ["ord-0001-0-0", "ord-0001-1-0"], B1, B),
+    plan_schedule(B, R),
+    assertion(R.diagnostics.feasible == true),
+    last_ready(R, 'grp-t01', Last), assertion(Last == 198).
+
+test(baseline_starts_from_the_previous_plan_order) :-
+    body(B0), with_replan("NEW_WORK", ["ord-0002-0-0"], B0, B),
+    plan_schedule(B, R),
+    assertion(R.dispatchSequence == ['ord-0002-0-0', 'ord-0001-0-0', 'ord-0001-1-0']),
+    assertion(sub_string(R.algorithm.restriction, _, _, _, "previous plan order")).
+
+test(protection_holds_for_every_algorithm_and_previous_order) :-
+    forall(( member(Name, ["baseline", "exhaustive"]),
+             member(Prev, [["ord-0001-0-0", "ord-0001-1-0"], ["ord-0001-1-0", "ord-0001-0-0"],
+                           ["ord-0002-0-0"], ["ord-0002-0-0", "ord-0001-0-0"]]),
+             member(Off, [none, "emp-2", "oven-2"]) ),
+           ( body(B0), with_algorithm(Name, _{}, B0, B1),
+             ( Off == none -> B2 = B1 ; unavailable(Off, B1, B2) ),
+             with_replan("NEW_WORK", Prev, B2, B),
+             plan_schedule(B, R),
+             assertion(R.diagnostics.feasible == true) )).
+
+test(pizzas_no_longer_in_the_snapshot_are_ignored) :-
+    body(B0), with_replan("MANUAL", ["ord-9999-0-0"], B0, B),
+    plan_schedule(B, R),
+    assertion(R.dispatchSequence == ['ord-0001-0-0', 'ord-0001-1-0', 'ord-0002-0-0']),
+    assertion(R.algorithm.restriction == "decoder best-fit, sequence = acceptanceSeq").
+
+test(no_replan_means_no_protection) :-
+    exhaustive_body(B), plan_schedule(B, R),
+    assertion(\+ get_dict(rejectedByProtection, R.algorithm.search, _)).
+
+test(invalid_replan_is_reported_together) :-
+    body(B0),
+    B = B0.put(request/replan, _{ reason: "BECAUSE",
+                                  previousPlan: _{ planOrigin: "2026-12-10T10:00:00",
+                                                   dispatchSequence: "x" } }),
+    caught(B, invalid_replan(Ps)),
+    assertion(Ps == [ invalid_field(reason), missing_field('previousPlan.planId'),
+                      invalid_field('previousPlan.planOrigin'),
+                      invalid_field('previousPlan.dispatchSequence'),
+                      invalid_field('previousPlan.activities') ]),
+    schedule_response(B, Status, Json),
+    assertion(Status == 422),
+    assertion(Json.error.details.kind == "replan").
+
+:- end_tests(replan_protection).
+
+% ---------------------------------------------------------------------------------------------
+% AI08 (#561): comparison with the previous plan and the new table fields (contract 1.1)
+% ---------------------------------------------------------------------------------------------
+% The previous plan is the shared example result (origin 10:00:00, totals 299 / 18).
+
+previous_example(Origin, Reason, B0, B) :-
+    fixture(Doc),
+    B = B0.put(request/replan,
+               _{ reason: Reason,
+                  previousPlan: _{ planId: "plan-0007", planOrigin: Origin,
+                                   dispatchSequence: Doc.result.dispatchSequence,
+                                   activities: Doc.result.activities } }).
+
+table_of(R, G, T) :- member(T, R.tables), atom_string(T.groupId, S), atom_string(G, S), !.
+
+changed(C, P, Changes) :-
+    member(A, C.affectedPizzas), atom_string(A.pizzaId, S), atom_string(P, S), !,
+    Changes = A.changes.
+
+:- begin_tests(replan_comparison).
+
+test(same_plan_compares_equal) :-
+    body(B0), previous_example("2026-12-10T10:00:00+00:00", "MANUAL", B0, B),
+    plan_schedule(B, R), C = R.comparison,
+    assertion(C.previousPlanId == "plan-0007"),
+    assertion(C.reason == "MANUAL"),
+    assertion(C.sameGroups == ['grp-t01', 'grp-t02']),
+    assertion(C.addedGroups-C.removedGroups == []-[]),
+    assertion(C.addedPizzas-C.removedPizzas == []-[]),
+    assertion(same_json(C.previous, _{ totalWaitingSeconds: 299, totalReadinessGapSeconds: 18 })),
+    assertion(same_json(C.revised, C.previous)),
+    assertion(C.affectedPizzas == []),
+    assertion(C.delayedGroups == []),
+    assertion(C.previousPlanStillFeasible == true).
+
+test(unavailable_employee_shows_the_old_and_new_allocation) :-
+    body(B0), unavailable("emp-2", B0, B1),
+    previous_example("2026-12-10T10:00:00+00:00", "RESOURCE_AVAILABILITY", B1, B),
+    plan_schedule(B, R), C = R.comparison,
+    assertion(C.previousPlanStillFeasible == false),
+    assertion(member("unknown_employee('ord-0001-1-0','emp-2')", C.previousPlanProblems)),
+    changed(C, 'ord-0001-1-0', Changes), assertion(memberchk(employee, Changes)),
+    assertion(C.revised.totalWaitingSeconds == R.objective.totalWaitingSeconds),
+    assertion(C.revised.totalWaitingSeconds > C.previous.totalWaitingSeconds),
+    assertion(C.delayedGroups \== []),
+    forall(member(T, C.tables),
+           assertion(T.deltaSeconds =:= T.revisedLastReadyOffset - T.previousLastReadyOffset)).
+
+test(previous_offsets_move_to_the_new_origin) :-
+    body(B0), B1 = B0.put(request/planOrigin, "2026-12-10T10:00:30+00:00"),
+    previous_example("2026-12-10T10:00:00+00:00", "MANUAL", B1, B),
+    plan_schedule(B, R),
+    member(T, R.comparison.tables), T.groupId == 'grp-t01', !,
+    assertion(T.previousLastReadyOffset == 123),                % 153 - 30
+    assertion(T.previousWaitingSeconds == 153).                 % from the confirmation (-30)
+
+test(new_and_removed_work_is_listed) :-
+    fixture(Doc), body(B0),
+    [A1, A2, _] = Doc.result.activities,                        % only grp-t01 was planned
+    B1 = B0.put(request/replan,
+                _{ reason: "NEW_WORK",
+                   previousPlan: _{ planId: "plan-0006", planOrigin: "2026-12-10T10:00:00+00:00",
+                                    dispatchSequence: ["ord-0001-0-0", "ord-0001-1-0", "ord-9999-0-0"],
+                                    activities: [A1, A2] } }),
+    plan_schedule(B1, R), C = R.comparison,
+    assertion(C.sameGroups == ['grp-t01']),
+    assertion(C.addedGroups == ['grp-t02']),
+    assertion(C.addedPizzas == ['ord-0002-0-0']),
+    assertion(C.removedPizzas == ['ord-9999-0-0']),
+    assertion(same_json(C.previous, _{ totalWaitingSeconds: 153, totalReadinessGapSeconds: 18 })).
+
+test(protected_groups_show_their_deadline) :-
+    exhaustive_body(B0), with_replan("NEW_WORK", ["ord-0001-0-0", "ord-0001-1-0"], B0, B),
+    plan_schedule(B, R),
+    table_of(R, 'grp-t01', T1), assertion(T1.protectedDeadlineOffset == 153),
+    table_of(R, 'grp-t02', T2), assertion(T2.protectedDeadlineOffset == null).
+
+test(completed_pizzas_are_counted_per_table) :-
+    later_body(B0),
+    at("09:59:30", S1), at("10:00:25", E1), at("10:00:25", C1), at("10:01:45", F1),
+    execution("ord-0001-0-0", "COMPLETED",
+              _{ assembly: _{ employeeId: "emp-1", startedAt: S1, endedAt: E1 },
+                 cooking: _{ ovenId: "oven-1", slot: 1, startedAt: C1, endedAt: F1 } }, B0, B),
+    plan_schedule(B, R),
+    table_of(R, 'grp-t01', T1), assertion(T1.completedPizzas == 1),
+    table_of(R, 'grp-t02', T2), assertion(T2.completedPizzas == 0).
+
+test(no_comparison_without_a_previous_plan) :-
+    body(B), plan_schedule(B, R),
+    assertion(\+ get_dict(comparison, R, _)).
+
+test(malformed_previous_activity_is_rejected) :-
+    body(B0),
+    B = B0.put(request/replan,
+               _{ reason: "MANUAL",
+                  previousPlan: _{ planId: "p", planOrigin: "2026-12-10T10:00:00+00:00",
+                                   dispatchSequence: [], activities: [_{ pizzaId: "x" }] } }),
+    caught(B, invalid_replan(Ps)),
+    assertion(Ps == [invalid_field('previousPlan.activities')]).
+
+test(result_with_comparison_is_json) :-
+    body(B0), unavailable("emp-2", B0, B1),
+    previous_example("2026-12-10T10:00:00+00:00", "RESOURCE_AVAILABILITY", B1, B),
+    plan_schedule(B, R),
+    with_output_to(string(Json), json_write_dict(current_output, R, [width(0)])),
+    assertion(sub_string(Json, _, _, _, "\"previousPlanStillFeasible\":false")).
+
+:- end_tests(replan_comparison).
+
+% ---------------------------------------------------------------------------------------------
+% AI08 (#561): blocked work gives an infeasible plan, never an invented resource or time
+% ---------------------------------------------------------------------------------------------
+
+% oven-2 is off since 09:00 and oven-1 stops for ever at 10:02:20 (offset 140).
+ovens_stop(B0, B) :-
+    O1 = _{ id: "o1", resourceId: "oven-1", available: false, reason: "t",
+            effectiveAt: "2026-12-10T10:02:20+00:00" },
+    O2 = _{ id: "o2", resourceId: "oven-2", available: false, reason: "t",
+            effectiveAt: "2026-12-10T09:00:00+00:00" },
+    B = B0.put(snapshot/kitchenConfiguration/resourceAvailabilityOverrides, [O1, O2]).
+
+blocked_ids(R, Ids) :- findall(P, ( member(X, R.diagnostics.blocked), P = X.pizzaId ), Ids).
+
+activity_ids(R, Ids) :- findall(P, ( member(A, R.activities), P = A.pizzaId ), Ids).
+
+:- begin_tests(blocked_work_results).
+
+test(work_after_the_ovens_stop_is_blocked) :-
+    body(B0), ovens_stop(B0, B),
+    plan_schedule(B, R),
+    assertion(R.diagnostics.feasible == false),
+    assertion(same_json(R.diagnostics.blocked,
+                        [ _{ pizzaId: 'ord-0001-1-0', groupId: 'grp-t01', activity: cooking,
+                             reason: no_oven_available },
+                          _{ pizzaId: 'ord-0002-0-0', groupId: 'grp-t02', activity: cooking,
+                             reason: no_oven_available } ])),
+    activity_ids(R, Planned), assertion(Planned == ['ord-0001-0-0']),
+    assertion(R.dispatchSequence == ['ord-0001-0-0']),
+    assertion(R.objective.totalWaitingSeconds == null),
+    forall(member(T, R.tables),
+           ( assertion(T.blocked == true), assertion(T.lastReadyOffset == null) )).
+
+test(exhaustive_blocks_as_little_work_as_possible) :-
+    body(B0), ovens_stop(B0, B1), with_algorithm("exhaustive", _{}, B1, B),
+    plan_schedule(B, R),
+    blocked_ids(R, Blocked), assertion(Blocked == ['ord-0001-1-0']),
+    member(T, R.tables), T.groupId == 'grp-t02', !,
+    assertion(\+ get_dict(blocked, T, _)),
+    assertion(T.lastReadyOffset == 111).                       % released at 10, 41 + 60 s
+
+test(every_pizza_is_planned_or_blocked_exactly_once) :-
+    forall(member(Name, ["baseline", "exhaustive"]),
+           ( body(B0), ovens_stop(B0, B1), with_algorithm(Name, _{}, B1, B),
+             plan_schedule(B, R),
+             activity_ids(R, Planned), blocked_ids(R, Blocked),
+             append(Planned, Blocked, All0), msort(All0, All),
+             assertion(All == ['ord-0001-0-0', 'ord-0001-1-0', 'ord-0002-0-0']) )).
+
+test(no_employee_available_blocks_every_assembly) :-
+    body(B0),
+    O1 = _{ id: "o1", resourceId: "emp-1", available: false, reason: "t",
+            effectiveAt: "2026-12-10T09:00:00+00:00" },
+    O2 = _{ id: "o2", resourceId: "emp-2", available: false, reason: "t",
+            effectiveAt: "2026-12-10T09:00:00+00:00" },
+    B = B0.put(snapshot/kitchenConfiguration/resourceAvailabilityOverrides, [O1, O2]),
+    plan_schedule(B, R),
+    assertion(R.activities == []),
+    assertion(R.objective.planFinishSeconds == null),
+    forall(member(X, R.diagnostics.blocked),
+           ( assertion(X.activity == assembly), assertion(X.reason == no_employee_available) )),
+    blocked_ids(R, Ids), length(Ids, 3).
+
+test(replan_with_blocked_work_compares_what_it_can) :-
+    body(B0), ovens_stop(B0, B1),
+    previous_example("2026-12-10T10:00:00+00:00", "RESOURCE_AVAILABILITY", B1, B),
+    plan_schedule(B, R), C = R.comparison,
+    assertion(C.removedPizzas == []),
+    assertion(C.previous.totalWaitingSeconds == 299),
+    assertion(C.revised.totalWaitingSeconds == null),
+    member(T, C.tables), T.groupId == 'grp-t01', !,
+    assertion(T.previousLastReadyOffset == 153),
+    assertion(T.revisedLastReadyOffset == null),
+    assertion(T.deltaSeconds == null).
+
+test(blocked_result_is_json) :-
+    body(B0), ovens_stop(B0, B), plan_schedule(B, R),
+    with_output_to(string(Json), json_write_dict(current_output, R, [width(0)])),
+    assertion(\+ sub_string(Json, _, _, _, "Inf")).
+
+:- end_tests(blocked_work_results).

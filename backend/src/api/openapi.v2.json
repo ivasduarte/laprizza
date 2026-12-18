@@ -9750,6 +9750,343 @@
         }
       }
     },
+    "/preparation-plans/special-pizza-simulations": {
+      "post": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Simulate a special pizza in the kitchen (MANAGER)",
+        "description": "AI08 / VIS10: calculates the plan the kitchen would have with one more pizza, against the Active plan (replan reason SPECIAL_PIZZA). Nothing is stored or changed: no order, no plan, no stock. No Idempotency-Key is needed.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "pizza"
+                ],
+                "properties": {
+                  "pizza": {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "pizzaProductId",
+                      "sizeId"
+                    ],
+                    "description": "Checked with the order rules (BCK12). PERSONALIZED: componentIds is required. PREDEFINED: the default recipe, componentIds is refused.",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "PREDEFINED",
+                          "PERSONALIZED"
+                        ]
+                      },
+                      "pizzaProductId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      },
+                      "sizeId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      },
+                      "componentIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$"
+                        },
+                        "minItems": 1,
+                        "maxItems": 30
+                      }
+                    }
+                  },
+                  "algorithm": {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "description": "baseline (default): acceptance order. exhaustive: the best order found within timeLimitSeconds, only for a few pizzas.",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "enum": [
+                          "baseline",
+                          "exhaustive"
+                        ]
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "properties": {
+                          "timeLimitSeconds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 30,
+                            "default": 10,
+                            "description": "Only for exhaustive."
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "horizonSeconds": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 14400,
+                    "default": 1800,
+                    "description": "Counted from planOrigin. Orders that finish later stay in the plan, with finishesAfterHorizon: true."
+                  }
+                },
+                "example": {
+                  "pizza": {
+                    "kind": "PERSONALIZED",
+                    "pizzaProductId": "de01b000000000000000000b",
+                    "sizeId": "de01a0000000000000000003",
+                    "componentIds": [
+                      "de01b0000000000000000001",
+                      "de01b0000000000000000002",
+                      "de01b0000000000000000003",
+                      "de01b0000000000000000004"
+                    ]
+                  },
+                  "algorithm": {
+                    "name": "baseline"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The simulated plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A simulated plan. It is never stored, so it has no id and cannot be saved.",
+                  "properties": {
+                    "simulated": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "feasible": {
+                      "type": "boolean"
+                    },
+                    "snapshotAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "planOrigin": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "computationBudgetSeconds": {
+                      "type": "integer"
+                    },
+                    "horizonSeconds": {
+                      "type": "integer"
+                    },
+                    "algorithm": {
+                      "type": "object"
+                    },
+                    "inputVersions": {
+                      "type": "object",
+                      "properties": {
+                        "snapshotId": {
+                          "type": "string"
+                        },
+                        "kitchenConfigurationId": {
+                          "type": "string"
+                        },
+                        "resourceConfigVersion": {
+                          "type": "integer"
+                        },
+                        "ruleVersion": {
+                          "type": "integer",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "previousPlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true,
+                      "description": "The Active plan it was compared with (result.comparison); null without one."
+                    },
+                    "specialPizza": {
+                      "type": "object",
+                      "description": "Ids of the special pizza and of its group in the result.",
+                      "properties": {
+                        "pizzaId": {
+                          "type": "string"
+                        },
+                        "groupId": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "result": {
+                      "type": "object",
+                      "description": "Result of the AI service (scheduling contract 1.1, simulation: true). The orders of the Active plan stay protected: the special pizza never delays them."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: invalid body, or the pizza breaks an order rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "sizeNotAllowed": {
+                    "value": {
+                      "error": {
+                        "status": 400,
+                        "code": "VALIDATION_ERROR",
+                        "message": "Validation failed.",
+                        "details": [
+                          {
+                            "field": "pizza.sizeId",
+                            "type": "sizeNotAllowed",
+                            "message": "This size is not offered for the pizza."
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (plans:generate).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There is no active kitchen configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "kitchenNotActive": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "KITCHEN_CONFIGURATION_NOT_ACTIVE",
+                        "message": "There is no active kitchen configuration to plan with."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The pizza cannot be planned, or the data is incomplete.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "notPlannable": {
+                    "value": {
+                      "error": {
+                        "status": 422,
+                        "code": "SPECIAL_PIZZA_NOT_PLANNABLE",
+                        "message": "The special pizza has components that the preparation rules do not cover."
+                      }
+                    }
+                  },
+                  "invalidData": {
+                    "value": {
+                      "error": {
+                        "status": 422,
+                        "code": "AI_INVALID_DATA",
+                        "message": "The data needed for the calculation is invalid or incomplete."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The AI service is not available. Sends Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "unavailable": {
+                    "value": {
+                      "error": {
+                        "status": 503,
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "Service Unavailable"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The AI service did not answer in time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "timeout": {
+                    "value": {
+                      "error": {
+                        "status": 504,
+                        "code": "GATEWAY_TIMEOUT",
+                        "message": "Gateway Timeout"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/preparation-plans/{id}": {
       "get": {
         "tags": [

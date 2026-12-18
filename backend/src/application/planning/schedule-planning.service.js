@@ -8,11 +8,23 @@ const DEFAULT_TIME_LIMIT_SECONDS = 10;
 const iso = (value) => new Date(value).toISOString();
 
 /**
+ * AI08: the port that gives the real execution of started pizzas (BCK16/BCK17 own it):
+ *   listExecutions(workItemIds) -> Map<workItemId, {
+ *     assembly: {employeeId, startedAt, endedAt | null},
+ *     cooking: {ovenId, slot, startedAt, endedAt | null} | null }>
+ * (scheduling contract 1.1, 2.3). Until those stories record executions, no pizza has one, so
+ * the orders with started work are left out exactly as before.
+ */
+export const noExecutionData = async () => new Map();
+
+/**
  * Pizza queue rows -> the queue of the scheduling contract (docs/schedule-contract.md).
  * Groups are the order groups, keyed by their own id: a delivery marker is only a label.
+ * AI08: a started pizza (IN_PROGRESS or COMPLETED) carries its execution.
  * @param {object[]} rows - Items of the pizza queue service (BCK12).
+ * @param {Map<string, object>} [executions] - Executions of the started pizzas.
  */
-export function toSchedulingQueue(rows) {
+export function toSchedulingQueue(rows, executions = new Map()) {
   const groups = new Map();
   const pizzas = rows.map((row) => {
     const groupId = String(row.group.id);
@@ -30,6 +42,9 @@ export function toSchedulingQueue(rows) {
       acceptanceSeq: row.acceptanceSeq,
       releaseAt: iso(row.enqueuedAt),
       status: row.status,
+      ...(row.status !== WorkItemStatus.QUEUED && executions.has(row.workItemId)
+        ? { execution: executions.get(row.workItemId) }
+        : {}),
       sizeId: String(row.item.size.id),
       components: row.item.components.map((c) => ({
         id: String(c.id),
@@ -41,6 +56,26 @@ export function toSchedulingQueue(rows) {
   return { groups: [...groups.values()], pizzas };
 }
 
+/**
+ * AI08: simulated pizzas (a special pizza, VIS10) join the queue as the newest work: each in its
+ * own group, accepted after every pizza of the queue and released when the data is read.
+ * @param {{id: string, groupId: string, item: object}[]} pizzas - Item as in a queue row.
+ * @param {object[]} rows - Pizza queue rows that were read.
+ * @param {Date} at - When the data was read.
+ */
+export function simulatedRows(pizzas, rows, at) {
+  const lastSeq = rows.reduce((max, row) => Math.max(max, row.acceptanceSeq), 0);
+  return pizzas.map((pizza, index) => ({
+    workItemId: pizza.id,
+    acceptanceSeq: lastSeq + 1 + index,
+    enqueuedAt: at,
+    status: WorkItemStatus.QUEUED,
+    order: { id: pizza.groupId, confirmedAt: at, deliveryMarker: null },
+    group: { id: pizza.groupId },
+    item: pizza.item,
+  }));
+}
+
 export const LeftOutReason = Object.freeze({
   WORK_ALREADY_STARTED: 'work_already_started',
   COMPONENT_WITHOUT_PREPARATION_ROLE: 'component_without_preparation_role',
@@ -49,15 +84,18 @@ export const LeftOutReason = Object.freeze({
 /**
  * Splits the pending work into the order groups that can be planned and the ones that cannot.
  * A group is pending when it has a QUEUED pizza. It is left out, and reported, when
- *  - it also has a pizza already IN_PROGRESS or COMPLETED: the scheduling contract has no fixed
- *    work yet, so planning only its queued pizzas would give wrong waiting and readiness-gap
- *    values (AI08 keeps completed and in-progress work in the plan);
- *  - a queued pizza has a component whose type has no preparation role (a custom component type):
- *    the timing rules only cover dough, sauce, cheese and toppings.
+ *  - it also has a pizza already IN_PROGRESS or COMPLETED without its execution data: planning
+ *    only its queued pizzas would give wrong waiting and readiness-gap values;
+ *  - one of its pizzas has a component whose type has no preparation role (a custom component
+ *    type): the timing rules only cover dough, sauce, cheese and toppings.
+ * AI08: when every started pizza of the group has its execution, the group is planned with all
+ * its pizzas (the started ones are fixed work, contract 1.1, 2.4). A group with work in progress
+ * and nothing queued is sent too, so the AI service knows the employees and oven slots it uses.
  * One unplannable order never blocks the rest of the queue.
  * @param {object[]} rows - Pizza queue rows of every status.
+ * @param {Map<string, object>} [executions] - Executions of the started pizzas.
  */
-export function splitPlannable(rows) {
+export function splitPlannable(rows, executions = new Map()) {
   const byGroup = new Map();
   for (const row of rows) {
     const id = String(row.group.id);
@@ -68,20 +106,24 @@ export function splitPlannable(rows) {
   const leftOut = [];
   for (const [groupId, groupRows] of byGroup) {
     const queued = groupRows.filter((r) => r.status === WorkItemStatus.QUEUED);
-    if (queued.length === 0) continue; // nothing pending: not planning work
+    const started = groupRows.filter((r) => r.status !== WorkItemStatus.QUEUED);
+    const allKnown = started.every((r) => executions.has(r.workItemId));
+    const open = groupRows.some((r) => r.status !== WorkItemStatus.COMPLETED);
+    // Nothing pending (or only work in progress whose execution is unknown): not planning work.
+    if (queued.length === 0 && !(open && started.length > 0 && allKnown)) continue;
     const base = {
       groupId,
       orderId: groupRows[0].order.id,
       deliveryMarker: groupRows[0].order.deliveryMarker,
       pizzaIds: queued.map((r) => r.workItemId),
     };
-    if (queued.length !== groupRows.length) {
+    if (!allKnown) {
       leftOut.push({ ...base, reason: LeftOutReason.WORK_ALREADY_STARTED });
       continue;
     }
     const unresolved = [
       ...new Set(
-        queued.flatMap((r) => r.item.components.filter((c) => !c.role).map((c) => c.typeName)),
+        groupRows.flatMap((r) => r.item.components.filter((c) => !c.role).map((c) => c.typeName)),
       ),
     ];
     if (unresolved.length > 0) {
@@ -92,7 +134,7 @@ export function splitPlannable(rows) {
       });
       continue;
     }
-    plannable.push(...queued);
+    plannable.push(...groupRows);
   }
   return { plannable, leftOut };
 }
@@ -109,14 +151,16 @@ export function splitPlannable(rows) {
  *   },
  *   loadKitchenConfiguration: () => Promise<object|null>,
  *   aiServiceClient: {calculate: Function},
+ *   listExecutions?: (workItemsIds: string[]) => Promise<Map<string, object>>
  *   clock?: () => Date,
  *   newId?: () => string,
- * }} deps
+ * }} deps - listExecutions: the AI08 execution port.
  */
 export function createSchedulePlanningService({
   pizzaQueueService,
   loadKitchenConfiguration,
   aiServiceClient,
+  listExecutions = noExecutionData,
   clock = () => new Date(),
   newId = randomUUID,
 }) {
@@ -126,11 +170,23 @@ export function createSchedulePlanningService({
 
   /**
    * @param {{algorithm: {name: 'baseline'|'exhaustive', parameters?: object},
-   *          planOriginFor?: (snapshotAt: Date) => Date, signal?: AbortSignal}} params
+   *          planOriginFor?: (snapshotAt: Date) => Date, signal?: AbortSignal,
+   *          replanFor?: (kitchenConfiguration: object) => object|null,
+   *          simulatedPizzas?: {id: string, groupId: string, item: object}[]}} params
    *          - By default, the plan starts when the data is read.
+   *          - replanFor (AI08): given the kitchen read for this plan, the `request.replan` of
+   *            the scheduling contract 1.1 (previous plan and reason), or null for a first plan.
+   *          - simulatedPizzas (AI08): pizzas that are not real orders. When given, they are added
+   *            to the queue (simulatedRows) and the request is a simulation.
    * @returns {Promise<object>} The plan of the AI service (status "ok").
    */
-  async function calculatePlan({ algorithm, planOriginFor = (snapshotAt) => snapshotAt, signal }) {
+  async function calculatePlan({
+    algorithm,
+    planOriginFor = (snapshotAt) => snapshotAt,
+    signal,
+    replanFor = () => null,
+    simulatedPizzas = [],
+  }) {
     const kitchenConfiguration = await loadKitchenConfiguration();
     if (!kitchenConfiguration) {
       throw new AppError(
@@ -141,12 +197,19 @@ export function createSchedulePlanningService({
       );
     }
     const { items, truncated, maxOrders } = await pizzaQueueService.listPendingOrders();
-    const { plannable, leftOut } = splitPlannable(items);
+    const startedIds = items
+      .filter((row) => row.status !== WorkItemStatus.QUEUED)
+      .map((row) => row.workItemId);
+    const executions = startedIds.length > 0 ? await listExecutions(startedIds) : new Map();
+    const { plannable, leftOut } = splitPlannable(items, executions);
     const queueWarnings = truncated ? [{ code: 'queue_truncated', maxOrders }] : [];
-    if (plannable.length === 0 && leftOut.length === 0) {
+    // Work in progress alone is not something to plan: a plan needs a waiting pizza.
+    const simulated = simulatedPizzas.length > 0;
+    const hasWaiting = simulated || plannable.some((row) => row.status === WorkItemStatus.QUEUED);
+    if (!hasWaiting && leftOut.length === 0) {
       throw new AppError('There are no pending pizzas to plan.', 409, null, 'NO_PENDING_PIZZAS');
     }
-    if (plannable.length === 0) {
+    if (!hasWaiting) {
       throw new AppError(
         'None of the pending orders can be planned yet.',
         409,
@@ -161,19 +224,24 @@ export function createSchedulePlanningService({
       algorithm.name === 'exhaustive'
         ? { timeLimitSeconds: DEFAULT_TIME_LIMIT_SECONDS, ...algorithm.parameters }
         : { ...algorithm.parameters };
+    const replan = replanFor(kitchenConfiguration);
     const request = {
       planOrigin: planOrigin.toISOString(),
       algorithm: { name: algorithm.name, parameters },
-      simulation: false,
+      simulation: simulated,
+      ...(replan ? { replan } : {}),
     };
     const snapshot = {
-      meta: { snapshotId: newId(), retrievedAt: snapshotAt.toISOString(), simulated: false },
+      meta: { snapshotId: newId(), retrievedAt: snapshotAt.toISOString(), simulated },
       kitchenConfiguration,
-      queue: toSchedulingQueue(plannable),
+      queue: toSchedulingQueue(
+        [...plannable, ...simulatedRows(simulatedPizzas, items, snapshotAt)],
+        executions,
+      ),
     };
     const result = await aiServiceClient.calculate(SCHEDULE, request, snapshot, { signal });
     return {
-      snapshotAt, 
+      snapshotAt,
       planOrigin,
       input: { request, snapshot },
       result: withWarnings(result, [

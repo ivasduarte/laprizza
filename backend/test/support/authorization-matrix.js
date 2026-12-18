@@ -89,6 +89,8 @@ export const AUTHORIZATION_MATRIX = Object.freeze([
   ['GET', '/preparation-plans/automatic-generation', MANAGER_ONLY],
   ['PUT', '/preparation-plans/automatic-generation', MANAGER_ONLY],
   ['GET', '/preparation-plans/planning-alert', MANAGER_ONLY],
+  // AI08 / VIS10: special pizza simulation, nothing is stored.
+  ['POST', '/preparation-plans/special-pizza-simulations', MANAGER_ONLY],
   ['GET', '/preparation-plans/:id', STAFF],
   ['POST', '/preparation-plans/:id/save', MANAGER_ONLY],
   ['POST', '/preparation-plans/:id/activate', MANAGER_ONLY],

@@ -231,6 +231,79 @@ const generationRequest = {
   },
 };
 
+/** AI08 / VIS10: a special pizza and the options of a generation. */
+const simulationRequest = {
+  type: 'object',
+  required: ['pizza'],
+  properties: {
+    pizza: {
+      type: 'object',
+      required: ['kind', 'pizzaProductId', 'sizeId'],
+      description:
+        'Checked with the order rules (BCK12). PERSONALIZED: componentIds is required. PREDEFINED: the default recipe, componentIds is refused.',
+      properties: {
+        kind: { type: 'string', enum: ['PREDEFINED', 'PERSONALIZED'] },
+        pizzaProductId: objectId,
+        sizeId: objectId,
+        componentIds: { type: 'array', items: objectId, minItems: 1, maxItems: 30 },
+      },
+    },
+    algorithm: generationRequest.properties.algorithm,
+    horizonSeconds: generationRequest.properties.horizonSeconds,
+  },
+  example: {
+    pizza: {
+      kind: 'PERSONALIZED',
+      pizzaProductId: 'de01b000000000000000000b',
+      sizeId: 'de01a0000000000000000003',
+      componentIds: [
+        'de01b0000000000000000001',
+        'de01b0000000000000000002',
+        'de01b0000000000000000003',
+        'de01b0000000000000000004',
+      ],
+    },
+    algorithm: { name: 'baseline' },
+  },
+};
+
+const simulation = {
+  type: 'object',
+  description: 'A simulated plan. It is never stored, so it has no id and cannot be saved.',
+  properties: {
+    simulated: { type: 'boolean', enum: [true] },
+    feasible: { type: 'boolean' },
+    snapshotAt: dateTime,
+    planOrigin: dateTime,
+    computationBudgetSeconds: { type: 'integer' },
+    horizonSeconds: { type: 'integer' },
+    algorithm: { type: 'object' },
+    inputVersions: {
+      type: 'object',
+      properties: {
+        snapshotId: { type: 'string' },
+        kitchenConfigurationId: { type: 'string' },
+        resourceConfigVersion: { type: 'integer' },
+        ruleVersion: nullable({ type: 'integer' }),
+      },
+    },
+    previousPlanId: {
+      ...nullable(objectId),
+      description: 'The Active plan it was compared with (result.comparison); null without one.',
+    },
+    specialPizza: {
+      type: 'object',
+      description: 'Ids of the special pizza and of its group in the result.',
+      properties: { pizzaId: { type: 'string' }, groupId: { type: 'string' } },
+    },
+    result: {
+      type: 'object',
+      description:
+        'Result of the AI service (scheduling contract 1.1, simulation: true). The orders of the Active plan stay protected: the special pizza never delays them.',
+    },
+  },
+};
+
 export const preparationPlansPaths = {
   '/preparation-plans': {
     get: {
@@ -376,6 +449,64 @@ export const preparationPlansPaths = {
         },
         401: unauthorized,
         403: error('Only the Manager (plans:generate).'),
+      },
+    },
+  },
+  '/preparation-plans/special-pizza-simulations': {
+    post: {
+      tags: ['Preparation plans'],
+      summary: 'Simulate a special pizza in the kitchen (MANAGER)',
+      description:
+        'AI08 / VIS10: calculates the plan the kitchen would have with one more pizza, against the Active plan (replan reason SPECIAL_PIZZA). Nothing is stored or changed: no order, no plan, no stock. No Idempotency-Key is needed.',
+      security: [{ BearerAuth: [] }],
+      requestBody: { required: true, content: json(simulationRequest) },
+      responses: {
+        200: { description: 'The simulated plan.', content: json(simulation) },
+        400: error('VALIDATION_ERROR: invalid body, or the pizza breaks an order rule.', {
+          sizeNotAllowed: {
+            value: {
+              error: {
+                status: 400,
+                code: 'VALIDATION_ERROR',
+                message: 'Validation failed.',
+                details: [
+                  {
+                    field: 'pizza.sizeId',
+                    type: 'sizeNotAllowed',
+                    message: 'This size is not offered for the pizza.',
+                  },
+                ],
+              },
+            },
+          },
+        }),
+        401: unauthorized,
+        403: error('Only the Manager (plans:generate).'),
+        409: error('There is no active kitchen configuration.', {
+          kitchenNotActive: errorExample(
+            409,
+            'KITCHEN_CONFIGURATION_NOT_ACTIVE',
+            'There is no active kitchen configuration to plan with.',
+          ),
+        }),
+        422: error('The pizza cannot be planned, or the data is incomplete.', {
+          notPlannable: errorExample(
+            422,
+            'SPECIAL_PIZZA_NOT_PLANNABLE',
+            'The special pizza has components that the preparation rules do not cover.',
+          ),
+          invalidData: errorExample(
+            422,
+            'AI_INVALID_DATA',
+            'The data needed for the calculation is invalid or incomplete.',
+          ),
+        }),
+        503: error('The AI service is not available. Sends Retry-After.', {
+          unavailable: errorExample(503, 'SERVICE_UNAVAILABLE', 'Service Unavailable'),
+        }),
+        504: error('The AI service did not answer in time.', {
+          timeout: errorExample(504, 'GATEWAY_TIMEOUT', 'Gateway Timeout'),
+        }),
       },
     },
   },

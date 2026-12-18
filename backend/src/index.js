@@ -62,6 +62,8 @@ import { createPlanningAlertNotifier } from './application/preparation-plan/plan
 import { createPlanningAlertService } from './application/preparation-plan/planning-alert.service.js';
 import { createPreparationPlanService } from './application/preparation-plan/preparation-plan.service.js';
 import { createAutomaticGenerationService } from './application/preparation-plan/automatic-generation.service.js';
+import { createAvailabilityReplanService } from './application/preparation-plan/availability-replan.service.js';
+import { createSpecialPizzaSimulationService } from './application/preparation-plan/special-pizza-simulation.service.js';
 import { createPlanGenerationService } from './application/preparation-plan/plan-generation.service.js';
 import {
   DEFAULT_ALERT_MAX_WAIT_SECONDS,
@@ -325,6 +327,7 @@ export function createApp(config = loadConfig(), repos = {}) {
       repos.assemblyLineConfigurationRepository || repos.assemblyLineRepository,
       repos.pizzaComponentTypesRepository || repos.pizzaComponentTypeRepository,
       repos.sizeRepository || repos.pizzaSizesRepository || repos.pizzaSizeRepository,
+      (params) => app.locals.availabilityReplanService?.onAvailability(params),
     ),
   );
   api.use(
@@ -386,6 +389,15 @@ export function createApp(config = loadConfig(), repos = {}) {
     createPlanGenerationService({
       schedulePlanningService,
       planRepository: repos.preparationPlanRepository,
+      controlRepository: repos.activePlanControlRepository,
+    });
+    // AI08 / VIS10: a special pizza simulated against the active plan; nothing is stored.
+  const specialPizzaSimulationService =
+    repos.specialPizzaSimulationService ??
+    createSpecialPizzaSimulationService({
+      simulatePlan: (params) => planGenerationService.simulatePlan(params),
+      catalogueRepository: repos.orderCatalogueRepository,
+      pizzaComponentTypeRepository: scheduleDeps.pizzaComponentTypeRepository,
     });
   const aiDataRepository = repos.aiDataRepository ?? createDefaultAiDataRepository();
   const activationChecks = createActivationChecks({
@@ -421,6 +433,15 @@ export function createApp(config = loadConfig(), repos = {}) {
       generationRepository: repos.planGenerationRepository,
     });
   app.locals.automaticGenerationService = automaticGenerationService;
+  // AI08: a resource of the active kitchen changed its availability: propose a revised plan.
+  app.locals.availabilityReplanService =
+    repos.availabilityReplanService ??
+    createAvailabilityReplanService({
+      generatePlan: (params) => planGenerationService.generatePlan(params),
+      listManagerEmails: repos.listManagerEmails ?? listActiveManagerEmails,
+      emailService: repos.emailService ?? createEmailService(config.mail),
+      controlRepository: repos.activePlanControlRepository,
+    });
   const preparationPlanService =
     repos.preparationPlanService ??
     createPreparationPlanService({
@@ -456,6 +477,7 @@ export function createApp(config = loadConfig(), repos = {}) {
                   toSnapshotKitchenConfiguration(kitchenDocument),
               }),
               planRepository: repos.preparationPlanRepository,
+              controlRepository: repos.activePlanControlRepository,
             }).generatePlan({ generationMode: GenerationMode.MANUAL, ...params }),
           preparationPlanService,
           loadKitchenDocument: () => aiDataRepository.getActiveKitchenConfiguration(),
@@ -473,6 +495,7 @@ export function createApp(config = loadConfig(), repos = {}) {
       automaticGenerationService,
       planGenerationService,
       planningAlertService,
+      specialPizzaSimulationService,
     }),
   );
   // Every version shares the same router (and the same rate-limit state);

@@ -1,0 +1,209 @@
+{
+  "description": "AI08 replanning scenarios. Every case starts from the shared example (schedule-example.json: request, snapshot and, as the previous plan, its result) and applies the changes below. The expected values were calculated by hand with the decoder rules (earliest feasible start, then the resource freed last, then declaration order); durations: ord-0001-0-0 55/80, ord-0001-1-0 63/90, ord-0002-0-0 41/60 seconds.",
+  "basedOn": "schedule-example.json",
+  "cases": {
+    "newWork": {
+      "description": "A new order (grp-t03, confirmed 10:00:20) arrives while the example plan is active. The accepted orders keep their times; the new pizza goes after them.",
+      "addGroups": [
+        { "id": "grp-t03", "orderId": "ord-0003", "deliveryMarker": "M21", "confirmedAt": "2026-12-10T10:00:20+00:00" }
+      ],
+      "addPizzas": [
+        { "id": "ord-0003-0-0", "groupId": "grp-t03", "acceptanceSeq": 4, "releaseAt": "2026-12-10T10:00:20+00:00",
+          "status": "QUEUED", "sizeId": "size-m",
+          "components": [
+            { "id": "c-dough", "role": "DOUGH", "stockUnits": 1 },
+            { "id": "c-tomato", "role": "SAUCE", "stockUnits": 1 },
+            { "id": "c-mozzarella", "role": "CHEESE", "stockUnits": 1 }
+          ] }
+      ],
+      "replan": "NEW_WORK",
+      "expected": {
+        "durations": { "ord-0003-0-0": [41, 60] },
+        "deadlines": { "grp-t01": 153, "grp-t02": 156 },
+        "baseline": {
+          "dispatchSequence": ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0", "ord-0003-0-0"],
+          "activities": [
+            { "pizzaId": "ord-0001-0-0", "employeeId": "emp-1", "assembly": [0, 55], "ovenId": "oven-1", "slot": 1, "cooking": [55, 135] },
+            { "pizzaId": "ord-0001-1-0", "employeeId": "emp-2", "assembly": [0, 63], "ovenId": "oven-1", "slot": 2, "cooking": [63, 153] },
+            { "pizzaId": "ord-0002-0-0", "employeeId": "emp-1", "assembly": [55, 96], "ovenId": "oven-2", "slot": 1, "cooking": [96, 156] },
+            { "pizzaId": "ord-0003-0-0", "employeeId": "emp-2", "assembly": [63, 104], "ovenId": "oven-1", "slot": 1, "cooking": [135, 195] }
+          ],
+          "totalWaitingSeconds": 474,
+          "totalReadinessGapSeconds": 18,
+          "planFinishSeconds": 195,
+          "tables": {
+            "grp-t01": { "waiting": 153, "gap": 18 },
+            "grp-t02": { "waiting": 146, "gap": 0 },
+            "grp-t03": { "waiting": 175, "gap": 0 }
+          }
+        },
+        "comparison": {
+          "sameGroups": ["grp-t01", "grp-t02"],
+          "addedGroups": ["grp-t03"],
+          "removedGroups": [],
+          "addedPizzas": ["ord-0003-0-0"],
+          "removedPizzas": [],
+          "previous": { "totalWaitingSeconds": 299, "totalReadinessGapSeconds": 18 },
+          "revised": { "totalWaitingSeconds": 299, "totalReadinessGapSeconds": 18 },
+          "delayedGroups": [],
+          "affectedPizzas": [],
+          "previousPlanStillFeasible": true
+        }
+      }
+    },
+    "ovenInterval": {
+      "description": "oven-1 is blocked from 10:01:00 to 10:02:30 (offsets 60 to 150). Nothing cooks on oven-1 inside the interval; delays caused by the disruption are allowed.",
+      "overrides": [
+        { "id": "ov-oven-1", "resourceId": "oven-1", "available": false, "reason": "maintenance",
+          "startAt": "2026-12-10T10:01:00+00:00", "endAt": "2026-12-10T10:02:30+00:00" }
+      ],
+      "replan": "RESOURCE_AVAILABILITY",
+      "busy": [ { "resourceId": "oven-1", "start": 60, "end": 150 } ],
+      "expected": {
+        "baseline": {
+          "dispatchSequence": ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"],
+          "activities": [
+            { "pizzaId": "ord-0001-0-0", "employeeId": "emp-1", "assembly": [0, 55], "ovenId": "oven-2", "slot": 1, "cooking": [55, 135] },
+            { "pizzaId": "ord-0001-1-0", "employeeId": "emp-2", "assembly": [0, 63], "ovenId": "oven-2", "slot": 1, "cooking": [135, 225] },
+            { "pizzaId": "ord-0002-0-0", "employeeId": "emp-1", "assembly": [55, 96], "ovenId": "oven-1", "slot": 1, "cooking": [150, 210] }
+          ],
+          "totalWaitingSeconds": 425,
+          "totalReadinessGapSeconds": 90,
+          "planFinishSeconds": 225,
+          "tables": {
+            "grp-t01": { "waiting": 225, "gap": 90 },
+            "grp-t02": { "waiting": 200, "gap": 0 }
+          }
+        },
+        "comparison": {
+          "delayedGroups": ["grp-t01", "grp-t02"],
+          "deltas": { "grp-t01": 72, "grp-t02": 54 },
+          "changes": {
+            "ord-0001-0-0": ["oven"],
+            "ord-0001-1-0": ["oven", "slot", "cookingStart"],
+            "ord-0002-0-0": ["oven", "cookingStart"]
+          },
+          "previousPlanStillFeasible": false
+        }
+      }
+    },
+    "employeeLeaves": {
+      "description": "emp-2 leaves at 10:00:30 and does not come back (busy from offset 30 for ever). Its work moves to emp-1; an assembly is never split.",
+      "overrides": [
+        { "id": "ov-emp-2", "resourceId": "emp-2", "available": false, "reason": "absence",
+          "effectiveAt": "2026-12-10T10:00:30+00:00" }
+      ],
+      "replan": "RESOURCE_AVAILABILITY",
+      "expected": {
+        "baseline": {
+          "dispatchSequence": ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"],
+          "activities": [
+            { "pizzaId": "ord-0001-0-0", "employeeId": "emp-1", "assembly": [0, 55], "ovenId": "oven-1", "slot": 1, "cooking": [55, 135] },
+            { "pizzaId": "ord-0001-1-0", "employeeId": "emp-1", "assembly": [55, 118], "ovenId": "oven-1", "slot": 2, "cooking": [118, 208] },
+            { "pizzaId": "ord-0002-0-0", "employeeId": "emp-1", "assembly": [118, 159], "ovenId": "oven-1", "slot": 1, "cooking": [159, 219] }
+          ],
+          "totalWaitingSeconds": 417,
+          "totalReadinessGapSeconds": 73,
+          "planFinishSeconds": 219,
+          "tables": {
+            "grp-t01": { "waiting": 208, "gap": 73 },
+            "grp-t02": { "waiting": 209, "gap": 0 }
+          }
+        },
+        "warning": { "code": "unavailable_during", "resourceId": "emp-2", "periods": [ { "startOffset": 30, "endOffset": null } ] },
+        "previousPlanProblem": "employee_busy('ord-0001-1-0','emp-2')"
+      }
+    },
+    "specialPizza": {
+      "description": "A simulated special pizza (synthetic group sim-special-1, no marker, confirmed 10:00:05): dough 2, sauce, cheese and three toppings. It joins after the accepted work and nothing operational changes.",
+      "simulation": true,
+      "addGroups": [
+        { "id": "sim-special-1", "orderId": null, "deliveryMarker": null, "confirmedAt": "2026-12-10T10:00:05+00:00" }
+      ],
+      "addPizzas": [
+        { "id": "special-1", "groupId": "sim-special-1", "acceptanceSeq": 4, "releaseAt": "2026-12-10T10:00:05+00:00",
+          "status": "QUEUED", "sizeId": "size-m",
+          "components": [
+            { "id": "c-dough", "role": "DOUGH", "stockUnits": 2 },
+            { "id": "c-tomato", "role": "SAUCE", "stockUnits": 1 },
+            { "id": "c-mozzarella", "role": "CHEESE", "stockUnits": 1 },
+            { "id": "c-ham", "role": "TOPPING", "stockUnits": 1 },
+            { "id": "c-olives", "role": "TOPPING", "stockUnits": 1 },
+            { "id": "c-mushrooms", "role": "TOPPING", "stockUnits": 1 }
+          ] }
+      ],
+      "replan": "SPECIAL_PIZZA",
+      "expected": {
+        "durations": { "special-1": [58, 85] },
+        "baseline": {
+          "dispatchSequence": ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0", "special-1"],
+          "special": { "employeeId": "emp-2", "assembly": [63, 121], "ovenId": "oven-1", "slot": 1, "cooking": [135, 220] },
+          "totalWaitingSeconds": 514,
+          "totalReadinessGapSeconds": 18,
+          "planFinishSeconds": 220,
+          "tables": {
+            "grp-t01": { "waiting": 153, "gap": 18 },
+            "grp-t02": { "waiting": 146, "gap": 0 },
+            "sim-special-1": { "waiting": 215, "gap": 0 }
+          }
+        }
+      }
+    },
+    "firstPizzaReady": {
+      "description": "The plan starts at 10:02:00. ord-0001-0-0 is already cooked (assembled 09:59:30-10:00:25 by emp-1, cooked 10:00:25-10:01:45 in oven-1/1, offsets -150..-95 and -95..-15). Its real readiness fixes the first readiness of grp-t01, so the gap counts from -15.",
+      "planOrigin": "2026-12-10T10:02:00+00:00",
+      "executions": {
+        "ord-0001-0-0": {
+          "status": "COMPLETED",
+          "execution": {
+            "assembly": { "employeeId": "emp-1", "startedAt": "2026-12-10T09:59:30+00:00", "endedAt": "2026-12-10T10:00:25+00:00" },
+            "cooking": { "ovenId": "oven-1", "slot": 1, "startedAt": "2026-12-10T10:00:25+00:00", "endedAt": "2026-12-10T10:01:45+00:00" }
+          }
+        }
+      },
+      "expected": {
+        "fixed": { "pizzaId": "ord-0001-0-0", "employeeId": "emp-1", "assembly": [-150, -95], "ovenId": "oven-1", "slot": 1, "cooking": [-95, -15] },
+        "baseline": {
+          "dispatchSequence": ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"],
+          "activities": [
+            { "pizzaId": "ord-0001-1-0", "employeeId": "emp-1", "assembly": [0, 63], "ovenId": "oven-1", "slot": 1, "cooking": [63, 153] },
+            { "pizzaId": "ord-0002-0-0", "employeeId": "emp-2", "assembly": [0, 41], "ovenId": "oven-1", "slot": 2, "cooking": [41, 101] }
+          ],
+          "totalWaitingSeconds": 484,
+          "totalReadinessGapSeconds": 168,
+          "planFinishSeconds": 153,
+          "tables": {
+            "grp-t01": { "waiting": 273, "gap": 168, "firstReady": -15, "completedPizzas": 1 },
+            "grp-t02": { "waiting": 211, "gap": 0, "firstReady": 101, "completedPizzas": 0 }
+          }
+        }
+      }
+    },
+    "impossible": {
+      "description": "oven-2 is off since 09:00 and oven-1 stops for ever at 10:02:20 (offset 140). Only what fits before 140 is planned; the rest is blocked work and the plan is infeasible.",
+      "overrides": [
+        { "id": "ov-oven-1", "resourceId": "oven-1", "available": false, "reason": "breakdown",
+          "effectiveAt": "2026-12-10T10:02:20+00:00" },
+        { "id": "ov-oven-2", "resourceId": "oven-2", "available": false, "reason": "breakdown",
+          "effectiveAt": "2026-12-10T09:00:00+00:00" }
+      ],
+      "busy": [ { "resourceId": "oven-1", "start": 140, "end": null }, { "resourceId": "oven-2", "start": 0, "end": null } ],
+      "expected": {
+        "baseline": {
+          "planned": ["ord-0001-0-0"],
+          "blocked": [
+            { "pizzaId": "ord-0001-1-0", "activity": "cooking", "reason": "no_oven_available" },
+            { "pizzaId": "ord-0002-0-0", "activity": "cooking", "reason": "no_oven_available" }
+          ]
+        },
+        "exhaustive": {
+          "planned": ["ord-0001-0-0", "ord-0002-0-0"],
+          "blocked": [
+            { "pizzaId": "ord-0001-1-0", "activity": "cooking", "reason": "no_oven_available" }
+          ],
+          "tables": { "grp-t02": { "waiting": 101, "gap": 0 } }
+        }
+      }
+    }
+  }
+}

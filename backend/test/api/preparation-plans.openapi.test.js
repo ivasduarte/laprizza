@@ -22,6 +22,7 @@ const SAVE = '/preparation-plans/{id}/save';
 const ACTIVATE = '/preparation-plans/{id}/activate';
 const AUTOMATIC = '/preparation-plans/automatic-generation';
 const ALERT = '/preparation-plans/planning-alert';
+const SIMULATION = '/preparation-plans/special-pizza-simulations';
 
 const operations = () =>
   Object.entries(preparationPlansPaths).flatMap(([path, item]) =>
@@ -37,6 +38,7 @@ test('BCK14: the plan endpoints are documented in every API version', () => {
       `GET ${AUTOMATIC}`,
       `PUT ${AUTOMATIC}`,
       `GET ${ALERT}`,
+      `POST ${SIMULATION}`,
       'GET /preparation-plans/{id}',
       `POST ${SAVE}`,
       `POST ${ACTIVATE}`,
@@ -175,4 +177,31 @@ test('BCK14: the documented alert matches the API', () => {
     assert.equal(properties[field].nullable, true, field);
   }
   assert.match(get.responses[403].description, /plans:generate/);
+});
+
+test('AI08: the special pizza simulation is documented: no key, nothing stored, its errors', () => {
+  const { post } = preparationPlansPaths[SIMULATION];
+  const codes = (status) =>
+    Object.values(post.responses[status].content['application/json'].examples).map(
+      (example) => example.value.error.code,
+    );
+  const body = post.requestBody.content['application/json'].schema;
+  const generation =
+    preparationPlansPaths['/preparation-plans'].post.requestBody.content['application/json'].schema;
+
+  assert.equal(post.parameters, undefined); // no Idempotency-Key
+  assert.equal(post.requestBody.required, true);
+  assert.deepEqual(body.required, ['pizza']);
+  assert.deepEqual(body.properties.pizza.required, ['kind', 'pizzaProductId', 'sizeId']);
+  assert.deepEqual(body.properties.pizza.properties.kind.enum, ['PREDEFINED', 'PERSONALIZED']);
+  assert.equal(body.properties.algorithm, generation.properties.algorithm);
+  assert.equal(body.properties.horizonSeconds, generation.properties.horizonSeconds);
+
+  const result = post.responses[200].content['application/json'].schema;
+  assert.equal('id' in result.properties, false);
+  assert.ok(result.properties.specialPizza && result.properties.previousPlanId);
+  assert.equal(post.responses[201], undefined);
+  assert.deepEqual(codes(422), ['SPECIAL_PIZZA_NOT_PLANNABLE', 'AI_INVALID_DATA']);
+  assert.deepEqual(codes(409), ['KITCHEN_CONFIGURATION_NOT_ACTIVE']);
+  assert.match(post.responses[403].description, /plans:generate/);
 });
