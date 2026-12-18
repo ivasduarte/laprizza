@@ -72,7 +72,7 @@ describe('Theme store', () => {
     assert.equal(store.getTheme(), 'dark');
     assert.deepEqual(deps.storage.setItem.mock.calls[0].arguments, [THEME_STORAGE_KEY, 'dark']);
     assert.equal(deps.root.dataset.theme, 'dark');
-    assert.deepEqual(meta.setAttribute.mock.calls.at(-1).arguments, ['content', '#17100e']);
+    assert.deepEqual(meta.setAttribute.mock.calls.at(-1).arguments, ['content', '#140c07']);
     assert.equal(listener.mock.callCount(), 1);
   });
 

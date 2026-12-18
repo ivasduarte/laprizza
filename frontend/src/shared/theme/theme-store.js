@@ -2,7 +2,7 @@ export const THEMES = ['light', 'dark'];
 export const THEME_STORAGE_KEY = 'laprizza.theme';
 
 /** Browser-chrome colour (meta theme-color) of each theme. */
-const THEME_COLORS = { light: '#c8231a', dark: '#17100e' };
+const THEME_COLORS = { light: '#c8231a', dark: '#140c07' };
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 const isTheme = (value) => THEMES.includes(value);
