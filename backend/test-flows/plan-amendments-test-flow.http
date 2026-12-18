@@ -1,0 +1,625 @@
+@baseUrl = http://localhost:3000/api/v2
+@devPassword = LaPrizzaDev_013DI!
+@missingId = 507f1f77bcf86cd799439011
+
+# BCK15 - Alterar planos e identificar trabalho em falta
+# - Lista das pizzas pendentes (QUEUED) sem plano Active, com indicação de poderem ou não ser planeadas;
+# - Emenda = alterações de disponibilidade + regeneração para um horizonte, recalculada pela IA; as alterações só
+#   têm efeito em atividades não iniciadas (o trabalho em curso nunca é movido nem reiniciado, aparece em warnings);
+# - O preview mostra valores antigos/novos (pizzas, mesas, objetivos e estado de cada recurso alterado) e os
+#   planos que seriam substituídos (superseded);
+# - Nada muda (cozinha, encomendas, plano Active) até à confirmação explícita;
+# - A confirmação grava as alterações na cozinha (só na versão vista no preview), guarda e ativa a revisão
+#   (ciclo de vida da BCK14) e regista autor, motivo, data e planos substituídos;
+# - Versões em conflito são rejeitadas (Active plan ou cozinha alterados depois do preview).
+#
+# Pré-requisitos:
+# - servidor com `npm run dev:flows`; migração `npm run migrate:up`;
+# - seed AI01 (`npm run seed:ai01-demo`) e contas de desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword);
+# - o flow cria e ativa a sua própria cozinha (recursos BCK13 + regras AI07), que fica como cozinha ativa no fim;
+# - serviço Prolog (ai-scheduling) a correr e AI_SERVICE_KEY igual nos dois lados.
+# - O preview tem de ser confirmado antes do planOrigin da revisão (cálculo 30 s + revisão 60 s): correr o flow de seguida.
+
+@margherita = de01b000000000000000000b
+@sizeM = de01a0000000000000000002
+
+### ==========================================
+### 1: AUTENTICAÇÃO E DADOS DE APOIO
+### ==========================================
+
+### 1.1 Login do Manager (conta manager@laprizza.pt do seed)
+# @name loginManager
+{{
+  const { randomUUID } = require('crypto');
+  exports.orderKey = randomUUID();
+  exports.previewKey = randomUUID();
+  exports.confirmKey = randomUUID();
+  exports.otherKey = randomUUID();
+  exports.staleKey = randomUUID();
+  exports.staleConfirmKey = randomUUID();
+  const inMinutes = (minutes) => new Date(Date.now() + minutes * 60000).toISOString();
+  exports.blockStart = inMinutes(10);
+  exports.blockEnd = inMinutes(40);
+  exports.otherBlockStart = inMinutes(50);
+  exports.otherBlockEnd = inMinutes(70);
+  exports.repairEnd = inMinutes(80);
+  exports.pastStart = inMinutes(-60);
+  exports.pastEnd = inMinutes(-30);
+}}
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "manager@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@managerToken = {{loginManager.accessToken}}
+
+### 1.2 Login do Employee (conta employee@laprizza.pt do seed)
+# @name loginEmployee
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "employee@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@employeeToken = {{loginEmployee.accessToken}}
+
+### 1.3 Login do Customer (conta customer@laprizza.pt do seed)
+# @name loginCustomer
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@customerToken = {{loginCustomer.accessToken}}
+
+### 1.4 Tipos de componente do sistema (BCK07; os ids dependem da base de dados, por isso são lidos pelo nome)
+# @name componentTypes
+GET {{baseUrl}}/pizza-component-type
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js ['Base Dough', 'Base Sauce', 'Cheese', 'Topping'].every((name) => response.parsedBody.some((t) => t.name === name)) == true
+
+### Variáveis
+@doughTypeId = {{componentTypes.find((t) => t.name === 'Base Dough').id}}
+@sauceTypeId = {{componentTypes.find((t) => t.name === 'Base Sauce').id}}
+@cheeseTypeId = {{componentTypes.find((t) => t.name === 'Cheese').id}}
+@toppingTypeId = {{componentTypes.find((t) => t.name === 'Topping').id}}
+
+### 1.5 Cozinha própria do flow com recursos BCK13 e regras AI07 (201 Created, igual à do kitchen-resources flow)
+# Assim o flow não depende da cozinha que estiver ativa: oven-2 (2 slots) é o forno bloqueado nas emendas.
+# @name createKitchen
+POST {{baseUrl}}/kitchen-configurations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "name": "BCK15 Kitchen {{$timestamp}}",
+  "content": {
+    "dimensions": { "width": 10, "length": 15, "height": 3 },
+    "walls": [
+      { "id": "wall-back", "start": { "x": -5.1, "z": -7.6 }, "end": { "x": 5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-right", "start": { "x": 5.1, "z": -7.6 }, "end": { "x": 5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-front", "start": { "x": 5.1, "z": 7.6 }, "end": { "x": -5.1, "z": 7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } },
+      { "id": "wall-left", "start": { "x": -5.1, "z": 7.6 }, "end": { "x": -5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
+    ],
+    "elements": [
+      {
+        "id": "station-01",
+        "type": "decoration",
+        "model": "work-table",
+        "position": { "x": -2, "y": 0, "z": 0 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 0.9, "z": 1 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      },
+      {
+        "id": "station-02",
+        "type": "decoration",
+        "model": "work-table",
+        "position": { "x": 2, "y": 0, "z": 0 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 0.9, "z": 1 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      },
+      {
+        "id": "oven-mesh-01",
+        "type": "equipment",
+        "modelReference": "/assets/models/oven.gltf",
+        "position": { "x": -2, "y": 0, "z": -4 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 1.8, "z": 1.5 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      },
+      {
+        "id": "oven-mesh-02",
+        "type": "equipment",
+        "modelReference": "/assets/models/oven.gltf",
+        "position": { "x": 2, "y": 0, "z": -4 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1.5, "y": 1.8, "z": 1.5 },
+        "material": {
+          "colorMap": "/textures/metal_plate/diffuse.jpg",
+          "normalMap": "/textures/metal_plate/normal.jpg",
+          "roughnessMap": "/textures/metal_plate/rough.jpg"
+        }
+      }
+    ],
+    "floor": {
+      "material": {
+        "colorMap": "/textures/tiled_floor_001/diffuse.jpg",
+        "normalMap": "/textures/tiled_floor_001/normal.jpg",
+        "roughnessMap": "/textures/tiled_floor_001/rough.jpg",
+        "repeat": { "x": 6, "y": 10 }
+      }
+    },
+    "operationalResources": [
+      { "id": "assembler-1", "type": "ASSEMBLY_EMPLOYEE", "capacity": 1, "availability": true, "elementId": "station-01" },
+      { "id": "assembler-2", "type": "ASSEMBLY_EMPLOYEE", "capacity": 1, "availability": true, "elementId": "station-02" },
+      { "id": "oven-1", "type": "OVEN", "capacity": 4, "availability": true, "elementId": "oven-mesh-01" },
+      { "id": "oven-2", "type": "OVEN", "capacity": 2, "availability": true, "elementId": "oven-mesh-02" }
+    ],
+    "preparationDefinitions": [
+      {
+        "id": "prep-dough",
+        "name": "Dough Stretching",
+        "stage": "ASSEMBLY",
+        "requiredResourceType": "ASSEMBLY_EMPLOYEE",
+        "resourceIds": ["assembler-1", "assembler-2"],
+        "componentTypeIds": ["{{doughTypeId}}"],
+        "dependsOn": []
+      },
+      {
+        "id": "prep-toppings",
+        "name": "Sauce, Cheese & Toppings",
+        "stage": "ASSEMBLY",
+        "requiredResourceType": "ASSEMBLY_EMPLOYEE",
+        "resourceIds": ["assembler-1", "assembler-2"],
+        "componentTypeIds": ["{{sauceTypeId}}", "{{cheeseTypeId}}", "{{toppingTypeId}}"],
+        "dependsOn": ["prep-dough"]
+      },
+      {
+        "id": "prep-bake",
+        "name": "Oven Baking",
+        "stage": "COOKING",
+        "requiredResourceType": "OVEN",
+        "resourceIds": ["oven-1", "oven-2"],
+        "dependsOn": ["prep-toppings"]
+      }
+    ],
+    "preparationRuleVersions": [
+      {
+        "version": 1,
+        "effectiveFrom": "2026-04-01T08:00:00.000Z",
+        "notes": "Baseline AI07 rules",
+        "sizeRules": [
+          {
+            "pizzaSizeId": "de01a0000000000000000001",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+          },
+          {
+            "pizzaSizeId": "de01a0000000000000000002",
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+          }
+        ]
+      }
+    ]
+  }
+}
+?? status == 201
+?? js response.parsedBody.content.operationalResources.length == 4
+
+### Variáveis
+@kitchenId = {{createKitchen.id}}
+@ovenId = oven-2
+
+### 1.6 Ativar a cozinha do flow (200 OK; passa a ser a cozinha usada pelo planeamento)
+PATCH {{baseUrl}}/kitchen-configurations/{{kitchenId}}/activate
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
+### 1.7 Cozinha ativa sem alterações de disponibilidade (200 OK)
+GET {{baseUrl}}/kitchen-configurations/active
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js response.parsedBody.id === kitchenId == true
+?? js (response.parsedBody.content.resourceAvailabilityOverrides ?? []).length == 0
+
+### 1.8 Customer submete uma encomenda fora da mesa com 2 Margheritas M (201 Created, trabalho novo)
+# @name newOrder
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{orderKey}}
+
+{
+  "delivery": { "type": "NON_TABLE" },
+  "items": [{ "kind": "PREDEFINED", "pizzaProductId": "{{margherita}}", "sizeId": "{{sizeM}}", "quantity": 2 }]
+}
+?? status == 201
+
+### Variáveis
+@orderId = {{newOrder.order.id}}
+
+### ==========================================
+### 2: TRABALHO EM FALTA (pizzas pendentes sem plano Active)
+### ==========================================
+
+### 2.1 Guest não consulta o trabalho em falta (401 Unauthorized)
+GET {{baseUrl}}/preparation-plans/missing-work
+?? status == 401
+
+### 2.2 Customer não consulta o trabalho em falta (403 Forbidden)
+GET {{baseUrl}}/preparation-plans/missing-work
+Authorization: Bearer {{customerToken}}
+?? status == 403
+
+### 2.3 Employee vê as 2 pizzas da nova encomenda sem plano Active (200 OK)
+# @name missingBefore
+GET {{baseUrl}}/preparation-plans/missing-work
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js response.parsedBody.items.filter((i) => i.order.id === orderId).length == 2
+?? js response.parsedBody.items.filter((i) => i.order.id === orderId).every((i) => i.plannable) == true
+?? js response.parsedBody.items.every((i, k, a) => k === 0 || a[k - 1].acceptanceSeq < i.acceptanceSeq) == true
+?? js response.parsedBody.count === response.parsedBody.items.length == true
+
+### Variáveis (null quando a cozinha ainda não tem plano Active)
+@activePlanJson = {{JSON.stringify(missingBefore.activePlanId)}}
+
+### ==========================================
+### 3: PREVIEW - VALIDAÇÕES (nada é calculado)
+### ==========================================
+
+### 3.1 Employee não pode pedir emendas (403 Forbidden)
+POST {{baseUrl}}/preparation-plans/amendments
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{previewKey}}
+
+{
+  "expectedActivePlanId": {{activePlanJson}},
+  "reason": "Oven maintenance"
+}
+?? status == 403
+
+### 3.2 Sem Idempotency-Key (400 IDEMPOTENCY_KEY_REQUIRED)
+POST {{baseUrl}}/preparation-plans/amendments
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "expectedActivePlanId": {{activePlanJson}},
+  "reason": "Oven maintenance"
+}
+?? status == 400
+?? js response.parsedBody.error.code == IDEMPOTENCY_KEY_REQUIRED
+
+### 3.3 effectiveAt e intervalo ao mesmo tempo (400 VALIDATION_ERROR)
+POST {{baseUrl}}/preparation-plans/amendments
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{
+  "expectedActivePlanId": {{activePlanJson}},
+  "reason": "Oven maintenance",
+  "availabilityChanges": [
+    { "resourceId": "{{ovenId}}", "available": false, "effectiveAt": "{{blockStart}}", "startAt": "{{blockStart}}", "endAt": "{{blockEnd}}" }
+  ]
+}
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+
+### 3.4 Recurso desconhecido e intervalo já terminado (400 VALIDATION_ERROR, regras da BCK13)
+POST {{baseUrl}}/preparation-plans/amendments
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{
+  "expectedActivePlanId": {{activePlanJson}},
+  "reason": "Oven maintenance",
+  "availabilityChanges": [
+    { "resourceId": "unknown-oven", "available": false, "startAt": "{{blockStart}}", "endAt": "{{blockEnd}}" },
+    { "resourceId": "{{ovenId}}", "available": false, "startAt": "{{pastStart}}", "endAt": "{{pastEnd}}" }
+  ]
+}
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+?? js response.parsedBody.error.details.some((d) => d.includes('/availabilityChanges/0/resourceId')) == true
+?? js response.parsedBody.error.details.some((d) => d.includes('/availabilityChanges/1/endAt must be in the future')) == true
+
+### 3.5 Preview contra outro plano Active (409 ACTIVE_PLAN_CHANGED)
+POST {{baseUrl}}/preparation-plans/amendments
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{
+  "expectedActivePlanId": "{{missingId}}",
+  "reason": "Oven maintenance"
+}
+?? status == 409
+?? js response.parsedBody.error.code == ACTIVE_PLAN_CHANGED
+
+### ==========================================
+### 4: PREVIEW - REVISÃO CALCULADA PELA IA (valores antigos/novos)
+### ==========================================
+
+### 4.1 Manager bloqueia o forno durante 30 min a partir de daqui a 10 min (201 Created, PENDING)
+# @name preview
+POST {{baseUrl}}/preparation-plans/amendments
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{previewKey}}
+
+{
+  "expectedActivePlanId": {{activePlanJson}},
+  "reason": "Oven maintenance",
+  "horizonSeconds": 1800,
+  "algorithm": { "name": "baseline" },
+  "availabilityChanges": [
+    { "resourceId": "{{ovenId}}", "available": false, "startAt": "{{blockStart}}", "endAt": "{{blockEnd}}" }
+  ]
+}
+?? status == 201
+?? js response.headers.location.includes('/preparation-plans/amendments/') == true
+?? js response.parsedBody.status == PENDING
+?? js response.parsedBody.reason === 'Oven maintenance' == true
+?? js response.parsedBody.availabilityChanges.length == 1
+?? js response.parsedBody.availabilityChanges[0].id.startsWith('avail-') == true
+?? js response.parsedBody.availabilityChanges[0].effectiveCapacity == 0
+?? js response.parsedBody.revisionPlan.status == PROPOSED
+?? js response.parsedBody.comparison.availability.length == 1
+?? js response.parsedBody.comparison.availability[0].resourceId === ovenId == true
+?? js response.parsedBody.comparison.availability[0].revision.capacity == 0
+?? js typeof response.parsedBody.comparison.availability[0].previous.capacity === 'number' == true
+?? js response.parsedBody.confirmable == true
+?? js response.parsedBody.comparison.pizzas.filter((p) => p.change === 'ADDED' || p.change === 'UNCHANGED' || p.change === 'CHANGED').length > 0 == true
+?? js Array.isArray(response.parsedBody.wouldSupersede) == true
+?? js response.parsedBody.creationRequest === undefined == true
+
+### Variáveis
+@amendmentId = {{preview.id}}
+@revisionPlanId = {{preview.revisionPlanId}}
+@changeId = {{preview.availabilityChanges[0].id}}
+
+### 4.2 Retry com a mesma chave e o mesmo corpo (200 OK, a mesma emenda, sem novo cálculo)
+POST {{baseUrl}}/preparation-plans/amendments
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{previewKey}}
+
+{
+  "expectedActivePlanId": {{activePlanJson}},
+  "reason": "Oven maintenance",
+  "horizonSeconds": 1800,
+  "algorithm": { "name": "baseline" },
+  "availabilityChanges": [
+    { "resourceId": "{{ovenId}}", "available": false, "startAt": "{{blockStart}}", "endAt": "{{blockEnd}}" }
+  ]
+}
+?? status == 200
+?? js response.parsedBody.id === amendmentId == true
+?? js response.parsedBody.revisionPlanId === revisionPlanId == true
+
+### 4.3 Mesma chave com outro motivo (409 IDEMPOTENCY_KEY_REUSED)
+POST {{baseUrl}}/preparation-plans/amendments
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{previewKey}}
+
+{
+  "expectedActivePlanId": {{activePlanJson}},
+  "reason": "Another reason"
+}
+?? status == 409
+?? js response.parsedBody.error.code == IDEMPOTENCY_KEY_REUSED
+
+### 4.4 Employee consulta a emenda com os valores antigos/novos (200 OK)
+GET {{baseUrl}}/preparation-plans/amendments/{{amendmentId}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js response.parsedBody.comparison.objective.revision !== null == true
+?? js response.parsedBody.wouldSupersede.every((p) => p.reason === 'replaced_active' || p.reason === 'older_saved') == true
+
+### 4.5 Lista das emendas pendentes inclui a nova (200 OK, sem comparison)
+GET {{baseUrl}}/preparation-plans/amendments?status=PENDING
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js response.parsedBody.some((a) => a.id === amendmentId) == true
+?? js response.parsedBody.every((a) => a.comparison === undefined) == true
+
+### 4.6 O preview não mudou a cozinha (200 OK, mesmas alterações de disponibilidade)
+GET {{baseUrl}}/kitchen-configurations/active
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js (response.parsedBody.content.resourceAvailabilityOverrides ?? []).length == 0
+
+### 4.7 A revisão ainda não é o plano Active (200 OK, PROPOSED)
+GET {{baseUrl}}/preparation-plans/{{revisionPlanId}}
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js response.parsedBody.status == PROPOSED
+?? js response.parsedBody.active == false
+
+### ==========================================
+### 5: CONFIRMAÇÃO EXPLÍCITA
+### ==========================================
+
+### 5.1 Employee não pode confirmar (403 Forbidden)
+POST {{baseUrl}}/preparation-plans/amendments/{{amendmentId}}/confirm
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{confirmKey}}
+
+{ "expectedActivePlanId": {{activePlanJson}} }
+?? status == 403
+
+### 5.2 Confirmação contra outro plano Active (409 ACTIVE_PLAN_CHANGED, nada gravado)
+POST {{baseUrl}}/preparation-plans/amendments/{{amendmentId}}/confirm
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{ "expectedActivePlanId": "{{missingId}}" }
+?? status == 409
+?? js response.parsedBody.error.code == ACTIVE_PLAN_CHANGED
+
+### 5.3 Manager confirma (200 OK, CONFIRMED, autor e planos substituídos registados)
+POST {{baseUrl}}/preparation-plans/amendments/{{amendmentId}}/confirm
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{confirmKey}}
+
+{ "expectedActivePlanId": {{activePlanJson}} }
+?? status == 200
+?? js response.parsedBody.status == CONFIRMED
+?? js response.parsedBody.confirmedBy.length == 24
+?? js response.parsedBody.confirmedAt !== null == true
+?? js response.parsedBody.changesRecordedAt !== null == true
+?? js response.parsedBody.supersededPlanIds.length === preview.wouldSupersede.length == true
+?? js response.parsedBody.confirmable == false
+
+### 5.4 Retry com a mesma chave (200 OK, a mesma confirmação, nada gravado duas vezes)
+POST {{baseUrl}}/preparation-plans/amendments/{{amendmentId}}/confirm
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{confirmKey}}
+
+{ "expectedActivePlanId": {{activePlanJson}} }
+?? status == 200
+?? js response.parsedBody.status == CONFIRMED
+
+### 5.5 Nova confirmação com outra chave (409 AMENDMENT_ALREADY_CONFIRMED)
+POST {{baseUrl}}/preparation-plans/amendments/{{amendmentId}}/confirm
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{ "expectedActivePlanId": {{activePlanJson}} }
+?? status == 409
+?? js response.parsedBody.error.code == AMENDMENT_ALREADY_CONFIRMED
+
+### 5.6 A alteração ficou gravada na cozinha uma única vez, com o mesmo id do preview (200 OK)
+GET {{baseUrl}}/kitchen-configurations/active
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js response.parsedBody.content.resourceAvailabilityOverrides.length == 1
+?? js response.parsedBody.content.resourceAvailabilityOverrides.filter((o) => o.id === changeId).length == 1
+
+### 5.7 A revisão é agora o plano Active (200 OK)
+GET {{baseUrl}}/preparation-plans/{{revisionPlanId}}
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js response.parsedBody.status == ACTIVE
+?? js response.parsedBody.active == true
+?? js response.parsedBody.activationReason === 'Oven maintenance' == true
+
+### 5.8 As pizzas da nova encomenda já não estão em falta (200 OK)
+GET {{baseUrl}}/preparation-plans/missing-work
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js response.parsedBody.activePlanId === revisionPlanId == true
+?? js response.parsedBody.items.some((i) => i.order.id === orderId) == false
+
+### ==========================================
+### 6: CONFLITO DE VERSÕES (cozinha alterada depois do preview)
+### ==========================================
+
+### 6.1 Novo preview sobre o plano Active atual (201 Created)
+# @name stalePreview
+POST {{baseUrl}}/preparation-plans/amendments
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{staleKey}}
+
+{
+  "expectedActivePlanId": "{{revisionPlanId}}",
+  "reason": "Second maintenance window",
+  "availabilityChanges": [
+    { "resourceId": "{{ovenId}}", "available": false, "startAt": "{{otherBlockStart}}", "endAt": "{{otherBlockEnd}}" }
+  ]
+}
+?? status == 201
+?? js response.parsedBody.baseActivePlanId === revisionPlanId == true
+?? js response.parsedBody.wouldSupersede.some((p) => p.id === revisionPlanId && p.reason === 'replaced_active') == true
+
+### Variáveis
+@staleAmendmentId = {{stalePreview.id}}
+
+### 6.2 Outra alteração de disponibilidade gravada diretamente pela BCK13 (201 Created, muda a versão da cozinha)
+POST {{baseUrl}}/kitchen-configurations/{{kitchenId}}/availability-changes
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "resourceId": "{{ovenId}}",
+  "available": false,
+  "reason": "Unexpected repair",
+  "startAt": "{{otherBlockEnd}}",
+  "endAt": "{{repairEnd}}"
+}
+?? status == 201
+
+### 6.3 A emenda ficou desatualizada (409 AMENDMENT_STALE, nada gravado nem ativado)
+POST {{baseUrl}}/preparation-plans/amendments/{{staleAmendmentId}}/confirm
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{staleConfirmKey}}
+
+{ "expectedActivePlanId": "{{revisionPlanId}}" }
+?? status == 409
+?? js response.parsedBody.error.code == AMENDMENT_STALE
+
+### 6.4 O plano Active continua a ser a revisão confirmada no passo 5.3 (200 OK)
+GET {{baseUrl}}/preparation-plans/missing-work
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js response.parsedBody.activePlanId === revisionPlanId == true
+
+### 6.5 Emenda inexistente (404 AMENDMENT_NOT_FOUND)
+GET {{baseUrl}}/preparation-plans/amendments/{{missingId}}
+Authorization: Bearer {{managerToken}}
+?? status == 404
+?? js response.parsedBody.error.code == AMENDMENT_NOT_FOUND

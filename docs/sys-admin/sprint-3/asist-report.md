@@ -13,32 +13,53 @@ LaPrizza - LEI-ISEP 5th Semester Integrative Project 2026/27 - Team 1, class 3DI
 
 Done by: 1241229
 
-Requirement: automated cloud backups of every authoritative database, run by a scheduler such as cron or a systemd timer; base file name `<db-name>_yyyymmdd` with a documented extension, and same-day reruns must not silently destroy a validated retained copy; start, end, location and outcome logged with timestamps; cloud credentials outside version control and restricted access to the encrypted copies; configuration/identity material included or its separate recovery documented; transfer success validated (Sprint 3 User Stories v1.0, p. 25).
+Requirement:
 
-The backup runs on the production VM (`vs944`) and copies the production database `laprizza_prod` to Backblaze B2. It cannot run on the database server (`10.9.22.16`), which is a DEI template without SSH. `laprizza_prod` is the only authoritative database: staging (`laprizza`) holds test data that the migrations and seeds recreate, and the Prolog service keeps no state.
+- Back up every authoritative database automatically, with a scheduler such as cron or a systemd timer.
+- Name each copy `<db-name>_yyyymmdd`, with a documented extension.
+- A second run on the same day must not silently destroy a copy that was already validated.
+- Log the start, end, location and outcome of each run, with timestamps.
+- Keep the cloud credentials out of version control and restrict access to the encrypted copies.
+- Include the configuration/identity material needed for recovery, or document how it is recovered separately.
+- Check that each transfer succeeded.
+
+**What was done.** Every night, the production VM `vs944` copies the production database (`laprizza_prod`), encrypts the copy and sends it to a private cloud bucket in Backblaze B2. The backup runs on `vs944` because the database server (`10.9.22.16`) is a DEI template without SSH, so nothing can be installed or scheduled on it.
+
+`laprizza_prod` is the only authoritative database. The staging database (`laprizza`) only holds test data that the migrations and seeds can recreate, and the Prolog service stores no data.
 
 ### Overview
 
 ```mermaid
 flowchart LR
-    timer["laprizza-db-backup.timer<br/>(vs944)"] --> script["laprizza-db-backup.sh"]
-    script -- "mongodump (read-only user)" --> db[("MongoDB 10.9.22.16<br/>laprizza_prod")]
-    script -- "encrypted copy + checksum" --> b2[("Backblaze B2 (EU)<br/>laprizza-backups/prod/")]
-    script -- "events" --> log["journal"]
+    timer["laprizza-db-backup.timer<br/>(vs944, 03:30)"] --> script["laprizza-db-backup.sh"]
+    script -- "1. copy (read-only user)" --> db[("MongoDB 10.9.22.16<br/>laprizza_prod")]
+    script -- "2. encrypted copy + checksum" --> b2[("Backblaze B2 (EU)<br/>laprizza-backups/prod/")]
+    script -- "3. start, end, outcome" --> log["journal"]
 ```
+
+What happens in each run:
+
+1. The timer starts the backup script at 03:30.
+2. The script checks the cloud. If today's copy is already there and validated, it stops without changing anything.
+3. It copies the database to a file with `mongodump` and checks that the file can be read back.
+4. It encrypts the file with `age`. Only two team members can decrypt it, each with their own private key.
+5. It uploads the encrypted file to the cloud.
+6. It downloads the uploaded file and compares it with the local one, byte by byte.
+7. If they match, it uploads a checksum file (`.sha256`). From then on, the copy counts as **validated**.
+8. It writes the result to the system log (journal) and deletes its temporary files.
 
 ### Location
 
 | Item | Value |
 |---|---|
-| VM | `vs944` (production) |
-| Database | `laprizza_prod` on `10.9.22.16:27017` |
-| Script | `/usr/local/bin/laprizza-db-backup.sh` (`root:root`, `755`); repository `deploy/backup/laprizza-db-backup.sh` |
-| Service / timer | `/etc/systemd/system/laprizza-db-backup.service`, `laprizza-db-backup.timer` |
-| Runs as | system user `laprizza-backup` (no login shell) |
-| Configuration | `/etc/laprizza-backup/` (`root:laprizza-backup`, `750`; files `640`); examples in `deploy/backup/*.example` |
-| Temporary files | `/var/lib/laprizza-backup` (`700`, removed at the end of each run) |
-| Cloud | Backblaze B2, region EU Central, bucket `laprizza-backups`, folder `prod/` |
+| VM where the backup runs | `vs944` (production) |
+| Database copied | `laprizza_prod` on `10.9.22.16:27017` |
+| Script | `/usr/local/bin/laprizza-db-backup.sh` (source in the repository: `deploy/backup/`) |
+| Schedule | systemd timer `laprizza-db-backup.timer`, which starts `laprizza-db-backup.service` |
+| Runs as | `laprizza-backup`, a system user created only for the backup (it cannot log in) |
+| Configuration | `/etc/laprizza-backup/` (only root can change it; only the backup user can read it) |
+| Temporary files | `/var/lib/laprizza-backup` (only the backup user can open it; emptied after each run) |
+| Cloud | Backblaze B2, region EU Central, private bucket `laprizza-backups`, folder `prod/` |
 
 Installing it (once, on the VM):
 
@@ -55,83 +76,87 @@ sudo systemctl enable --now laprizza-db-backup.timer
 
 ### Schedule and file naming
 
-| Item | Value |
-|---|---|
-| Schedule | Daily at 03:30 (`OnCalendar=*-*-* 03:30:00`), `Persistent=true`: a run missed while the VM was off runs at the next boot |
-| File | `<db-name>_yyyymmdd.archive.gz.age`, e.g. `laprizza_prod_20261205.archive.gz.age` (date in `Europe/Lisbon`) |
-| Extension | `.archive.gz.age`: MongoDB archive (`mongodump --archive`), gzip-compressed, encrypted with `age` |
-| Checksum | `<file>.sha256`, uploaded only after the copy is validated. A copy with its `.sha256` is a **validated copy** |
-| Same-day rerun | The day's validated copy is found and the run stops with `outcome=already_present`: nothing is uploaded or replaced |
-| Extra copy on purpose | `laprizza-db-backup.sh --force-new` → `<db-name>_yyyymmdd-2.archive.gz.age`, `-3`, … |
-| Manual run | `sudo systemctl start laprizza-db-backup.service` |
+- **When:** every day at 03:30. If the VM is off at that time, the backup runs as soon as it starts again (`Persistent=true`).
+- **File name:** `laprizza_prod_yyyymmdd.archive.gz.age`, for example `laprizza_prod_20261207.archive.gz.age`. The date uses the Lisbon timezone.
+- **Extension `.archive.gz.age`:** a MongoDB archive (`.archive`), compressed with gzip (`.gz`) and encrypted with age (`.age`).
+- **Checksum file:** `laprizza_prod_yyyymmdd.archive.gz.age.sha256`. It is uploaded only after the transfer is confirmed, so a copy with this file is a validated copy.
+- **Second run on the same day:** the script sees that the day's validated copy exists and stops with `outcome=already_present`. Nothing is uploaded or replaced.
+- **Extra copy on purpose:** running the script with `--force-new` creates `laprizza_prod_yyyymmdd-2.archive.gz.age` (then `-3`, …) and keeps the first one.
+- **Manual run:** `sudo systemctl start laprizza-db-backup.service`.
 
 ### Permissions
 
-| Actor | MongoDB | Cloud (`laprizza-backups/prod/`) | Encrypted copies |
-|---|---|---|---|
-| `laprizza-backup` (the service) | `laprizza_backup_prod` (defined in `laprizza_prod`): `read` on `laprizza_prod` only | B2 key limited to `prod/`: `listBuckets`, `listFiles`, `readFiles`, `writeFiles`; **no `deleteFiles`** | Encrypts with the `age` public keys; cannot decrypt |
-| Team administrators (2) | – | B2 console / master key | Decrypt with their `age` private key (team password manager) |
-| Other VM accounts | – | Cannot read `/etc/laprizza-backup` | – |
+**Database.** The backup connects with its own MongoDB user, `laprizza_backup_prod`, which can only read `laprizza_prod`. It cannot change any data or see other databases.
 
-- Credentials are outside version control: the MongoDB password is in `/etc/laprizza-backup/mongo.yaml` (read with `--config`, never on the command line) and the B2 key in `/etc/laprizza-backup/rclone.conf` (Backblaze B2 through its S3 interface). The repository has only the `*.example` files.
-- The bucket is private and has default encryption. Copies are encrypted with `age` before leaving the VM, so neither the provider nor someone with access to the VM or the B2 key can read them.
-- The bucket keeps all versions and the key has no `deleteFiles`, so the VM cannot destroy any copy: an upload with an existing name creates a new version, a delete only adds a hide marker, and deleting any version is refused (`AccessDenied`, 403).
+**Cloud.** The VM uses a Backblaze key that only works in the `prod/` folder of the bucket. It can list, read and upload files, but it cannot delete them. The bucket keeps every version of every file. If someone with access to the VM tries to delete a copy, B2 only hides it, and deleting any stored version is refused (`AccessDenied`, 403).
+
+**Encrypted copies.** The VM has only the two `age` **public** keys, which can encrypt but not decrypt. The two private keys stay with two team members, outside the VM. Neither Backblaze nor someone with access to the VM can read a copy.
+
+**Credentials.** The MongoDB password and the Backblaze key are only in `/etc/laprizza-backup/` on the VM. That folder belongs to root, and only the backup user can read it. The repository only has example files (`*.example`) without real values.
+
+| Who | Database | Cloud | Copies |
+|---|---|---|---|
+| Backup service (`laprizza-backup`) | Read `laprizza_prod` only | List, read and upload in `prod/`; no delete | Encrypt only |
+| Two team administrators | – | Backblaze console | Decrypt with their own private key |
+| Other VM accounts | – | Cannot read the key | – |
 
 ### Configuration and identity material
 
-The application users, roles and settings are stored in `laprizza_prod`, so every dump includes them. The rest is recovered separately:
+The application users, roles and settings are stored inside `laprizza_prod`, so every backup already includes them. Everything else is recovered as follows:
 
-| Material | Kept in | Recovery |
+| Material | Where it is kept | How to recover it |
 |---|---|---|
-| Code, nginx, systemd units | Git repository | Deploy scripts (SYS01) |
-| `/opt/laprizza/.env`, `deploy.conf` | Team secrets | Recreate from the `.example` files and the secrets |
-| MongoDB users | `laprizza_prod_app` in the `admin` database, `laprizza_backup_prod` in `laprizza_prod` (`10.9.22.16`) | `laprizza_prod_app`: `createUser` as in `production-environment.md` §2; `laprizza_backup_prod`: created with `laprizza_prod_app` (`dbOwner` on `laprizza_prod`), role `read` on `laprizza_prod` |
+| Code, nginx and systemd units | Git repository | Deploy scripts (SYS01) |
+| `/opt/laprizza/.env` and `deploy.conf` | Team secrets | Recreate from the `.example` files and the secrets |
+| Application MongoDB user (`laprizza_prod_app`) | `admin` database of `10.9.22.16` | `createUser` as in [production-environment.md](../sprint-2/production-environment.md) §2 (needs the MongoDB administrator account) |
+| Backup MongoDB user (`laprizza_backup_prod`) | `laprizza_prod` database | Created again with `laprizza_prod_app`, with role `read` on `laprizza_prod` |
 | `/etc/laprizza-backup/*` | Team secrets | Reinstall from `deploy/backup/*.example` |
-| `age` private keys | Team password manager (two members) | Required to decrypt any backup |
-| Backblaze B2 master key | Team secrets | Recreate the VM key |
+| `age` private keys | Two team members | Needed to decrypt any copy |
+| Backblaze master key | Team secrets | Used to create a new key for the VM |
 
 ### Transfer validation
 
-1. Before upload: `gzip -t` and `mongorestore --dryRun` on the archive.
-2. Encryption with `age`; upload with `rclone copyto`.
-3. `rclone check --download` compares the cloud copy with the local file byte by byte.
-4. Only if step 3 passes is `<file>.sha256` uploaded. Otherwise the run ends with `outcome=failure step=verify_remote` and the copy stays unvalidated (the next run replaces it).
+The script checks each copy three times:
+
+1. **Before the upload:** it checks that the archive is a valid gzip file (`gzip -t`) and that MongoDB can read it (`mongorestore --dryRun`).
+2. **After the upload:** it downloads the uploaded file and compares it with the local file, byte by byte (`rclone check --download`).
+3. **Only if both checks pass**, it uploads the `.sha256` file. If the comparison fails, the run ends with `outcome=failure step=verify_remote`, the copy stays unvalidated, and the next run replaces it.
 
 ### Audit
 
-Each run writes `key=value` lines to the journal with the tag `laprizza-db-backup`; the journal adds the timestamp and the severity:
+Every run writes its events to the system log (journal), under the name `laprizza-db-backup`. The journal adds the date, time and severity of each line. Example of a successful run:
 
 ```
-run_id=20261205T033012Z-1a2b3c4d db=laprizza_prod event=start day=20261205 remote=laprizza-b2:laprizza-backups/prod force_new=0
-run_id=20261205T033012Z-1a2b3c4d db=laprizza_prod event=end outcome=success name=laprizza_prod_20261205.archive.gz.age location=laprizza-b2:laprizza-backups/prod/laprizza_prod_20261205.archive.gz.age bytes=… sha256=… duration_s=…
+event=start day=20261207 remote=laprizza-b2:laprizza-backups/prod
+event=end outcome=success name=laprizza_prod_20261207.archive.gz.age location=laprizza-b2:laprizza-backups/prod/laprizza_prod_20261207.archive.gz.age bytes=24383 sha256=… duration_s=7
 ```
 
-| Field | Values |
-|---|---|
-| `event` | `start`, `end`, `unvalidated_copy_found`, `remote_list_failed`, `locked`, `config_error` |
-| `outcome` | `success`, `already_present`, `failure` |
-| `step` (on failure) | `check_remote`, `dump`, `validate_local`, `encrypt`, `checksum`, `upload`, `verify_remote`, `mark_validated` |
-| `location` | Cloud path of the copy |
-| Severity | `info` (success), `warning` (unvalidated copy replaced), `err` (failure) |
+How to read a line:
 
-- Passwords, keys and the database contents are never logged.
+- `event=start` / `event=end`: the start and the end of the run.
+- `outcome`: the result: `success`, `already_present` (today's copy already existed) or `failure`.
+- `step`: on a failure, where it stopped, e.g. `dump` (database copy) or `check_remote` (cloud).
+- `location`: where the copy was stored.
+- Severity: failures are logged as errors (`err`), so they can be listed on their own.
+
+Passwords, keys and database contents are never written to the log.
 
 ```bash
-journalctl -t laprizza-db-backup --since today       # every run
+journalctl -t laprizza-db-backup --since today       # every run today
 journalctl -t laprizza-db-backup -p err              # failures only
 ```
 
 ### Tests
 
-| Test | What it covers |
+| Test | Expected result |
 |---|---|
-| First run | Dump, validation, encryption, upload, transfer check, `.sha256`, log of start/end/location/outcome |
-| Same-day rerun | `already_present`; the validated copy is not replaced |
-| `--force-new` | Extra copy `_yyyymmdd-2`; the first one is kept |
-| Wrong MongoDB password | `outcome=failure step=dump`, severity `err`, nothing uploaded |
-| Invalid B2 key | `outcome=failure step=check_remote` |
-| Delete with the VM key | A plain delete only hides the files; deleting any version is refused (`AccessDenied`, 403) and every version remains |
-| Download, checksum and decrypt on a laptop | The copy is intact and can be decrypted only with an `age` private key |
+| First run | A new encrypted copy and its `.sha256` in the cloud; start, end, location and outcome in the log |
+| Second run on the same day | `already_present`; the validated copy is not touched |
+| Run with `--force-new` | A second copy `_yyyymmdd-2`; the first one is kept |
+| Wrong MongoDB password | `outcome=failure step=dump`, logged as an error; nothing uploaded |
+| Invalid Backblaze key | `outcome=failure step=check_remote`, logged as an error |
+| Delete with the VM key | Deleting any stored version is refused (403); every copy is still there |
+| Download, check and decrypt on a team member's PC | The checksum matches and the copy can be decrypted with a private key |
 
 ### Evidence
 
@@ -139,48 +164,50 @@ Screenshots in `docs/sys-admin/sprint-3/img/sys13/`.
 
 | # | Acceptance criterion | Evidence | How to obtain it |
 |---|---|---|---|
-| 1 | Restricted access to the encrypted copies (cloud) | Figures 1a, 1b | B2 console, **Buckets**: `laprizza-backups` Private, encryption enabled, "Keep all versions", endpoint `s3.eu-central-003`; on the administrator laptop: `b2 key list --long` (key `laprizza-backup-prod` limited to `prod/`, without `deleteFiles`) |
-| 2 | Cloud credentials outside version control; restricted access (VM and database) | Figure 2 | On `vs944`: `sudo ls -la /etc/laprizza-backup` (`root laprizza-backup`, `750`/`640`); `sudo -u deploy git -C /opt/laprizza/repo ls-tree --name-only origin/main deploy/backup/` (only the script, units and `*.example`); `connectionStatus` of `laprizza_backup_prod` with `authSource=laprizza_prod` (only `read` on `laprizza_prod`) |
-| 3 | Authoritative database backed up; start, end, location and outcome logged; file name `<db-name>_yyyymmdd` with documented extension | Figure 3 | `sudo systemctl start laprizza-db-backup.service`; `sudo journalctl -t laprizza-db-backup -n 2 -o short-iso` (`event=start`, `event=end outcome=success` with name, location, bytes, sha256); `rclone lsl` of `prod/` (`laprizza_prod_<date>.archive.gz.age` and `.sha256`) |
-| 4 | Scheduler | Figure 4 | `systemctl list-timers laprizza-db-backup.timer` and `systemctl cat laprizza-db-backup.timer` (`OnCalendar`, `Persistent=true`) |
-| 5 | Same-day rerun does not destroy the validated copy | Figure 5 | Start the service again → `outcome=already_present`; run the script with `--force-new` → new `_<date>-2` copy; `rclone lsl` shows the first copy unchanged |
-| 6 | Outcome logged on failure | Figure 6 | Wrong password in `mongo.yaml` and run with `--force-new` (the day's validated copy already existed, so a normal run stops before the dump); invalid secret in `rclone.conf` and start the service (both restored afterwards); `sudo journalctl -t laprizza-db-backup -p err -o short-iso` → `outcome=failure step=dump`, `event=remote_list_failed` and `outcome=failure step=check_remote` |
-| 7 | Restricted access to the encrypted copies (the VM cannot delete) | Figure 7 | With the VM key: `rclone delete --s3-versions laprizza-b2:laprizza-backups/prod` → `AccessDenied: not entitled` (403) for every version; `rclone lsl --s3-versions` afterwards lists every copy |
-| 8 | Transfer validated; copy recoverable | Figure 8 | On an administrator PC, after downloading the latest copy and its `.sha256` from the B2 console: `sha256sum -c` → OK; `age -d -i <private key> <file> \| gzip -t` → `DECIFRA OK` |
+| 1 | Restricted access to the encrypted copies (cloud) | Figures 1a, 1b | Backblaze console, **Buckets**: the bucket is Private, encrypted, keeps all versions and is in `eu-central`. On a PC: `b2 key list --long` shows the VM key limited to `prod/`, without `deleteFiles` |
+| 2 | Credentials outside version control; restricted access on the VM and the database | Figure 2 | On `vs944`: `sudo ls -la /etc/laprizza-backup` (owner root, group `laprizza-backup`); the repository file list for `deploy/backup/` (only the script, the units and `*.example`); the roles of `laprizza_backup_prod` (only `read` on `laprizza_prod`) |
+| 3 | Database backed up; start, end, location and outcome logged; file name and extension | Figure 3 | `sudo systemctl start laprizza-db-backup.service`, then the last two log lines (`event=start`, `event=end outcome=success`) and the cloud file list (`laprizza_prod_20261207.archive.gz.age` and its `.sha256`) |
+| 4 | Scheduler | Figure 4 | `systemctl list-timers laprizza-db-backup.timer` (next run at 03:30) and `systemctl cat laprizza-db-backup.timer` (`OnCalendar`, `Persistent=true`) |
+| 5 | A same-day run does not destroy the validated copy | Figure 5 | A second run ends with `outcome=already_present`; a run with `--force-new` creates `-2`; the cloud list shows the first copy unchanged |
+| 6 | Outcome logged on failure | Figure 6 | A wrong MongoDB password and an invalid Backblaze key (both restored afterwards); `sudo journalctl -t laprizza-db-backup -p err` lists only the two failures (`step=dump`, `step=check_remote`) |
+| 7 | Restricted access to the encrypted copies (the VM cannot delete) | Figure 7 | With the VM key, `rclone delete --s3-versions` on `prod/` is refused with `AccessDenied` (403) for every version; the list afterwards still shows every copy |
+| 8 | Transfer validated; copy recoverable | Figure 8 | On a team member's PC, after downloading a copy and its `.sha256`: `sha256sum -c` → OK; `age -d` with the private key, then `gzip -t` → OK |
 
-**Figure 1a – Restricted access to the encrypted copies (cloud)**
+The failure in Figure 6 for the MongoDB password was run with `--force-new`: the day's validated copy already existed, so a normal run would have stopped before connecting to the database.
+
+**Figure 1a – The cloud bucket is private, encrypted and keeps all versions**
 
 ![Figure 1a](img/sys13/01-b2-bucket.png)
 
-**Figure 1b – Restricted access to the encrypted copies (cloud)**
+**Figure 1b – The VM key only works in `prod/` and cannot delete**
 
 ![Figure 1b](img/sys13/01-cloud-access.png)
 
-**Figure 2 – Cloud credentials outside version control; restricted access (VM and database)**
+**Figure 2 – Credentials only on the VM; the backup user can only read the database**
 
 ![Figure 2](img/sys13/02-vm-credentials.png)
 
-**Figure 3 – Authoritative database backed up; start, end, location and outcome logged; file name `<db-name>_yyyymmdd` with documented extension**
+**Figure 3 – First backup: log of the run and the copy in the cloud**
 
 ![Figure 3](img/sys13/03-first-run.png)
 
-**Figure 4 – Scheduler**
+**Figure 4 – Daily schedule at 03:30**
 
 ![Figure 4](img/sys13/04-timer.png)
 
-**Figure 5 – Same-day rerun does not destroy the validated copy**
+**Figure 5 – A second run on the same day keeps the validated copy**
 
 ![Figure 5](img/sys13/05-same-day-rerun.png)
 
-**Figure 6 – Outcome logged on failure**
+**Figure 6 – Failures are logged as errors**
 
 ![Figure 6](img/sys13/06-failures.png)
 
-**Figure 7 – Restricted access to the encrypted copies (the VM cannot delete)**
+**Figure 7 – The VM key cannot delete any stored copy**
 
 ![Figure 7](img/sys13/07-delete-denied.png)
 
-**Figure 8 – Transfer validated; copy recoverable**
+**Figure 8 – A downloaded copy matches its checksum and can be decrypted**
 
 ![Figure 8](img/sys13/08-decrypt.png)
 
@@ -188,28 +215,28 @@ Screenshots in `docs/sys-admin/sprint-3/img/sys13/`.
 
 | Acceptance criterion | Where |
 |---|---|
-| Scheduler; every authoritative database | Location, Schedule and file naming; evidence 3 and 4 |
-| `<db-name>_yyyymmdd` with documented extension; same-day reruns do not destroy a validated copy | Schedule and file naming; evidence 3 and 5 |
-| Log start, end, location and outcome with timestamps | Audit; evidence 3 and 6 |
-| Cloud credentials outside version control; restricted access to encrypted copies | Permissions; evidence 1, 2 and 7 |
+| Scheduler; every authoritative database | Overview, Location, Schedule and file naming; evidence 3 and 4 |
+| `<db-name>_yyyymmdd` with a documented extension; a same-day run does not destroy a validated copy | Schedule and file naming; evidence 3 and 5 |
+| Start, end, location and outcome logged with timestamps | Audit; evidence 3 and 6 |
+| Credentials outside version control; restricted access to the encrypted copies | Permissions; evidence 1, 2 and 7 |
 | Configuration/identity material or its separate recovery | Configuration and identity material |
-| Validate transfer success | Transfer validation; evidence 3 and 8 |
+| Transfer success validated | Transfer validation; evidence 3 and 8 |
 
 ### Known limitations
 
 | Limitation | Impact | Mitigation |
 |---|---|---|
-| The database server is shared with staging | A server failure stops production; the backup protects the data, not the availability | Restore into a new server (SYS09, SYS18) |
-| The VM key can hide files (a delete through the S3 interface adds a hide marker) | Hidden copies disappear from normal listings, although every version is kept | Remove the hide marker in the B2 console; the next scheduled run uploads a new visible copy |
-| Copies accumulate until the retention policy exists | Cloud storage grows by one file per day | SYS14 (7 daily, 4 weekly, 12 monthly), with a separate key that can delete |
-| A failure is visible only in the journal | Nobody is warned at the time | SYS15 alerts read the `err` events |
-| Losing both `age` private keys makes every copy unreadable | No recovery possible | Two holders; checked during the SYS09 exercise |
+| Staging and production share the same database server | If that server fails, production stops; the backup protects the data, not the availability | Restore into a new server (SYS09, SYS18) |
+| The VM key can hide files (a delete adds a "hidden" marker) | A hidden copy disappears from normal listings, although every version is still stored | Remove the marker in the Backblaze console; the next run also uploads a new visible copy |
+| Copies are never deleted until a retention policy exists | Cloud storage grows by one file per day | SYS14 (7 daily, 4 weekly, 12 monthly), with a separate key that can delete |
+| A failure is only visible in the log | Nobody is warned when it happens | SYS15 alerts read the error lines |
+| If both private keys are lost, no copy can be decrypted | No recovery possible | Two holders; checked during the SYS09 exercise |
 
 ### Related
 
-- [SYS08 - Backup Strategy and Recovery Validation](../backup-strategy/backup-strategy.md): daily backup of the shared folder and `.env`.
-- [Production environment](../production-environment.md): `vs944`, the database server and its users.
-- SYS14 (retention), SYS15 (alerts) and SYS18 (restore validation) use these copies and log events.
+- [SYS08 - Backup Strategy and Recovery Validation](../sprint-2/backup-strategy/backup-strategy.md): daily backup of the shared folder and `.env`.
+- [Production environment](../sprint-2/production-environment.md): `vs944`, the database server and its users.
+- SYS14 (retention), SYS15 (alerts) and SYS18 (restore validation) use these copies and the log lines.
 
 ---
 

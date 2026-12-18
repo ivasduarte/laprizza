@@ -10796,6 +10796,3752 @@
         "deprecated": true
       }
     },
+    "/preparation-plans/missing-work": {
+      "get": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Pending pizzas without an Active plan (EMPLOYEE, MANAGER)",
+        "description": "Every QUEUED pizza that the Active plan does not allocate, by acceptance order, saying whether a new plan can include it now. Read-only.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The missing work.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "generatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "activePlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "activePlanVersion": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "plannableCount": {
+                      "type": "integer"
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    },
+                    "maxOrders": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "workItemId": {
+                            "type": "string"
+                          },
+                          "acceptanceSeq": {
+                            "type": "integer"
+                          },
+                          "enqueuedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "groupId": {
+                            "type": "string"
+                          },
+                          "order": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[0-9a-fA-F]{24}$"
+                              },
+                              "confirmedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "deliveryType": {
+                                "type": "string"
+                              },
+                              "deliveryMarker": {
+                                "type": "string",
+                                "example": "M07",
+                                "nullable": true
+                              }
+                            }
+                          },
+                          "item": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "NO_ACTIVE_PLAN",
+                              "NOT_IN_ACTIVE_PLAN"
+                            ]
+                          },
+                          "plannable": {
+                            "type": "boolean",
+                            "description": "Whether a new plan can include it now."
+                          },
+                          "blocked": {
+                            "type": "object",
+                            "properties": {
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "work_already_started",
+                                  "component_without_preparation_role"
+                                ]
+                              },
+                              "componentTypes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff (plans:read).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true
+      }
+    },
+    "/preparation-plans/amendments": {
+      "get": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "List plan amendments (EMPLOYEE, MANAGER)",
+        "description": "Most recent first, without the comparison (see the detail).",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "CONFIRMED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The amendments.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "PENDING",
+                          "CONFIRMED"
+                        ]
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "requestedBy": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "correlationId": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "baseActivePlanId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$",
+                        "description": "The Active plan the revision was calculated against.",
+                        "nullable": true
+                      },
+                      "kitchenConfigurationId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      },
+                      "horizonSeconds": {
+                        "type": "integer"
+                      },
+                      "algorithm": {
+                        "type": "object",
+                        "additionalProperties": true
+                      },
+                      "availabilityChanges": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "resourceId",
+                            "available",
+                            "reason",
+                            "recordedBy",
+                            "recordedAt"
+                          ],
+                          "description": "The change as it is recorded in the kitchen configuration on confirmation (same id).",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "example": "avail-0f8e2c1a-..."
+                            },
+                            "resourceId": {
+                              "type": "string",
+                              "example": "oven-1"
+                            },
+                            "available": {
+                              "type": "boolean",
+                              "example": false
+                            },
+                            "effectiveCapacity": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "description": "Usable oven slots; 0 when available is false.",
+                              "nullable": true
+                            },
+                            "reason": {
+                              "type": "string",
+                              "maxLength": 500,
+                              "description": "Reason of this change; the amendment reason when omitted."
+                            },
+                            "effectiveAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "startAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "endAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "Must be after startAt and in the future."
+                            },
+                            "recordedBy": {
+                              "type": "string",
+                              "pattern": "^[0-9a-fA-F]{24}$"
+                            },
+                            "recordedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "correlationId": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "revisionPlanId": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      },
+                      "revisionPlan": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "PROPOSED",
+                              "SAVED",
+                              "ACTIVE",
+                              "SUPERSEDED"
+                            ]
+                          },
+                          "feasible": {
+                            "type": "boolean"
+                          },
+                          "planOrigin": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "validUntil": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "The amendment must be confirmed before it."
+                          },
+                          "expired": {
+                            "type": "boolean"
+                          }
+                        },
+                        "nullable": true
+                      },
+                      "confirmable": {
+                        "type": "boolean",
+                        "description": "PENDING, with a feasible revision that is still valid."
+                      },
+                      "comparison": {
+                        "type": "object",
+                        "description": "Old and new values (absolute times, so plans with different origins compare).",
+                        "properties": {
+                          "objective": {
+                            "type": "object",
+                            "properties": {
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "totalWaitingSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "totalReadinessGapSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "planFinishAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "totalWaitingSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "totalReadinessGapSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "planFinishAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                  }
+                                },
+                                "nullable": true
+                              }
+                            }
+                          },
+                          "summary": {
+                            "type": "object",
+                            "properties": {
+                              "added": {
+                                "type": "integer"
+                              },
+                              "changed": {
+                                "type": "integer"
+                              },
+                              "unchanged": {
+                                "type": "integer"
+                              },
+                              "kept": {
+                                "type": "integer"
+                              },
+                              "removed": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "pizzas": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "pizzaId": {
+                                  "type": "string"
+                                },
+                                "groupId": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "QUEUED",
+                                    "IN_PROGRESS",
+                                    "COMPLETED"
+                                  ],
+                                  "nullable": true
+                                },
+                                "change": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ADDED",
+                                    "CHANGED",
+                                    "UNCHANGED",
+                                    "KEPT",
+                                    "REMOVED"
+                                  ],
+                                  "description": "KEPT: completed work of the Active plan, never replanned. REMOVED: unfinished work the revision does not plan (activation is refused)."
+                                },
+                                "previous": {
+                                  "type": "object",
+                                  "properties": {
+                                    "assembly": {
+                                      "type": "object",
+                                      "properties": {
+                                        "employeeId": {
+                                          "type": "string"
+                                        },
+                                        "startAt": {
+                                          "type": "string",
+                                          "format": "date-time"
+                                        },
+                                        "endAt": {
+                                          "type": "string",
+                                          "format": "date-time"
+                                        }
+                                      }
+                                    },
+                                    "cooking": {
+                                      "type": "object",
+                                      "properties": {
+                                        "ovenId": {
+                                          "type": "string"
+                                        },
+                                        "slot": {
+                                          "type": "integer"
+                                        },
+                                        "startAt": {
+                                          "type": "string",
+                                          "format": "date-time"
+                                        },
+                                        "endAt": {
+                                          "type": "string",
+                                          "format": "date-time"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "nullable": true
+                                },
+                                "revision": {
+                                  "type": "object",
+                                  "properties": {
+                                    "assembly": {
+                                      "type": "object",
+                                      "properties": {
+                                        "employeeId": {
+                                          "type": "string"
+                                        },
+                                        "startAt": {
+                                          "type": "string",
+                                          "format": "date-time"
+                                        },
+                                        "endAt": {
+                                          "type": "string",
+                                          "format": "date-time"
+                                        }
+                                      }
+                                    },
+                                    "cooking": {
+                                      "type": "object",
+                                      "properties": {
+                                        "ovenId": {
+                                          "type": "string"
+                                        },
+                                        "slot": {
+                                          "type": "integer"
+                                        },
+                                        "startAt": {
+                                          "type": "string",
+                                          "format": "date-time"
+                                        },
+                                        "endAt": {
+                                          "type": "string",
+                                          "format": "date-time"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "nullable": true
+                                }
+                              }
+                            }
+                          },
+                          "tables": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "groupId": {
+                                  "type": "string"
+                                },
+                                "deliveryMarker": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "previous": {
+                                  "type": "object",
+                                  "properties": {
+                                    "deliveryMarker": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "waitingSeconds": {
+                                      "type": "integer"
+                                    },
+                                    "readinessGapSeconds": {
+                                      "type": "integer"
+                                    },
+                                    "lastReadyAt": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "nullable": true
+                                    }
+                                  },
+                                  "nullable": true
+                                },
+                                "revision": {
+                                  "type": "object",
+                                  "properties": {
+                                    "deliveryMarker": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "waitingSeconds": {
+                                      "type": "integer"
+                                    },
+                                    "readinessGapSeconds": {
+                                      "type": "integer"
+                                    },
+                                    "lastReadyAt": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "nullable": true
+                                    }
+                                  },
+                                  "nullable": true
+                                }
+                              }
+                            }
+                          },
+                          "availability": {
+                            "type": "array",
+                            "description": "Old and new state of each changed resource: before = the recorded overrides when the change starts.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "changeId": {
+                                  "type": "string"
+                                },
+                                "resourceId": {
+                                  "type": "string"
+                                },
+                                "startAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "endAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "description": "null = from startAt on.",
+                                  "nullable": true
+                                },
+                                "previous": {
+                                  "type": "object",
+                                  "properties": {
+                                    "available": {
+                                      "type": "boolean"
+                                    },
+                                    "capacity": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "description": "Usable slots (1 for an employee)."
+                                    }
+                                  }
+                                },
+                                "revision": {
+                                  "type": "object",
+                                  "properties": {
+                                    "available": {
+                                      "type": "boolean"
+                                    },
+                                    "capacity": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "description": "Usable slots (1 for an employee)."
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "supersedesAtPreview": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[0-9a-fA-F]{24}$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "SAVED",
+                                "ACTIVE"
+                              ]
+                            },
+                            "planVersion": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "savedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "replaced_active",
+                                "older_saved"
+                              ]
+                            }
+                          }
+                        },
+                        "description": "Plans that confirming would supersede, when the preview was calculated."
+                      },
+                      "wouldSupersede": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[0-9a-fA-F]{24}$"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "SAVED",
+                                "ACTIVE"
+                              ]
+                            },
+                            "planVersion": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "savedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "reason": {
+                              "type": "string",
+                              "enum": [
+                                "replaced_active",
+                                "older_saved"
+                              ]
+                            }
+                          }
+                        },
+                        "description": "PENDING only: plans that confirming now would supersede."
+                      },
+                      "warnings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "started_work_on_changed_resource",
+                                "started_work_not_in_revision",
+                                "unfinished_work_not_in_revision"
+                              ],
+                              "description": "started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot."
+                            },
+                            "pizzaIds": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "activities": {
+                              "type": "array",
+                              "description": "started_work_on_changed_resource only.",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "changeIndex": {
+                                    "type": "integer"
+                                  },
+                                  "changeId": {
+                                    "type": "string"
+                                  },
+                                  "resourceId": {
+                                    "type": "string"
+                                  },
+                                  "pizzaId": {
+                                    "type": "string"
+                                  },
+                                  "stage": {
+                                    "type": "string",
+                                    "enum": [
+                                      "assembly",
+                                      "cooking"
+                                    ]
+                                  },
+                                  "plannedStartAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "plannedEndAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "changesRecordedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                      },
+                      "confirmedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                      },
+                      "confirmedBy": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$",
+                        "nullable": true
+                      },
+                      "supersededPlanIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff (plans:read).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true
+      },
+      "post": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Preview a plan amendment or a regeneration (MANAGER)",
+        "description": "Calculates a revised plan (PROPOSED) for the selected horizon with the availability changes applied as if recorded, and stores the old/new values (plan, tables, objective and resource states) and the plans that confirming would supersede. Without changes it is a regeneration. Nothing changes in the kitchen, the orders or the Active plan until the amendment is confirmed. The changes only act on unstarted activities: orders with work already started are left out of the revision (never moved or restarted), and in-progress work on a changed resource is reported in warnings.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID generated once per request and reused on its retries. A retry returns the original result; the same key with another body or user is 409 IDEMPOTENCY_KEY_REUSED."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "expectedActivePlanId",
+                  "reason"
+                ],
+                "properties": {
+                  "expectedActivePlanId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-fA-F]{24}$",
+                    "description": "The Active plan the Manager is looking at; null when there is none.",
+                    "nullable": true
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "example": "Oven 2 broke down"
+                  },
+                  "horizonSeconds": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 14400,
+                    "default": 1800
+                  },
+                  "algorithm": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "enum": [
+                          "baseline",
+                          "exhaustive"
+                        ]
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "availabilityChanges": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "resourceId",
+                        "available"
+                      ],
+                      "description": "A BCK13 availability change: effectiveAt (from then on) or a blocking interval (startAt + endAt). It is always recorded, but it only acts on activities that have not started: work in progress is never moved or restarted (it is reported in warnings).",
+                      "properties": {
+                        "resourceId": {
+                          "type": "string",
+                          "example": "oven-1"
+                        },
+                        "available": {
+                          "type": "boolean",
+                          "example": false
+                        },
+                        "effectiveCapacity": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Usable oven slots; 0 when available is false.",
+                          "nullable": true
+                        },
+                        "reason": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "description": "Reason of this change; the amendment reason when omitted."
+                        },
+                        "effectiveAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "startAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "endAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "Must be after startAt and in the future."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A retry with the same key: the same amendment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "CONFIRMED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "requestedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "correlationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "baseActivePlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "The Active plan the revision was calculated against.",
+                      "nullable": true
+                    },
+                    "kitchenConfigurationId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "horizonSeconds": {
+                      "type": "integer"
+                    },
+                    "algorithm": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "availabilityChanges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "resourceId",
+                          "available",
+                          "reason",
+                          "recordedBy",
+                          "recordedAt"
+                        ],
+                        "description": "The change as it is recorded in the kitchen configuration on confirmation (same id).",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "example": "avail-0f8e2c1a-..."
+                          },
+                          "resourceId": {
+                            "type": "string",
+                            "example": "oven-1"
+                          },
+                          "available": {
+                            "type": "boolean",
+                            "example": false
+                          },
+                          "effectiveCapacity": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Usable oven slots; 0 when available is false.",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 500,
+                            "description": "Reason of this change; the amendment reason when omitted."
+                          },
+                          "effectiveAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "startAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Must be after startAt and in the future."
+                          },
+                          "recordedBy": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "recordedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "correlationId": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "revisionPlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "revisionPlan": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "PROPOSED",
+                            "SAVED",
+                            "ACTIVE",
+                            "SUPERSEDED"
+                          ]
+                        },
+                        "feasible": {
+                          "type": "boolean"
+                        },
+                        "planOrigin": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "validUntil": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "The amendment must be confirmed before it."
+                        },
+                        "expired": {
+                          "type": "boolean"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "confirmable": {
+                      "type": "boolean",
+                      "description": "PENDING, with a feasible revision that is still valid."
+                    },
+                    "comparison": {
+                      "type": "object",
+                      "description": "Old and new values (absolute times, so plans with different origins compare).",
+                      "properties": {
+                        "objective": {
+                          "type": "object",
+                          "properties": {
+                            "previous": {
+                              "type": "object",
+                              "properties": {
+                                "totalWaitingSeconds": {
+                                  "type": "integer"
+                                },
+                                "totalReadinessGapSeconds": {
+                                  "type": "integer"
+                                },
+                                "planFinishAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            },
+                            "revision": {
+                              "type": "object",
+                              "properties": {
+                                "totalWaitingSeconds": {
+                                  "type": "integer"
+                                },
+                                "totalReadinessGapSeconds": {
+                                  "type": "integer"
+                                },
+                                "planFinishAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "summary": {
+                          "type": "object",
+                          "properties": {
+                            "added": {
+                              "type": "integer"
+                            },
+                            "changed": {
+                              "type": "integer"
+                            },
+                            "unchanged": {
+                              "type": "integer"
+                            },
+                            "kept": {
+                              "type": "integer"
+                            },
+                            "removed": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "pizzas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "pizzaId": {
+                                "type": "string"
+                              },
+                              "groupId": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "QUEUED",
+                                  "IN_PROGRESS",
+                                  "COMPLETED"
+                                ],
+                                "nullable": true
+                              },
+                              "change": {
+                                "type": "string",
+                                "enum": [
+                                  "ADDED",
+                                  "CHANGED",
+                                  "UNCHANGED",
+                                  "KEPT",
+                                  "REMOVED"
+                                ],
+                                "description": "KEPT: completed work of the Active plan, never replanned. REMOVED: unfinished work the revision does not plan (activation is refused)."
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "assembly": {
+                                    "type": "object",
+                                    "properties": {
+                                      "employeeId": {
+                                        "type": "string"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  },
+                                  "cooking": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ovenId": {
+                                        "type": "string"
+                                      },
+                                      "slot": {
+                                        "type": "integer"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "assembly": {
+                                    "type": "object",
+                                    "properties": {
+                                      "employeeId": {
+                                        "type": "string"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  },
+                                  "cooking": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ovenId": {
+                                        "type": "string"
+                                      },
+                                      "slot": {
+                                        "type": "integer"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  }
+                                },
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "tables": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "groupId": {
+                                "type": "string"
+                              },
+                              "deliveryMarker": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "deliveryMarker": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "waitingSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "readinessGapSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "lastReadyAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "deliveryMarker": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "waitingSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "readinessGapSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "lastReadyAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                  }
+                                },
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "availability": {
+                          "type": "array",
+                          "description": "Old and new state of each changed resource: before = the recorded overrides when the change starts.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "changeId": {
+                                "type": "string"
+                              },
+                              "resourceId": {
+                                "type": "string"
+                              },
+                              "startAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "endAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "null = from startAt on.",
+                                "nullable": true
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "boolean"
+                                  },
+                                  "capacity": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Usable slots (1 for an employee)."
+                                  }
+                                }
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "boolean"
+                                  },
+                                  "capacity": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Usable slots (1 for an employee)."
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "supersedesAtPreview": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SAVED",
+                              "ACTIVE"
+                            ]
+                          },
+                          "planVersion": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "savedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "replaced_active",
+                              "older_saved"
+                            ]
+                          }
+                        }
+                      },
+                      "description": "Plans that confirming would supersede, when the preview was calculated."
+                    },
+                    "wouldSupersede": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SAVED",
+                              "ACTIVE"
+                            ]
+                          },
+                          "planVersion": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "savedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "replaced_active",
+                              "older_saved"
+                            ]
+                          }
+                        }
+                      },
+                      "description": "PENDING only: plans that confirming now would supersede."
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "started_work_on_changed_resource",
+                              "started_work_not_in_revision",
+                              "unfinished_work_not_in_revision"
+                            ],
+                            "description": "started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot."
+                          },
+                          "pizzaIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "activities": {
+                            "type": "array",
+                            "description": "started_work_on_changed_resource only.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "changeIndex": {
+                                  "type": "integer"
+                                },
+                                "changeId": {
+                                  "type": "string"
+                                },
+                                "resourceId": {
+                                  "type": "string"
+                                },
+                                "pizzaId": {
+                                  "type": "string"
+                                },
+                                "stage": {
+                                  "type": "string",
+                                  "enum": [
+                                    "assembly",
+                                    "cooking"
+                                  ]
+                                },
+                                "plannedStartAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "plannedEndAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "changesRecordedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "confirmedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "confirmedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "supersededPlanIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The previewed amendment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "CONFIRMED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "requestedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "correlationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "baseActivePlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "The Active plan the revision was calculated against.",
+                      "nullable": true
+                    },
+                    "kitchenConfigurationId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "horizonSeconds": {
+                      "type": "integer"
+                    },
+                    "algorithm": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "availabilityChanges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "resourceId",
+                          "available",
+                          "reason",
+                          "recordedBy",
+                          "recordedAt"
+                        ],
+                        "description": "The change as it is recorded in the kitchen configuration on confirmation (same id).",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "example": "avail-0f8e2c1a-..."
+                          },
+                          "resourceId": {
+                            "type": "string",
+                            "example": "oven-1"
+                          },
+                          "available": {
+                            "type": "boolean",
+                            "example": false
+                          },
+                          "effectiveCapacity": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Usable oven slots; 0 when available is false.",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 500,
+                            "description": "Reason of this change; the amendment reason when omitted."
+                          },
+                          "effectiveAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "startAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Must be after startAt and in the future."
+                          },
+                          "recordedBy": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "recordedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "correlationId": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "revisionPlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "revisionPlan": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "PROPOSED",
+                            "SAVED",
+                            "ACTIVE",
+                            "SUPERSEDED"
+                          ]
+                        },
+                        "feasible": {
+                          "type": "boolean"
+                        },
+                        "planOrigin": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "validUntil": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "The amendment must be confirmed before it."
+                        },
+                        "expired": {
+                          "type": "boolean"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "confirmable": {
+                      "type": "boolean",
+                      "description": "PENDING, with a feasible revision that is still valid."
+                    },
+                    "comparison": {
+                      "type": "object",
+                      "description": "Old and new values (absolute times, so plans with different origins compare).",
+                      "properties": {
+                        "objective": {
+                          "type": "object",
+                          "properties": {
+                            "previous": {
+                              "type": "object",
+                              "properties": {
+                                "totalWaitingSeconds": {
+                                  "type": "integer"
+                                },
+                                "totalReadinessGapSeconds": {
+                                  "type": "integer"
+                                },
+                                "planFinishAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            },
+                            "revision": {
+                              "type": "object",
+                              "properties": {
+                                "totalWaitingSeconds": {
+                                  "type": "integer"
+                                },
+                                "totalReadinessGapSeconds": {
+                                  "type": "integer"
+                                },
+                                "planFinishAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "summary": {
+                          "type": "object",
+                          "properties": {
+                            "added": {
+                              "type": "integer"
+                            },
+                            "changed": {
+                              "type": "integer"
+                            },
+                            "unchanged": {
+                              "type": "integer"
+                            },
+                            "kept": {
+                              "type": "integer"
+                            },
+                            "removed": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "pizzas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "pizzaId": {
+                                "type": "string"
+                              },
+                              "groupId": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "QUEUED",
+                                  "IN_PROGRESS",
+                                  "COMPLETED"
+                                ],
+                                "nullable": true
+                              },
+                              "change": {
+                                "type": "string",
+                                "enum": [
+                                  "ADDED",
+                                  "CHANGED",
+                                  "UNCHANGED",
+                                  "KEPT",
+                                  "REMOVED"
+                                ],
+                                "description": "KEPT: completed work of the Active plan, never replanned. REMOVED: unfinished work the revision does not plan (activation is refused)."
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "assembly": {
+                                    "type": "object",
+                                    "properties": {
+                                      "employeeId": {
+                                        "type": "string"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  },
+                                  "cooking": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ovenId": {
+                                        "type": "string"
+                                      },
+                                      "slot": {
+                                        "type": "integer"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "assembly": {
+                                    "type": "object",
+                                    "properties": {
+                                      "employeeId": {
+                                        "type": "string"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  },
+                                  "cooking": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ovenId": {
+                                        "type": "string"
+                                      },
+                                      "slot": {
+                                        "type": "integer"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  }
+                                },
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "tables": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "groupId": {
+                                "type": "string"
+                              },
+                              "deliveryMarker": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "deliveryMarker": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "waitingSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "readinessGapSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "lastReadyAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "deliveryMarker": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "waitingSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "readinessGapSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "lastReadyAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                  }
+                                },
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "availability": {
+                          "type": "array",
+                          "description": "Old and new state of each changed resource: before = the recorded overrides when the change starts.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "changeId": {
+                                "type": "string"
+                              },
+                              "resourceId": {
+                                "type": "string"
+                              },
+                              "startAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "endAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "null = from startAt on.",
+                                "nullable": true
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "boolean"
+                                  },
+                                  "capacity": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Usable slots (1 for an employee)."
+                                  }
+                                }
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "boolean"
+                                  },
+                                  "capacity": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Usable slots (1 for an employee)."
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "supersedesAtPreview": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SAVED",
+                              "ACTIVE"
+                            ]
+                          },
+                          "planVersion": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "savedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "replaced_active",
+                              "older_saved"
+                            ]
+                          }
+                        }
+                      },
+                      "description": "Plans that confirming would supersede, when the preview was calculated."
+                    },
+                    "wouldSupersede": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SAVED",
+                              "ACTIVE"
+                            ]
+                          },
+                          "planVersion": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "savedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "replaced_active",
+                              "older_saved"
+                            ]
+                          }
+                        }
+                      },
+                      "description": "PENDING only: plans that confirming now would supersede."
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "started_work_on_changed_resource",
+                              "started_work_not_in_revision",
+                              "unfinished_work_not_in_revision"
+                            ],
+                            "description": "started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot."
+                          },
+                          "pizzaIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "activities": {
+                            "type": "array",
+                            "description": "started_work_on_changed_resource only.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "changeIndex": {
+                                  "type": "integer"
+                                },
+                                "changeId": {
+                                  "type": "string"
+                                },
+                                "resourceId": {
+                                  "type": "string"
+                                },
+                                "pizzaId": {
+                                  "type": "string"
+                                },
+                                "stage": {
+                                  "type": "string",
+                                  "enum": [
+                                    "assembly",
+                                    "cooking"
+                                  ]
+                                },
+                                "plannedStartAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "plannedEndAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "changesRecordedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "confirmedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "confirmedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "supersededPlanIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id or body (VALIDATION_ERROR), or IDEMPOTENCY_KEY_REQUIRED when the header is missing or not a UUID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "keyRequired": {
+                    "value": {
+                      "error": {
+                        "status": 400,
+                        "code": "IDEMPOTENCY_KEY_REQUIRED",
+                        "message": "Header Idempotency-Key (a UUID generated once per request) is required."
+                      }
+                    }
+                  },
+                  "validation": {
+                    "value": {
+                      "error": {
+                        "status": 400,
+                        "code": "VALIDATION_ERROR",
+                        "message": "Validation failed."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (plans:generate).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Active plan changed, nothing can be planned, or the key was reused.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "activePlanChanged": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "ACTIVE_PLAN_CHANGED",
+                        "message": "The Active plan changed since the amendment was reviewed. Review the current plan and try again."
+                      }
+                    }
+                  },
+                  "noPendingPizzas": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "NO_PENDING_PIZZAS",
+                        "message": "There are no pending pizzas to plan."
+                      }
+                    }
+                  },
+                  "keyReused": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "IDEMPOTENCY_KEY_REUSED",
+                        "message": "This Idempotency-Key was already used for a different request."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The AI service is not available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true
+      }
+    },
+    "/preparation-plans/amendments/{amendmentId}": {
+      "get": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Plan amendment with its old/new values (EMPLOYEE, MANAGER)",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "amendmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The amendment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "CONFIRMED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "requestedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "correlationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "baseActivePlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "The Active plan the revision was calculated against.",
+                      "nullable": true
+                    },
+                    "kitchenConfigurationId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "horizonSeconds": {
+                      "type": "integer"
+                    },
+                    "algorithm": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "availabilityChanges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "resourceId",
+                          "available",
+                          "reason",
+                          "recordedBy",
+                          "recordedAt"
+                        ],
+                        "description": "The change as it is recorded in the kitchen configuration on confirmation (same id).",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "example": "avail-0f8e2c1a-..."
+                          },
+                          "resourceId": {
+                            "type": "string",
+                            "example": "oven-1"
+                          },
+                          "available": {
+                            "type": "boolean",
+                            "example": false
+                          },
+                          "effectiveCapacity": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Usable oven slots; 0 when available is false.",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 500,
+                            "description": "Reason of this change; the amendment reason when omitted."
+                          },
+                          "effectiveAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "startAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Must be after startAt and in the future."
+                          },
+                          "recordedBy": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "recordedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "correlationId": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "revisionPlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "revisionPlan": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "PROPOSED",
+                            "SAVED",
+                            "ACTIVE",
+                            "SUPERSEDED"
+                          ]
+                        },
+                        "feasible": {
+                          "type": "boolean"
+                        },
+                        "planOrigin": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "validUntil": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "The amendment must be confirmed before it."
+                        },
+                        "expired": {
+                          "type": "boolean"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "confirmable": {
+                      "type": "boolean",
+                      "description": "PENDING, with a feasible revision that is still valid."
+                    },
+                    "comparison": {
+                      "type": "object",
+                      "description": "Old and new values (absolute times, so plans with different origins compare).",
+                      "properties": {
+                        "objective": {
+                          "type": "object",
+                          "properties": {
+                            "previous": {
+                              "type": "object",
+                              "properties": {
+                                "totalWaitingSeconds": {
+                                  "type": "integer"
+                                },
+                                "totalReadinessGapSeconds": {
+                                  "type": "integer"
+                                },
+                                "planFinishAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            },
+                            "revision": {
+                              "type": "object",
+                              "properties": {
+                                "totalWaitingSeconds": {
+                                  "type": "integer"
+                                },
+                                "totalReadinessGapSeconds": {
+                                  "type": "integer"
+                                },
+                                "planFinishAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "summary": {
+                          "type": "object",
+                          "properties": {
+                            "added": {
+                              "type": "integer"
+                            },
+                            "changed": {
+                              "type": "integer"
+                            },
+                            "unchanged": {
+                              "type": "integer"
+                            },
+                            "kept": {
+                              "type": "integer"
+                            },
+                            "removed": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "pizzas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "pizzaId": {
+                                "type": "string"
+                              },
+                              "groupId": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "QUEUED",
+                                  "IN_PROGRESS",
+                                  "COMPLETED"
+                                ],
+                                "nullable": true
+                              },
+                              "change": {
+                                "type": "string",
+                                "enum": [
+                                  "ADDED",
+                                  "CHANGED",
+                                  "UNCHANGED",
+                                  "KEPT",
+                                  "REMOVED"
+                                ],
+                                "description": "KEPT: completed work of the Active plan, never replanned. REMOVED: unfinished work the revision does not plan (activation is refused)."
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "assembly": {
+                                    "type": "object",
+                                    "properties": {
+                                      "employeeId": {
+                                        "type": "string"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  },
+                                  "cooking": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ovenId": {
+                                        "type": "string"
+                                      },
+                                      "slot": {
+                                        "type": "integer"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "assembly": {
+                                    "type": "object",
+                                    "properties": {
+                                      "employeeId": {
+                                        "type": "string"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  },
+                                  "cooking": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ovenId": {
+                                        "type": "string"
+                                      },
+                                      "slot": {
+                                        "type": "integer"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  }
+                                },
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "tables": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "groupId": {
+                                "type": "string"
+                              },
+                              "deliveryMarker": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "deliveryMarker": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "waitingSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "readinessGapSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "lastReadyAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "deliveryMarker": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "waitingSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "readinessGapSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "lastReadyAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                  }
+                                },
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "availability": {
+                          "type": "array",
+                          "description": "Old and new state of each changed resource: before = the recorded overrides when the change starts.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "changeId": {
+                                "type": "string"
+                              },
+                              "resourceId": {
+                                "type": "string"
+                              },
+                              "startAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "endAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "null = from startAt on.",
+                                "nullable": true
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "boolean"
+                                  },
+                                  "capacity": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Usable slots (1 for an employee)."
+                                  }
+                                }
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "boolean"
+                                  },
+                                  "capacity": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Usable slots (1 for an employee)."
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "supersedesAtPreview": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SAVED",
+                              "ACTIVE"
+                            ]
+                          },
+                          "planVersion": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "savedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "replaced_active",
+                              "older_saved"
+                            ]
+                          }
+                        }
+                      },
+                      "description": "Plans that confirming would supersede, when the preview was calculated."
+                    },
+                    "wouldSupersede": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SAVED",
+                              "ACTIVE"
+                            ]
+                          },
+                          "planVersion": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "savedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "replaced_active",
+                              "older_saved"
+                            ]
+                          }
+                        }
+                      },
+                      "description": "PENDING only: plans that confirming now would supersede."
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "started_work_on_changed_resource",
+                              "started_work_not_in_revision",
+                              "unfinished_work_not_in_revision"
+                            ],
+                            "description": "started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot."
+                          },
+                          "pizzaIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "activities": {
+                            "type": "array",
+                            "description": "started_work_on_changed_resource only.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "changeIndex": {
+                                  "type": "integer"
+                                },
+                                "changeId": {
+                                  "type": "string"
+                                },
+                                "resourceId": {
+                                  "type": "string"
+                                },
+                                "pizzaId": {
+                                  "type": "string"
+                                },
+                                "stage": {
+                                  "type": "string",
+                                  "enum": [
+                                    "assembly",
+                                    "cooking"
+                                  ]
+                                },
+                                "plannedStartAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "plannedEndAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "changesRecordedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "confirmedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "confirmedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "supersededPlanIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff (plans:read).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The amendment does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "amendmentNotFound": {
+                    "value": {
+                      "error": {
+                        "status": 404,
+                        "code": "AMENDMENT_NOT_FOUND",
+                        "message": "Plan amendment not found."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true
+      }
+    },
+    "/preparation-plans/amendments/{amendmentId}/confirm": {
+      "post": {
+        "tags": [
+          "Preparation plans"
+        ],
+        "summary": "Confirm a plan amendment (MANAGER)",
+        "description": "Explicit confirmation: records the availability changes in the kitchen configuration (only while it is the version that was previewed), then saves and activates the revision with the BCK14 checks. The reviewed Active plan and the older saved plans become SUPERSEDED. Stores who confirmed it, when, and the plans actually superseded.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "amendmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID generated once per request and reused on its retries. A retry returns the original result; the same key with another body or user is 409 IDEMPOTENCY_KEY_REUSED."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "expectedActivePlanId"
+                ],
+                "properties": {
+                  "expectedActivePlanId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-fA-F]{24}$",
+                    "description": "Must be the baseActivePlanId of the amendment.",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The confirmed amendment; also the answer to a retry with the same key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "CONFIRMED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "requestedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "correlationId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "baseActivePlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "The Active plan the revision was calculated against.",
+                      "nullable": true
+                    },
+                    "kitchenConfigurationId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "horizonSeconds": {
+                      "type": "integer"
+                    },
+                    "algorithm": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "availabilityChanges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "resourceId",
+                          "available",
+                          "reason",
+                          "recordedBy",
+                          "recordedAt"
+                        ],
+                        "description": "The change as it is recorded in the kitchen configuration on confirmation (same id).",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "example": "avail-0f8e2c1a-..."
+                          },
+                          "resourceId": {
+                            "type": "string",
+                            "example": "oven-1"
+                          },
+                          "available": {
+                            "type": "boolean",
+                            "example": false
+                          },
+                          "effectiveCapacity": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Usable oven slots; 0 when available is false.",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 500,
+                            "description": "Reason of this change; the amendment reason when omitted."
+                          },
+                          "effectiveAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "startAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Must be after startAt and in the future."
+                          },
+                          "recordedBy": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "recordedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "correlationId": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "revisionPlanId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "revisionPlan": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{24}$"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "PROPOSED",
+                            "SAVED",
+                            "ACTIVE",
+                            "SUPERSEDED"
+                          ]
+                        },
+                        "feasible": {
+                          "type": "boolean"
+                        },
+                        "planOrigin": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "validUntil": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "The amendment must be confirmed before it."
+                        },
+                        "expired": {
+                          "type": "boolean"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "confirmable": {
+                      "type": "boolean",
+                      "description": "PENDING, with a feasible revision that is still valid."
+                    },
+                    "comparison": {
+                      "type": "object",
+                      "description": "Old and new values (absolute times, so plans with different origins compare).",
+                      "properties": {
+                        "objective": {
+                          "type": "object",
+                          "properties": {
+                            "previous": {
+                              "type": "object",
+                              "properties": {
+                                "totalWaitingSeconds": {
+                                  "type": "integer"
+                                },
+                                "totalReadinessGapSeconds": {
+                                  "type": "integer"
+                                },
+                                "planFinishAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            },
+                            "revision": {
+                              "type": "object",
+                              "properties": {
+                                "totalWaitingSeconds": {
+                                  "type": "integer"
+                                },
+                                "totalReadinessGapSeconds": {
+                                  "type": "integer"
+                                },
+                                "planFinishAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "nullable": true
+                                }
+                              },
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "summary": {
+                          "type": "object",
+                          "properties": {
+                            "added": {
+                              "type": "integer"
+                            },
+                            "changed": {
+                              "type": "integer"
+                            },
+                            "unchanged": {
+                              "type": "integer"
+                            },
+                            "kept": {
+                              "type": "integer"
+                            },
+                            "removed": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "pizzas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "pizzaId": {
+                                "type": "string"
+                              },
+                              "groupId": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "QUEUED",
+                                  "IN_PROGRESS",
+                                  "COMPLETED"
+                                ],
+                                "nullable": true
+                              },
+                              "change": {
+                                "type": "string",
+                                "enum": [
+                                  "ADDED",
+                                  "CHANGED",
+                                  "UNCHANGED",
+                                  "KEPT",
+                                  "REMOVED"
+                                ],
+                                "description": "KEPT: completed work of the Active plan, never replanned. REMOVED: unfinished work the revision does not plan (activation is refused)."
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "assembly": {
+                                    "type": "object",
+                                    "properties": {
+                                      "employeeId": {
+                                        "type": "string"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  },
+                                  "cooking": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ovenId": {
+                                        "type": "string"
+                                      },
+                                      "slot": {
+                                        "type": "integer"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "assembly": {
+                                    "type": "object",
+                                    "properties": {
+                                      "employeeId": {
+                                        "type": "string"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  },
+                                  "cooking": {
+                                    "type": "object",
+                                    "properties": {
+                                      "ovenId": {
+                                        "type": "string"
+                                      },
+                                      "slot": {
+                                        "type": "integer"
+                                      },
+                                      "startAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      },
+                                      "endAt": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                      }
+                                    }
+                                  }
+                                },
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "tables": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "groupId": {
+                                "type": "string"
+                              },
+                              "deliveryMarker": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "deliveryMarker": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "waitingSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "readinessGapSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "lastReadyAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "deliveryMarker": {
+                                    "type": "string",
+                                    "nullable": true
+                                  },
+                                  "waitingSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "readinessGapSeconds": {
+                                    "type": "integer"
+                                  },
+                                  "lastReadyAt": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "nullable": true
+                                  }
+                                },
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "availability": {
+                          "type": "array",
+                          "description": "Old and new state of each changed resource: before = the recorded overrides when the change starts.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "changeId": {
+                                "type": "string"
+                              },
+                              "resourceId": {
+                                "type": "string"
+                              },
+                              "startAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "endAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "null = from startAt on.",
+                                "nullable": true
+                              },
+                              "previous": {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "boolean"
+                                  },
+                                  "capacity": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Usable slots (1 for an employee)."
+                                  }
+                                }
+                              },
+                              "revision": {
+                                "type": "object",
+                                "properties": {
+                                  "available": {
+                                    "type": "boolean"
+                                  },
+                                  "capacity": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Usable slots (1 for an employee)."
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "supersedesAtPreview": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SAVED",
+                              "ACTIVE"
+                            ]
+                          },
+                          "planVersion": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "savedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "replaced_active",
+                              "older_saved"
+                            ]
+                          }
+                        }
+                      },
+                      "description": "Plans that confirming would supersede, when the preview was calculated."
+                    },
+                    "wouldSupersede": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{24}$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SAVED",
+                              "ACTIVE"
+                            ]
+                          },
+                          "planVersion": {
+                            "type": "integer",
+                            "nullable": true
+                          },
+                          "savedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "replaced_active",
+                              "older_saved"
+                            ]
+                          }
+                        }
+                      },
+                      "description": "PENDING only: plans that confirming now would supersede."
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "started_work_on_changed_resource",
+                              "started_work_not_in_revision",
+                              "unfinished_work_not_in_revision"
+                            ],
+                            "description": "started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot."
+                          },
+                          "pizzaIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "activities": {
+                            "type": "array",
+                            "description": "started_work_on_changed_resource only.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "changeIndex": {
+                                  "type": "integer"
+                                },
+                                "changeId": {
+                                  "type": "string"
+                                },
+                                "resourceId": {
+                                  "type": "string"
+                                },
+                                "pizzaId": {
+                                  "type": "string"
+                                },
+                                "stage": {
+                                  "type": "string",
+                                  "enum": [
+                                    "assembly",
+                                    "cooking"
+                                  ]
+                                },
+                                "plannedStartAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "plannedEndAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "changesRecordedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "confirmedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "confirmedBy": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "nullable": true
+                    },
+                    "supersededPlanIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id or body (VALIDATION_ERROR), or IDEMPOTENCY_KEY_REQUIRED when the header is missing or not a UUID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "keyRequired": {
+                    "value": {
+                      "error": {
+                        "status": 400,
+                        "code": "IDEMPOTENCY_KEY_REQUIRED",
+                        "message": "Header Idempotency-Key (a UUID generated once per request) is required."
+                      }
+                    }
+                  },
+                  "validation": {
+                    "value": {
+                      "error": {
+                        "status": 400,
+                        "code": "VALIDATION_ERROR",
+                        "message": "Validation failed."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (plans:activate).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The amendment does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "amendmentNotFound": {
+                    "value": {
+                      "error": {
+                        "status": 404,
+                        "code": "AMENDMENT_NOT_FOUND",
+                        "message": "Plan amendment not found."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already confirmed, the Active plan or the kitchen changed, the revision expired, pizzas of the revision are no longer waiting, or the key was reused. When the changes were already recorded, details.changesRecorded is true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "alreadyConfirmed": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "AMENDMENT_ALREADY_CONFIRMED",
+                        "message": "The amendment was already confirmed."
+                      }
+                    }
+                  },
+                  "activePlanChanged": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "ACTIVE_PLAN_CHANGED",
+                        "message": "The Active plan changed since the amendment was reviewed. Review the current plan and try again."
+                      }
+                    }
+                  },
+                  "kitchenChanged": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "AMENDMENT_STALE",
+                        "message": "The kitchen configuration changed since the amendment was calculated; create a new amendment."
+                      }
+                    }
+                  },
+                  "stalePlan": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "STALE_PLAN",
+                        "message": "Invalid preparation plan: Its validity ended; generate a new plan."
+                      }
+                    }
+                  },
+                  "pizzasNotWaiting": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "STALE_PLAN",
+                        "message": "Some pizzas of the plan are no longer waiting; generate a new plan."
+                      }
+                    }
+                  },
+                  "keyReused": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "IDEMPOTENCY_KEY_REUSED",
+                        "message": "This Idempotency-Key was already used for a different request."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The revision is infeasible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "infeasible": {
+                    "value": {
+                      "error": {
+                        "status": 422,
+                        "code": "PLAN_INFEASIBLE",
+                        "message": "Invalid preparation plan: An infeasible plan cannot be saved."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": true
+      }
+    },
     "/kitchen-configurations": {
       "get": {
         "summary": "List kitchen configurations (MANAGER)",

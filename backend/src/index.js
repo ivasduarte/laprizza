@@ -52,6 +52,11 @@ import planningRouterFactory, {
 } from './api/planning/planning.routes.js';
 import ordersRouterFactory, { pizzaQueueRouterFactory } from './api/orders/orders.routes.js';
 import preparationPlansRouterFactory from './api/preparation-plans/preparation-plans.routes.js';
+import planAmendmentsRouterFactory from './api/plan-amendments/plan-amendments.routes.js';
+import { createMissingWorkService } from './application/plan-amendment/missing-work.service.js';
+import { createPlanAmendmentService } from './application/plan-amendment/plan-amendment.service.js';
+import { createPizzaQueueService } from './application/orders/pizza-queue.service.js';
+import * as defaultPizzaComponentTypeRepository from './infrastructure/pizza-component-type/pizza-component-type.repository.js';
 import { createActivationChecks } from './application/preparation-plan/activation-checks.js';
 import { createPlanningAlertNotifier } from './application/preparation-plan/planning-alert-notifier.service.js';
 import { createPlanningAlertService } from './application/preparation-plan/planning-alert.service.js';
@@ -416,16 +421,55 @@ export function createApp(config = loadConfig(), repos = {}) {
       generationRepository: repos.planGenerationRepository,
     });
   app.locals.automaticGenerationService = automaticGenerationService;
+  const preparationPlanService =
+    repos.preparationPlanService ??
+    createPreparationPlanService({
+      planRepository: repos.preparationPlanRepository,
+      controlRepository: repos.activePlanControlRepository,
+      activationChecks,
+    });
+  // BCK15: mounted before the BCK14 router, so its paths are never read as a plan id.
+  api.use(
+    '/preparation-plans',
+    planAmendmentsRouterFactory({
+      missingWorkService:
+        repos.missingWorkService ??
+        createMissingWorkService({
+          pizzaQueueService: createPizzaQueueService({
+            orderRepository: repos.orderRepository ?? defaultOrderRepository,
+            pizzaComponentTypeRepository:
+              scheduleDeps.pizzaComponentTypeRepository ?? defaultPizzaComponentTypeRepository,
+          }),
+          planRepository: repos.preparationPlanRepository,
+          controlRepository: repos.activePlanControlRepository,
+        }),
+      planAmendmentService:
+        repos.planAmendmentService ??
+        createPlanAmendmentService({
+          // The revision is calculated with the kitchen as it would be with the changes.
+          generateRevision: ({ kitchenDocument, ...params }) =>
+            createPlanGenerationService({
+              schedulePlanningService: createDefaultSchedulePlanningService({
+                ...scheduleDeps,
+                aiDataRepository,
+                loadKitchenConfiguration: async () =>
+                  toSnapshotKitchenConfiguration(kitchenDocument),
+              }),
+              planRepository: repos.preparationPlanRepository,
+            }).generatePlan({ generationMode: GenerationMode.MANUAL, ...params }),
+          preparationPlanService,
+          loadKitchenDocument: () => aiDataRepository.getActiveKitchenConfiguration(),
+          planRepository: repos.preparationPlanRepository,
+          controlRepository: repos.activePlanControlRepository,
+          amendmentRepository: repos.planAmendmentRepository,
+          orderRepository: repos.orderRepository,
+        }),
+    }),
+  );
   api.use(
     '/preparation-plans',
     preparationPlansRouterFactory({
-      preparationPlanService:
-        repos.preparationPlanService ??
-        createPreparationPlanService({
-          planRepository: repos.preparationPlanRepository,
-          controlRepository: repos.activePlanControlRepository,
-          activationChecks,
-        }),
+      preparationPlanService,
       automaticGenerationService,
       planGenerationService,
       planningAlertService,

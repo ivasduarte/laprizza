@@ -47,6 +47,7 @@ async function startServer() {
     preparationPlanRepository: stub(),
     activePlanControlRepository: stub({ findControl: async () => ({ activePlanId: null }) }),
     planGenerationRepository: stub(),
+    planAmendmentRepository: stub(),
     sharedResourcesStorage: stub(),
     databaseHealthProbe: stub(),
     versionInfo: {},

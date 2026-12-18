@@ -102,8 +102,10 @@ export function createDefaultSchedulePlanningService(deps = {}) {
       orderRepository: deps.orderRepository ?? defaultOrderRepository,
       pizzaComponentTypeRepository: deps.pizzaComponentTypeRepository ?? defaultTypeRepository,
     }),
-    loadKitchenConfiguration: async () =>
-      toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration()),
+    loadKitchenConfiguration:
+      deps.loadKitchenConfiguration ??
+      (async () =>
+        toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration())),
     aiServiceClient: aiServiceClientFrom(deps),
   });
 }
