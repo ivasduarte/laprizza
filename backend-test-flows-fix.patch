@@ -1,0 +1,616 @@
+diff --git a/backend/src/api/kitchen-configuration/kitchen-configuration.controller.js b/backend/src/api/kitchen-configuration/kitchen-configuration.controller.js
+index aa8a4da..b7ed346 100644
+--- a/backend/src/api/kitchen-configuration/kitchen-configuration.controller.js
++++ b/backend/src/api/kitchen-configuration/kitchen-configuration.controller.js
+@@ -97,7 +97,8 @@ export const update = async (
+ 
+ export const recordAvailabilityChange = async (req, res, next, kitchenRepo) => {
+   try {
+-    const actorId = req.user?.id ? String(req.user.id) : null;
++    // The authenticated principal (auth.middleware -> authenticateAccessToken) exposes `userId`.
++    const actorId = req.user?.userId ? String(req.user.userId) : null;
+     const correlationId = req.id || req.headers?.['x-correlation-id'] || null;
+     const config = await kitchenConfigService.recordResourceAvailabilityChange(
+       req.params.id,
+diff --git a/backend/src/application/kitchen-configuration/kitchen-configuration.service.js b/backend/src/application/kitchen-configuration/kitchen-configuration.service.js
+index 44ab139..6c42963 100644
+--- a/backend/src/application/kitchen-configuration/kitchen-configuration.service.js
++++ b/backend/src/application/kitchen-configuration/kitchen-configuration.service.js
+@@ -39,6 +39,15 @@ function sanitizeCorrelationId(raw) {
+   return CORRELATION_ID_PATTERN.test(trimmed) ? trimmed : null;
+ }
+ 
++/**
++ * Id of a reference that may come as a raw ObjectId/string or as a populated document
++ * (products.listProducts populates pizzaComponentTypeId). String(doc) is not the id.
++ */
++function refId(ref) {
++  if (ref === null || ref === undefined) return null;
++  return String(ref._id ?? ref);
++}
++
+ /**
+  * Validates that every pizzaSizeId referenced in preparationRuleVersions has at least one active
+  * BASE_DOUGH product configured with a positive stockUnitsConsumed (AI07 p.20 / P2).
+@@ -85,7 +94,7 @@ async function validateDoughConfiguredForSizes(
+         (p) =>
+           p?.isActive !== false &&
+           p?.pizzaComponentTypeId &&
+-          doughTypeIds.has(String(p.pizzaComponentTypeId)),
++          doughTypeIds.has(refId(p.pizzaComponentTypeId)),
+       );
+     }
+   }
+@@ -97,7 +106,7 @@ async function validateDoughConfiguredForSizes(
+       const hasValidDough = doughProducts.some((p) =>
+         (p.sizeConfigurations ?? []).some(
+           (c) =>
+-            String(c.pizzaSizeId) === sizeKey &&
++            refId(c.pizzaSizeId) === sizeKey &&
+             Number.isInteger(c.stockUnitsConsumed) &&
+             c.stockUnitsConsumed >= 1,
+         ),
+diff --git a/backend/test-flows/component-size-configuration-test-flow.http b/backend/test-flows/component-size-configuration-test-flow.http
+index 8c35aea..39604b6 100644
+--- a/backend/test-flows/component-size-configuration-test-flow.http
++++ b/backend/test-flows/component-size-configuration-test-flow.http
+@@ -22,6 +22,30 @@ Content-Type: application/json
+ ### Extração do Token do Manager
+ @adminToken = {{loginAdmin.accessToken}}
+ 
++### 1.0 Ordens de montagem livres (200 OK)
++# A ordem de montagem é única entre os tipos ativos e a base de dados partilhada acumula tipos de
++# execuções anteriores: uma ordem aleatória pode já estar ocupada (409). Por isso as ordens usadas
++# neste ficheiro são escolhidas aqui entre as que nenhum tipo ativo usa.
++# @name freeOrders
++GET {{baseUrl}}/pizza-component-type
++Authorization: Bearer {{adminToken}}
++
++?? status == 200
++{{
++  const used = new Set((response.parsedBody ?? []).map((t) => t.assemblyOrder));
++  const pick = (min, max) => {
++    for (let i = 0; i < 10000; i++) {
++      const n = min + Math.floor(Math.random() * (max - min + 1));
++      if (!used.has(n)) {
++        used.add(n);
++        return n;
++      }
++    }
++    throw new Error(`No free assemblyOrder in [${min}, ${max}]`);
++  };
++  exports.orderType = pick(10000, 19999);
++}}
++
+ ### ==========================================
+ ### 2: PREPARAÇÃO DOS DADOS DE APOIO
+ ### ==========================================
+@@ -56,7 +80,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "Queijo {{runId}}",
+-  "assemblyOrder": {{$randomInt 10000 19999}},
++  "assemblyOrder": {{orderType}},
+   "minQuantity": 0,
+   "maxQuantity": 2
+ }
+diff --git a/backend/test-flows/kitchen-resources-and-preparation-test-flow.http b/backend/test-flows/kitchen-resources-and-preparation-test-flow.http
+index f1d4506..49547fd 100644
+--- a/backend/test-flows/kitchen-resources-and-preparation-test-flow.http
++++ b/backend/test-flows/kitchen-resources-and-preparation-test-flow.http
+@@ -16,10 +16,12 @@
+ # - servidor com `npm run dev:flows`
+ # - seed AI01 (`npm run seed:ai01-demo`) e contas de desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword)
+ 
+-# IDs determinísticos do seed AI01 (tamanhos de pizza). Os ids dos tipos de componente NÃO são fixos:
+-# são criados no arranque do back end (ids do Mongo) e resolvem-se por nome no passo 1.4.
+-@sizeS = 6ae1b6f74c12e65088f55728
+-@sizeM = 6ae1b6f84c12e65088f5572a
++# IDs determinísticos do seed AI01 (tamanhos S e M). O produto "Dough" do seed (tipo Base Dough) tem
++# stockUnitsConsumed >= 1 nestes tamanhos, o que a criação das regras por tamanho exige.
++# Os ids dos tipos de componente NÃO são fixos: são criados no arranque do back end (ids do Mongo)
++# e resolvem-se por nome no passo 1.4.
++@sizeS = de01a0000000000000000001
++@sizeM = de01a0000000000000000002
+ @unknownObjectId = 507f1f77bcf86cd799439011
+ 
+ ### ==========================================
+@@ -82,57 +84,15 @@ Authorization: Bearer {{adminToken}}
+     throw new Error('Missing expected component types in /pizza-component-type');
+   }
+ }}
++# Os `exports.*` do script ficam disponíveis como variáveis ({{doughTypeId}}, ...) nos pedidos seguintes.
+ 
+-@doughTypeId = {{componentTypes.doughTypeId}}
+-@sauceTypeId = {{componentTypes.sauceTypeId}}
+-@cheeseTypeId = {{componentTypes.cheeseTypeId}}
+-@toppingTypeId = {{componentTypes.toppingTypeId}}
+-
+-### 1.4b Obter categoryId válido para produto de catálogo (ajustar rota se o backend usar outro path)
+-# @name productCategories
+-GET {{baseUrl}}/categories
++### 1.5 Pré-requisito: produto "Dough" do seed AI01 (BASE_DOUGH para S e M) existe e está ativo (200 OK)
++GET {{baseUrl}}/products/de01b0000000000000000001
+ Authorization: Bearer {{adminToken}}
+ 
+ ?? status == 200
+-{{
+-  const list = Array.isArray(response.parsedBody) ? response.parsedBody : (response.parsedBody?.items ?? []);
+-  exports.categoryId = list[0]?.id ?? list[0]?._id ?? '';
+-  if (!exports.categoryId) {
+-    throw new Error('No product category available for step 1.5');
+-  }
+-}}
+-
+-@categoryId = {{productCategories.categoryId}}
+-
+-### 1.5 Criar produto BASE_DOUGH com configurações ativas para S e M
+-# @name createBaseDoughProduct
+-POST {{baseUrl}}/products
+-Authorization: Bearer {{adminToken}}
+-Content-Type: application/json
+-
+-{
+-  "name": "Classic Dough {{dynamicSuffix}}",
+-  "description": "Base dough created for BCK13 kitchen preparation tests",
+-  "categoryId": "{{categoryId}}",
+-  "componentTypeId": "{{doughTypeId}}",
+-  "sellable": false,
+-  "stockControlled": true,
+-  "active": true,
+-  "sizeConfigurations": [
+-    { "pizzaSizeId": "{{sizeS}}", "active": true },
+-    { "pizzaSizeId": "{{sizeM}}", "active": true }
+-  ]
+-}
+-?? status == 201
+-{{
+-  exports.productId = response.parsedBody?.id ?? response.parsedBody?._id;
+-  if (!exports.productId) {
+-    throw new Error('Missing product id in POST /products response');
+-  }
+-}}
+-
+-@activeSizeS = {{sizeS}}
+-@activeSizeM = {{sizeM}}
++?? js response.parsedBody.isActive == true
++?? js response.parsedBody.pizzaComponentTypeId == {{doughTypeId}}
+ 
+ 
+ ### ==========================================
+@@ -356,7 +316,7 @@ Content-Type: application/json
+         "notes": "Baseline AI07 rules",
+         "sizeRules": [
+           {
+-            "pizzaSizeId": "{{activeSizeS}}",
++            "pizzaSizeId": "{{sizeS}}",
+             "assemblyRule": {
+               "doughBaseSeconds": 20,
+               "doughPerUnitSeconds": 5,
+@@ -367,7 +327,7 @@ Content-Type: application/json
+             "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+           },
+           {
+-            "pizzaSizeId": "{{activeSizeM}}",
++            "pizzaSizeId": "{{sizeM}}",
+             "assemblyRule": {
+               "doughBaseSeconds": 20,
+               "doughPerUnitSeconds": 5,
+@@ -388,14 +348,8 @@ Content-Type: application/json
+ ?? js response.parsedBody.content.operationalResources.length == 4
+ ?? js response.parsedBody.content.preparationDefinitions.length == 3
+ ?? js response.parsedBody.content.preparationRuleVersions.length == 1
+-{{
+-  exports.kitchenId = response.parsedBody?.id;
+-  if (!exports.kitchenId) {
+-    throw new Error('Failed to extract createKitchenBck13.id');
+-  }
+-}}
+ 
+-@kitchenId = {{createKitchenBck13.kitchenId}}
++@kitchenId = {{createKitchenBck13.id}}
+ 
+ 
+ ### ==========================================
+@@ -492,12 +446,12 @@ Content-Type: application/json
+         "notes": "Baseline AI07 rules",
+         "sizeRules": [
+           {
+-            "pizzaSizeId": "{{activeSizeS}}",
++            "pizzaSizeId": "{{sizeS}}",
+             "assemblyRule": { "doughBaseSeconds": 20, "doughPerUnitSeconds": 5, "sauceBaseSeconds": 10, "saucePerDoughUnitSeconds": 3, "perToppingOrCheeseEntrySeconds": 3 },
+             "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+           },
+           {
+-            "pizzaSizeId": "{{activeSizeM}}",
++            "pizzaSizeId": "{{sizeM}}",
+             "assemblyRule": { "doughBaseSeconds": 20, "doughPerUnitSeconds": 5, "sauceBaseSeconds": 10, "saucePerDoughUnitSeconds": 3, "perToppingOrCheeseEntrySeconds": 3 },
+             "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+           }
+@@ -509,12 +463,12 @@ Content-Type: application/json
+         "notes": "AI07 specification timing parameters (active demo)",
+         "sizeRules": [
+           {
+-            "pizzaSizeId": "{{activeSizeS}}",
++            "pizzaSizeId": "{{sizeS}}",
+             "assemblyRule": { "doughBaseSeconds": 20, "doughPerUnitSeconds": 5, "sauceBaseSeconds": 10, "saucePerDoughUnitSeconds": 3, "perToppingOrCheeseEntrySeconds": 3 },
+             "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+           },
+           {
+-            "pizzaSizeId": "{{activeSizeM}}",
++            "pizzaSizeId": "{{sizeM}}",
+             "assemblyRule": { "doughBaseSeconds": 20, "doughPerUnitSeconds": 5, "sauceBaseSeconds": 10, "saucePerDoughUnitSeconds": 3, "perToppingOrCheeseEntrySeconds": 3 },
+             "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+           }
+diff --git a/backend/test-flows/orders-test-flow.http b/backend/test-flows/orders-test-flow.http
+index 5508263..6306edc 100644
+--- a/backend/test-flows/orders-test-flow.http
++++ b/backend/test-flows/orders-test-flow.http
+@@ -12,7 +12,7 @@
+ # Pré-requisitos:
+ # - servidor com `npm run dev:flows`; migração `npm run migrate:up` (marcadores e contador);
+ # - seed AI01 (`npm run seed:ai01-demo`) e contas de desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword).
+-# - Os marcadores só são libertados pela BCK18. O flow escolhe um marcador aleatório (M10..M99); em dev, se faltarem
++# - Os marcadores só são libertados pela BCK18. O flow escolhe um marcador livre (M10..M99, passo 1.1); em dev, se faltarem
+ #   marcadores livres: mongosh -> db.deliveryMarkers.updateMany({}, { $set: { active: null } })
+ # - O feed devolve no máximo 500 pizzas e, até à BCK16-18, nenhuma sai da fila: depois de muitas execuções o passo 6.4
+ #   deixa de bater certo (limpar em dev: db.orders.deleteMany({}))
+@@ -33,7 +33,6 @@
+ # @name loginEmployee
+ {{
+   const { randomUUID } = require('crypto');
+-  exports.marker = 'M' + String(10 + Math.floor(Math.random() * 90));
+   exports.guestKey = randomUUID();
+   exports.customerKey = randomUUID();
+   exports.customerNonTableKey = randomUUID();
+@@ -47,6 +46,24 @@ Content-Type: application/json
+   "password": "{{devPassword}}"
+ }
+ ?? status == 200
++{{
++  // Marcador livre (M10..M99, por ordem aleatória): ocupado = tem uma encomenda que não está READY
++  // nem CANCELLED (os únicos estados que o libertam). Um marcador aleatório às cegas podia estar
++  // ocupado por uma execução anterior e o passo 4.1 respondia 409 ORDER_MARKER_IN_USE.
++  const headers = { Authorization: `Bearer ${response.parsedBody.accessToken}` };
++  const candidates = Array.from({ length: 90 }, (_, i) => `M${10 + i}`).sort(() => Math.random() - 0.5);
++  for (const code of candidates) {
++    const res = await fetch(`${baseUrl}/orders?marker=${code}`, { headers });
++    const orders = await res.json();
++    if (res.ok && !orders.some((o) => !['READY', 'CANCELLED'].includes(o.status))) {
++      exports.marker = code;
++      break;
++    }
++  }
++  if (!exports.marker) {
++    throw new Error('No free delivery marker in M10..M99 (dev: db.deliveryMarkers.updateMany({}, { $set: { active: null } }))');
++  }
++}}
+ 
+ ### Variáveis
+ @employeeToken = {{loginEmployee.accessToken}}
+diff --git a/backend/test-flows/pizza-component-types-test-flow.http b/backend/test-flows/pizza-component-types-test-flow.http
+index 1c4b22e..beaa801 100644
+--- a/backend/test-flows/pizza-component-types-test-flow.http
++++ b/backend/test-flows/pizza-component-types-test-flow.http
+@@ -22,6 +22,40 @@ Content-Type: application/json
+ ### Extração do Token do Manager
+ @adminToken = {{loginAdmin.accessToken}}
+ 
++### 1.0 Ordens de montagem livres (200 OK)
++# A ordem de montagem é única entre os tipos ativos e a base de dados partilhada acumula tipos de
++# execuções anteriores: uma ordem aleatória pode já estar ocupada (409). Por isso as ordens usadas
++# neste ficheiro são escolhidas aqui entre as que nenhum tipo ativo usa.
++# @name freeOrders
++GET {{baseUrl}}/pizza-component-type
++Authorization: Bearer {{adminToken}}
++
++?? status == 200
++{{
++  const used = new Set((response.parsedBody ?? []).map((t) => t.assemblyOrder));
++  const pick = (min, max) => {
++    for (let i = 0; i < 10000; i++) {
++      const n = min + Math.floor(Math.random() * (max - min + 1));
++      if (!used.has(n)) {
++        used.add(n);
++        return n;
++      }
++    }
++    throw new Error(`No free assemblyOrder in [${min}, ${max}]`);
++  };
++  exports.orderReference = pick(10000, 19999);
++  exports.orderType = pick(20000, 29999);
++  exports.orderUnbounded = pick(30000, 39999);
++  exports.orderNullMax = pick(40000, 49999);
++  exports.orderEqual = pick(50000, 59999);
++  exports.orderIgnoreActive = pick(60000, 69999);
++  exports.orderNormalized = pick(70000, 79999);
++  exports.orderDuplicateName = pick(80000, 89999);
++  exports.orderDuplicateNameCase = pick(80000, 89999);
++  exports.orderUpdate = pick(90000, 99999);
++  exports.orderCustom = pick(200000, 299999);
++}}
++
+ ### ==========================================
+ ### 2: CRIAÇÃO E VALIDAÇÕES DO TIPO DE COMPONENTES DA PIZZA
+ ### ==========================================
+@@ -38,7 +72,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "{{$randomInt 100000 999999}}",
+-  "assemblyOrder": {{$randomInt 10000 19999}},
++  "assemblyOrder": {{orderReference}},
+   "minQuantity": 0,
+   "maxQuantity": 1
+ }
+@@ -58,7 +92,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "Café {{runId}}",
+-  "assemblyOrder": {{$randomInt 20000 29999}},
++  "assemblyOrder": {{orderType}},
+   "minQuantity": 1,
+   "maxQuantity": 3
+ }
+@@ -78,7 +112,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "Sem Maximo {{runId}}",
+-  "assemblyOrder": {{$randomInt 30000 39999}},
++  "assemblyOrder": {{orderUnbounded}},
+   "minQuantity": 0
+ }
+ 
+@@ -95,7 +129,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "Maximo Nulo {{runId}}",
+-  "assemblyOrder": {{$randomInt 40000 49999}},
++  "assemblyOrder": {{orderNullMax}},
+   "minQuantity": 0,
+   "maxQuantity": null
+ }
+@@ -113,7 +147,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "Igual {{runId}}",
+-  "assemblyOrder": {{$randomInt 50000 59999}},
++  "assemblyOrder": {{orderEqual}},
+   "minQuantity": 1,
+   "maxQuantity": 1
+ }
+@@ -131,7 +165,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "Ignora Ativo {{runId}}",
+-  "assemblyOrder": {{$randomInt 60000 69999}},
++  "assemblyOrder": {{orderIgnoreActive}},
+   "minQuantity": 0,
+   "maxQuantity": 2,
+   "isActive": false
+@@ -151,7 +185,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "   Sopa     {{runId}}   ",
+-  "assemblyOrder": {{$randomInt 70000 79999}},
++  "assemblyOrder": {{orderNormalized}},
+   "minQuantity": 0,
+   "maxQuantity": 5
+ }
+@@ -168,7 +202,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "{{typeName}}",
+-  "assemblyOrder": {{$randomInt 80000 89999}},
++  "assemblyOrder": {{orderDuplicateName}},
+   "minQuantity": 0,
+   "maxQuantity": 1
+ }
+@@ -182,7 +216,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "CAFE {{runId}}",
+-  "assemblyOrder": {{$randomInt 80000 89999}},
++  "assemblyOrder": {{orderDuplicateNameCase}},
+   "minQuantity": 0,
+   "maxQuantity": 1
+ }
+@@ -628,7 +662,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "Queijo {{runId}}",
+-  "assemblyOrder": {{$randomInt 90000 99999}},
++  "assemblyOrder": {{orderUpdate}},
+   "minQuantity": 0,
+   "maxQuantity": null
+ }
+@@ -914,7 +948,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "Personalizado {{runId}}",
+-  "assemblyOrder": {{$randomInt 200000 299999}},
++  "assemblyOrder": {{orderCustom}},
+   "minQuantity": 0,
+   "maxQuantity": 1,
+   "systemKey": "CHEESE",
+diff --git a/backend/test-flows/product-catalogue-test-flow.http b/backend/test-flows/product-catalogue-test-flow.http
+index 6abbe37..438b8b0 100644
+--- a/backend/test-flows/product-catalogue-test-flow.http
++++ b/backend/test-flows/product-catalogue-test-flow.http
+@@ -24,6 +24,30 @@ Content-Type: application/json
+ ### Extração do Token do Manager
+ @adminToken = {{loginAdmin.accessToken}}
+ 
++### 1.0 Ordens de montagem livres (200 OK)
++# A ordem de montagem é única entre os tipos ativos e a base de dados partilhada acumula tipos de
++# execuções anteriores: uma ordem aleatória pode já estar ocupada (409). Por isso as ordens usadas
++# neste ficheiro são escolhidas aqui entre as que nenhum tipo ativo usa.
++# @name freeOrders
++GET {{baseUrl}}/pizza-component-type
++Authorization: Bearer {{adminToken}}
++
++?? status == 200
++{{
++  const used = new Set((response.parsedBody ?? []).map((t) => t.assemblyOrder));
++  const pick = (min, max) => {
++    for (let i = 0; i < 10000; i++) {
++      const n = min + Math.floor(Math.random() * (max - min + 1));
++      if (!used.has(n)) {
++        used.add(n);
++        return n;
++      }
++    }
++    throw new Error(`No free assemblyOrder in [${min}, ${max}]`);
++  };
++  exports.orderType = pick(10000, 99999);
++}}
++
+ ### 1.2 Login do Cliente (conta customer@laprizza.pt do seed)
+ # @name loginCustomer
+ POST {{baseUrl}}/auth/login
+@@ -84,7 +108,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "Topping {{dynamicSuffix}}",
+-  "assemblyOrder": {{$randomInt 10000 99999}},
++  "assemblyOrder": {{orderType}},
+   "minQuantity": 0,
+   "maxQuantity": null
+ }
+diff --git a/backend/test-flows/products-test-flow.http b/backend/test-flows/products-test-flow.http
+index 7256a1b..cbab338 100644
+--- a/backend/test-flows/products-test-flow.http
++++ b/backend/test-flows/products-test-flow.http
+@@ -23,6 +23,30 @@ Content-Type: application/json
+ ### Extração do Token do Manager
+ @adminToken = {{loginAdmin.accessToken}}
+ 
++### 1.0 Ordens de montagem livres (200 OK)
++# A ordem de montagem é única entre os tipos ativos e a base de dados partilhada acumula tipos de
++# execuções anteriores: uma ordem aleatória pode já estar ocupada (409). Por isso as ordens usadas
++# neste ficheiro são escolhidas aqui entre as que nenhum tipo ativo usa.
++# @name freeOrders
++GET {{baseUrl}}/pizza-component-type
++Authorization: Bearer {{adminToken}}
++
++?? status == 200
++{{
++  const used = new Set((response.parsedBody ?? []).map((t) => t.assemblyOrder));
++  const pick = (min, max) => {
++    for (let i = 0; i < 10000; i++) {
++      const n = min + Math.floor(Math.random() * (max - min + 1));
++      if (!used.has(n)) {
++        used.add(n);
++        return n;
++      }
++    }
++    throw new Error(`No free assemblyOrder in [${min}, ${max}]`);
++  };
++  exports.orderType = pick(10000, 99999);
++}}
++
+ 
+ ### 1.2 Criar Categoria de Referência
+ # @name createCategory
+@@ -64,7 +88,7 @@ Content-Type: application/json
+ 
+ {
+   "name": "Tipo {{$timestamp}}",
+-  "assemblyOrder": {{$randomInt 10000 99999}},
++  "assemblyOrder": {{orderType}},
+   "minQuantity": 0,
+   "maxQuantity": 1
+ }
+diff --git a/backend/test/api/kitchen-configuration.controller.test.js b/backend/test/api/kitchen-configuration.controller.test.js
+index 3b8d30c..6345fcc 100644
+--- a/backend/test/api/kitchen-configuration.controller.test.js
++++ b/backend/test/api/kitchen-configuration.controller.test.js
+@@ -71,6 +71,51 @@ test('KitchenConfig Controller: catches errors and calls next', async () => {
+   assert.equal(res.status.mock.callCount(), 0);
+ });
+ 
++test('KitchenConfig Controller (BCK13.4): recordAvailabilityChange records the authenticated userId as recordedBy', async () => {
++  const entity = {
++    _id: '123',
++    __v: 0,
++    name: 'Kitchen',
++    isActive: false,
++    content: {
++      dimensions: { width: 10, length: 10, height: 3 },
++      walls: perimeterWalls({ width: 10, length: 10, height: 3 }),
++      elements: [],
++      operationalResources: [
++        { id: 'oven-01', type: 'OVEN', capacity: 4, availability: true, elementId: 'oven-01' },
++      ],
++    },
++  };
++  const req = {
++    params: { id: '123' },
++    user: { userId: 'mgr-1', roles: ['MANAGER'], sessionId: 's1' },
++    headers: {},
++    body: {
++      resourceId: 'oven-01',
++      available: false,
++      reason: 'Maintenance',
++      effectiveAt: '2026-05-02T12:00:00.000Z',
++    },
++  };
++  const res = createResponseMock();
++  const next = mock.fn();
++  const mockRepo = {
++    findById: mock.fn(async () => entity),
++    appendAvailabilityOverrideAtomic: mock.fn(async (_id, _version, override) => ({
++      ...entity,
++      content: { ...entity.content, resourceAvailabilityOverrides: [override] },
++    })),
++  };
++
++  await controller.recordAvailabilityChange(req, res, next, mockRepo);
++
++  assert.equal(next.mock.callCount(), 0);
++  assert.equal(statusOf(res), 201);
++  const override = mockRepo.appendAvailabilityOverrideAtomic.mock.calls[0].arguments[2];
++  assert.equal(override.recordedBy, 'mgr-1');
++  assert.equal(bodyOf(res).content.resourceAvailabilityOverrides[0].recordedBy, 'mgr-1');
++});
++
+ test('KitchenConfig Controller: list returns 200 and array of configs', async () => {
+   const req = {};
+   const res = createResponseMock();
+diff --git a/backend/test/application/kitchen-configuration.service.test.js b/backend/test/application/kitchen-configuration.service.test.js
+index 3a64f61..6426482 100644
+--- a/backend/test/application/kitchen-configuration.service.test.js
++++ b/backend/test/application/kitchen-configuration.service.test.js
+@@ -429,6 +429,33 @@ test('validateConfigurationContent accepts sizes with active BASE_DOUGH configur
+   );
+ });
+ 
++test('validateConfigurationContent accepts a dough product whose pizzaComponentTypeId is populated (products.listProducts populates the reference)', async () => {
++  const pizzaSizeRepo = { listPizzaSizes: async () => [{ _id: sizeS, name: 'Small' }] };
++  const componentTypeRepo = {
++    listPizzaComponentTypes: async () => [{ _id: doughTypeId, systemKey: 'BASE_DOUGH' }],
++  };
++  const productsRepoPopulated = {
++    listProducts: async () => [
++      {
++        _id: 'prod-dough',
++        isActive: true,
++        pizzaComponentTypeId: { _id: doughTypeId, name: 'Base Dough', systemKey: 'BASE_DOUGH' },
++        sizeConfigurations: [{ pizzaSizeId: sizeS, stockUnitsConsumed: 1 }],
++      },
++    ],
++  };
++
++  const result = await service.validateConfigurationContent(
++    contentWithRuleSizes([sizeS]),
++    undefined,
++    componentTypeRepo,
++    pizzaSizeRepo,
++    productsRepoPopulated,
++  );
++
++  assert.equal(result.valid, true);
++});
++
+ test('assemblyLineService.updateConfiguration throws 409 when removing a 3D element mapped to a kitchen operational resource (A7)', async () => {
+   const lineId = '65231abcd345678901234590';
+   const existingLine = {

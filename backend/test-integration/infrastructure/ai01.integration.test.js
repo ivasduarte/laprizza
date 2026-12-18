@@ -222,11 +222,12 @@ test('seed: writes the demo data and is idempotent', { timeout: 60_000 }, async 
   assert.equal(scenario.stock.length, 3);
 });
 
-test('seed: never overwrites a document that is not a demo document', async () => {
-  await createProduct('Real dough', { _id: 'de01b0000000000000000001' });
+test('seed: never overwrites a real product that already uses a seed name', async () => {
+  const real = await createProduct('Dough');
 
   await assert.rejects(runSeed('--confirm'), (err) => err.code === 1);
-  assert.equal((await Products.findById('de01b0000000000000000001')).name, 'Real dough');
+  assert.equal((await Products.findById(real._id)).name, 'Dough');
+  assert.equal(await Products.countDocuments({ _id: DEMO_IDS }), 0);
   assert.equal(await AiScenario.countDocuments({}), 0);
 });
 
@@ -251,7 +252,7 @@ const aiDataRepository = createAiDataRepository({
 
 /**
  * Replaces the ids of the seed by the readable ids of the fixture: products by name and sizes
- * by name without the "[Demo] " prefix.
+ * by name.
  */
 function toFixtureIds(value) {
   const ids = new Map();
@@ -260,7 +261,7 @@ function toFixtureIds(value) {
     if (f) ids.set(p._id, f.id);
   }
   for (const s of SEED.sizes) {
-    const f = FIXTURE.sizes.find((fs) => fs.name === s.name.replace('[Demo] ', ''));
+    const f = FIXTURE.sizes.find((fs) => fs.name === s.name);
     if (f) ids.set(s._id, f.id);
   }
   const tr = (v) => {

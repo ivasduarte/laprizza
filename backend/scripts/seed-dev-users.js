@@ -26,7 +26,7 @@ export class SeedError extends Error {}
 /** Customer record linked to the CUSTOMER development account. */
 export const DEV_CUSTOMER = Object.freeze({
   _id: 'c0c0c00000000000000000d1',
-  name: 'Cliente Desenvolvimento',
+  name: 'Development Customer',
   email: 'customer@laprizza.pt',
   phoneNumber: '900000001',
   address: {

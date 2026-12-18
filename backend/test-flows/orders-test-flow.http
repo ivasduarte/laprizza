@@ -12,7 +12,7 @@
 # Pré-requisitos:
 # - servidor com `npm run dev:flows`; migração `npm run migrate:up` (marcadores e contador);
 # - seed AI01 (`npm run seed:ai01-demo`) e contas de desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword).
-# - Os marcadores só são libertados pela BCK18. O flow escolhe um marcador aleatório (M10..M99); em dev, se faltarem
+# - Os marcadores só são libertados pela BCK18. O flow escolhe um marcador livre (M10..M99, passo 1.1); em dev, se faltarem
 #   marcadores livres: mongosh -> db.deliveryMarkers.updateMany({}, { $set: { active: null } })
 # - O feed devolve no máximo 500 pizzas e, até à BCK16-18, nenhuma sai da fila: depois de muitas execuções o passo 6.4
 #   deixa de bater certo (limpar em dev: db.orders.deleteMany({}))
@@ -33,7 +33,6 @@
 # @name loginEmployee
 {{
   const { randomUUID } = require('crypto');
-  exports.marker = 'M' + String(10 + Math.floor(Math.random() * 90));
   exports.guestKey = randomUUID();
   exports.customerKey = randomUUID();
   exports.customerNonTableKey = randomUUID();
@@ -47,6 +46,24 @@ Content-Type: application/json
   "password": "{{devPassword}}"
 }
 ?? status == 200
+{{
+  // Marcador livre (M10..M99, por ordem aleatória): ocupado = tem uma encomenda que não está READY
+  // nem CANCELLED (os únicos estados que o libertam). Um marcador aleatório às cegas podia estar
+  // ocupado por uma execução anterior e o passo 4.1 respondia 409 ORDER_MARKER_IN_USE.
+  const headers = { Authorization: `Bearer ${response.parsedBody.accessToken}` };
+  const candidates = Array.from({ length: 90 }, (_, i) => `M${10 + i}`).sort(() => Math.random() - 0.5);
+  for (const code of candidates) {
+    const res = await fetch(`${baseUrl}/orders?marker=${code}`, { headers });
+    const orders = await res.json();
+    if (res.ok && !orders.some((o) => !['READY', 'CANCELLED'].includes(o.status))) {
+      exports.marker = code;
+      break;
+    }
+  }
+  if (!exports.marker) {
+    throw new Error('No free delivery marker in M10..M99 (dev: db.deliveryMarkers.updateMany({}, { $set: { active: null } }))');
+  }
+}}
 
 ### Variáveis
 @employeeToken = {{loginEmployee.accessToken}}

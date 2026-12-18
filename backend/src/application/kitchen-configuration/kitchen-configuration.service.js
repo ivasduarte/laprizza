@@ -40,6 +40,15 @@ function sanitizeCorrelationId(raw) {
 }
 
 /**
+ * Id of a reference that may come as a raw ObjectId/string or as a populated document
+ * (products.listProducts populates pizzaComponentTypeId). String(doc) is not the id.
+ */
+function refId(ref) {
+  if (ref === null || ref === undefined) return null;
+  return String(ref._id ?? ref);
+}
+
+/**
  * Validates that every pizzaSizeId referenced in preparationRuleVersions has at least one active
  * BASE_DOUGH product configured with a positive stockUnitsConsumed (AI07 p.20 / P2).
  * Rejects missing BASE_DOUGH types or missing active dough products whenever sizeRules are present.
@@ -85,7 +94,7 @@ async function validateDoughConfiguredForSizes(
         (p) =>
           p?.isActive !== false &&
           p?.pizzaComponentTypeId &&
-          doughTypeIds.has(String(p.pizzaComponentTypeId)),
+          doughTypeIds.has(refId(p.pizzaComponentTypeId)),
       );
     }
   }
@@ -97,7 +106,7 @@ async function validateDoughConfiguredForSizes(
       const hasValidDough = doughProducts.some((p) =>
         (p.sizeConfigurations ?? []).some(
           (c) =>
-            String(c.pizzaSizeId) === sizeKey &&
+            refId(c.pizzaSizeId) === sizeKey &&
             Number.isInteger(c.stockUnitsConsumed) &&
             c.stockUnitsConsumed >= 1,
         ),

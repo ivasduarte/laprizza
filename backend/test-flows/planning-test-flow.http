@@ -6,7 +6,7 @@
 # WEB07 - Execução de forecasts pelo serviço de IA e consulta dos resultados.
 # Pré-requisitos:
 #   - seed AI01 (npm run seed:ai01-demo -- --confirm): pizzas, tamanhos e cenários DEMO-PARTIAL e
-#     DEMO-SUFFICIENT [Demo]. O modo "stock do cenário" usa o DEMO-SUFFICIENT, que tem stock de todos os
+#     DEMO-SUFFICIENT. O modo "stock do cenário" usa o DEMO-SUFFICIENT, que tem stock de todos os
 #     componentes do forecast A (o DEMO-PARTIAL não tem Fiambre nem Cogumelos: daria 422 MISSING_SCENARIO_STOCK);
 #   - serviço Prolog (ai-scheduling) a correr e AI_SERVICE_KEY igual nos dois lados.
 # O cenário AI01 só fornece o contexto (catálogo; com stockMode=live o stock é o real):

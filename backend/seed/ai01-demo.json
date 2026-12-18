@@ -1,18 +1,23 @@
 {
   "sizes": [
-    { "_id": "de01a0000000000000000001", "name": "[Demo] S" },
-    { "_id": "de01a0000000000000000002", "name": "[Demo] M" },
-    { "_id": "de01a0000000000000000003", "name": "[Demo] L" }
+    { "_id": "de01a0000000000000000001", "name": "S" },
+    { "_id": "de01a0000000000000000002", "name": "M" },
+    { "_id": "de01a0000000000000000003", "name": "L" }
   ],
   "categories": [
-    { "_id": "de01ca000000000000000001", "name": "[Demo] Pizzas" },
-    { "_id": "de01ca000000000000000002", "name": "[Demo] Ingredientes" }
+    { "_id": "de01ca000000000000000001", "name": "Pizzas" },
+    { "_id": "de01ca000000000000000002", "name": "Ingredients" }
+  ],
+  "allergens": [
+    { "_id": "de01e0000000000000000001", "name": "Gluten" },
+    { "_id": "de01e0000000000000000002", "name": "Milk" }
   ],
   "products": [
     {
       "_id": "de01b0000000000000000001",
-      "name": "[Demo] Massa",
-      "description": "Massa produzida internamente (agregado produzido).",
+      "name": "Dough",
+      "description": "Dough made in-house (produced aggregate).",
+      "allergenIds": ["de01e0000000000000000001"],
       "price": 0,
       "sellable": false,
       "stockControlled": true,
@@ -34,8 +39,8 @@
     },
     {
       "_id": "de01b0000000000000000002",
-      "name": "[Demo] Molho",
-      "description": "Molho comprado pronto (agregado comprado).",
+      "name": "Sauce",
+      "description": "Ready-made sauce, bought in (purchased aggregate).",
       "price": 0,
       "sellable": false,
       "stockControlled": true,
@@ -50,8 +55,9 @@
     },
     {
       "_id": "de01b0000000000000000003",
-      "name": "[Demo] Mozzarella",
-      "description": "Mozzarella.",
+      "name": "Mozzarella",
+      "description": "Mozzarella cheese.",
+      "allergenIds": ["de01e0000000000000000002"],
       "price": 0,
       "sellable": false,
       "stockControlled": true,
@@ -66,8 +72,8 @@
     },
     {
       "_id": "de01b0000000000000000004",
-      "name": "[Demo] Fiambre",
-      "description": "Fiambre.",
+      "name": "Ham",
+      "description": "Sliced ham.",
       "price": 0,
       "sellable": false,
       "stockControlled": true,
@@ -82,8 +88,8 @@
     },
     {
       "_id": "de01b0000000000000000005",
-      "name": "[Demo] Cogumelos",
-      "description": "Cogumelos.",
+      "name": "Mushrooms",
+      "description": "Mushrooms.",
       "price": 0,
       "sellable": false,
       "stockControlled": true,
@@ -98,8 +104,9 @@
     },
     {
       "_id": "de01b0000000000000000006",
-      "name": "[Demo] Base pronta",
-      "description": "Base de pizza comprada pronta (produto simples).",
+      "name": "Ready-made base",
+      "description": "Ready-made pizza base, bought in (simple product).",
+      "allergenIds": ["de01e0000000000000000001"],
       "price": 0,
       "sellable": false,
       "stockControlled": true,
@@ -114,8 +121,8 @@
     },
     {
       "_id": "de01b0000000000000000007",
-      "name": "[Demo] Orégãos",
-      "description": "Orégãos (sem controlo de stock).",
+      "name": "Oregano",
+      "description": "Oregano (no stock control).",
       "price": 0,
       "sellable": false,
       "stockControlled": false,
@@ -130,8 +137,9 @@
     },
     {
       "_id": "de01b0000000000000000008",
-      "name": "[Demo] Farinha",
-      "description": "Farinha (ingrediente da massa, sem controlo de stock).",
+      "name": "Flour",
+      "description": "Flour (dough ingredient, no stock control).",
+      "allergenIds": ["de01e0000000000000000001"],
       "price": 0,
       "sellable": false,
       "stockControlled": false,
@@ -142,8 +150,8 @@
     },
     {
       "_id": "de01b0000000000000000009",
-      "name": "[Demo] Água",
-      "description": "Água (ingrediente da massa, sem controlo de stock).",
+      "name": "Water",
+      "description": "Water (dough ingredient, no stock control).",
       "price": 0,
       "sellable": false,
       "stockControlled": false,
@@ -154,8 +162,8 @@
     },
     {
       "_id": "de01b000000000000000000a",
-      "name": "[Demo] Fermento",
-      "description": "Fermento (ingrediente da massa, sem controlo de stock).",
+      "name": "Yeast",
+      "description": "Yeast (dough ingredient, no stock control).",
       "price": 0,
       "sellable": false,
       "stockControlled": false,
@@ -166,8 +174,9 @@
     },
     {
       "_id": "de01b000000000000000000b",
-      "name": "[Demo] Margherita",
-      "description": "Massa, molho e mozzarella.",
+      "name": "Margherita",
+      "description": "Dough, sauce and mozzarella.",
+      "allergenIds": ["de01e0000000000000000001", "de01e0000000000000000002"],
       "price": 8,
       "sellable": true,
       "stockControlled": false,
@@ -178,8 +187,9 @@
     },
     {
       "_id": "de01b000000000000000000c",
-      "name": "[Demo] Prosciutto e Funghi",
-      "description": "Massa, molho, mozzarella, fiambre e cogumelos.",
+      "name": "Prosciutto e Funghi",
+      "description": "Dough, sauce, mozzarella, ham and mushrooms.",
+      "allergenIds": ["de01e0000000000000000001", "de01e0000000000000000002"],
       "price": 10,
       "sellable": true,
       "stockControlled": false,
@@ -190,8 +200,9 @@
     },
     {
       "_id": "de01b000000000000000000d",
-      "name": "[Demo] Funghi Simples",
-      "description": "Base pronta, mozzarella, cogumelos e orégãos.",
+      "name": "Funghi Simples",
+      "description": "Ready-made base, mozzarella, mushrooms and oregano.",
+      "allergenIds": ["de01e0000000000000000001", "de01e0000000000000000002"],
       "price": 9,
       "sellable": true,
       "stockControlled": false,
@@ -260,8 +271,8 @@
     {
       "_id": "de01d0000000000000000001",
       "code": "DEMO-BASIC",
-      "name": "[Demo] Só produtos básicos",
-      "description": "3 Funghi Simples M. Stock suficiente; sem agregados.",
+      "name": "Basic products only",
+      "description": "3 Funghi Simples M. Sufficient stock; no aggregates.",
       "version": 1,
       "simulated": true,
       "orders": [
@@ -280,8 +291,8 @@
     {
       "_id": "de01d0000000000000000002",
       "code": "DEMO-SUFFICIENT",
-      "name": "[Demo] Stock suficiente",
-      "description": "2 Margherita M + 1 Prosciutto e Funghi M. Agregados todos em stock.",
+      "name": "Sufficient stock",
+      "description": "2 Margherita M + 1 Prosciutto e Funghi M. All aggregates in stock.",
       "version": 1,
       "simulated": true,
       "orders": [
@@ -307,7 +318,7 @@
     {
       "_id": "de01d0000000000000000003",
       "code": "DEMO-INSUFFICIENT",
-      "name": "[Demo] Stock insuficiente",
+      "name": "Insufficient stock",
       "description": "2 Prosciutto e Funghi L + 1 Margherita M + 1 Funghi Simples L.",
       "version": 1,
       "simulated": true,
@@ -340,8 +351,8 @@
     {
       "_id": "de01d0000000000000000004",
       "code": "DEMO-PARTIAL",
-      "name": "[Demo] Agregado parcialmente em stock",
-      "description": "3 Margherita M. Há 1 massa em stock; as 2 restantes são produzidas.",
+      "name": "Aggregate partly in stock",
+      "description": "3 Margherita M. There is 1 dough in stock; the other 2 are produced.",
       "version": 1,
       "simulated": true,
       "orders": [

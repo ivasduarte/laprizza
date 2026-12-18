@@ -97,7 +97,8 @@ export const update = async (
 
 export const recordAvailabilityChange = async (req, res, next, kitchenRepo) => {
   try {
-    const actorId = req.user?.id ? String(req.user.id) : null;
+    // The authenticated principal (auth.middleware -> authenticateAccessToken) exposes `userId`.
+    const actorId = req.user?.userId ? String(req.user.userId) : null;
     const correlationId = req.id || req.headers?.['x-correlation-id'] || null;
     const config = await kitchenConfigService.recordResourceAvailabilityChange(
       req.params.id,

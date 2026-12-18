@@ -41,8 +41,8 @@ test('the demo data has the expected scenarios, all simulated with their own sto
 });
 
 test('the demo data has one produced and one purchased aggregate', () => {
-  const dough = byName(data.products, '[Demo] Massa');
-  const sauce = byName(data.products, '[Demo] Molho');
+  const dough = byName(data.products, 'Dough');
+  const sauce = byName(data.products, 'Sauce');
   assert.equal(dough.aggregate.classification, 'PRODUCED');
   assert.equal(dough.aggregate.items.length, 3);
   assert.deepEqual(sauce.aggregate, { classification: 'PURCHASED', items: [] });
@@ -53,12 +53,38 @@ test('only stock controlled products have live stock', () => {
   for (const entry of data.stock) assert.ok(controlled.has(entry.productId), entry.productId);
 });
 
-test('every document uses the "[Demo] " prefix', () => {
+test('no document carries a "[Demo]" marker in its name', () => {
+  const texts = [data.sizes, data.categories, data.allergens, data.products, data.scenarios]
+    .flat()
+    .flatMap((doc) => [doc.name, doc.description ?? '']);
+  for (const text of texts) assert.ok(!text.includes('[Demo]'), text);
+});
+
+test('every document uses the reserved _id range of the seed', () => {
   throwsSeedError((d) => {
-    d.products[0].name = 'Massa';
+    d.products[0]._id = '507f1f77bcf86cd799439011';
   });
   throwsSeedError((d) => {
-    d.scenarios[0].name = 'Basic';
+    d.scenarios[0]._id = '507f1f77bcf86cd799439012';
+  });
+  throwsSeedError((d) => {
+    d.allergens[0]._id = '507f1f77bcf86cd799439013';
+  });
+});
+
+test('the classic pizzas declare their allergens, consistent with their components', () => {
+  const allergensOf = (name) =>
+    new Set(byName(data.products, name).allergenIds ?? []);
+  const gluten = data.allergens.find((a) => a.name === 'Gluten')._id;
+  const milk = data.allergens.find((a) => a.name === 'Milk')._id;
+  for (const name of ['Margherita', 'Prosciutto e Funghi', 'Funghi Simples']) {
+    assert.deepEqual(allergensOf(name), new Set([gluten, milk]), name);
+  }
+});
+
+test('an unknown allergen reference is rejected', () => {
+  throwsSeedError((d) => {
+    byName(d.products, 'Margherita').allergenIds = ['de01e00000000000000000ff'];
   });
 });
 
@@ -73,20 +99,20 @@ test('repeated or invalid ids are rejected', () => {
 
 test('live stock for a product without stock control is rejected', () => {
   throwsSeedError((d) => {
-    d.stock.push({ productId: byName(d.products, '[Demo] Farinha')._id, quantity: 1 });
+    d.stock.push({ productId: byName(d.products, 'Flour')._id, quantity: 1 });
   });
 });
 
 test('aggregate rules apply to the demo data', () => {
   throwsDomainCode((d) => {
-    byName(d.products, '[Demo] Molho').aggregate.items = [
-      { productId: byName(d.products, '[Demo] Farinha')._id, quantity: 1 },
+    byName(d.products, 'Sauce').aggregate.items = [
+      { productId: byName(d.products, 'Flour')._id, quantity: 1 },
     ];
   }, 'AGGREGATE_PURCHASED_WITH_ITEMS');
 
   throwsDomainCode((d) => {
-    byName(d.products, '[Demo] Massa').aggregate.items.push({
-      productId: byName(d.products, '[Demo] Molho')._id,
+    byName(d.products, 'Dough').aggregate.items.push({
+      productId: byName(d.products, 'Sauce')._id,
       quantity: 1,
     });
   }, 'AGGREGATE_NESTED');
@@ -105,7 +131,7 @@ test('scenario rules apply to the demo data', () => {
 test('a product without stock control cannot define stock units consumed', () => {
   assert.throws(() => {
     const copy = clone();
-    byName(copy.products, '[Demo] Orégãos').sizeConfigurations[0].stockUnitsConsumed = 1;
+    byName(copy.products, 'Oregano').sizeConfigurations[0].stockUnitsConsumed = 1;
     validateSeedData(copy);
   }, DomainError);
 });
