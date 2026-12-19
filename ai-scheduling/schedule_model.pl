@@ -17,10 +17,22 @@
 %
 % Instance:
 %   instance(Groups, Pizzas, Employees, Ovens)
-%     group(GroupId, ConfirmedAt)                      table-service/order group
+%     group(GroupId, ConfirmedAt, Fixed)               (AI08) with work that never moves:
+%       Fixed = [fixed(PizzaId, EmployeeId, AssemblyStart, AssemblyEnd,
+%                      OvenId, Slot, CookingStart, CookingEnd)]
+%       pizzas whose cooking already started (in progress or completed), with their real times
+%       (offsets may be negative). They are not sequenced, but they occupy their employee and
+%       slot and count in the table objective (a ready first pizza fixes the first readiness).
 %     pizza(PizzaId, GroupId, ReleaseAt, AssemblySeconds, CookingSeconds)
-%     employee(EmployeeId, AvailableFrom)
-%     oven(OvenId, Slots, AvailableFrom)
+%     pizza(PizzaId, GroupId, ReleaseAt, assembled(EmployeeId, Start, End), CookingSeconds)
+%       (AI08) assembly started or done: it never moves; only the cooking is planned, ready at
+%       End and never before 0.
+%     employee(EmployeeId, AvailableFrom) or employee(EmployeeId, AvailableFrom, Busy)
+%     oven(OvenId, Slots, AvailableFrom) or oven(OvenId, Slots, AvailableFrom, Busy)
+% 
+% Busy (AI08): periods in which the resource cannot work. Employee: [Start-End];
+% oven: [busy(Slot, Start, End)]. Start < end, integer offsets (End may be inf: never again); 
+% periods may overlap. The shorter forms means Busy = [].
 %
 % Schedule: list of
 %   op(PizzaId, GroupId, EmployeeId, AssemblyStart, AssemblyEnd,
@@ -35,7 +47,7 @@
                             prepare/2, decode/3, decode_prepared/3,
                             objective/3, objective_key/3, key_better/2,
                             schedule_metrics/3, check_schedule/3,
-                            op_dict/2 ]).
+                            op_dict/2, group_parts/4, fixed_ops/2, op_blocked/2 ]).
 
 :- use_module(library(apply)).
 :- use_module(library(lists)).
@@ -201,59 +213,138 @@ instance_problems(instance(Groups, Pizzas, Employees, Ovens), Problems) :-
 instance_problems(Other, [not_an_instance(Other)]).
 
 group_problems(Groups) -->
-    { findall(G, member(group(G, _), Groups), Ids) },
+    { findall(G, ( member(R, Groups), group_parts(R, G, _, _) ), Ids) },
     duplicates(group, Ids),
     foldl_dcg(group_problem, Groups).
 
-group_problem(group(G, Conf)) -->
-    !,
-    ( { integer(Conf) } -> [] ; [invalid_value(group(G), confirmedAt, Conf)] ).
+group_problem(R) -->
+    { group_parts(R, G, Conf, Fixed) }, !,
+    ( { integer(Conf) } -> [] ; [invalid_value(group(G), confirmedAt, Conf)] ),
+    (   { is_list(Fixed) }
+    ->  foldl_dcg(fixed_problem(G), Fixed)
+    ;   [invalid_value(group(G), fixed, Fixed)]
+    ).
 group_problem(Other) --> [malformed(group, Other)].
 
+% Real times of fixed work: assembly, then cooking, each with a positive length.
+fixed_problem(_, fixed(P, _, AS, AE, _, S, CS, CE)) -->
+    !,
+    (   { maplist(integer, [AS, AE, S, CS, CE]), S >= 1, AS < AE, AE =< CS, CS < CE } -> []
+    ;   [invalid_fixed_work(P)]
+    ).
+fixed_problem(G, Other) --> [malformed(fixed, G, Other)].
+
+% group_parts/4 accepts both forms of a group (with or without fixed work).
+group_parts(group(G, Conf), G, Conf, []).
+group_parts(group(G, Conf, Fixed), G, Conf, Fixed).
+
+% Both are called for every decoded sequence (exhaustive search): first the cheap checks.
+group_confirmation(Groups, G, Conf) :-
+    (   memberchk(group(G, Conf0), Groups) -> Conf = Conf0
+    ;   memberchk(group(G, Conf0, _), Groups) -> Conf = Conf0
+    ).
+
+% fixed_ops(+Groups, -Ops): the fixed work as op/9 terms (same shape as the schedule).
+fixed_ops(Groups, Ops) :-
+    (   memberchk(group(_, _, _), Groups)
+    ->  findall(op(P, G, E, AS, AE, O, S, CS, CE),
+                ( member(group(G, _, Fixed), Groups), is_list(Fixed),
+                  member(fixed(P, E, AS, AE, O, S, CS, CE), Fixed) ),
+                Ops)
+    ;   Ops = []
+    ).
+
 pizza_problems(Pizzas, Groups) -->
-    ( { Pizzas == [] } -> [no_pizzas] ; [] ),
-    { findall(P, member(pizza(P, _, _, _, _), Pizzas), Ids) },
+    { fixed_ops(Groups, FixedOps) },
+    ( { Pizzas == [], FixedOps == [] } -> [no_pizzas] ; [] ),
+    { findall(P, member(pizza(P, _, _, _, _), Pizzas), Ids0),
+      findall(P, member(op(P, _, _, _, _, _, _, _, _), FixedOps), FixedIds),
+      append(Ids0, FixedIds, Ids) },
     duplicates(pizza, Ids),
     foldl_dcg(pizza_problem(Groups), Pizzas).
 
 pizza_problem(Groups, pizza(P, G, Release, A, C)) -->
     !,
-    (   { memberchk(group(G, Conf), Groups) }
+    (   { group_confirmation(Groups, G, Conf) }
     ->  ( { integer(Release), Release >= Conf } -> []
         ; [release_before_confirmation(P, Release, Conf)] )
     ;   [unknown_group(P, G)]
     ),
-    positive(pizza(P), assemblySeconds, A),
+    assembly_problem(P, A),
     positive(pizza(P), cookingSeconds, C).
 pizza_problem(_, Other) --> [malformed(pizza, Other)].
 
+assembly_problem(P, assembled(_, AS, AE)) --> !,
+    (   { integer(AS), integer(AE), AS < AE } -> []
+    ;   [invalid_value(pizza(P), assembly, assembled(AS, AE))]
+    ).
+assembly_problem(P, A) -->
+    positive(pizza(P), assemblySeconds, A).
+
 employee_problems(Employees) -->
     ( { Employees == [] } -> [no_employees] ; [] ),
-    { findall(E, member(employee(E, _), Employees), Ids) },
+    { findall(E, ( member(R, Employees), employee_parts(R, E, _, _) ), Ids) },
     duplicates(employee, Ids),
     foldl_dcg(employee_problem, Employees).
 
-employee_problem(employee(E, From)) -->
-    !, nonneg(employee(E), availableFrom, From).
+employee_problem(R) -->
+    { employee_parts(R, E, From, Busy) }, !,
+    nonneg(employee(E), availableFrom, From),
+    busy_problems(employee(E), none, Busy).
 employee_problem(Other) --> [malformed(employee, Other)].
 
 oven_problems(Ovens) -->
     ( { Ovens == [] } -> [no_ovens] ; [] ),
-    { findall(O, member(oven(O, _, _), Ovens), Ids) },
+    { findall(O, ( member(R, Ovens), oven_parts(R, O, _, _, _) ), Ids) },
     duplicates(oven, Ids),
     foldl_dcg(oven_problem, Ovens).
 
-oven_problem(oven(O, Slots, From)) -->
-    !, positive(oven(O), slots, Slots), nonneg(oven(O), availableFrom, From).
+oven_problem(R) -->
+    { oven_parts(R, O, Slots, From, Busy) }, !,
+    positive(oven(O), slots, Slots), nonneg(oven(O), availableFrom, From),
+    busy_problems(oven(O), Slots, Busy).
 oven_problem(Other) --> [malformed(oven, Other)].
+
+% employee_parts/4 and oven_parts/5 accept both forms of a resource (with or without Busy).
+employee_parts(employee(E, From), E, From, []).
+employee_parts(employee(E, From, Busy), E, From, Busy).
+
+oven_parts(oven(O, Slots, From), O, Slots, From, []).
+oven_parts(oven(O, Slots, From, Busy), O, Slots, From, Busy).
+
+% busy_problems(+What, +SlotsOrNone, +Busy): employees use Start-End, ovens busy(Slot, Start, End).
+busy_problems(What, Slots, Busy) -->
+    (   { is_list(Busy) }
+    ->  foldl_dcg(busy_problem(What, Slots), Busy)
+    ;   [invalid_value(What, busy, Busy)]
+    ).
+
+busy_problem(What, none, Start-End) --> !,
+    busy_interval(What, Start-End).
+busy_problem(What, Slots, busy(Slot, Start, End)) -->
+    { Slots \== none }, !,
+    (   { integer(Slot), integer(Slots), Slot >= 1, Slot =< Slots } -> []
+    ;   [invalid_busy_slot(What, Slot)]
+    ),
+    busy_interval(What, Start-End).
+busy_problem(What, _, Other) --> [invalid_busy_period(What, Other)].
+
+% End may be inf: the resource never works again from Start
+% (the decoder uses another resource of the same type; the snapshot guarantees one exists).
+busy_interval(What, Start-End) -->
+    (   { integer(Start), ( integer(End) ; float(End), End =:= inf ), Start < End } -> []
+    ;   [invalid_busy_period(What, Start-End)]
+    ).
 
 % Every group must have at least one pizza: an empty group has no readiness time.
 membership_problems(Groups, Pizzas) -->
     foldl_dcg(group_has_pizza(Pizzas), Groups).
 
-group_has_pizza(Pizzas, group(G, _)) -->
-    !,
-    ( { memberchk(pizza(_, G, _, _, _), Pizzas) } -> [] ; [empty_group(G)] ).
+group_has_pizza(Pizzas, R) -->
+    { group_parts(R, G, _, Fixed) }, !,
+    ( { memberchk(pizza(_, G, _, _, _), Pizzas) ; Fixed = [_|_] } -> [] 
+    ; [empty_group(G)] 
+    ).
 group_has_pizza(_, _) --> [].
 
 positive(What, Field, V) -->
@@ -285,22 +376,53 @@ instance_pizzas(instance(_, Pizzas, _, _), Pizzas).
 % Pizzas are dispatched in sequence order; each one is assigned before the next is considered
 % (no later pizza is inserted into an earlier gap). For each pizza:
 %   1. assembly is ready at ReleaseAt (>= ConfirmedAt, checked by validate_instance/1);
-%   2. employee = best fit: among employees free by that time, the one that became free last;
-%      if none is free, the one free earliest. Ties: declaration order;
+%   2. each employee gets its earliest feasible start: not before the ready time, not before
+%      the employee is free, and the whole activity outside its busy periods (an activity is
+%      never split). Employee = best fit: the earliest start; ties: the one that became free
+%      last; then declaration order;
 %   3. cooking is ready at AssemblyEnd; oven slot chosen by the same best-fit rule over all
 %      slots (ovens in declaration order, slots 1..Slots);
-%   4. start = max(ready time, resource free time); end = start + duration.
-% Best fit keeps earlier-free resources for later pizzas that become ready sooner.
-% The rule is deterministic, so a sequence has exactly one schedule.
+%   4. end = start + duration.
+% Without busy periods this is the AI07 rule (among free resources the one freed last, else the
+% one freed earliest). Best fit keeps earlier-free resources for later pizzas that become ready
+% sooner. The rule is deterministic, so a sequence has exactly one schedule.
+
+% Fixed work (AI08): the assemblies and cookings that already started are busy periods of their
+% employee / slot, so planned work never overlaps them; a pizza already assembled only gets a
+% cooking slot (step 3), ready at its assembly end and never before 0.
 
 % prepare(+Instance, -Prepared): validated resource state, reused for every decoded sequence.
+% Each resource is Id-res(FreeFrom, SortedBusyPeriods).
 prepare(Instance, prepared(Emps, Slots)) :-
     validate_instance(Instance),
-    Instance = instance(_, _, Employees, Ovens),
-    maplist([employee(E, From), E-From]>>true, Employees, Emps),
-    findall(slot(O, S)-From,
-            ( member(oven(O, N, From), Ovens), between(1, N, S) ),
+    Instance = instance(Groups, Pizzas, Employees, Ovens),
+    fixed_occupation(Groups, Pizzas, Occupation),
+    maplist(employee_state(Occupation), Employees, Emps),
+    findall(slot(O, S)-res(From, SlotBusy),
+            ( member(R, Ovens), oven_parts(R, O, N, From, Busy), between(1, N, S),
+              slot_busy(Occupation, O, Busy, S, SlotBusy) ),
             Slots).
+
+% fixed_occupation(+Groups, +Pizzas, -Occupation): Resource-(Start-End) of the work that
+% already started; Resource = employee Id | slot(OvenId, Slot).
+fixed_occupation(Groups, Pizzas, Occupation) :-
+    fixed_ops(Groups, FixedOps),
+    findall(E-(AS-AE), member(op(_, _, E, AS, AE, _, _, _, _), FixedOps), FromFixed),
+    findall(E-(AS-AE), member(pizza(_, _, _, assembled(E, AS, AE), _), Pizzas), FromAssembled),
+    findall(slot(O, S)-(CS-CE), member(op(_, _, _, _, _, O, S, CS, CE), FixedOps), FromCooking),
+    append([FromFixed, FromAssembled, FromCooking], Occupation).
+
+employee_state(Occupation, R, E-res(From, Sorted)) :-
+    employee_parts(R, E, From, Busy),
+    findall(P, member(E-P, Occupation), Occupied),
+    append(Busy, Occupied, All),
+    msort(All, Sorted).
+
+slot_busy(Occupation, Oven, Busy, Slot, Sorted) :-
+    findall(Start-End, member(busy(Slot, Start, End), Busy), Periods),
+    findall(P, member(slot(Oven, Slot)-P, Occupation), Occupied),
+    append(Periods, Occupied, All),
+    msort(All, Sorted).
 
 decode(Instance, Sequence, Schedule) :-
     prepare(Instance, Prepared),
@@ -311,35 +433,66 @@ decode_prepared(prepared(Emps, Slots), Sequence, Schedule) :-
     decode_seq(Sequence, Emps, Slots, Schedule).
 
 decode_seq([], _, _, []).
+decode_seq([pizza(P, G, _, assembled(E, AS, AE), C)|Ps], Emps, Slots0,
+           [op(P, G, E, AS, AE, O, S, CS, CE)|Ops]) :-
+    !,
+    Ready is max(AE, 0),                        % never planned in the past
+    best_fit(Slots0, Ready, C, slot(O, S), CS),
+    time_plus(CS, C, CE),
+    take(Slots0, slot(O, S), CE, Slots1),
+    decode_seq(Ps, Emps, Slots1, Ops).
 decode_seq([pizza(P, G, Release, A, C)|Ps], Emps0, Slots0,
            [op(P, G, E, AS, AE, O, S, CS, CE)|Ops]) :-
-    best_fit(Emps0, Release, E, EFree),
-    AS is max(Release, EFree), AE is AS + A,
-    set_free(Emps0, E, AE, Emps1),
-    best_fit(Slots0, AE, slot(O, S), SFree),
-    CS is max(AE, SFree), CE is CS + C,
-    set_free(Slots0, slot(O, S), CE, Slots1),
+    best_fit(Emps0, Release, A, E, AS),
+    time_plus(AS, A, AE),
+    take(Emps0, E, AE, Emps1),
+    best_fit(Slots0, AE, C, slot(O, S), CS),
+    time_plus(CS, C, CE),
+    take(Slots0, slot(O, S), CE, Slots1),
     decode_seq(Ps, Emps1, Slots1, Ops).
 
-% best_fit(+Resources, +ReadyAt, -Resource, -Free)
-best_fit([R0-F0|Rs], Ready, R, F) :-
-    best_fit_(Rs, Ready, R0, F0, R, F).
+% best_fit(+Resources, +ReadyAt, +Duration, -Resource, -Start)
+best_fit([R0-res(F0, B0)|Rs], Ready, Duration, R, Start) :-
+    earliest_start(Ready, F0, Duration, B0, S0),
+    best_fit_(Rs, Ready, Duration, R0, S0, F0, R, Start).
 
-best_fit_([], _, R, F, R, F).
-best_fit_([R1-F1|Rs], Ready, R0, F0, R, F) :-
-    (   better_fit(F1, F0, Ready)
-    ->  best_fit_(Rs, Ready, R1, F1, R, F)
-    ;   best_fit_(Rs, Ready, R0, F0, R, F)
+best_fit_([], _, _, R, S, _, R, S).
+best_fit_([R1-res(F1, B1)|Rs], Ready, Duration, R0, S0, F0, R, S) :-
+    earliest_start(Ready, F1, Duration, B1, S1),
+    (   better_fit(S1, F1, S0, F0)
+    ->  best_fit_(Rs, Ready, Duration, R1, S1, F1, R, S)
+    ;   best_fit_(Rs, Ready, Duration, R0, S0, F0, R, S)
     ).
 
-% better_fit(+Candidate, +Current, +Ready): strictly better, so ties keep declaration order.
-better_fit(F1, F0, Ready) :-
-    (   F0 =< Ready
-    ->  F1 =< Ready, F1 > F0          % both free: the one freed last
-    ;   ( F1 =< Ready -> true ; F1 < F0 )   % current busy: any free one, or freed earlier
+% better_fit(+Start1, +Free1, +Start0, +Free0): candidate strictly better than the current one
+% (earlier start, then freed last), so ties keep declaration order.
+better_fit(S1, F1, S0, F0) :-
+    (   S1 < S0 -> true
+    ;   S1 =:= S0, F1 > F0
     ).
 
-set_free([R-_|Rs], R, F, [R-F|Rs]) :- !.
+% earliest_start(+Ready, +Free, +Duration, +SortedBusy, -Start): first instant >= Ready and >= Free
+% where [Start, Start + Duration) overlaps no busy period.
+earliest_start(Ready, Free, Duration, Busy, Start) :-
+    T0 is max(Ready, Free),
+    first_fit(Busy, T0, Duration, Start).
+
+first_fit([], T, _, T).
+first_fit([BS-BE|Bs], T, Duration, Start) :-
+    (   BE =< T                         % the period is already over
+    ->  first_fit(Bs, T, Duration, Start)
+    ;   T + Duration =< BS              % the activity ends before the period starts
+    ->  Start = T
+    ;   T1 is max(T, BE),               % otherwise wait until the period ends
+        first_fit(Bs, T1, Duration, Start)
+    ).
+
+% take(+Resources, +Resource, +End, -Resources1): the resource is busy until End; blocked work
+% (AI08, infinite End) takes nothing, so it never blocks the pizzas that come after it.
+take(Resources, R, End, Resources1) :-
+    (   integer(End) -> set_free(Resources, R, End, Resources1) ; Resources1 = Resources ).
+
+set_free([R-res(_, B)|Rs], R, F, [R-res(F, B)|Rs]) :- !.
 set_free([X|Rs], R, F, [X|Rs1]) :- set_free(Rs, R, F, Rs1).
 
 % ---------------------------------------------------------------------------------------------
@@ -348,19 +501,26 @@ set_free([X|Rs], R, F, [X|Rs1]) :- set_free(Rs, R, F, Rs1).
 % Waiting(g) = last cooking end of g - ConfirmedAt(g); Gap(g) = last - first cooking end.
 % Every group has equal weight; a single-pizza group has gap 0.
 
+% Fixed work (AI08) counts with its real cooking end: the confirmation is never reset, and a
+% pizza already ready keeps the first readiness of its group.
+
 % objective_key(+Groups, +Schedule, -Wait-Gap)
 objective_key(Groups, Schedule, Wait-Gap) :-
-    group_ready_times(Schedule, ByGroup),
+    group_ready_times(Groups, Schedule, ByGroup),
     foldl(add_group(Groups), ByGroup, 0-0, Wait-Gap).
 
 add_group(Groups, G-(First-Last), W0-G0, W-Gp) :-
-    memberchk(group(G, Conf), Groups),
-    W is W0 + Last - Conf,
-    Gp is G0 + Last - First.
+    group_confirmation(Groups, G, Conf),
+    span(Conf, Last, Wait),
+    span(First, Last, Gap),
+    time_plus(W0, Wait, W),
+    time_plus(G0, Gap, Gp).
 
-% ByGroup: GroupId-(FirstReady-LastReady), sorted by GroupId.
-group_ready_times(Schedule, ByGroup) :-
-    maplist([op(_, G, _, _, _, _, _, _, CE), G-CE]>>true, Schedule, Pairs),
+% ByGroup: GroupId-(FirstReady-LastReady), sorted by GroupId; planned and fixed cooking ends.
+group_ready_times(Groups, Schedule, ByGroup) :-
+    fixed_ops(Groups, FixedOps),
+    append(FixedOps, Schedule, All),
+    maplist([op(_, G, _, _, _, _, _, _, CE), G-CE]>>true, All, Pairs),
     keysort(Pairs, Sorted),
     group_pairs_by_key(Sorted, Grouped),
     maplist([G-Ends, G-(First-Last)]>>(min_list(Ends, First), max_list(Ends, Last)),
@@ -378,10 +538,12 @@ key_better(W1-G1, W2-G2) :-
 
 % schedule_metrics(+Instance, +Schedule, -Metrics): everything AI07 must report, in seconds.
 schedule_metrics(instance(Groups, _, _, _), Schedule, Metrics) :-
-    group_ready_times(Schedule, ByGroup),
+    group_ready_times(Groups, Schedule, ByGroup),
     maplist(group_metric(Groups), ByGroup, Tables),
     objective_key(Groups, Schedule, Wait-Gap),
-    maplist([op(_, _, _, _, _, _, _, _, CE), CE]>>true, Schedule, Ends),
+    fixed_ops(Groups, FixedOps),
+    append(FixedOps, Schedule, All),
+    maplist([op(_, _, _, _, _, _, _, _, CE), CE]>>true, All, Ends),
     max_list(Ends, Finish),
     Metrics = _{ totalWaitingSeconds: Wait, totalReadinessGapSeconds: Gap,
                  planFinishSeconds: Finish, tables: Tables }.
@@ -389,16 +551,37 @@ schedule_metrics(instance(Groups, _, _, _), Schedule, Metrics) :-
 group_metric(Groups, G-(First-Last),
              _{ groupId: G, confirmedAt: Conf, firstReadyAt: First, lastReadyAt: Last,
                 waitingSeconds: W, readinessGapSeconds: Gap }) :-
-    memberchk(group(G, Conf), Groups),
-    W is Last - Conf,
-    Gap is Last - First.
+    group_confirmation(Groups, G, Conf),
+    span(Conf, Last, W),
+    span(First, Last, Gap).
 
 op_dict(op(P, G, E, AS, AE, O, S, CS, CE),
         _{ pizzaId: P, groupId: G,
            assembly: _{ employeeId: E, start: AS, end: AE, duration: AD },
            cooking: _{ ovenId: O, slot: S, start: CS, end: CE, duration: CD } }) :-
-    AD is AE - AS,
-    CD is CE - CS.
+    span(AS, AE, AD),
+    span(CS, CE, CD).
+
+% span(+Start, +End, -Length): End - Start, or inf for blocked work (AI08): an activity that no
+% resource can ever take has infinite times, and inf - inf is undefined.
+span(Start, End, Length) :-
+    (   infinite(End) -> Length = End ; Length is End - Start ).
+
+% time_plus(+A, +B, -Sum): A + B, inf when either is inf (SWI raises float_overflow on inf + 1).
+time_plus(A, B, Sum) :-
+    (   infinite(A) -> Sum = A
+    ;   infinite(B) -> Sum = B
+    ;   Sum is A + B
+    ).
+
+infinite(X) :- float(X), X =:= inf.
+
+% op_blocked(+Op, -Activity): the op could not be planned (AI08): no employee (assembly) or no
+% oven slot (cooking) will ever be usable for it, so its decoded start is infinite.
+op_blocked(op(_, _, _, AS, _, _, _, CS, _), Activity) :-
+    (   \+ integer(AS) -> Activity = assembly
+    ;   \+ integer(CS) -> Activity = cooking
+    ).
 
 % ---------------------------------------------------------------------------------------------
 % Independent feasibility check (used by tests and as a guard for any algorithm)
@@ -406,11 +589,14 @@ op_dict(op(P, G, E, AS, AE, O, S, CS, CE),
 % check_schedule(+Instance, +Schedule, -Problems): [] when feasible. Checks each rule directly
 % instead of replaying the decoder, so a decoder bug cannot hide itself.
 
+% Fixed work (AI08) is not part of the schedule, but planned work must not overlap it.
 check_schedule(instance(Groups, Pizzas, Employees, Ovens), Schedule, Problems) :-
+    fixed_ops(Groups, FixedOps),
+    append(FixedOps, Schedule, All),
     phrase(( coverage(Pizzas, Schedule),
              foldl_dcg(op_rules(Groups, Pizzas, Employees, Ovens), Schedule),
-             no_overlap(employee, Schedule),
-             no_overlap(slot, Schedule) ), Problems).
+             no_overlap(employee, All),
+             no_overlap(slot, All) ), Problems).
 
 coverage(Pizzas, Schedule) -->
     { maplist([pizza(P, _, _, _, _), P]>>true, Pizzas, Expected0), msort(Expected0, Expected),
@@ -420,25 +606,43 @@ coverage(Pizzas, Schedule) -->
 op_rules(Groups, Pizzas, Employees, Ovens, op(P, G, E, AS, AE, O, S, CS, CE)) -->
     (   { memberchk(pizza(P, G0, Release, A, C), Pizzas) }
     ->  rule(G == G0, wrong_group(P)),
-        { memberchk(group(G0, Conf), Groups) },
-        rule(AS >= Release, assembly_before_release(P)),
-        rule(AS >= Conf, assembly_before_confirmation(P)),
-        rule(AE - AS =:= A, wrong_assembly_duration(P)),
+        { group_confirmation(Groups, G0, Conf) },
+        assembly_rules(A, P, Release, Conf, Employees, E, AS, AE),
         rule(CS >= AE, cooking_before_assembly_end(P)),
+        rule(CS >= 0, cooking_in_the_past(P)),
         rule(CE - CS =:= C, wrong_cooking_duration(P)),
-        (   { memberchk(employee(E, EFrom), Employees) }
-        ->  rule(AS >= EFrom, employee_unavailable(P, E))
-        ;   [unknown_employee(P, E)]
-        ),
-        (   { memberchk(oven(O, Slots, OFrom), Ovens) }
+        (   { once(( member(OR, Ovens), oven_parts(OR, O, Slots, OFrom, OBusy) )) }
         ->  rule(( integer(S), S >= 1, S =< Slots ), unknown_slot(P, O, S)),
-            rule(CS >= OFrom, oven_unavailable(P, O))
+            rule(CS >= OFrom, oven_unavailable(P, O)),
+            rule(\+ overlaps_slot_busy(CS, CE, S, OBusy), oven_busy(P, O, S))
         ;   [unknown_oven(P, O)]
         )
     ;   [unknown_pizza(P)]
     ).
 
+% A fixed assembly (AI08) must be kept exactly as it was; it is real work, so the planning rules
+% (release, duration, availability) do not apply to it.
+assembly_rules(assembled(FE, FAS, FAE), P, _, _, _, E, AS, AE) --> !,
+    rule(( E == FE, AS == FAS, AE == FAE ), fixed_assembly_changed(P)).
+assembly_rules(A, P, Release, Conf, Employees, E, AS, AE) -->
+    rule(AS >= Release, assembly_before_release(P)),
+    rule(AS >= Conf, assembly_before_confirmation(P)),
+    rule(AE - AS =:= A, wrong_assembly_duration(P)),
+    (   { once(( member(ER, Employees), employee_parts(ER, E, EFrom, EBusy) )) }
+    ->  rule(AS >= EFrom, employee_unavailable(P, E)),
+        rule(\+ overlaps_busy(AS, AE, EBusy), employee_busy(P, E))
+    ;   [unknown_employee(P, E)]
+    ).
+
 rule(Goal, Problem) --> ( { call(Goal) } -> [] ; [Problem] ).
+
+
+% An activity [Start, End) may touch a busy period but never overlap it.
+overlaps_busy(Start, End, Busy) :-
+    member(BS-BE, Busy), Start < BE, BS < End, !.
+
+overlaps_slot_busy(Start, End, Slot, Busy) :-
+    member(busy(Slot, BS, BE), Busy), Start < BE, BS < End, !.
 
 % Intervals on the same employee / oven slot must not overlap (end == next start is fine).
 no_overlap(Kind, Schedule) -->

@@ -1,5 +1,5 @@
 {
-  "contractVersion": "1.0",
+  "contractVersion": "1.1",
   "request": {
     "planOrigin": "2026-12-10T10:00:00+00:00",
     "algorithm": { "name": "baseline", "parameters": {} },
@@ -116,7 +116,7 @@
   },
   "result": {
     "status": "ok",
-    "contractVersion": "1.0",
+    "contractVersion": "1.1",
     "simulation": true,
     "timeUnit": "seconds",
     "planOrigin": "2026-12-10T10:00:00+00:00",
@@ -140,7 +140,8 @@
           "employeeId": "emp-1",
           "startOffset": 0,
           "endOffset": 55,
-          "duration": 55
+          "duration": 55,
+          "state": "planned"
         },
         "cooking": {
           "ovenId": "oven-1",
@@ -148,7 +149,8 @@
           "startOffset": 55,
           "endOffset": 135,
           "duration": 80,
-          "dependsOn": "assembly"
+          "dependsOn": "assembly",
+          "state": "planned"
         }
       },
       {
@@ -158,7 +160,8 @@
           "employeeId": "emp-2",
           "startOffset": 0,
           "endOffset": 63,
-          "duration": 63
+          "duration": 63,
+          "state": "planned"
         },
         "cooking": {
           "ovenId": "oven-1",
@@ -166,7 +169,8 @@
           "startOffset": 63,
           "endOffset": 153,
           "duration": 90,
-          "dependsOn": "assembly"
+          "dependsOn": "assembly",
+          "state": "planned"
         }
       },
       {
@@ -176,7 +180,8 @@
           "employeeId": "emp-1",
           "startOffset": 55,
           "endOffset": 96,
-          "duration": 41
+          "duration": 41,
+          "state": "planned"
         },
         "cooking": {
           "ovenId": "oven-2",
@@ -184,7 +189,8 @@
           "startOffset": 96,
           "endOffset": 156,
           "duration": 60,
-          "dependsOn": "assembly"
+          "dependsOn": "assembly",
+          "state": "planned"
         }
       }
     ],
@@ -196,7 +202,9 @@
         "firstReadyOffset": 135,
         "lastReadyOffset": 153,
         "waitingSeconds": 153,
-        "readinessGapSeconds": 18
+        "readinessGapSeconds": 18,
+        "protectedDeadlineOffset": null,
+        "completedPizzas": 0
       },
       {
         "groupId": "grp-t02",
@@ -205,7 +213,9 @@
         "firstReadyOffset": 156,
         "lastReadyOffset": 156,
         "waitingSeconds": 146,
-        "readinessGapSeconds": 0
+        "readinessGapSeconds": 0,
+        "protectedDeadlineOffset": null,
+        "completedPizzas": 0
       }
     ],
     "objective": {

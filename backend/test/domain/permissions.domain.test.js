@@ -56,7 +56,11 @@ test('users without roles (or with unknown roles) get only the Guest permissions
   assert.deepEqual(permissionsFor([]), ['catalogue:read', 'orders:create', 'orders:read:own']);
   assert.deepEqual(permissionsFor(), ['catalogue:read', 'orders:create', 'orders:read:own']);
   assert.deepEqual(permissionsFor(null), ['catalogue:read', 'orders:create', 'orders:read:own']);
-  assert.deepEqual(permissionsFor(['GUEST', 'ROOT']), ['catalogue:read', 'orders:create', 'orders:read:own']);
+  assert.deepEqual(permissionsFor(['GUEST', 'ROOT']), [
+    'catalogue:read',
+    'orders:create',
+    'orders:read:own',
+  ]);
 });
 
 test('base roles follow Table 1', () => {
@@ -76,6 +80,7 @@ test('base roles follow Table 1', () => {
     'orders:queue:read',
     'orders:read',
     'orders:read:own',
+    'plans:read',
     'products:read',
     'resources:read',
     'stock:read',
@@ -98,6 +103,10 @@ test('base roles follow Table 1', () => {
     'orders:read:own',
     'pizzas:write',
     'planning:execute',
+    'plans:activate',
+    'plans:generate',
+    'plans:read',
+    'plans:save',
     'products:read',
     'products:write',
     'resources:read',
@@ -162,7 +171,13 @@ test('SYS04: every base role reads the shared folder; only ADMINISTRATOR writes 
 
 test('AA06: ADMINISTRATOR grants no restaurant management (needs MANAGER as well)', () => {
   const admin = permissionsFor([Roles.ADMINISTRATOR]);
-  for (const denied of ['customers:read', 'products:write', 'stock:read', 'kitchen:read', 'planning:execute']) {
+  for (const denied of [
+    'customers:read',
+    'products:write',
+    'stock:read',
+    'kitchen:read',
+    'planning:execute',
+  ]) {
     assert.ok(!hasPermission(admin, denied), denied);
   }
   const both = permissionsFor([Roles.ADMINISTRATOR, Roles.MANAGER]);
@@ -269,4 +284,23 @@ test('a Customer always gets the own-data permissions: the phone is only asked i
   const permissions = permissionsFor([Roles.CUSTOMER]);
   assert.ok(permissions.includes(Permission.CUSTOMERS_READ_OWN));
   assert.ok(permissions.includes(Permission.CUSTOMERS_WRITE_OWN));
+});
+
+test('BCK14: staff consult the preparation plans; only the Manager generates, saves and activates', () => {
+  const employee = permissionsFor([Roles.EMPLOYEE]);
+  const manager = permissionsFor([Roles.MANAGER]);
+  const changes = [Permission.PLANS_GENERATE, Permission.PLANS_SAVE, Permission.PLANS_ACTIVATE];
+
+  assert.ok(hasPermission(employee, Permission.PLANS_READ));
+  for (const permission of changes) assert.equal(hasPermission(employee, permission), false);
+  for (const permission of [Permission.PLANS_READ, ...changes]) {
+    assert.ok(hasPermission(manager, permission));
+  }
+  // Administrators and Customers get none of them just for their role.
+  for (const roles of [[Roles.ADMINISTRATOR], [Roles.CUSTOMER], []]) {
+    assert.equal(
+      permissionsFor(roles).some((permission) => permission.startsWith('plans:')),
+      false,
+    );
+  }
 });

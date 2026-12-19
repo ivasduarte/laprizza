@@ -107,3 +107,13 @@ test('loadConfig reads HOST', () => {
   assert.equal(loadConfig({ JWT_SECRET: 'x', HOST: '127.0.0.1' }).host, '127.0.0.1');
   assert.equal(loadConfig({ JWT_SECRET: 'x', HOST: '' }).host, undefined);
 });
+
+/**
+ * Unit test: limits of the plan confirmation alert (BCK14).
+ */
+test('loadConfig alerts from 5 waiting orders or 3 minutes by default', () => {
+  assert.deepEqual(loadConfig({ JWT_SECRET: 'x' }).planningAlert, {
+    minOrders: 5,
+    maxWaitSeconds: 180,
+  });
+});

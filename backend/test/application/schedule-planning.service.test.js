@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   LeftOutReason,
   createSchedulePlanningService,
+  noExecutionData,
+  simulatedRows,
   splitPlannable,
   toSchedulingQueue,
 } from '../../src/application/planning/schedule-planning.service.js';
@@ -283,5 +285,236 @@ describe('orders that cannot be planned yet (AI07)', () => {
     const result = { status: 'ok', diagnostics: { warnings: [] } };
     const { service } = build({ result });
     assert.equal(await service.proposePlan({ algorithm: { name: 'baseline', parameters: {} } }), result);
+  });
+});
+
+describe('calculatePlan (BCK14)', () => {
+  const baseline = { name: 'baseline', parameters: {} };
+
+  it('returns the result with the exact input sent to the AI service', async () => {
+    const { service, aiServiceClient } = build();
+    const plan = await service.calculatePlan({ algorithm: baseline });
+
+    const [, request, snapshot] = aiServiceClient.calculate.mock.calls[0].arguments;
+    assert.equal(plan.input.request, request);
+    assert.equal(plan.input.snapshot, snapshot);
+    assert.deepEqual(plan.result, { status: 'ok' });
+    assert.equal(plan.snapshotAt, NOW);
+    assert.equal(plan.planOrigin, NOW);
+  });
+
+  it('starts the plan at planOriginFor, and keeps the time when the data was read', async () => {
+    const { service } = build();
+    const plan = await service.calculatePlan({
+      algorithm: baseline,
+      planOriginFor: (at) => new Date(at.getTime() + 90_000),
+    });
+
+    assert.equal(plan.planOrigin.toISOString(), '2026-12-10T10:06:30.000Z');
+    assert.equal(plan.input.request.planOrigin, '2026-12-10T10:06:30.000Z');
+    assert.equal(plan.input.snapshot.meta.retrievedAt, '2026-12-10T10:05:00.000Z');
+  });
+
+  it('passes the signal to the AI service client', async () => {
+    const { service, aiServiceClient } = build();
+    const { signal } = new AbortController();
+    await service.calculatePlan({ algorithm: baseline, signal });
+    assert.equal(aiServiceClient.calculate.mock.calls[0].arguments[3].signal, signal);
+  });
+});
+
+describe('calculatePlan with a previous plan (AI08, contract 1.1)', () => {
+  const replan = {
+    reason: 'NEW_WORK',
+    previousPlan: {
+      planId: 'plan-0',
+      planOrigin: '2026-12-10T10:00:00.000Z',
+      dispatchSequence: [],
+      activities: [],
+    },
+  };
+
+  it('sends request.replan, built from the kitchen read for this plan', async () => {
+    const { service, aiServiceClient } = build();
+    const replanFor = mock.fn(() => replan);
+    const { input } = await service.calculatePlan({ algorithm: { name: 'baseline' }, replanFor });
+    assert.equal(replanFor.mock.callCount(), 1);
+    assert.deepEqual(replanFor.mock.calls[0].arguments, [KITCHEN]);
+    const [, request] = aiServiceClient.calculate.mock.calls[0].arguments;
+    assert.deepEqual(request.replan, replan);
+    assert.deepEqual(input.request.replan, replan);
+  });
+
+  it('a first plan has no replan in its request', async () => {
+    const { service, aiServiceClient } = build();
+    await service.calculatePlan({ algorithm: { name: 'baseline' } });
+    const [, request] = aiServiceClient.calculate.mock.calls[0].arguments;
+    assert.equal('replan' in request, false);
+  });
+});
+
+describe('started work with its execution (AI08, contract 1.1, 2.3 and 2.4)', () => {
+  const ASSEMBLY = { employeeId: 'emp-1', startedAt: '2026-12-10T10:01:00.000Z', endedAt: null };
+  const started = (id, status, groupId = 'g1') =>
+    row({ workItemId: id, status, group: { kind: 'ORDER', id: groupId } });
+
+  function buildWith(rows, executions) {
+    const built = build({ rows });
+    const listExecutions = mock.fn(
+      async (ids) => new Map(ids.filter((id) => executions[id]).map((id) => [id, executions[id]])),
+    );
+    const service = createSchedulePlanningService({
+      pizzaQueueService: built.pizzaQueueService,
+      loadKitchenConfiguration: built.loadKitchenConfiguration,
+      aiServiceClient: built.aiServiceClient,
+      listExecutions,
+      clock: () => NOW,
+      newId: () => 'snap-1',
+    });
+    return { ...built, service, listExecutions };
+  }
+
+  it('plans a group with started work and its executions, all its pizzas included', async () => {
+    const rows = [
+      started('o1-0-0', 'COMPLETED'),
+      started('o1-0-1', 'IN_PROGRESS'),
+      row({ workItemId: 'o1-0-2', acceptanceSeq: 3 }),
+    ];
+    const done = { assembly: { ...ASSEMBLY, endedAt: '2026-12-10T10:01:55.000Z' }, cooking: null };
+    const { service, listExecutions } = buildWith(rows, {
+      'o1-0-0': done,
+      'o1-0-1': { assembly: ASSEMBLY, cooking: null },
+    });
+    const { input, result } = await service.calculatePlan({ algorithm: { name: 'baseline' } });
+    assert.deepEqual(listExecutions.mock.calls[0].arguments, [['o1-0-0', 'o1-0-1']]);
+    const pizzas = input.snapshot.queue.pizzas;
+    assert.deepEqual(
+      pizzas.map((p) => p.id),
+      ['o1-0-0', 'o1-0-1', 'o1-0-2'],
+    );
+    assert.deepEqual(pizzas[0].execution, done);
+    assert.deepEqual(pizzas[1].execution, { assembly: ASSEMBLY, cooking: null });
+    assert.equal('execution' in pizzas[2], false); // a waiting pizza has no execution
+    assert.deepEqual(result.diagnostics?.warnings ?? [], []);
+  });
+
+  it('without the execution of a started pizza the order is left out, as before', async () => {
+    const rows = [
+      started('o1-0-0', 'IN_PROGRESS'),
+      row({ workItemId: 'o1-0-1', acceptanceSeq: 2 }),
+    ];
+    const { service } = buildWith(rows, {});
+    await assert.rejects(service.calculatePlan({ algorithm: { name: 'baseline' } }), (err) => {
+      assert.equal(err.code, 'NO_PLANNABLE_PIZZAS');
+      assert.equal(err.details.leftOut[0].reason, LeftOutReason.WORK_ALREADY_STARTED);
+      return true;
+    });
+  });
+
+  it('sends work in progress of another order, so its employee and oven slot stay busy', async () => {
+    const rows = [
+      started('o9-0-0', 'IN_PROGRESS', 'g9'),
+      row({ workItemId: 'o1-0-0', acceptanceSeq: 2 }),
+    ];
+    const { service } = buildWith(rows, { 'o9-0-0': { assembly: ASSEMBLY, cooking: null } });
+    const { input } = await service.calculatePlan({ algorithm: { name: 'baseline' } });
+    assert.deepEqual(
+      input.snapshot.queue.groups.map((g) => g.id),
+      ['g9', 'g1'],
+    );
+  });
+
+  it('work in progress alone is nothing to plan', async () => {
+    const { service } = buildWith([started('o9-0-0', 'IN_PROGRESS', 'g9')], {
+      'o9-0-0': { assembly: ASSEMBLY, cooking: null },
+    });
+    await assert.rejects(service.calculatePlan({ algorithm: { name: 'baseline' } }), {
+      code: 'NO_PENDING_PIZZAS',
+    });
+  });
+
+  it('asks for executions only when some pizza started', async () => {
+    const { service, listExecutions } = buildWith([row()], {});
+    await service.calculatePlan({ algorithm: { name: 'baseline' } });
+    assert.equal(listExecutions.mock.callCount(), 0);
+  });
+
+  it('the default port has no execution: started work stays left out', async () => {
+    assert.deepEqual(await noExecutionData(['x']), new Map());
+    const { plannable, leftOut } = splitPlannable([
+      started('o1-0-0', 'IN_PROGRESS'),
+      row({ workItemId: 'o1-0-1', acceptanceSeq: 2 }),
+    ]);
+    assert.equal(plannable.length, 0);
+    assert.equal(leftOut[0].reason, LeftOutReason.WORK_ALREADY_STARTED);
+  });
+});
+
+describe('simulated pizzas (AI08, special pizza for VIS10)', () => {
+  const special = {
+    id: 'special-1',
+    groupId: 'special-group-1',
+    item: {
+      size: { id: 's-l', name: 'Large' },
+      components: [{ id: 'c-dough', typeId: 't1', typeName: 'Base Dough', stockUnits: 3, role: 'DOUGH' }],
+    },
+  };
+
+  it('simulatedRows: the newest work, in a group of its own, released when the data is read', () => {
+    const rows = simulatedRows([special], [row({ acceptanceSeq: 7 }), row({ acceptanceSeq: 4 })], NOW);
+    assert.deepEqual(rows, [
+      {
+        workItemId: 'special-1',
+        acceptanceSeq: 8,
+        enqueuedAt: NOW,
+        status: 'QUEUED',
+        order: { id: 'special-group-1', confirmedAt: NOW, deliveryMarker: null },
+        group: { id: 'special-group-1' },
+        item: special.item,
+      },
+    ]);
+  });
+
+  it('adds the pizza to the queue and marks the request and the snapshot as a simulation', async () => {
+    const { service, aiServiceClient } = build();
+    const { input } = await service.calculatePlan({
+      algorithm: { name: 'baseline' },
+      simulatedPizzas: [special],
+    });
+    const [, request, snapshot] = aiServiceClient.calculate.mock.calls[0].arguments;
+    assert.equal(request.simulation, true);
+    assert.equal(snapshot.meta.simulated, true);
+    assert.deepEqual(
+      snapshot.queue.pizzas.map((p) => [p.id, p.groupId, p.acceptanceSeq]),
+      [
+        ['o1-0-0', 'g1', 1],
+        ['special-1', 'special-group-1', 2],
+      ],
+    );
+    assert.deepEqual(snapshot.queue.groups[1], {
+      id: 'special-group-1',
+      orderId: 'special-group-1',
+      deliveryMarker: null,
+      confirmedAt: NOW.toISOString(),
+    });
+    assert.deepEqual(input.snapshot, snapshot);
+  });
+
+  it('can be simulated in a kitchen without pending pizzas', async () => {
+    const { service, aiServiceClient } = build({ rows: [] });
+    await service.calculatePlan({ algorithm: { name: 'baseline' }, simulatedPizzas: [special] });
+    const [, , snapshot] = aiServiceClient.calculate.mock.calls[0].arguments;
+    assert.deepEqual(
+      snapshot.queue.pizzas.map((p) => p.id),
+      ['special-1'],
+    );
+  });
+
+  it('a plan without simulated pizzas is not a simulation', async () => {
+    const { service, aiServiceClient } = build();
+    await service.calculatePlan({ algorithm: { name: 'baseline' } });
+    const [, request, snapshot] = aiServiceClient.calculate.mock.calls[0].arguments;
+    assert.equal(request.simulation, false);
+    assert.equal(snapshot.meta.simulated, false);
   });
 });

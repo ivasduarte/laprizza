@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import Order from './order.model.js';
-import { WorkItemStatus } from '../../domain/orders/order.domain.js';
+import { OrderStatus, WorkItemStatus } from '../../domain/orders/order.domain.js';
 
 const MAX_LISTED = 100;
 const MAX_QUEUE = 500;
@@ -102,4 +102,45 @@ export async function listWorkItemsOfPendingOrders({ maxOrders = MAX_PENDING_ORD
     WORK_ITEM_ROW,
   ]);
   return { rows, truncated, maxOrders };
+}
+
+/**
+ * Orders with QUEUED pizzas, with the state of each pizza (BCK14 alert). No customer data.
+ * @returns {Promise<{id: string, confirmedAt: Date, deliveryMarker: string|null,
+ *   pizzas: {id: string, status: string, acceptanceSeq: number}[]}[]>}
+ */
+export async function listOrdersWithQueuedPizzas() {
+  const orders = await Order.find(
+    { 'workItems.status': WorkItemStatus.QUEUED, status: { $ne: OrderStatus.CANCELLED } },
+    {
+      confirmedAt: 1,
+      'deliveryMarker.code': 1,
+      'workItems.id': 1,
+      'workItems.status': 1,
+      'workItems.acceptanceSeq': 1,
+    },
+  ).lean();
+  return orders.map((order) => ({
+    id: String(order._id),
+    confirmedAt: order.confirmedAt,
+    deliveryMarker: order.deliveryMarker?.code ?? null,
+    pizzas: order.workItems,
+  }));
+}
+
+/**
+ * The current state of every pizza of the given orders (BCK14 checks it before an activation).
+ * @param {string[]} orderIds
+ * @returns {Promise<{id: string, status: string, orderStatus: string}[]>}
+ */
+export async function listWorkItemStates(orderIds) {
+  const ids = orderIds.filter((id) => mongoose.isValidObjectId(id));
+  if (ids.length === 0) return [];
+  const orders = await Order.find(
+    { _id: { $in: ids } },
+    { status: 1, 'workItems.id': 1, 'workItems.status': 1 },
+  ).lean();
+  return orders.flatMap((order) =>
+    order.workItems.map(({ id, status }) => ({ id, status, orderStatus: order.status })),
+  );
 }

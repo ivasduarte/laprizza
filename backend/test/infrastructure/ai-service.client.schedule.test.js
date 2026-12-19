@@ -66,3 +66,33 @@ describe('timeoutFor', () => {
     assert.equal(timeoutFor('schedule', exhaustive, 15_000), 15_000);
   });
 });
+
+describe('cancelling a calculation (BCK14)', () => {
+  /** Never answers: like fetch, it rejects with the reason of the signal. */
+  const pendingFetch = (_url, { signal }) =>
+    new Promise((_resolve, reject) => {
+      if (signal.aborted) reject(signal.reason);
+      signal.addEventListener('abort', () => reject(signal.reason));
+    });
+
+  it('stops the request when the signal is aborted', async () => {
+    const controller = new AbortController();
+    const calculation = client(pendingFetch).calculate('schedule', request, {}, { signal: controller.signal });
+    controller.abort();
+    await assert.rejects(calculation, (err) => err.status === 504 && err.code === 'AI_SERVICE_TIMEOUT');
+  });
+
+  it('keeps the time limit when a signal is given', async () => {
+    // AbortSignal.timeout does not keep the process alive by itself.
+    const keepAlive = setTimeout(() => {}, 5_000);
+    try {
+      const quick = createAiServiceClient({ baseUrl: 'http://ai/', apiKey: 'k'.repeat(32), timeoutMs: 20, fetchImpl: pendingFetch, logger: silent });
+      await assert.rejects(
+        quick.calculate('schedule', request, {}, { signal: new AbortController().signal }),
+        (err) => err.status === 504,
+      );
+    } finally {
+      clearTimeout(keepAlive);
+    }
+  });
+});

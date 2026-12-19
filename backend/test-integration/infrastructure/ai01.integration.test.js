@@ -304,7 +304,9 @@ test('snapshot: DEMO-PARTIAL from the seed matches the fixture of the Prolog tes
   assert.deepEqual(snap.orders, FIXTURE.orders);
   assert.deepEqual(asSet(snap.pizzas), asSet(FIXTURE.pizzas));
   assert.deepEqual(sortedItems(snap.aggregates), sortedItems(FIXTURE.aggregates));
-  assert.deepEqual(asSet(snap.products), asSet(FIXTURE.products));
+  const withoutTypeId = (product) =>
+    Object.fromEntries(Object.entries(product).filter(([key]) => key !== 'pizzaComponentTypeId'));
+  assert.deepEqual(asSet(snap.products.map(withoutTypeId)), asSet(FIXTURE.products));
   assert.deepEqual(asSet(snap.sizes.map((s) => s.id)), asSet(FIXTURE.sizes.map((s) => s.id)));
   assert.deepEqual(asSet(snap.bom), asSet(FIXTURE.bom));
   assert.deepEqual(asSet(snap.stock), asSet(FIXTURE.stock));

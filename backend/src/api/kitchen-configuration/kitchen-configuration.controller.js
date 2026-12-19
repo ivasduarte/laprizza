@@ -95,7 +95,13 @@ export const update = async (
   }
 };
 
-export const recordAvailabilityChange = async (req, res, next, kitchenRepo) => {
+export const recordAvailabilityChange = async (
+  req,
+  res,
+  next,
+  kitchenRepo,
+  onAvailabilityChanged = null,
+) => {
   try {
     // The authenticated principal (auth.middleware -> authenticateAccessToken) exposes `userId`.
     const actorId = req.user?.userId ? String(req.user.userId) : null;
@@ -108,6 +114,14 @@ export const recordAvailabilityChange = async (req, res, next, kitchenRepo) => {
       correlationId,
     );
     res.status(201).json(config);
+    if (onAvailabilityChanged) {
+      const overrides = config.content?.resourceAvailabilityOverrides ?? [];
+      void onAvailabilityChanged({
+        kitchenConfiguration: config,
+        change: overrides[overrides.length - 1] ?? null,
+        correlationId,
+      });
+    }
   } catch (err) {
     next(err);
   }

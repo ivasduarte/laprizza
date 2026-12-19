@@ -68,6 +68,35 @@ export async function appendAvailabilityOverrideAtomic(id, expectedVersion, entr
 }
 
 /**
+ * Atomically appends several availability overrides (BCK15 amendments), all or none, only while
+ * the configuration still has the version that was previewed (__v; null = a document without
+ * __v). Null when it changed.
+ */
+export async function appendAvailabilityOverrides(
+  id,
+  expectedVersion,
+  entries,
+  { model = KitchenConfiguration } = {},
+) {
+  if (!mongoose.isValidObjectId(id)) return null;
+  if (expectedVersion !== null && !Number.isInteger(expectedVersion)) {
+    throw new Error('expectedVersion must be an integer or null.');
+  }
+  if (!Array.isArray(entries) || entries.length === 0) throw new Error('entries are required.');
+
+  return model
+    .findOneAndUpdate(
+      { _id: id, __v: expectedVersion === null ? { $exists: false } : expectedVersion },
+      {
+        $push: { 'content.resourceAvailabilityOverrides': { $each: entries } },
+        $inc: { __v: 1 },
+      },
+      { returnDocument: 'after', runValidators: true },
+    )
+    .lean();
+}
+
+/**
  * Finds all kitchen configurations referencing the given assembly line configuration (A7).
  */
 export async function findReferencingAssemblyLine(assemblyLineId) {

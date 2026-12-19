@@ -1,5 +1,5 @@
 import Users from './users.model.js';
-import { AccountStatus } from '../../domain/users/users.domain.js';
+import { AccountStatus, Roles } from '../../domain/users/users.domain.js';
 
 /**
  * Creates and saves a new user document in the database.
@@ -138,4 +138,13 @@ export async function activateAccount(id, { activatedAt, passwordHash }) {
     { $set: set },
     { returnDocument: 'after' },
   );
+}
+
+/** E-mail addresses of the active Managers (BCK14 alert). */
+export async function listActiveManagerEmails() {
+  const managers = await Users.find(
+    { roles: Roles.MANAGER, status: AccountStatus.ACTIVE },
+    { email: 1 },
+  ).lean();
+  return managers.map(({ email }) => email);
 }

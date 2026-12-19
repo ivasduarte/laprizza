@@ -1,0 +1,285 @@
+@baseUrl = http://localhost:3000/api/v2
+@devPassword = LaPrizzaDev_013DI!
+@missingId = 507f1f77bcf86cd799439011
+
+# AI08 - Simulação de uma pizza especial na cozinha (para o VIS10)
+# - A pizza é validada com as regras de uma encomenda (BCK12): pizza e tamanho disponíveis, componentes
+#   válidos e unidades por tamanho; cada componente recebe o seu papel de preparação;
+# - A IA calcula o plano com a pizza especial como trabalho mais recente (request.simulation: true),
+#   contra o plano Active (motivo SPECIAL_PIZZA): as encomendas aceites ficam protegidas e
+#   result.comparison mostra o efeito;
+# - Nada é gravado nem alterado: nem encomenda, nem plano, nem stock, nem fila. Por isso não há
+#   Idempotency-Key, nem id, nem Location.
+#
+# Pré-requisitos:
+# - servidor com `npm run dev:flows`; migração `npm run migrate:up`;
+# - seed AI01 (`npm run seed:ai01-demo`) e contas de desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword);
+# - uma cozinha ativa com recursos BCK13 e regras AI07: correr antes o plan-amendments-test-flow.http,
+#   que a cria e deixa também um plano Active (sem plano Active a simulação funciona na mesma,
+#   com previousPlanId null e sem comparison). Essa cozinha só tem regras de tempos para os tamanhos
+#   S e M: o tamanho L serve para o caso de erro 4.8;
+# - serviço Prolog (ai-scheduling) a correr e AI_SERVICE_KEY igual nos dois lados.
+
+@margherita = de01b000000000000000000b
+@prosciutto = de01b000000000000000000c
+@massa = de01b0000000000000000001
+@molho = de01b0000000000000000002
+@mozzarella = de01b0000000000000000003
+@fiambre = de01b0000000000000000004
+@cogumelos = de01b0000000000000000005
+@sizeM = de01a0000000000000000002
+@sizeL = de01a0000000000000000003
+
+### ==========================================
+### 1: AUTENTICAÇÃO E ESTADO ANTES DA SIMULAÇÃO
+### ==========================================
+
+### 1.1 Login do Manager (conta manager@laprizza.pt do seed)
+# @name loginManager
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "manager@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@managerToken = {{loginManager.accessToken}}
+
+### 1.2 Login do Employee (conta employee@laprizza.pt do seed)
+# @name loginEmployee
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "employee@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@employeeToken = {{loginEmployee.accessToken}}
+
+### 1.3 Plano Active atual (200 OK; lista vazia quando a cozinha ainda não tem plano Active)
+# @name activeBefore
+GET {{baseUrl}}/preparation-plans?status=ACTIVE
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
+### 1.4 Planos antes da simulação (200 OK)
+# @name plansBefore
+GET {{baseUrl}}/preparation-plans
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
+### 1.5 Fila de pizzas antes da simulação (200 OK)
+# @name queueBefore
+GET {{baseUrl}}/pizza-queue
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
+### 1.6 Stock antes da simulação (200 OK)
+# @name stockBefore
+GET {{baseUrl}}/stock
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
+### ==========================================
+### 2: SIMULAÇÃO (POST /preparation-plans/special-pizza-simulations)
+### ==========================================
+
+### 2.1 Margherita M personalizada com fiambre e cogumelos, sem Idempotency-Key (200 OK, nada gravado)
+# @name simulation
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "pizza": {
+    "kind": "PERSONALIZED",
+    "pizzaProductId": "{{margherita}}",
+    "sizeId": "{{sizeM}}",
+    "componentIds": ["{{massa}}", "{{molho}}", "{{mozzarella}}", "{{fiambre}}", "{{cogumelos}}"]
+  }
+}
+?? status == 200
+?? js response.headers.location === undefined == true
+?? js response.parsedBody.id === undefined == true
+?? js response.parsedBody.simulated == true
+?? js response.parsedBody.result.simulation == true
+?? js response.parsedBody.algorithm.name == baseline
+?? js response.parsedBody.horizonSeconds == 1800
+?? js response.parsedBody.specialPizza.pizzaId.startsWith('special-') == true
+?? js response.parsedBody.result.dispatchSequence.includes(response.parsedBody.specialPizza.pizzaId) == true
+?? js response.parsedBody.result.tables.some((t) => t.groupId === response.parsedBody.specialPizza.groupId) == true
+?? js response.parsedBody.previousPlanId === (activeBefore[0]?.id ?? null) == true
+
+### 2.2 Com plano Active: comparação com o motivo SPECIAL_PIZZA e as encomendas aceites protegidas (200 OK)
+# Sem plano Active, a comparison não existe e as verificações seguintes são saltadas (true).
+# O motivo é SPECIAL_PIZZA, ou RESOURCE_AVAILABILITY / RULE_CHANGE se a cozinha mudou depois de o plano Active
+# ser calculado (a mudança da cozinha ganha; o flow do BCK15 deixa uma alteração de disponibilidade).
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "pizza": {
+    "kind": "PERSONALIZED",
+    "pizzaProductId": "{{margherita}}",
+    "sizeId": "{{sizeM}}",
+    "componentIds": ["{{massa}}", "{{molho}}", "{{mozzarella}}", "{{fiambre}}", "{{cogumelos}}"]
+  }
+}
+?? status == 200
+?? js activeBefore.length === 0 || ['SPECIAL_PIZZA', 'RESOURCE_AVAILABILITY', 'RULE_CHANGE'].includes(response.parsedBody.result.comparison.reason) == true
+?? js activeBefore.length === 0 || response.parsedBody.result.comparison.addedGroups.includes(response.parsedBody.specialPizza.groupId) == true
+?? js response.parsedBody.result.tables.filter((t) => t.protectedDeadlineOffset != null).every((t) => t.lastReadyOffset <= t.protectedDeadlineOffset) == true
+
+### 2.3 Prosciutto e Funghi M predefinida com o exhaustive e outro horizonte (200 OK)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "pizza": { "kind": "PREDEFINED", "pizzaProductId": "{{prosciutto}}", "sizeId": "{{sizeM}}" },
+  "algorithm": { "name": "exhaustive", "parameters": { "timeLimitSeconds": 5 } },
+  "horizonSeconds": 900
+}
+?? status == 200
+?? js response.parsedBody.simulated == true
+?? js response.parsedBody.algorithm.name == exhaustive
+?? js response.parsedBody.horizonSeconds == 900
+
+### ==========================================
+### 3: NADA FOI GRAVADO NEM ALTERADO
+### ==========================================
+
+### 3.1 Nenhum plano novo (200 OK, a mesma lista)
+GET {{baseUrl}}/preparation-plans
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js response.parsedBody.length === plansBefore.length == true
+?? js response.parsedBody.every((p, k) => p.id === plansBefore[k].id) == true
+
+### 3.2 O plano Active é o mesmo (200 OK)
+GET {{baseUrl}}/preparation-plans?status=ACTIVE
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js JSON.stringify(response.parsedBody.map((p) => p.id)) === JSON.stringify(activeBefore.map((p) => p.id)) == true
+
+### 3.3 A fila de pizzas não mudou (200 OK, nenhuma pizza special-)
+GET {{baseUrl}}/pizza-queue
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js JSON.stringify(response.parsedBody) === JSON.stringify(queueBefore) == true
+
+### 3.4 O stock não mudou (200 OK, igual ao passo 1.6)
+GET {{baseUrl}}/stock
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js JSON.stringify(response.parsedBody) === JSON.stringify(stockBefore) == true
+
+### ==========================================
+### 4: VALIDAÇÕES E PERMISSÕES (nada é calculado)
+### ==========================================
+
+### 4.1 Sem sessão (401 Unauthorized)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Content-Type: application/json
+
+{
+  "pizza": { "kind": "PREDEFINED", "pizzaProductId": "{{margherita}}", "sizeId": "{{sizeM}}" }
+}
+?? status == 401
+
+### 4.2 Employee não simula (403 Forbidden, só o Manager tem plans:generate)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+
+{
+  "pizza": { "kind": "PREDEFINED", "pizzaProductId": "{{margherita}}", "sizeId": "{{sizeM}}" }
+}
+?? status == 403
+
+### 4.3 Sem pizza (400 VALIDATION_ERROR)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "baseline" }
+}
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+
+### 4.4 Predefinida com componentes, e quantidade (400 VALIDATION_ERROR, campos recusados)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "pizza": {
+    "kind": "PREDEFINED",
+    "pizzaProductId": "{{margherita}}",
+    "sizeId": "{{sizeM}}",
+    "componentIds": ["{{massa}}"],
+    "quantity": 2
+  }
+}
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+
+### 4.5 Personalizada sem massa (400 VALIDATION_ERROR das regras BCK12, no campo pizza.componentIds)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "pizza": {
+    "kind": "PERSONALIZED",
+    "pizzaProductId": "{{margherita}}",
+    "sizeId": "{{sizeM}}",
+    "componentIds": ["{{fiambre}}"]
+  }
+}
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+?? js response.parsedBody.error.details.some((d) => d.field === 'pizza.componentIds' && d.type === 'componentsInvalid') == true
+
+### 4.6 Produto que não é pizza (400 VALIDATION_ERROR, itemNotPizza no campo pizza.pizzaProductId)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "pizza": { "kind": "PREDEFINED", "pizzaProductId": "{{missingId}}", "sizeId": "{{sizeM}}" }
+}
+?? status == 400
+?? js response.parsedBody.error.details.some((d) => d.field === 'pizza.pizzaProductId' && d.type === 'itemNotPizza') == true
+
+### 4.7 Algoritmo desconhecido (400 VALIDATION_ERROR, as mesmas opções da geração BCK14)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "pizza": { "kind": "PREDEFINED", "pizzaProductId": "{{margherita}}", "sizeId": "{{sizeM}}" },
+  "algorithm": { "name": "magic" }
+}
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+
+### 4.8 Tamanho sem regra de tempos na cozinha ativa (422 AI_INVALID_DATA, missing_size_rule; nada é inventado)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "pizza": { "kind": "PREDEFINED", "pizzaProductId": "{{margherita}}", "sizeId": "{{sizeL}}" }
+}
+?? status == 422
+?? js response.parsedBody.error.code == AI_INVALID_DATA
+?? js JSON.stringify(response.parsedBody.error.details).includes('missing_size_rule') == true

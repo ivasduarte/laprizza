@@ -84,9 +84,10 @@ test(nested_problems_keep_their_parts) :-
     assertion(Inner.code == "missing_size_rule"),
     assertion(Inner.arguments == ["size-xl"]).
 
+% AI08 (#561): unavailable employees give blocked work; a kitchen without employees is invalid.
 test(invalid_instance_is_422) :-
     body(B0),
-    maplist([R0, R]>>( get_dict(type, R0, "ASSEMBLY_EMPLOYEE") -> put_dict(availability, R0, false, R) ; R = R0 ),
+    exclude([R]>>get_dict(type, R, "ASSEMBLY_EMPLOYEE"),
             B0.snapshot.kitchenConfiguration.operationalResources, Rs),
     B = B0.put(snapshot/kitchenConfiguration/operationalResources, Rs),
     schedule_response(B, Status, R),
