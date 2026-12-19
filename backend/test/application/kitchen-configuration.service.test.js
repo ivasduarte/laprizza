@@ -339,7 +339,7 @@ const contentWithRuleSizes = (sizeIds) => ({
           perToppingOrCheeseEntrySeconds: 3,
         },
         cookingRule: {
-          baseDurationSeconds: 50,
+          baseDurationSeconds: 60,
           perDoughUnitSeconds: 10,
           perToppingEntrySeconds: 5,
         },

@@ -3,7 +3,7 @@
 %
 % schedule_response(+Input, -Status, -Body)
 %   Input  the parsed JSON body (a dict) or the atom invalid_body when it is not a JSON object
-%   200    the plan of docs/schedule-contract.md (status "ok")
+%   200    the plan of docs/flows/ai-preparation-scheduling/schedule-contract.md (status "ok")
 %   400    VALIDATION_ERROR   body is not {request, snapshot}, or the algorithm / its parameters
 %                             are invalid; details = [{field, type, message}] (as the other routes)
 %   422    AI_INVALID_DATA    the snapshot or the resulting instance is invalid or incomplete;

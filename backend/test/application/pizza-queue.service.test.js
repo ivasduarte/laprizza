@@ -130,3 +130,22 @@ describe('pizza queue: pending orders for planning (AI07)', () => {
     assert.deepEqual(pizzaComponentTypeRepository.findByIds.mock.calls[0].arguments[0], []);
   });
 });
+
+describe('pizza queue: marker assignment (WEB11)', () => {
+  it('shows the marker assignment of a table order, still assigned while not released', async () => {
+    const assignedAt = new Date('2026-12-10T10:00:00Z');
+    const r = { ...row([]), deliveryMarker: { code: 'M07', assignedAt, releasedAt: null } };
+    const { service } = build([r], []);
+    const [item] = await service.list();
+    assert.equal(item.order.deliveryMarker, 'M07');
+    assert.deepEqual(item.order.markerAssignment, { code: 'M07', assignedAt, releasedAt: null });
+  });
+
+  it('is null for an order without a marker', async () => {
+    const r = { ...row([]), deliveryType: 'NON_TABLE', deliveryMarker: null };
+    const { service } = build([r], []);
+    const [item] = await service.list();
+    assert.equal(item.order.deliveryMarker, null);
+    assert.equal(item.order.markerAssignment, null);
+  });
+});

@@ -26,6 +26,15 @@ export function toOrderDto(order) {
   };
 }
 
+/**
+ * State of the marker assignment of an order (BCK12/BCK18): still assigned while `releasedAt` is
+ * null, released when the order completed. Null for an order without a marker (non-table).
+ */
+const markerAssignmentView = (marker) =>
+  marker
+    ? { code: marker.code, assignedAt: marker.assignedAt, releasedAt: marker.releasedAt ?? null }
+    : null;
+
 /** One row of the preparation feed: the pizza, its order references and its recipe snapshot. */
 export function toQueueItemDto(row, roleByTypeId = new Map()) {
   const { workItem, item } = row;
@@ -39,6 +48,7 @@ export function toQueueItemDto(row, roleByTypeId = new Map()) {
       confirmedAt: row.confirmedAt,
       deliveryType: row.deliveryType,
       deliveryMarker: row.deliveryMarker?.code ?? null,
+      markerAssignment: markerAssignmentView(row.deliveryMarker),
     },
     group: row.group,
     item: {

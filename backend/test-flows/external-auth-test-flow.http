@@ -42,7 +42,7 @@ GET {{baseUrl}}/auth/external/google/callback?error=access_denied&state=x
 ?? status == 302
 ?? header location includes status=error
 ?? header location includes code=ACCESS_DENIED
-?? js !String(response.headers['set-cookie'] ?? '').includes('lp_rt')
+?? js !String(response.headers['set-cookie'] ?? '').includes('lp_rt') == true
 
 ### 1.6 Callback sem cookie de transacao: sem sessao
 # @no-redirect
@@ -50,4 +50,4 @@ GET {{baseUrl}}/auth/external/google/callback?code=abc&state=x
 
 ?? status == 302
 ?? header location includes code=AUTH_FAILED
-?? js !String(response.headers['set-cookie'] ?? '').includes('lp_rt')
+?? js !String(response.headers['set-cookie'] ?? '').includes('lp_rt') == true

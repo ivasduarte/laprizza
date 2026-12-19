@@ -6,7 +6,8 @@
 %   POST /service/bom, POST /service/requirements  (AI05) called by the back end only:
 %        "X-Api-Key: <AI_SERVICE_KEY>" and body {request: {scenarioId, stockMode}, snapshot}
 %   POST /service/schedule  (AI07) same key; body {request: {planOrigin, algorithm, simulation},
-%        snapshot: {kitchenConfiguration, queue}}; contract in docs/schedule-contract.md
+%        snapshot: {kitchenConfiguration, queue}};
+%        contract in docs/flows/ai-preparation-scheduling/schedule-contract.md
 %
 % Start:  swipl ai-scheduling/server.pl      (or ./ai-scheduling/start-server.sh)
 % Configuration (environment, or ai-scheduling/.env for the variables not yet set):

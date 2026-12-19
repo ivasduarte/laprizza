@@ -1,4 +1,4 @@
-// OpenAPI paths of the planning endpoints (AI05). Merged into openApiSpec.paths (openapi.js).
+// OpenAPI paths of the planning endpoints (AI05, AI07). Merged into openApiSpec.paths (openapi.js).
 
 const errorRef = { $ref: '#/components/schemas/Error' };
 
@@ -149,9 +149,14 @@ const commonErrors = {
       'application/json': {
         schema: errorRef,
         examples: {
-          timeout: errorExample(504, 'AI_SERVICE_TIMEOUT', 'The AI service did not answer in time.', {
-            reason: 'timeout',
-          }),
+          timeout: errorExample(
+            504,
+            'AI_SERVICE_TIMEOUT',
+            'The AI service did not answer in time.',
+            {
+              reason: 'timeout',
+            },
+          ),
         },
       },
     },
@@ -223,6 +228,286 @@ const objectIdQuery = (name, description) => ({
   schema: { type: 'string', pattern: '^[0-9a-fA-F]{24}$' },
   description,
 });
+
+// AI07: preparation plan returned by POST /planning/schedule (contract version 1.0).
+const SCHEDULE_MAX_TIME_LIMIT_SECONDS = 300;
+
+const offset = (description) => ({ type: 'integer', description });
+
+const scheduleWarning = {
+  type: 'object',
+  required: ['code'],
+  additionalProperties: true,
+  properties: {
+    code: {
+      type: 'string',
+      enum: [
+        'available_from',
+        'capacity_reduced',
+        'unavailable',
+        'future_change_not_supported',
+        'blocking_interval_not_supported',
+        'exhaustive_timed_out',
+        'queue_truncated',
+        'order_left_out',
+      ],
+    },
+    resourceId: { type: 'string' },
+    seconds: { type: 'integer' },
+    slots: { type: 'integer' },
+    evaluated: { type: 'integer' },
+    theoreticalPermutations: { type: 'integer' },
+    maxOrders: { type: 'integer' },
+    groupId: { type: 'string' },
+    orderId: { type: 'string' },
+    deliveryMarker: { type: 'string', nullable: true },
+    pizzaIds: { type: 'array', items: { type: 'string' } },
+    reason: {
+      type: 'string',
+      enum: ['work_already_started', 'component_without_preparation_role'],
+    },
+    componentTypes: { type: 'array', items: { type: 'string' } },
+  },
+};
+
+const schedulePlanSchema = {
+  type: 'object',
+  required: [
+    'status',
+    'contractVersion',
+    'timeUnit',
+    'planOrigin',
+    'versions',
+    'algorithm',
+    'dispatchSequence',
+    'activities',
+    'tables',
+    'objective',
+    'diagnostics',
+  ],
+  properties: {
+    status: { type: 'string', enum: ['ok'] },
+    contractVersion: {
+      type: 'string',
+      example: '1.1',
+      description: '1.1 adds activities[].releaseOffset to 1.0 (backward compatible).',
+    },
+    simulation: { type: 'boolean', description: 'Always false for the plan of the queue.' },
+    timeUnit: { type: 'string', enum: ['seconds'] },
+    planOrigin: {
+      type: 'string',
+      format: 'date-time',
+      description: 'Offset 0 of every time in the plan: the moment the data was read.',
+    },
+    versions: {
+      type: 'object',
+      description: 'Inputs the plan was calculated with.',
+      properties: {
+        snapshotId: { type: 'string' },
+        kitchenConfigurationId: { type: 'string' },
+        resourceConfigVersion: { type: 'integer' },
+        ruleVersion: { type: 'integer' },
+      },
+    },
+    algorithm: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', enum: ['baseline', 'exhaustive'] },
+        parameters: { type: 'object', additionalProperties: true },
+        restriction: {
+          type: 'string',
+          description:
+            'Search space: the best sequence under the fixed best-fit decoder, not the global optimum.',
+        },
+        search: {
+          type: 'object',
+          description: 'exhaustive only.',
+          properties: {
+            status: { type: 'string', enum: ['complete', 'timed_out'] },
+            theoreticalPermutations: { type: 'integer' },
+            evaluated: { type: 'integer' },
+            bestOfAllPermutations: {
+              type: 'boolean',
+              description:
+                'false when the search timed out: the plan is the best sequence evaluated.',
+            },
+          },
+        },
+      },
+    },
+    dispatchSequence: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Work item ids in the order they get an employee and an oven slot.',
+    },
+    activities: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          pizzaId: { type: 'string', description: 'Work item id (GET /pizza-queue).' },
+          groupId: { type: 'string', description: 'Order group id.' },
+          releaseOffset: {
+            type: 'integer',
+            description:
+              'Release of the pizza: seconds from planOrigin, rounded up. While its assembly is planned it is 0 when released before the origin, and assembly never starts earlier; started work (AI08) keeps its real offset, which may be negative. The absolute time stays in the queue (enqueuedAt).',
+          },
+          assembly: {
+            type: 'object',
+            properties: {
+              employeeId: { type: 'string' },
+              startOffset: offset('Seconds from planOrigin.'),
+              endOffset: offset('Seconds from planOrigin.'),
+              duration: { type: 'integer' },
+            },
+          },
+          cooking: {
+            type: 'object',
+            properties: {
+              ovenId: { type: 'string' },
+              slot: { type: 'integer', minimum: 1 },
+              startOffset: offset('Seconds from planOrigin, never before the end of assembly.'),
+              endOffset: offset('Seconds from planOrigin.'),
+              duration: { type: 'integer' },
+              dependsOn: { type: 'string', enum: ['assembly'] },
+            },
+          },
+        },
+      },
+    },
+    tables: {
+      type: 'array',
+      description: 'One entry per order group (table-service order).',
+      items: {
+        type: 'object',
+        properties: {
+          groupId: { type: 'string' },
+          deliveryMarker: { type: 'string', nullable: true },
+          confirmedOffset: offset('Order confirmation; negative when before planOrigin.'),
+          firstReadyOffset: offset('First cooking end of the group.'),
+          lastReadyOffset: offset('Last cooking end of the group.'),
+          waitingSeconds: { type: 'integer', description: 'lastReadyOffset − confirmedOffset.' },
+          readinessGapSeconds: {
+            type: 'integer',
+            description: 'lastReadyOffset − firstReadyOffset (0 for one pizza).',
+          },
+        },
+      },
+    },
+    objective: {
+      type: 'object',
+      properties: {
+        totalWaitingSeconds: { type: 'integer' },
+        totalReadinessGapSeconds: { type: 'integer' },
+        planFinishSeconds: { type: 'integer' },
+        priority: {
+          type: 'array',
+          items: { type: 'string' },
+          example: ['totalWaitingSeconds', 'totalReadinessGapSeconds'],
+        },
+      },
+    },
+    diagnostics: {
+      type: 'object',
+      properties: {
+        feasible: { type: 'boolean' },
+        errors: { type: 'array', items: { type: 'object' } },
+        warnings: { type: 'array', items: scheduleWarning },
+      },
+    },
+  },
+};
+
+const schedulePlanExample = {
+  status: 'ok',
+  contractVersion: '1.1',
+  simulation: false,
+  timeUnit: 'seconds',
+  planOrigin: '2026-12-10T10:00:10.000Z',
+  versions: {
+    snapshotId: '0f6c1b9e-6d8a-4c7e-9b1f-2a3d4e5f6a7b',
+    kitchenConfigurationId: '65231abcd345678901234501',
+    resourceConfigVersion: 3,
+    ruleVersion: 2,
+  },
+  algorithm: {
+    name: 'baseline',
+    parameters: {},
+    restriction: 'decoder best-fit, sequence = acceptanceSeq',
+  },
+  dispatchSequence: ['w-0001-0-0', 'w-0001-1-0', 'w-0002-0-0'],
+  activities: [
+    {
+      pizzaId: 'w-0001-0-0',
+      groupId: 'g-0001',
+      releaseOffset: 0,
+      assembly: { employeeId: 'emp-1', startOffset: 0, endOffset: 55, duration: 55 },
+      cooking: {
+        ovenId: 'oven-1',
+        slot: 1,
+        startOffset: 55,
+        endOffset: 135,
+        duration: 80,
+        dependsOn: 'assembly',
+      },
+    },
+    {
+      pizzaId: 'w-0001-1-0',
+      groupId: 'g-0001',
+      releaseOffset: 0,
+      assembly: { employeeId: 'emp-2', startOffset: 0, endOffset: 63, duration: 63 },
+      cooking: {
+        ovenId: 'oven-1',
+        slot: 2,
+        startOffset: 63,
+        endOffset: 153,
+        duration: 90,
+        dependsOn: 'assembly',
+      },
+    },
+    {
+      pizzaId: 'w-0002-0-0',
+      groupId: 'g-0002',
+      releaseOffset: 0,
+      assembly: { employeeId: 'emp-1', startOffset: 55, endOffset: 96, duration: 41 },
+      cooking: {
+        ovenId: 'oven-2',
+        slot: 1,
+        startOffset: 96,
+        endOffset: 156,
+        duration: 60,
+        dependsOn: 'assembly',
+      },
+    },
+  ],
+  tables: [
+    {
+      groupId: 'g-0001',
+      deliveryMarker: 'M07',
+      confirmedOffset: -10,
+      firstReadyOffset: 135,
+      lastReadyOffset: 153,
+      waitingSeconds: 163,
+      readinessGapSeconds: 18,
+    },
+    {
+      groupId: 'g-0002',
+      deliveryMarker: 'M12',
+      confirmedOffset: 0,
+      firstReadyOffset: 156,
+      lastReadyOffset: 156,
+      waitingSeconds: 156,
+      readinessGapSeconds: 0,
+    },
+  ],
+  objective: {
+    totalWaitingSeconds: 319,
+    totalReadinessGapSeconds: 18,
+    planFinishSeconds: 156,
+    priority: ['totalWaitingSeconds', 'totalReadinessGapSeconds'],
+  },
+  diagnostics: { feasible: true, errors: [], warnings: [] },
+};
 
 export const planningPaths = {
   '/planning/bom': {
@@ -307,6 +592,179 @@ export const planningPaths = {
           },
         },
         ...commonErrors,
+      },
+    },
+  },
+  '/planning/schedule': {
+    post: {
+      summary: 'Proposed preparation plan of the pending pizzas (MANAGER only)',
+      description:
+        'AI07: schedules the assembly (one assembly employee) and the cooking (one oven slot) of every pending pizza, ' +
+        'first minimising the total table waiting time and then the total readiness gap. ' +
+        'The back end reads the orders with QUEUED pizzas (at most 200, oldest first) and the active kitchen configuration ' +
+        '(resources, availability overrides and the latest timing-rule version), and calls the Prolog AI service with its service key. ' +
+        'Orders with work already started, or with a component type without preparation role, are left out and reported as order_left_out warnings. ' +
+        'A proposal only: nothing is saved, and no order, execution, stock or queue entry changes. ' +
+        'Times are integer seconds from planOrigin. Contract: docs/flows/ai-preparation-scheduling/schedule-contract.md.',
+      tags: ['AI Planning'],
+      security: [{ BearerAuth: [] }],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['algorithm'],
+              additionalProperties: false,
+              properties: {
+                algorithm: {
+                  type: 'object',
+                  required: ['name'],
+                  additionalProperties: false,
+                  properties: {
+                    name: {
+                      type: 'string',
+                      enum: ['baseline', 'exhaustive'],
+                      description:
+                        'baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder.',
+                    },
+                    parameters: {
+                      type: 'object',
+                      additionalProperties: false,
+                      description:
+                        'baseline takes no parameters; exhaustive accepts timeLimitSeconds.',
+                      properties: {
+                        timeLimitSeconds: {
+                          type: 'number',
+                          minimum: 1,
+                          maximum: SCHEDULE_MAX_TIME_LIMIT_SECONDS,
+                          default: 10,
+                          description: 'exhaustive only: time budget of the search.',
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            examples: {
+              baseline: { value: { algorithm: { name: 'baseline' } } },
+              exhaustive: {
+                value: { algorithm: { name: 'exhaustive', parameters: { timeLimitSeconds: 30 } } },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description:
+            'The proposed plan. diagnostics.warnings holds the availability notes of the AI service and the queue warnings of the back end (queue_truncated, order_left_out).',
+          content: {
+            'application/json': {
+              schema: schedulePlanSchema,
+              example: schedulePlanExample,
+            },
+          },
+        },
+        400: {
+          description:
+            'Invalid body (VALIDATION_ERROR, every problem) or invalid JSON (MALFORMED_JSON).',
+          content: {
+            'application/json': {
+              schema: errorRef,
+              examples: {
+                validation: errorExample(400, 'VALIDATION_ERROR', 'Validation failed.', [
+                  {
+                    field: 'algorithm.name',
+                    type: 'any.only',
+                    message: '"algorithm.name" must be one of [baseline, exhaustive]',
+                  },
+                ]),
+              },
+            },
+          },
+        },
+        401: commonErrors[401],
+        403: commonErrors[403],
+        409: {
+          description:
+            'Nothing to plan with: no active kitchen configuration, no QUEUED pizza, or every pending order left out (details.leftOut).',
+          content: {
+            'application/json': {
+              schema: errorRef,
+              examples: {
+                noKitchen: errorExample(
+                  409,
+                  'KITCHEN_CONFIGURATION_NOT_ACTIVE',
+                  'There is no active kitchen configuration to plan with.',
+                ),
+                noPending: errorExample(
+                  409,
+                  'NO_PENDING_PIZZAS',
+                  'There are no pending pizzas to plan.',
+                ),
+                noPlannable: errorExample(
+                  409,
+                  'NO_PLANNABLE_PIZZAS',
+                  'None of the pending orders can be planned yet.',
+                  {
+                    leftOut: [
+                      {
+                        groupId: '6b0a3e2f8c1d4e5f6a7b8c9d',
+                        orderId: '6b0a3e2f8c1d4e5f6a7b8c9d',
+                        deliveryMarker: 'M07',
+                        pizzaIds: ['6b0a3e2f8c1d4e5f6a7b8c9e'],
+                        reason: 'work_already_started',
+                      },
+                    ],
+                    warnings: [],
+                  },
+                ),
+              },
+            },
+          },
+        },
+        422: {
+          description:
+            'Missing information (AI_INVALID_DATA, details { kind: snapshot | instance, problems[{ code, arguments }] }) or exhaustive search without any sequence evaluated in time (AI_SEARCH_BUDGET_EXHAUSTED).',
+          content: {
+            'application/json': {
+              schema: errorRef,
+              examples: {
+                missingSizeRule: errorExample(
+                  422,
+                  'AI_INVALID_DATA',
+                  'The data needed for the calculation is invalid or incomplete.',
+                  {
+                    kind: 'snapshot',
+                    problems: [
+                      {
+                        code: 'pizza_timing',
+                        arguments: [
+                          '6b0a3e2f8c1d4e5f6a7b8c9e',
+                          { code: 'missing_size_rule', arguments: ['de01a0000000000000000002'] },
+                        ],
+                      },
+                    ],
+                  },
+                ),
+                budgetExhausted: errorExample(
+                  422,
+                  'AI_SEARCH_BUDGET_EXHAUSTED',
+                  'The search did not evaluate any sequence within the time limit.',
+                  { timeLimitSeconds: 1 },
+                ),
+              },
+            },
+          },
+        },
+        503: commonErrors[503],
+        504: {
+          description:
+            'The AI service did not answer in time: AI_SERVICE_TIMEOUT_SECONDS, or timeLimitSeconds + 10 s for an exhaustive search when longer.',
+          content: commonErrors[504].content,
+        },
       },
     },
   },

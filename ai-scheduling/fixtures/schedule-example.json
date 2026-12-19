@@ -30,7 +30,31 @@
         { "id": "oven-1", "type": "OVEN", "capacity": 2, "availability": true },
         { "id": "oven-2", "type": "OVEN", "capacity": 1, "availability": true }
       ],
-      "resourceAvailabilityOverrides": [],
+      "resourceAvailabilityOverrides": [
+        {
+          "id": "ov-0001",
+          "resourceId": "emp-2",
+          "available": false,
+          "reason": "Break before opening (ended before the plan origin: history, ignored)",
+          "effectiveAt": null,
+          "startAt": "2026-12-10T09:30:00+00:00",
+          "endAt": "2026-12-10T09:45:00+00:00",
+          "recordedBy": "mgr-0001",
+          "recordedAt": "2026-12-10T09:00:00+00:00"
+        },
+        {
+          "id": "ov-0002",
+          "resourceId": "oven-2",
+          "available": true,
+          "effectiveCapacity": null,
+          "reason": "Back in service after cleaning (in force at the plan origin)",
+          "effectiveAt": "2026-12-10T09:50:00+00:00",
+          "startAt": null,
+          "endAt": null,
+          "recordedBy": "mgr-0001",
+          "recordedAt": "2026-12-10T09:50:00+00:00"
+        }
+      ],
       "activeRuleVersion": {
         "version": 2,
         "sizeRules": [
@@ -57,13 +81,25 @@
         {
           "id": "grp-t01",
           "orderId": "ord-0001",
+          "deliveryType": "TABLE",
           "deliveryMarker": "M07",
+          "markerAssignment": {
+            "code": "M07",
+            "assignedAt": "2026-12-10T10:00:00+00:00",
+            "releasedAt": null
+          },
           "confirmedAt": "2026-12-10T10:00:00+00:00"
         },
         {
           "id": "grp-t02",
           "orderId": "ord-0002",
+          "deliveryType": "TABLE",
           "deliveryMarker": "M12",
+          "markerAssignment": {
+            "code": "M12",
+            "assignedAt": "2026-12-10T10:00:10+00:00",
+            "releasedAt": null
+          },
           "confirmedAt": "2026-12-10T10:00:10+00:00"
         }
       ],
@@ -136,6 +172,7 @@
       {
         "pizzaId": "ord-0001-0-0",
         "groupId": "grp-t01",
+        "releaseOffset": 0,
         "assembly": {
           "employeeId": "emp-1",
           "startOffset": 0,
@@ -156,6 +193,7 @@
       {
         "pizzaId": "ord-0001-1-0",
         "groupId": "grp-t01",
+        "releaseOffset": 0,
         "assembly": {
           "employeeId": "emp-2",
           "startOffset": 0,
@@ -176,6 +214,7 @@
       {
         "pizzaId": "ord-0002-0-0",
         "groupId": "grp-t02",
+        "releaseOffset": 10,
         "assembly": {
           "employeeId": "emp-1",
           "startOffset": 55,

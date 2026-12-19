@@ -230,9 +230,27 @@ notes_of(Info, Resource, Notes) :-
 
 :- begin_tests(availability_overrides).
 
+% The example keeps a blocking interval that ended before the origin and an availability change
+% already in force: history and the current state, so nothing is excluded and nothing is noted.
+test(overrides_of_the_past_change_nothing) :-
+    example(B), instance_from_request(B, Inst, Info),
+    assertion(length(B.snapshot.kitchenConfiguration.resourceAvailabilityOverrides, 2)),
+    assertion(Info.availabilityNotes == []),
+    assertion(Info.excludedResources == []),
+    Inst = instance(_, _, Employees, Ovens),
+    assertion(Employees == [employee('emp-1', 0), employee('emp-2', 0)]),
+    assertion(Ovens == [oven('oven-1', 2, 0), oven('oven-2', 1, 0)]).
+
 test(no_overrides_no_notes) :-
-    example(B), instance_from_request(B, _, Info),
+    example(B0), with_overrides([], B0, B), instance_from_request(B, _, Info),
     assertion(Info.availabilityNotes == []).
+
+% Marker assignment and delivery type are labels for the consumers: they never change the plan.
+test(marker_assignment_is_not_planning_data) :-
+    example(B0), update_group("grp-t01", markerAssignment, null, B0, B1),
+    update_group("grp-t01", deliveryType, "NON_TABLE", B1, B),
+    instance_from_request(B0, I0, _), instance_from_request(B, I, _),
+    assertion(I == I0).
 
 test(resource_available_only_from_a_later_instant) :-
     example(B0), update_resource("emp-2", availability, false, B0, B1),

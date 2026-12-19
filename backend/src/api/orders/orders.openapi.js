@@ -438,6 +438,17 @@ export const ordersPaths = {
                     confirmedAt: { type: 'string', format: 'date-time' },
                     deliveryType: { type: 'string' },
                     deliveryMarker: { ...marker, nullable: true },
+                    markerAssignment: {
+                      type: 'object',
+                      nullable: true,
+                      description:
+                        'Assignment of the delivery marker to this order: still assigned while releasedAt is null. Null without a marker (NON_TABLE).',
+                      properties: {
+                        code: marker,
+                        assignedAt: { type: 'string', format: 'date-time' },
+                        releasedAt: { type: 'string', format: 'date-time', nullable: true },
+                      },
+                    },
                   },
                 },
                 group: {
@@ -447,6 +458,38 @@ export const ordersPaths = {
                 item: {
                   type: 'object',
                   description: 'Item snapshot without prices, plus index/unitIndex.',
+                  properties: {
+                    index: { type: 'integer' },
+                    unitIndex: { type: 'integer' },
+                    kind: { type: 'string', enum: ['PREDEFINED', 'PERSONALIZED'] },
+                    pizza: {
+                      type: 'object',
+                      properties: { productId: { type: 'string' }, name: { type: 'string' } },
+                    },
+                    size: ref,
+                    components: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'string' },
+                          name: { type: 'string' },
+                          typeId: { type: 'string' },
+                          typeName: { type: 'string' },
+                          assemblyOrder: { type: 'integer' },
+                          stockUnits: { type: 'integer', nullable: true },
+                          role: {
+                            type: 'string',
+                            enum: ['DOUGH', 'SAUCE', 'CHEESE', 'TOPPING'],
+                            nullable: true,
+                            description:
+                              'Preparation role from the system key of the component type (AI07); null for a custom type.',
+                          },
+                        },
+                      },
+                    },
+                    allergens: { type: 'array', items: ref },
+                  },
                 },
               },
             },

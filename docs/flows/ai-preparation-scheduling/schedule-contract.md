@@ -1,0 +1,254 @@
+# AI07 - Scheduling Contract
+
+Versioned contract (`contractVersion: "1.1"`) between the back end and the AI Scheduling Module for the preparation plan. The back end sends `{ request, snapshot }` to `POST /service/schedule` and receives the plan. The same plan is the answer of `POST /api/v2/planning/schedule`, with the warnings of the queue added.
+
+All bodies are JSON. **Times in the plan are integer seconds from `planOrigin`** (`timeUnit: "seconds"`); the timestamps of the snapshot are ISO-8601 with a timezone. Errors always have the form `{ "error": { "status", "code", "message", "details"? } }`. A complete example of request, snapshot and expected result is in `ai-scheduling/fixtures/schedule-example.json`, used by the tests (section 6).
+
+| Version | Change |
+|---|---|
+| 1.0 | First version (AI07) |
+| 1.1 | AI07/WEB11 — result: `activities[].releaseOffset`; snapshot: `groups[].deliveryType` and `groups[].markerAssignment` (labels the AI service does not use). AI08 (same version, developed in parallel) — snapshot: `pizzas[].status` `IN_PROGRESS`/`COMPLETED` with `execution`, `request.replan`; result: `assembly.state` and `cooking.state` (`planned` \| `in_progress` \| `completed`), `tables[].protectedDeadlineOffset` and `completedPizzas`, blocked work and `comparison` (documented with AI08). Backward compatible: nothing removed or renamed |
+
+## 1. Request
+
+| Field | Type | Rules |
+|---|---|---|
+| `planOrigin` | ISO-8601 date-time with `Z` or `±hh:mm` | Required. Offset 0 of the plan. The back end uses the time the data was read |
+| `algorithm.name` | `"baseline"` \| `"exhaustive"` | Required |
+| `algorithm.parameters` | object | `baseline`: `{}` only. `exhaustive`: `{ timeLimitSeconds }`, a number from 1 to 300, default 10 |
+| `simulation` | boolean | `false` from the back end; `true` in the fixtures. Copied to the result, default `false` |
+
+Back end (`POST /api/v2/planning/schedule`, Manager token) — only the algorithm is sent, the rest is built by the back end:
+
+```json
+{ "algorithm": { "name": "exhaustive", "parameters": { "timeLimitSeconds": 30 } } }
+```
+
+## 2. Snapshot
+
+```mermaid
+classDiagram
+    direction LR
+    class Snapshot {
+        meta : Meta [required]
+        kitchenConfiguration : KitchenConfiguration [required]
+        queue : Queue [required]
+    }
+    class Meta {
+        snapshotId : string [required]
+        retrievedAt : ISO-8601
+        simulated : boolean
+    }
+    class KitchenConfiguration {
+        id : string [required]
+        resourceConfigVersion : integer [required]
+        operationalResources : Resource[] [required]
+        resourceAvailabilityOverrides : Override[]
+        activeRuleVersion : RuleVersion [required]
+    }
+    class Resource {
+        id : string
+        type : ASSEMBLY_EMPLOYEE or OVEN
+        capacity : integer, 1 for an employee, slots for an oven
+        availability : boolean
+    }
+    class Override {
+        id : string
+        resourceId : string
+        available : boolean
+        effectiveCapacity : integer, optional
+        effectiveAt : ISO-8601, or
+        startAt and endAt : ISO-8601 blocking interval
+    }
+    class RuleVersion {
+        version : integer [required]
+        sizeRules : SizeRule[] [required]
+    }
+    class SizeRule {
+        pizzaSizeId : string
+        assemblyRule : 5 integer fields
+        cookingRule : 3 integer fields
+    }
+    class Queue {
+        groups : Group[] [required]
+        pizzas : Pizza[] [required]
+    }
+    class Group {
+        id : string, order group id
+        orderId : string
+        deliveryType : TABLE or NON_TABLE
+        deliveryMarker : string or null
+        markerAssignment : MarkerAssignment or null
+        confirmedAt : ISO-8601
+    }
+    class MarkerAssignment {
+        code : string
+        assignedAt : ISO-8601
+        releasedAt : ISO-8601 or null
+    }
+    class Pizza {
+        id : string, work item id
+        groupId : string
+        acceptanceSeq : integer >= 0, unique
+        releaseAt : ISO-8601
+        status : QUEUED
+        sizeId : string
+        components : Component[]
+    }
+    class Component {
+        id : string
+        role : DOUGH, SAUCE, CHEESE, TOPPING
+        stockUnits : integer
+    }
+    Snapshot *-- Meta
+    Snapshot *-- KitchenConfiguration
+    Snapshot *-- Queue
+    KitchenConfiguration *-- "1..*" Resource
+    KitchenConfiguration *-- "0..*" Override
+    KitchenConfiguration *-- RuleVersion
+    RuleVersion *-- "1..*" SizeRule
+    Queue *-- "1..*" Group
+    Queue *-- "1..*" Pizza
+    Group *-- "0..1" MarkerAssignment
+    Pizza *-- "1..*" Component
+```
+
+- `kitchenConfiguration` is the BCK13 projection of the active configuration (`toSnapshotKitchenConfiguration`), the same as in `GET /ai-data/snapshot` ([BCK13 UC8](../kitchen-configuration/expose-kitchen-inputs-to-ai.md)). Resources of other types are ignored.
+- `assemblyRule` = `{ doughBaseSeconds, doughPerUnitSeconds, sauceBaseSeconds, saucePerDoughUnitSeconds, perToppingOrCheeseEntrySeconds }`; `cookingRule` = `{ baseDurationSeconds, perDoughUnitSeconds, perToppingEntrySeconds }`, where `baseDurationSeconds` is the time of one dough unit and `perDoughUnitSeconds` counts the dough units above one. Every field is a non-negative integer.
+- `role` is resolved by the back end from the system key of the component type; `null` (a custom type) is rejected, but the back end leaves such orders out before calling.
+- `stockUnits` of the `DOUGH` component is the number of dough units of the pizza size; the other quantities are not used.
+- `releaseAt` is the time the pizza was enqueued (`enqueuedAt`), `confirmedAt` the client submission recorded with the order.
+- `deliveryType` and `markerAssignment` come from the order (BCK12): the marker stays assigned while `releasedAt` is `null` and is released only when the whole order is complete (BCK18). `null` for a non-table order. They are labels for the consumers of the plan (WEB11, viewer): the AI service never uses them, so they never change the schedule (`marker_assignment_is_not_planning_data`).
+
+## 3. Result
+
+```json
+200 OK
+{
+  "status": "ok",
+  "contractVersion": "1.1",
+  "simulation": false,
+  "timeUnit": "seconds",
+  "planOrigin": "2026-12-10T10:00:00+00:00",
+  "versions": { "snapshotId": "snap-0001", "kitchenConfigurationId": "kc-demo", "resourceConfigVersion": 3, "ruleVersion": 2 },
+  "algorithm": { "name": "baseline", "parameters": {}, "restriction": "decoder best-fit, sequence = acceptanceSeq" },
+  "dispatchSequence": ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"],
+  "activities": [
+    { "pizzaId": "ord-0001-0-0", "groupId": "grp-t01", "releaseOffset": 0,
+      "assembly": { "employeeId": "emp-1", "startOffset": 0, "endOffset": 55, "duration": 55, "state": "planned" },
+      "cooking": { "ovenId": "oven-1", "slot": 1, "startOffset": 55, "endOffset": 135, "duration": 80, "dependsOn": "assembly",
+                   "state": "planned" } },
+    "..."
+  ],
+  "tables": [
+    { "groupId": "grp-t01", "deliveryMarker": "M07", "confirmedOffset": 0, "firstReadyOffset": 135, "lastReadyOffset": 153,
+      "waitingSeconds": 153, "readinessGapSeconds": 18, "protectedDeadlineOffset": null, "completedPizzas": 0 },
+    { "groupId": "grp-t02", "deliveryMarker": "M12", "confirmedOffset": 10, "firstReadyOffset": 156, "lastReadyOffset": 156,
+      "waitingSeconds": 146, "readinessGapSeconds": 0, "protectedDeadlineOffset": null, "completedPizzas": 0 }
+  ],
+  "objective": { "totalWaitingSeconds": 299, "totalReadinessGapSeconds": 18, "planFinishSeconds": 156,
+                 "priority": ["totalWaitingSeconds", "totalReadinessGapSeconds"] },
+  "diagnostics": { "feasible": true, "errors": [], "warnings": [] }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `versions` | The inputs used: `snapshotId`, `kitchenConfigurationId`, `resourceConfigVersion`, `ruleVersion` (all required in the snapshot) |
+| `algorithm` | `name`, effective `parameters` (defaults applied) and `restriction`. For `exhaustive`, also `search { status: "complete" \| "timed_out", theoreticalPermutations, evaluated, bestOfAllPermutations }` |
+| `dispatchSequence` | Order in which the pizzas get an employee and an oven slot |
+| `activities[]` | Per pizza: `releaseOffset`, assembly (`employeeId`, start, end, duration) and cooking (`ovenId`, `slot` from 1, start, end, duration, `dependsOn: "assembly"`) |
+| `releaseOffset` | Release of the pizza: `releaseAt` − `planOrigin`, rounded up. For a pizza whose assembly is still planned it is `0` when released before the origin, and assembly never starts earlier. Started work (AI08, assembly `in_progress` or `completed`) keeps its real offset, which may be negative like `confirmedOffset`. The absolute `releaseAt` stays in the snapshot, so a consumer converts offsets without recalculating them |
+| `tables[]` | Per order group: `confirmedOffset` (may be negative), first and last ready offsets, `waitingSeconds` = last ready − confirmation, `readinessGapSeconds` = last − first ready |
+| `objective` | `totalWaitingSeconds`, `totalReadinessGapSeconds`, `planFinishSeconds` (last cooking end) and the priority of the two totals |
+| `diagnostics` | `feasible: true` (a plan is only returned after `check_schedule/3`), `errors: []`, `warnings[]` |
+
+Exhaustive search, complete:
+
+```json
+"algorithm": { "name": "exhaustive", "parameters": { "timeLimitSeconds": 10 },
+  "restriction": "every permutation decoded with the shared best-fit decoder; best under that decoder, not the global optimum",
+  "search": { "status": "complete", "theoreticalPermutations": 6, "evaluated": 6, "bestOfAllPermutations": true } }
+```
+
+### Warnings
+
+| `code` | Added by | Other fields | Meaning |
+|---|---|---|---|
+| `available_from` | AI service | `resourceId`, `seconds` | The resource becomes available after the origin |
+| `capacity_reduced` | AI service | `resourceId`, `slots` | An override lowered the slots of an oven |
+| `unavailable`, `future_change_not_supported`, `blocking_interval_not_supported` | AI service | `resourceId` | The resource is left out of the plan |
+| `exhaustive_timed_out` | AI service | `evaluated`, `theoreticalPermutations` | The search stopped at the time limit; the plan is the best sequence evaluated, not the best of all |
+| `queue_truncated` | Back end | `maxOrders` | More than 200 orders were pending; the oldest were planned |
+| `order_left_out` | Back end | `groupId`, `orderId`, `deliveryMarker`, `pizzaIds`, `reason` (`work_already_started` \| `component_without_preparation_role`), `componentTypes` (second reason) | The order was not planned |
+
+## 4. Errors
+
+### 4.1 AI Scheduling Module (`POST /service/schedule`)
+
+```json
+400 Bad Request
+{ "error": { "status": 400, "code": "VALIDATION_ERROR", "message": "Validation failed.",
+  "details": [ { "field": "request.algorithm.parameters.timeLimitSeconds", "type": "number.range",
+                 "message": "\"request.algorithm.parameters.timeLimitSeconds\" must be a number between 1 and 300" } ] } }
+```
+
+```json
+422 Unprocessable Entity
+{ "error": { "status": 422, "code": "AI_INVALID_DATA",
+  "message": "The data needed for the calculation is invalid or incomplete.",
+  "details": { "kind": "snapshot", "problems": [
+    { "code": "pizza_timing", "arguments": [ "ord-0001-0-0", { "code": "missing_size_rule", "arguments": ["size-xl"] } ] } ] } } }
+```
+
+| Status and code | When |
+|---|---|
+| 401 `SERVICE_UNAUTHORIZED` | No key configured, missing or wrong `X-Api-Key`, a user token |
+| 400 `VALIDATION_ERROR` | Body not an object; `request` or `snapshot` missing or not an object; algorithm missing, unknown (`any.only`), unexpected parameters (`object.unknown`), time limit outside 1..300 (`number.range`) |
+| 422 `AI_INVALID_DATA`, `kind: "snapshot"` | For example `missing_field(Path)`, `invalid_plan_origin`, `not_a_list`, `invalid_override(Id, Field)`, `invalid_time(group(Id), confirmedAt)`, `invalid_acceptance_seq(Id)`, `duplicate_acceptance_seq(Seq, Ids)`, `pizza_timing(Id, missing_size_rule(Size) \| invalid_timing_rule(Fields) \| invalid_recipe(Problems))`, where a recipe problem is `component_without_known_role(Ids)`, `dough_entries(N)` or `invalid_dough_units(U)` |
+| 422 `AI_INVALID_DATA`, `kind: "instance"` | `validate_instance/1`: `no_employees` / `no_ovens` (none available, for example every resource left out by the overrides), `no_pizzas`, `empty_group(G)`, `unknown_group(P, G)`, `duplicate_ids(Kind, Ids)`, `release_before_confirmation(P, Release, Conf)`, `invalid_value(What, Field, Value)` (for example an oven with invalid `slots`) |
+| 422 `AI_SEARCH_BUDGET_EXHAUSTED` | The exhaustive search evaluated no sequence within `timeLimitSeconds`; `details { timeLimitSeconds }` |
+| 405 `METHOD_NOT_ALLOWED`, 404 `NOT_FOUND` | Not `POST`, unknown path |
+| 500 `INTERNAL_ERROR` | Unexpected error, including a schedule rejected by `check_schedule/3` |
+
+### 4.2 Back end (`POST /api/v2/planning/schedule`)
+
+| Status and code | When |
+|---|---|
+| 401 / 403 `FORBIDDEN` | No session, or no `planning:execute` |
+| 400 `VALIDATION_ERROR`, 400 `MALFORMED_JSON` | Invalid body (Joi, every problem), invalid JSON |
+| 409 `KITCHEN_CONFIGURATION_NOT_ACTIVE` | No active kitchen configuration |
+| 409 `NO_PENDING_PIZZAS` | No `QUEUED` pizza |
+| 409 `NO_PLANNABLE_PIZZAS` | Every pending order was left out; `details { leftOut[], warnings[] }` |
+| 422 (same code and details) | The 422 of the AI service |
+| 503 `AI_SERVICE_UNAVAILABLE` | `details.reason`: `not_configured`, `connection_failed`, `invalid_ai_response`, `service_auth_failed`, `ai_service_error` (a 400 or 500 of the AI service); `Retry-After: 5` |
+| 504 `AI_SERVICE_TIMEOUT` | No answer within `timeoutFor` |
+
+## 5. Where each rule is checked
+
+| Rule | Back end | AI Scheduling Module |
+|---|---|---|
+| Algorithm and parameters | `scheduleRequestSchema` | `algorithm_parameters/3` |
+| Complete orders only, roles resolved | `splitPlannable` | `recipe_from_components/2` (rejects `null`) |
+| Versions present | `toSnapshotKitchenConfiguration` | `versions_problems/4` |
+| Times, durations, availability | - | `instance_from_request/3` |
+| Feasibility of the schedule | - | `check_schedule/3` |
+
+## 6. Shared example
+
+`ai-scheduling/fixtures/schedule-example.json` is the one versioned example of the contract, shared by the AI tests, this document and the back-end documentation. All identifiers are synthetic. It covers:
+
+| WEB11 item | In the example |
+|---|---|
+| Order and group identifiers, delivery markers and their assignment state | `queue.groups[]`: `id`, `orderId`, `deliveryType`, `deliveryMarker`, `markerAssignment` (assigned, not released) |
+| Submission and release times | `groups[].confirmedAt`, `pizzas[].releaseAt` |
+| Dough units, BOM entries and types | `pizzas[].components[]` (`role`, `stockUnits` of `DOUGH`) |
+| Employees, ovens and slots | `operationalResources` |
+| Availability intervals | `resourceAvailabilityOverrides`: a blocking interval that ended before the origin (history, ignored) and an availability change in force at the origin |
+| Kitchen, resource and timing-rule versions | `kitchenConfiguration.id`, `resourceConfigVersion`, `activeRuleVersion.version` |
+| Simulation status | `request.simulation`, `meta.simulated`, `result.simulation` |
+| Plan origin, activity offsets, durations and dependencies, release and confirmation offsets | `result.planOrigin`, `activities[]` (`releaseOffset`, `dependsOn`), `tables[].confirmedOffset` |
+| Algorithm and parameters, feasibility diagnostics | `result.algorithm`, `result.diagnostics` |
+| Per-table and total objective values | `result.tables[]`, `result.objective` |
+
+Not in contract 1.1: account or guest references (planning does not need them, so they are never sent) and fixed execution data (an order with work already started is left out, section 3; keeping started and completed work fixed is AI08).

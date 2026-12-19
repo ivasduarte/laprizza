@@ -1,6 +1,6 @@
 # Use Case Views
 
-This document shows who uses the LaPrizza information system and which business capabilities are available to each actor in Sprint 1, plus the Kitchen Configuration, AI Planning, AI Bill of Materials, AI Service Access, AI Knowledge Base, Scene Lighting, Light Controls, Perspective Camera Interaction, Local Authentication and Account Activation user stories (WEB01, WEB02, WEB03, WEB04, WEB06, WEB07, AA01 to AA07, VIS01 to VIS07, AI01, AI02, AI05, AI06). The system is treated as a black box: only actors and use cases are represented, with no internal components.
+This document shows who uses the LaPrizza information system and which business capabilities are available to each actor in Sprint 1, plus the Kitchen Configuration, AI Planning, AI Bill of Materials, AI Service Access, AI Knowledge Base, AI Preparation Scheduling, Scene Lighting, Light Controls, Perspective Camera Interaction, Local Authentication and Account Activation user stories (WEB01, WEB02, WEB03, WEB04, WEB06, WEB07, AA01 to AA07, VIS01 to VIS07, AI01, AI02, AI05, AI06, AI07). The system is treated as a black box: only actors and use cases are represented, with no internal components.
 
 - [Use Case Views](#use-case-views)
   - [Actors](#actors)
@@ -102,6 +102,9 @@ This document shows who uses the LaPrizza information system and which business 
     - [AI06: Back-End Data and Prolog Knowledge Base](#ai06-back-end-data-and-prolog-knowledge-base)
       - [Use Case Descriptions](#use-case-descriptions-23)
       - [Flow Mapping](#flow-mapping-35)
+    - [AI07: Prolog Scheduling of Pizza Assembly and Cooking](#ai07-prolog-scheduling-of-pizza-assembly-and-cooking)
+      - [Use Case Descriptions](#use-case-descriptions-24)
+      - [Flow Mapping](#flow-mapping-36)
 
 ## Actors
 
@@ -114,7 +117,7 @@ This document shows who uses the LaPrizza information system and which business 
 | **Customer**                   | External client interacting with the system to consult the catalog and their own customer data.                                                                                                                                                                                                       |
 | **Guest**                      | Person without a session. Has only the Guest permissions: browse the public catalogue (with the allergens of each product) and use the authentication entry points (AA05).                                                                                                                            |
 | **3D Visualization Module**    | Secondary (system) actor. The embedded 3D viewer that consumes the active kitchen configuration to render the kitchen, and renders its lighting.                                                                                                                                                      |
-| **AI Scheduling Module**       | Secondary (system) actor. The SWI-Prolog service that calculates the Bill of Materials and the requirements planning (AI05). The Web Application reaches it only through the Back-End Application, which calls it with a service key; direct calls with a Manager token are used for tests and demos. |
+| **AI Scheduling Module**       | Secondary (system) actor. The SWI-Prolog service that calculates the Bill of Materials and the requirements planning (AI05) and schedules the assembly and cooking of the pending pizzas (AI07). The Web Application reaches it only through the Back-End Application, which calls it with a service key; direct calls with a Manager token are used for tests and demos. |
 | **Invited User**               | Person with an inactive account and an activation invitation (AA06), not yet authenticated. Completes the activation (AA07).                                                                                                                                                                          |
 | **E-mail Server**              | Secondary (system) actor. SMTP server that delivers the e-mails sent by the back end: password recovery links (AA01) and activation invitations (AA06). Mailpit in every environment ([ADR-0024](../adr/0024-e-mail-delivery-with-nodemailer-and-mailpit.md)).                                        |
 | **External Identity Provider** | Secondary (external) actor. OpenID Connect provider (Google, Microsoft) that authenticates external users (AA02) and confirms the identity of an invited external user (AA07).                                                                                                                        |
@@ -1345,3 +1348,45 @@ flowchart LR
 | **AI06**   | UC3: Refresh Data per Calculation | AI Scheduling Module                        | [Refresh Data per Calculation](../flows/ai-knowledge-base/refresh-per-calculation.md) |
 
 The REST API summary, the snapshot format, the facts of the knowledge base and the element catalogue are in the [AI Knowledge Base README](../flows/ai-knowledge-base/README.md).
+
+### AI07: Prolog Scheduling of Pizza Assembly and Cooking
+
+The AI Scheduling Module schedules the two activities of every pending pizza: assembly by one assembly employee, then cooking in one oven slot. The Manager asks the back end for a plan (`POST /planning/schedule`) with the `baseline` algorithm (acceptance order) or the `exhaustive` search. The back end checks `planning:execute`, reads the pending pizza queue (BCK12) and the active kitchen configuration with its resources, availability overrides and versioned timing rules (BCK13), and calls the Prolog service with its service identity (`POST /service/schedule`). Prolog calculates the durations from the rules, decodes the sequence with a fixed best-fit rule and returns the dispatch sequence, the resource assignments, the start and end offsets in seconds, each table's waiting time and readiness gap, both totals and the versions it used. The plan first minimises the total table waiting time and then the total readiness gap. It is a proposal: nothing is saved, and no order, execution or stock changes. The contract is in [Scheduling Contract](../flows/ai-preparation-scheduling/schedule-contract.md).
+
+```mermaid
+flowchart LR
+    Manager([LaPrizza Manager])
+    BE([Back-End Application])
+    AI([AI Scheduling Module])
+
+    subgraph AI07 [AI07: Prolog Scheduling of Pizza Assembly and Cooking]
+        direction TB
+        UC1([UC1: Propose a Preparation Plan])
+        UC2([UC2: Request a Schedule from the AI Service])
+        UC3([UC3: Compare with the Exhaustive Search])
+    end
+
+    Manager --> UC1
+    BE -->|<< service key, push >>| UC2
+    UC1 -.->|<< include >>| UC2
+    UC3 -.->|<< extend >>| UC1
+    UC2 -->|<< executes >>| AI
+```
+
+#### Use Case Descriptions
+
+| Use Case | Primary Actor | Description | Main Rules | ADRs |
+| :--- | :--- | :--- | :--- | :--- |
+| **UC1: Propose a Preparation Plan** | LaPrizza Manager | Asks for a plan of the pending pizzas and gets, per pizza, the employee, the oven slot and the start and end of assembly and cooking, and, per table, the waiting time and the readiness gap. | `baseline` takes no parameters. Only complete orders with every component role resolved are planned; the others are reported as `order_left_out` warnings. Without an active kitchen configuration or pending pizzas: 409. Durations come only from the versioned rules of BCK13. Nothing is saved. | [ADR-0020](../adr/0020-planning-snapshot-as-the-data-contract-with-the-ai-service.md), [ADR-0053](../adr/0053-permission-based-authorization-matrix.md) |
+| **UC2: Request a Schedule from the AI Service** | Back-End Application | Sends the request and the scheduling snapshot to the Prolog service and gets the plan or a JSON error. | `X-Api-Key` equal to `AI_SERVICE_KEY` (401 otherwise). The snapshot must carry its versions; every invalid or missing input is reported together (422 `AI_INVALID_DATA`), never replaced by a default. Every plan is checked independently of the decoder before it is returned. | [ADR-0020](../adr/0020-planning-snapshot-as-the-data-contract-with-the-ai-service.md), [ADR-0018](../adr/0018-secrets-management-strategy.md) |
+| **UC3: Compare with the Exhaustive Search** | LaPrizza Manager | Runs the same plan with `exhaustive`, which evaluates every permutation of the pending pizzas with the same decoder and objective, and compares it with the baseline. | `timeLimitSeconds` from 1 to 300 (10 by default). The result reports the evaluated and theoretical permutations; a timed-out search is never claimed to be the best of all sequences. "Best" means best under the fixed decoder, not the global optimum. | - |
+
+#### Flow Mapping
+
+| User Story | Use Case | Primary Actor | Flow Document (SAD) |
+| :--------- | :------- | :------------ | :------------------ |
+| **AI07** | UC1: Propose a Preparation Plan | LaPrizza Manager | [Propose a Preparation Plan](../flows/ai-preparation-scheduling/propose-schedule.md) |
+| **AI07** | UC2: Request a Schedule from the AI Service | Back-End Application | [Request a Schedule from the AI Service](../flows/ai-preparation-scheduling/request-schedule.md) |
+| **AI07** | UC3: Compare with the Exhaustive Search | LaPrizza Manager | [Propose a Preparation Plan](../flows/ai-preparation-scheduling/propose-schedule.md) (`algorithm.name: "exhaustive"`) |
+
+The REST API summary, the planning model, the algorithms and the element catalogue are in the [AI Preparation Scheduling README](../flows/ai-preparation-scheduling/README.md); the demonstration cases are in [Scheduling Scenarios](../flows/ai-preparation-scheduling/schedule-scenarios.md).
