@@ -105,7 +105,7 @@ Content-Type: application/json
   }
 }
 ?? status == 400
-?? js response.parsedBody.error.message.includes('dimensions')
+?? js response.parsedBody.error.message.includes('dimensions') == true
 
 
 ### 3.3 Dry-run de validação com conteúdo válido (200 OK)
@@ -178,7 +178,7 @@ Content-Type: application/json
   }
 }
 ?? status == 400
-?? js response.parsedBody.error.message.includes('walls')
+?? js response.parsedBody.error.message.includes('walls') == true
 
 ### 3.5 Falha Domínio: modelReference relativo (400 Bad Request, com paths em details)
 POST {{baseUrl}}/kitchen-configurations
@@ -221,7 +221,7 @@ Content-Type: application/json
   }
 }
 ?? status == 400
-?? js response.parsedBody.error.message.includes('/elements/0/modelReference')
+?? js response.parsedBody.error.message.includes('/elements/0/modelReference') == true
 
 ### 3.6 Dry-run com modelReference em URL absoluta (200 OK)
 POST {{baseUrl}}/kitchen-configurations/validate

@@ -32,6 +32,13 @@ table_values(T, W-G) :- W = T.waitingSeconds, G = T.readinessGapSeconds.
 
 assembly_employee(A, E) :- E = A.assembly.employeeId.
 
+release_and_start(A, Id-(Release-Start)) :-
+    get_dict(pizzaId, A, Id), get_dict(releaseOffset, A, Release),
+    get_dict(assembly, A, As), get_dict(startOffset, As, Start).
+
+late_release(At, P0, P) :-
+    (   get_dict(id, P0, "ord-0002-0-0") -> put_dict(releaseAt, P0, At, P) ; P = P0 ).
+
 assembly_end(A, E) :- E = A.assembly.endOffset.
 
 caught(Body, Error) :-
@@ -68,6 +75,27 @@ test(acceptance_sequence_is_required) :-
     B = B0.put(snapshot/queue/pizzas, [P|Rest]),
     caught(B, invalid_snapshot(Ps)),
     assertion(Ps == [invalid_acceptance_seq('ord-0001-0-0')]).
+
+% WEB11: the release offset the plan used is reported with each activity (rounded up, never
+% before 0), next to the confirmation offset of its table.
+test(release_offsets_are_reported_per_activity) :-
+    body(B), plan_schedule(B, R),
+    maplist(release_and_start, R.activities, Got),
+    assertion(Got == ['ord-0001-0-0'-(0-0), 'ord-0001-1-0'-(0-0), 'ord-0002-0-0'-(10-55)]).
+
+test(late_release_delays_the_assembly) :-
+    body(B0), Pizzas0 = B0.snapshot.queue.pizzas,
+    maplist(late_release("2026-12-10T10:01:30.200+00:00"), Pizzas0, Pizzas),
+    B = B0.put(snapshot/queue/pizzas, Pizzas),
+    plan_schedule(B, R),
+    maplist(release_and_start, R.activities, Got),
+    assertion(memberchk('ord-0002-0-0'-(91-91), Got)).   % 90.2 s rounded up
+
+test(release_before_the_origin_is_offset_zero) :-
+    body(B0), B = B0.put(request/planOrigin, "2026-12-10T10:00:30+00:00"),
+    plan_schedule(B, R),
+    maplist(release_and_start, R.activities, Got),
+    assertion(forall(member(_-(Rel-_), Got), Rel == 0)).
 
 test(table_metrics_are_per_order_group) :-
     body(B), plan_schedule(B, R),
@@ -292,6 +320,16 @@ test(only_fixed_work_still_gives_a_plan) :-
              assertion(R.dispatchSequence == ['ord-0002-0-0']),
              assertion(R.objective.totalWaitingSeconds == 110),     % ends at 0, confirmed -110
              assertion(R.objective.totalReadinessGapSeconds == 0) )).
+
+% WEB11 with AI08: started work keeps its real release offset (may be negative, like the
+% confirmation); work still to be planned is never released before the origin.
+test(release_offsets_of_started_and_planned_work) :-
+    with_started_work(B), plan_schedule(B, R),
+    maplist(release_and_start, R.activities, Got),
+    assertion(memberchk('ord-0001-0-0'-(-120-(-150)), Got)),
+    assertion(memberchk('ord-0001-1-0'-(-120-(-30)), Got)),
+    memberchk('ord-0002-0-0'-(Planned-Start), Got),
+    assertion(Planned == 0), assertion(Start >= 0).
 
 test(result_with_fixed_work_is_json) :-
     with_started_work(B), plan_schedule(B, R),

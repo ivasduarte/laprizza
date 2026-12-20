@@ -1,9 +1,12 @@
 % Planning entry point of the AI service (AI07.5): request body -> plan of the contract.
 %
 % plan_schedule(+Body, -Result)
-%   Body    the request of docs/schedule-contract.md (request + snapshot)
+%   Body    the request of docs/flows/ai-preparation-scheduling/schedule-contract.md
+%           (request + snapshot)
 %   Result  the contract result dict (versions, algorithm, dispatchSequence, activities, tables,
-%           objective, diagnostics); times are integer seconds from planOrigin
+%           objective, diagnostics); times are integer seconds from planOrigin. Each activity
+%           carries the releaseOffset of its pizza and each table its confirmedOffset, so a
+%           consumer never recalculates them from the snapshot.
 %
 % Algorithms (request.algorithm.name), all over the same instance, durations, decoder and
 % lexicographic objective (total table waiting, then total readiness gap):
@@ -185,7 +188,7 @@ result_dict(Body, Name, Parameters, Info, Groups, FixedOps, Sequence, Schedule, 
     maplist([pizza(Id, _, _, _, _), Id]>>true, Sequence, PlannedIds),
     append(FixedIds, PlannedIds, DispatchSequence),
     append(Fixed, Schedule, AllOps),
-    maplist(activity_dict(Info.pizzaStates), AllOps, Activities),
+    maplist(activity_dict(Info.pizzaStates, Info.releases), AllOps, Activities),
     metric_tables(Metrics, MetricTables),
     maplist(table_dict(Info, FixedOps), MetricTables, OkTables),
     findall(G, member(blocked(_, G, _), Blocked), BlockedGroups0),
@@ -247,8 +250,12 @@ blocked_table(Info, Groups, FixedOps, G,
     (   memberchk(G-D, Info.deadlines), integer(D) -> Deadline = D ; Deadline = null ),
     completed_pizzas(Info, FixedOps, G, Completed).
 
-activity_dict(States, op(P, G, E, AS, AE, O, S, CS, CE),
-              _{ pizzaId: P, groupId: G,
+% releaseOffset: releaseAt - planOrigin, rounded up. A pizza whose assembly is still planned
+% cannot start in the past, so its release is never before 0 (the earliest assembly start the
+% decoder allowed); started work keeps its real offset, which may be negative like
+% confirmedOffset. The absolute releaseAt stays in the snapshot.
+activity_dict(States, Releases, op(P, G, E, AS, AE, O, S, CS, CE),
+              _{ pizzaId: P, groupId: G, releaseOffset: Release,
                  assembly: _{ employeeId: E, startOffset: AS, endOffset: AE, duration: AD,
                               state: AState },
                  cooking: _{ ovenId: O, slot: S, startOffset: CS, endOffset: CE, duration: CD,
@@ -257,7 +264,9 @@ activity_dict(States, op(P, G, E, AS, AE, O, S, CS, CE),
     CD is CE - CS,
     (   memberchk(P-states(AState, CState), States) -> true
     ;   AState = planned, CState = planned
-    ).
+    ),
+    memberchk(P-Release0, Releases),
+    (   AState == planned -> Release is max(0, Release0) ; Release = Release0 ).
 
 % Contract 1.1: protectedDeadlineOffset (D11; null when the group is not protected) and the
 % number of pizzas of the group already cooked.

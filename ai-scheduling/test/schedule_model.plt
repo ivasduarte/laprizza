@@ -56,6 +56,19 @@ test(zero_dough_units_rejected, [throws(error(type_error(positive_integer, 0), _
 test(negative_entries_rejected, [throws(error(type_error(nonneg, -1), _))]) :-
     cooking_seconds(recipe(1, 1, 1, -1), _).
 
+% Worked example of the Sprint 3 step-by-step guide (chapter 4), used as a regression case:
+% 2 dough units + sauce + cheese + 2 toppings = 55 / 80; 1 dough unit + sauce only = 38 / 60.
+test(guide_worked_example_durations) :-
+    pizza_durations(recipe(2, 1, 1, 2), A1, C1),
+    pizza_durations(recipe(1, 1, 0, 0), A2, C2),
+    assertion(A1-C1 == 55-80),
+    assertion(A2-C2 == 38-60).
+
+% The guide always adds the sauce step; the model adds it only when the BOM has a sauce entry.
+test(guide_simple_pizza_without_sauce) :-
+    pizza_durations(recipe(1, 0, 0, 0), A, C),
+    assertion(A-C == 25-60).
+
 :- end_tests(durations).
 
 :- begin_tests(validation).
@@ -84,6 +97,17 @@ test(empty_group_rejected) :-
 :- end_tests(validation).
 
 :- begin_tests(decoder).
+
+% Guide timeline: simple pizza (38 / 60) released at 0, the other (55 / 80) at 30; one employee,
+% one oven with 2 slots. Ready at 0 + 38 + 60 = 98 and 38 + 55 + 80 = 173.
+test(guide_worked_example_timeline) :-
+    I = instance([group(g1, 0), group(g2, 30)],
+                 [pizza(simple, g1, 0, 38, 60), pizza(toppings, g2, 30, 55, 80)],
+                 [employee(e1, 0)], [oven(o1, 2, 0)]),
+    instance_pizzas(I, Seq), decode(I, Seq, S),
+    assertion(S == [ op(simple, g1, e1, 0, 38, o1, 1, 38, 98),
+                     op(toppings, g2, e1, 38, 93, o1, 2, 93, 173) ]),
+    check_schedule(I, S, Problems), assertion(Problems == []).
 
 % a: assembly 0-50, cooking 50-120; b: assembly 50-90, waits for the slot, cooking 120-180;
 % c: assembly 90-120, cooking 180-245.

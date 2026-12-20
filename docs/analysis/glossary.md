@@ -19,6 +19,7 @@
 | **Consumption Forecast** | **Previsão de Consumo** | An estimate of the daily quantities of sellable products, including pizzas and their sizes, expected to be consumed over a period. |
 | **Customer** | **Cliente** | A registered customer who interacts with the system. |
 | **Dietary Restriction** | **Restrição Alimentar** | A known dietary restriction or food intolerance registered for a customer. |
+| **Dispatch Sequence** | **Sequência de Despacho** | The order in which the pending pizzas of a preparation plan get an assembly employee and then an oven slot; the decoder turns it into exactly one schedule. |
 | **External Identity** | **Identidade Externa** | The identity of a user at an external identity provider, identified by the provider's issuer and the user's subject identifier. |
 | **Forecast Entry** | **Entrada da Previsão** | The quantity of one product (and size, for pizzas) expected on one day of a forecast; omitted entries mean zero consumption. |
 | **Forecast Version** | **Versão da Previsão** | An immutable revision of a forecast; editing a forecast creates a new version, so earlier planning results keep their meaning. |
@@ -37,13 +38,16 @@
 | **Pizza Component Type** | **Tipo de Componente de Pizza** | A business classification of a component's role in a pizza, defining its assembly order and quantity limits. |
 | **Pizza Configuration** | **Configuração da Pizza** | The specific composition of a pizza. |
 | **Pizza Size** | **Tamanho da Pizza** | The commercial size category of a pizza. |
+| **Plan Origin** | **Origem do Plano** | The instant from which every time of a preparation plan is counted, in seconds; the back end uses the time the planning data was read. |
 | **Planning Run** | **Execução de Planeamento** | The saved result of a planning calculation, together with the forecast version, supplier scenario version, stock and BOM it used. |
 | **Predefined Pizza** | **Pizza Predefinida** | A standard menu pizza with a default base configuration, serving as an option or a starting point for customer customization. |
 | **Preparation Activity** | **Atividade de Preparação** | A specific kitchen task or unit of work required to prepare and fulfill an order item, tracking its expected duration and state. |
+| **Preparation Plan** | **Plano de Preparação** | The schedule of the assembly and cooking of the pending pizzas: the employee, oven slot and start and end of each activity, with the waiting time and readiness gap of each table. A proposal until it is saved. |
 | **Preparation State** | **Estado de Preparação** | The current status of a specific kitchen task or activity. |
 | **Product** | **Produto** | An item managed by the restaurant catalog. It can act as a direct sellable item, a pizza component, or both, and may be subject to stock control. |
 | **Product Aggregate** | **Produto Agregado** | A product composed of other products (for example a dough or a sauce), classified as produced internally or purchased. |
 | **Product Category** | **Categoria de Produto** | A classification category used to group and organize products within the restaurant's catalog. |
+| **Readiness Gap** | **Intervalo de Prontidão** | The time between the first and the last pizza of an order finishing cooking; zero for a single-pizza order. The second objective of the preparation plan. |
 | **Refresh Token** | **Token de Renovação** | A long-lived credential of an authentication session, used to obtain new access tokens without signing in again. |
 | **Role** | **Papel / Função** | A set of permissions assigned to a user, distinguishing their responsibilities and allowed operations within the system. |
 | **Sellable Product** | **Produto Vendável** | A product that may be offered for sale to customers; it does not imply that it is currently available. |
@@ -55,6 +59,8 @@
 | **Supplier Offer** | **Oferta de Fornecedor** | The conditions under which a supplier sells a product: price in euros, abstract stock units covered by that price, lead time, and an optional supply limit. |
 | **Supplier Scenario** | **Cenário de Fornecedores** | An imported, versioned set of suppliers and their offers for each product, always marked as simulated. |
 | **Supply Limit** | **Limite de Fornecimento** | The maximum quantity a supplier can provide for a product; when absent, the capacity is unknown, not zero. |
+| **Table Waiting Time** | **Tempo de Espera da Mesa** | The time from the confirmation of an order until its last pizza finishes cooking. The first objective of the preparation plan is to minimise its sum over all orders. |
+| **Timing Rule** | **Regra de Tempos** | The versioned parameters, per pizza size, from which the assembly and cooking durations are calculated from the dough units and the cheese and topping entries of a pizza. |
 | **User** | **Utilizador** | A registered individual who signs in with a local password or an external identity and, according to their roles, can access protected functionalities in the system. |
 
 ## Acronyms

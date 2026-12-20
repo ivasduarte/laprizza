@@ -16,13 +16,20 @@ const SCHEDULE_MARGIN_MS = 10_000;
 export function timeoutFor(kind, request, defaultMs) {
   if (kind !== AiCalculation.SCHEDULE) return defaultMs;
   const limit = request?.algorithm?.parameters?.timeLimitSeconds;
-  return Number.isFinite(limit) ? Math.max(defaultMs, limit * 1000 + SCHEDULE_MARGIN_MS) : defaultMs;
+  return Number.isFinite(limit)
+    ? Math.max(defaultMs, limit * 1000 + SCHEDULE_MARGIN_MS)
+    : defaultMs;
 }
 
 function unavailable(reason, aiServiceStatus) {
   const details = { reason };
   if (Number.isInteger(aiServiceStatus)) details.aiServiceStatus = aiServiceStatus;
-  const err = new AppError('The AI service is not available.', 503, details, 'AI_SERVICE_UNAVAILABLE');
+  const err = new AppError(
+    'The AI service is not available.',
+    503,
+    details,
+    'AI_SERVICE_UNAVAILABLE',
+  );
   err.retryAfterSeconds = RETRY_AFTER_SECONDS;
   return err;
 }
@@ -71,7 +78,8 @@ export function createAiServiceClient({
   /**
    * @param {'bom'|'requirements'|'schedule'} kind
    * @param {object} request - bom/requirements: {scenarioId, stockMode}; schedule: {planOrigin,
-   *   algorithm: {name, parameters}, simulation} (docs/schedule-contract.md).
+   *   algorithm: {name, parameters}, simulation}
+   *   (docs/flows/ai-preparation-scheduling/schedule-contract.md).
    * @param {object} snapshot - bom/requirements: result of the ai-data snapshot service;
    *   schedule: {meta, kitchenConfiguration, queue}.
    * @param {{signal?: AbortSignal}} [options] - Stops the request before its time limit.

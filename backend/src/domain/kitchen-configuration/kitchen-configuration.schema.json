@@ -125,9 +125,21 @@
           "description": "AI07 cooking duration rule based on dough units and topping BOM entries (sauce and cheese excluded).",
           "type": "object",
           "properties": {
-            "baseDurationSeconds": { "type": "integer", "minimum": 0 },
-            "perDoughUnitSeconds": { "type": "integer", "minimum": 0 },
-            "perToppingEntrySeconds": { "type": "integer", "minimum": 0 }
+            "baseDurationSeconds": {
+              "description": "Cooking time of a pizza with one dough unit and no topping entries (AI07: 60).",
+              "type": "integer",
+              "minimum": 0
+            },
+            "perDoughUnitSeconds": {
+              "description": "Seconds added for each additional dough unit above one (AI07: 10).",
+              "type": "integer",
+              "minimum": 0
+            },
+            "perToppingEntrySeconds": {
+              "description": "Seconds added for each topping BOM entry; sauce and cheese add nothing (AI07: 5).",
+              "type": "integer",
+              "minimum": 0
+            }
           },
           "required": ["baseDurationSeconds", "perDoughUnitSeconds", "perToppingEntrySeconds"],
           "additionalProperties": false

@@ -1,0 +1,17 @@
+flowchart LR
+    Manager([LaPrizza Manager])
+    BE([Back-End Application])
+    AI([AI Scheduling Module])
+
+    subgraph AI07 [AI07: Prolog Scheduling of Pizza Assembly and Cooking]
+        direction TB
+        UC1([UC1: Propose a Preparation Plan])
+        UC2([UC2: Request a Schedule from the AI Service])
+        UC3([UC3: Compare with the Exhaustive Search])
+    end
+
+    Manager --> UC1
+    BE -->|<< service key, push >>| UC2
+    UC1 -.->|<< include >>| UC2
+    UC3 -.->|<< extend >>| UC1
+    UC2 -->|<< executes >>| AI

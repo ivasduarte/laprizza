@@ -1,6 +1,7 @@
 % AI07.7: demonstration scenarios. The expected values are in the fixtures and were calculated by
-% hand (see docs/schedule-scenarios.md). The plans are also checked by a verifier written here, on the
-% JSON the API returns, so a mistake in the production checker cannot hide a mistake in the plan.
+% hand (see docs/flows/ai-preparation-scheduling/schedule-scenarios.md). The plans are also checked
+% by a verifier written here, on the JSON the API returns, so a mistake in the production checker
+% cannot hide a mistake in the plan.
 % How to run:  swipl -q -g run_tests -t halt test/schedule_scenarios.plt  or ./run-tests.sh
 
 :- use_module(library(plunit)).

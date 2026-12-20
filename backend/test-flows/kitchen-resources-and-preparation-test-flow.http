@@ -16,10 +16,8 @@
 # - servidor com `npm run dev:flows`
 # - seed AI01 (`npm run seed:ai01-demo`) e contas de desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword)
 
-# IDs determinísticos do seed AI01 (tamanhos S e M). O produto "Dough" do seed (tipo Base Dough) tem
-# stockUnitsConsumed >= 1 nestes tamanhos, o que a criação das regras por tamanho exige.
-# Os ids dos tipos de componente NÃO são fixos: são criados no arranque do back end (ids do Mongo)
-# e resolvem-se por nome no passo 1.4.
+# IDs determinísticos do seed AI01 (tamanhos de pizza). Os tipos de componente base são criados
+# pela migração com ids gerados, por isso são lidos em 1.4 (GET /pizza-component-type).
 @sizeS = de01a0000000000000000001
 @sizeM = de01a0000000000000000002
 @unknownObjectId = 507f1f77bcf86cd799439011
@@ -67,32 +65,17 @@ Content-Type: application/json
 
 @custToken = {{loginCustomer.accessToken}}
 
-### 1.4 Ids reais dos tipos de componente iniciais (200 OK)
-# @name componentTypes
+### 1.4 Tipos de componente base do sistema (200 OK - ids gerados pela migração)
+# @name systemTypes
 GET {{baseUrl}}/pizza-component-type
 Authorization: Bearer {{adminToken}}
-
 ?? status == 200
-{{
-  const types = response.parsedBody ?? [];
-  const byName = (name) => types.find((t) => t.name === name)?.id;
-  exports.doughTypeId = byName('Base Dough');
-  exports.sauceTypeId = byName('Base Sauce');
-  exports.cheeseTypeId = byName('Cheese');
-  exports.toppingTypeId = byName('Topping');
-  if (!exports.doughTypeId || !exports.sauceTypeId || !exports.cheeseTypeId || !exports.toppingTypeId) {
-    throw new Error('Missing expected component types in /pizza-component-type');
-  }
-}}
-# Os `exports.*` do script ficam disponíveis como variáveis ({{doughTypeId}}, ...) nos pedidos seguintes.
+?? js response.parsedBody.filter((t) => t.isSystem).length == 4
 
-### 1.5 Pré-requisito: produto "Dough" do seed AI01 (BASE_DOUGH para S e M) existe e está ativo (200 OK)
-GET {{baseUrl}}/products/de01b0000000000000000001
-Authorization: Bearer {{adminToken}}
-
-?? status == 200
-?? js response.parsedBody.isActive == true
-?? js response.parsedBody.pizzaComponentTypeId == {{doughTypeId}}
+@doughTypeId = {{systemTypes.find((t) => t.isSystem && t.name === 'Base Dough').id}}
+@sauceTypeId = {{systemTypes.find((t) => t.isSystem && t.name === 'Base Sauce').id}}
+@cheeseTypeId = {{systemTypes.find((t) => t.isSystem && t.name === 'Cheese').id}}
+@toppingTypeId = {{systemTypes.find((t) => t.isSystem && t.name === 'Topping').id}}
 
 
 ### ==========================================
@@ -139,7 +122,7 @@ Content-Type: application/json
   }
 }
 ?? status == 400
-?? js response.parsedBody.error.message.includes('/operationalResources/0/elementId')
+?? js response.parsedBody.error.message.includes('/operationalResources/0/elementId') == true
 
 ### 2.3 Rejeitar recursos em falta e ciclos de precedência nas definições de preparação (400 Bad Request)
 POST {{baseUrl}}/kitchen-configurations/validate
@@ -183,8 +166,8 @@ Content-Type: application/json
   }
 }
 ?? status == 400
-?? js response.parsedBody.error.message.includes('impossible dependency cycle detected')
-?? js response.parsedBody.error.message.includes("missing operational resource of type 'OVEN'")
+?? js response.parsedBody.error.message.includes('impossible dependency cycle detected') == true
+?? js response.parsedBody.error.message.includes("missing operational resource of type 'OVEN'") == true
 
 ### 2.4 Rejeitar tamanho de pizza inexistente nas regras versionadas (400 Bad Request)
 POST {{baseUrl}}/kitchen-configurations/validate
@@ -212,7 +195,7 @@ Content-Type: application/json
               "saucePerDoughUnitSeconds": 3,
               "perToppingOrCheeseEntrySeconds": 3
             },
-            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+            "cookingRule": { "baseDurationSeconds": 60, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           }
         ]
       }
@@ -220,7 +203,7 @@ Content-Type: application/json
   }
 }
 ?? status == 400
-?? js response.parsedBody.error.message.includes('pizzaSizeId')
+?? js response.parsedBody.error.message.includes('pizzaSizeId') == true
 
 ### 2.5 Rejeitar model 3D desconhecido num elemento de decoração (400 Bad Request)
 POST {{baseUrl}}/kitchen-configurations/validate
@@ -324,7 +307,7 @@ Content-Type: application/json
               "saucePerDoughUnitSeconds": 3,
               "perToppingOrCheeseEntrySeconds": 3
             },
-            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+            "cookingRule": { "baseDurationSeconds": 60, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           },
           {
             "pizzaSizeId": "{{sizeM}}",
@@ -335,7 +318,7 @@ Content-Type: application/json
               "saucePerDoughUnitSeconds": 3,
               "perToppingOrCheeseEntrySeconds": 3
             },
-            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+            "cookingRule": { "baseDurationSeconds": 60, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           }
         ]
       }
@@ -375,7 +358,7 @@ Content-Type: application/json
   }
 }
 ?? status == 400
-?? js response.parsedBody.error.message.includes('historical preparation rule version 1')
+?? js response.parsedBody.error.message.includes('historical preparation rule version 1') == true
 
 ### 4.2 Anexar versão 2 das regras AI07 e atualizar capacidade do forno (gera resourceConfigVersion 2) (200 OK)
 PATCH {{baseUrl}}/kitchen-configurations/{{kitchenId}}
@@ -447,12 +430,24 @@ Content-Type: application/json
         "sizeRules": [
           {
             "pizzaSizeId": "{{sizeS}}",
-            "assemblyRule": { "doughBaseSeconds": 20, "doughPerUnitSeconds": 5, "sauceBaseSeconds": 10, "saucePerDoughUnitSeconds": 3, "perToppingOrCheeseEntrySeconds": 3 },
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
             "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           },
           {
             "pizzaSizeId": "{{sizeM}}",
-            "assemblyRule": { "doughBaseSeconds": 20, "doughPerUnitSeconds": 5, "sauceBaseSeconds": 10, "saucePerDoughUnitSeconds": 3, "perToppingOrCheeseEntrySeconds": 3 },
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
             "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           }
         ]
@@ -464,12 +459,24 @@ Content-Type: application/json
         "sizeRules": [
           {
             "pizzaSizeId": "{{sizeS}}",
-            "assemblyRule": { "doughBaseSeconds": 20, "doughPerUnitSeconds": 5, "sauceBaseSeconds": 10, "saucePerDoughUnitSeconds": 3, "perToppingOrCheeseEntrySeconds": 3 },
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
             "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           },
           {
             "pizzaSizeId": "{{sizeM}}",
-            "assemblyRule": { "doughBaseSeconds": 20, "doughPerUnitSeconds": 5, "sauceBaseSeconds": 10, "saucePerDoughUnitSeconds": 3, "perToppingOrCheeseEntrySeconds": 3 },
+            "assemblyRule": {
+              "doughBaseSeconds": 20,
+              "doughPerUnitSeconds": 5,
+              "sauceBaseSeconds": 10,
+              "saucePerDoughUnitSeconds": 3,
+              "perToppingOrCheeseEntrySeconds": 3
+            },
             "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           }
         ]
@@ -564,12 +571,12 @@ Authorization: Bearer {{adminToken}}
 ?? js response.parsedBody.kitchenConfiguration.resourceConfigVersion == 2
 ?? js response.parsedBody.kitchenConfiguration.operationalResources.length == 4
 ?? js response.parsedBody.kitchenConfiguration.preparationDefinitions.length == 3
-?? js !('durationSeconds' in response.parsedBody.kitchenConfiguration.preparationDefinitions[0])
+?? js !('durationSeconds' in response.parsedBody.kitchenConfiguration.preparationDefinitions[0]) == true
 ?? js response.parsedBody.kitchenConfiguration.activeRuleVersion.version == 2
 ?? js response.parsedBody.kitchenConfiguration.activeRuleVersion.sizeRules[0].assemblyRule.doughBaseSeconds == 20
-?? js response.parsedBody.kitchenConfiguration.activeRuleVersion.sizeRules[0].cookingRule.baseDurationSeconds == 50
-?? js !('doughUnits' in response.parsedBody.kitchenConfiguration.activeRuleVersion.sizeRules[0])
-?? js !('componentEntries' in response.parsedBody.kitchenConfiguration.activeRuleVersion.sizeRules[0])
+?? js response.parsedBody.kitchenConfiguration.activeRuleVersion.sizeRules[0].cookingRule.baseDurationSeconds == 60
+?? js !('doughUnits' in response.parsedBody.kitchenConfiguration.activeRuleVersion.sizeRules[0]) == true
+?? js !('componentEntries' in response.parsedBody.kitchenConfiguration.activeRuleVersion.sizeRules[0]) == true
 ?? js response.parsedBody.kitchenConfiguration.resourceAvailabilityOverrides.length == 2
 ?? js response.parsedBody.meta.sources.kitchenConfiguration.resourceConfigVersion == 2
 ?? js response.parsedBody.meta.sources.kitchenConfiguration.ruleVersion == 2

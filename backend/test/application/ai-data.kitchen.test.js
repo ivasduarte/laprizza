@@ -19,8 +19,9 @@ const ai07AssemblyRule = {
   perToppingOrCheeseEntrySeconds: 3,
 };
 
+// AI07 statement: 60 s for one dough unit + 10 s per additional dough unit + 5 s per topping entry.
 const ai07CookingRule = {
-  baseDurationSeconds: 50,
+  baseDurationSeconds: 60,
   perDoughUnitSeconds: 10,
   perToppingEntrySeconds: 5,
 };
@@ -262,7 +263,7 @@ test('AI07 timing parameters stored in snapshot reproduce the specification exam
 
     const cookingSeconds =
       cookingRule.baseDurationSeconds +
-      cookingRule.perDoughUnitSeconds * doughUnits +
+      cookingRule.perDoughUnitSeconds * (doughUnits - 1) +
       cookingRule.perToppingEntrySeconds * toppingEntries;
 
     return { assemblySeconds, cookingSeconds };

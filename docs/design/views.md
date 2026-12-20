@@ -49,6 +49,7 @@ These views are:
       - [AI Requirements Planning Flows](#ai-requirements-planning-flows)
       - [AI Knowledge Base Flows](#ai-knowledge-base-flows)
       - [AI Service Access Flows](#ai-service-access-flows)
+      - [AI Preparation Scheduling Flows](#ai-preparation-scheduling-flows)
       - [Authentication and Access Flows](#authentication-and-access-flows)
       - [User Feedback Flows](#user-feedback-flows)
   - [Non-Functional View](#non-functional-view)
@@ -121,7 +122,7 @@ flowchart TB
         iDb@{ shape: sm-circ }
         iCache@{ shape: sm-circ }
         iMail@{ shape: sm-circ }
-        ai["<b>AI Scheduling Module</b><br/>[Container]<br/>Calculates the Bill of Materials and<br/>the requirements planning."]
+        ai["<b>AI Scheduling Module</b><br/>[Container]<br/>Calculates the Bill of Materials and<br/>the requirements planning, and<br/>schedules the pizza preparation."]
         db[("<b>Database</b><br/>[Container]<br/>Persists business data.")]
         cache[("<b>Cache</b><br/>[Container]<br/>Optional cache of frequent reads.")]
         mail["<b>Mail Server</b><br/>[Container]<br/>Receives the e-mails sent by the system."]
@@ -168,7 +169,7 @@ flowchart TB
 | System User                | Person          | Customer, Employee, Manager or Administrator. Consults the catalogue, customizes pizzas, places orders, manages the business information and administers the users. |
 | Web Application            | Container       | Main user interface for customers and staff; menu and actions follow the permissions of the session ([ADR-0054](../adr/0054-permission-driven-navigation-in-the-web-application.md)). Includes the 3D kitchen viewer (VIS02-VIS07) as part of the same application ([ADR-0039](../adr/0039-adoption-of-r3f-for-3d-module-integration.md)); detailed in the Level 3 view of the Web Application. |
 | Back-End Application       | Container       | Exposes the API, enforces business rules and invariants, handles authentication and authorization, builds the planning snapshot and persists the business data. |
-| AI Scheduling Module       | Container       | Calculates the Bill of Materials and the requirements planning with supplier selection (AI01, AI02) from the snapshot sent by the back end; never writes data. Food-preparation scheduling is not implemented. |
+| AI Scheduling Module       | Container       | Calculates the Bill of Materials and the requirements planning with supplier selection (AI01, AI02), and schedules the assembly and cooking of the pending pizzas (AI07), from the snapshot sent by the back end; never writes data. |
 | Database                   | Container       | Persistent store of the business data; accessed only by the Back-End Application. |
 | Cache                      | Container       | Cache of frequent reads (catalogue, predefined pizzas, planning data), invalidated by namespace on writes. Optional: when it is not configured, the back end reads from the database ([ADR-0016](../adr/0016-introduce-redis-for-caching.md)). |
 | Mail Server                | Container       | Receives the activation and password-recovery e-mails; no e-mail leaves the environment ([ADR-0024](../adr/0024-e-mail-delivery-with-nodemailer-and-mailpit.md)). |
@@ -181,7 +182,7 @@ flowchart TB
 | :---------------------- | :------------------------- | :------------------- | :------ |
 | User Interface          | Web Application            | System User          | User interaction |
 | Back-End API            | Back-End Application       | Web Application      | Reads and writes business data through `/api/v2`, including the active kitchen configuration and its assembly line for the 3D viewer (`/api/v1` is a deprecated alias, [ADR-0015](../adr/0015-api-uri-routing-versioning-strategy.md)) |
-| AI Service API          | AI Scheduling Module       | Back-End Application | `POST /service/bom` and `POST /service/requirements` with the service key, the request and the snapshot (AI05) |
+| AI Service API          | AI Scheduling Module       | Back-End Application | `POST /service/bom`, `POST /service/requirements` (AI05) and `POST /service/schedule` (AI07) with the service key, the request and the snapshot |
 | Persistence             | Database                   | Back-End Application | Reads and writes |
 | Cache Access            | Cache                      | Back-End Application | Reads and invalidates cached entries |
 | E-mail Delivery         | Mail Server                | Back-End Application | Activation and password-recovery e-mails |
@@ -280,7 +281,7 @@ flowchart TB
 | :------------------- | :-------- | :------------- | :------ |
 | Web Application      | Container | Provides the main user interface, including the 3D kitchen viewer | Back-End Application |
 | Back-End Application | Container | Exposes the API under `/api/v2` (`/api/v1` deprecated), enforces the business rules, builds the planning snapshot and persists the business data | AI Scheduling Module, Database, Cache, Mail Server |
-| AI Scheduling Module | Container | Calculates the Bill of Materials (BOM) and the requirements planning with supplier selection | Back-End Application, only on the pull path (`GET /ai-data/snapshot` with the Manager token, AI01); the back end path (AI05) needs nothing |
+| AI Scheduling Module | Container | Calculates the Bill of Materials (BOM) and the requirements planning with supplier selection, and schedules the pizza preparation (AI07) | Back-End Application, only on the pull path (`GET /ai-data/snapshot` with the Manager token, AI01); the back end path (AI05) needs nothing |
 | Database             | Container | Persistent store of the business data | nothing |
 | Cache                | Container | Optional cache of frequent reads | nothing |
 | Mail Server          | Container | Receives the e-mails sent by the back end | nothing |
@@ -295,7 +296,7 @@ flowchart TB
 
 ### Level 2 Physical View
 
-This view shows where the containers run in **production** (Sprint 2), as configured in [Production Environment](../sys-admin/production-environment.md), and the technologies of each one. The 3D kitchen viewer is part of the SPA bundle, so it runs in the browser inside the Web Application.
+This view shows where the containers run in **production** (Sprint 2), as configured in [Production Environment](../sys-admin/sprint-2/production-environment.md), and the technologies of each one. The 3D kitchen viewer is part of the SPA bundle, so it runs in the browser inside the Web Application.
 
 ```mermaid
 flowchart TB
@@ -380,7 +381,7 @@ flowchart TB
 | Node.js Runtime            | Execution environment | Runtime of the Back-End Application, managed by systemd (`laprizza-api`) | Node.js 24 |
 | Back-End Application       | Container             | REST API (`/api/v2`) and business logic; listens on `127.0.0.1:3000` | Node.js, Express, Joi, Mongoose, Argon2, JWT, Nodemailer, ioredis |
 | Prolog Runtime             | Execution environment | Runtime of the AI Scheduling Module, managed by systemd (`laprizza-ai`) | SWI-Prolog 9 |
-| AI Scheduling Module       | Container             | BOM and requirements planning; listens on `127.0.0.1:5000`, reachable only by the back end | SWI-Prolog, SWI-Prolog HTTP server |
+| AI Scheduling Module       | Container             | BOM, requirements planning and preparation scheduling; listens on `127.0.0.1:5000`, reachable only by the back end | SWI-Prolog, SWI-Prolog HTTP server |
 | Mail Server                | Container             | Receives the activation and recovery e-mails on `127.0.0.1`; no e-mail leaves the VM ([ADR-0024](../adr/0024-e-mail-delivery-with-nodemailer-and-mailpit.md)) | Mailpit |
 | Database Server            | Deployment node       | MongoDB server of the DEI internal network, shared with staging (separate database and user) | Linux |
 | Database                   | Container             | Persistent store of the business data; standalone MongoDB, without multi-document transactions | MongoDB 9 (`laprizza_prod`) |
@@ -394,13 +395,13 @@ flowchart TB
 | HTTPS :10944    | DEI Gateway                | Web Browser                 | HTTPS                                     | Downloads the SPA and calls `/api/v2` |
 | HTTP :2226      | Reverse Proxy              | DEI Gateway                 | HTTP (VM port 2226)                       | Forwards every request; nginx sends `X-Forwarded-Proto: https` |
 | HTTP :3000      | Back-End Application       | Reverse Proxy               | HTTP (`127.0.0.1:3000`)                   | `/api` requests |
-| JSON/HTTP :5000 X-Api-Key | AI Scheduling Module | Back-End Application   | JSON/HTTP (`127.0.0.1:5000`), `X-Api-Key` | Planning calculations with the snapshot; timeout of 15 s |
+| JSON/HTTP :5000 X-Api-Key | AI Scheduling Module | Back-End Application   | JSON/HTTP (`127.0.0.1:5000`), `X-Api-Key` | Planning and scheduling calculations with the snapshot; timeout of 15 s (an exhaustive schedule: its time limit + 10 s) |
 | SMTP :1025      | Mail Server                | Back-End Application        | SMTP (`127.0.0.1:1025`)                   | Activation and password-recovery e-mails |
 | TCP :27017      | Database                   | Back-End Application        | Mongoose / TCP (DEI internal network)     | Reads and writes |
 | OIDC/HTTPS      | External Identity Provider | Back-End Application        | OIDC / HTTPS (authorization code + PKCE)  | External login and ID token validation |
 | HTTPS           | Asset Host                 | Web Application (3D viewer) | HTTPS                                     | Models and textures |
 
-**Staging** uses the same processes on DEI VMs that are reachable only through the ISEP VPN (the back end on `laprizza-backend`, the SPA on the front-end VM), with the network allowlist of [SYS02](../sys-admin/network-access-restriction/network-access-restriction.md) and [SYS03](../sys-admin/allowed-endpoints/allowed-endpoints.md), and the database `laprizza` on the same MongoDB server. The Redis cache is optional and is not configured in production (no `REDIS_URL`, [ADR-0016](../adr/0016-introduce-redis-for-caching.md)).
+**Staging** uses the same processes on DEI VMs that are reachable only through the ISEP VPN (the back end on `laprizza-backend`, the SPA on the front-end VM), with the network allowlist of [SYS02](../sys-admin/sprint-2/network-access-restriction/network-access-restriction.md) and [SYS03](../sys-admin/sprint-2/allowed-endpoints/allowed-endpoints.md), and the database `laprizza` on the same MongoDB server. The Redis cache is optional and is not configured in production (no `REDIS_URL`, [ADR-0016](../adr/0016-introduce-redis-for-caching.md)).
 
 ## Level 3
 
@@ -487,7 +488,7 @@ The feature modules are shown as one component because they all relate to the ot
 | Domain Rules            | Domain Layer               | Feature Modules         | Business rules and domain validations |
 | Repositories & Clients  | Infrastructure             | Feature Modules         | Persisted data and calls to the external services |
 | Persistence             | Database                   | Infrastructure          | Reads and writes the business data |
-| AI Service API          | AI Scheduling Module       | Infrastructure          | `POST /service/bom` and `POST /service/requirements` with the request and the snapshot; timeout of 15 s |
+| AI Service API          | AI Scheduling Module       | Infrastructure          | `POST /service/bom`, `POST /service/requirements` and `POST /service/schedule` with the request and the snapshot; timeout of 15 s (an exhaustive schedule: its time limit + 10 s) |
 | Cache Access            | Cache                      | Infrastructure          | Reads, writes and invalidates cached entries by namespace |
 | E-mail Delivery         | Mail Server                | Infrastructure          | Activation and password-recovery e-mails |
 | External Authentication | External Identity Provider | Infrastructure          | Validation of external logins |
@@ -581,7 +582,7 @@ flowchart TB
 
 ### Level 3 Logical View - AI Scheduling Module
 
-This view shows the components of the AI Scheduling Module and how they relate to the Back-End Application. Each component has one responsibility: communication (Request Handler), data representation and validation (Knowledge Base) and domain logic (BOM and Requirements).
+This view shows the components of the AI Scheduling Module and how they relate to the Back-End Application. Each component has one responsibility: communication (Request Handler), data representation and validation (Knowledge Base) and domain logic (BOM, Requirements and Scheduling). Scheduling (AI07) does not use the Knowledge Base: its snapshot is turned into a Prolog term and calculated directly.
 
 ```mermaid
 flowchart TB
@@ -598,6 +599,8 @@ flowchart TB
         req["<b>Requirements</b><br/>[Component]<br/>Daily net needs of the forecast<br/>and purchase plan by supplier."]
         iBom@{ shape: sm-circ }
         bom["<b>BOM</b><br/>[Component]<br/>Expands the orders through the BOM<br/>and compares with the stock."]
+        iSched@{ shape: sm-circ }
+        sched["<b>Scheduling</b><br/>[Component]<br/>Turns the queue snapshot into an instance,<br/>decodes a sequence and checks the plan."]
     end
 
     iSnapshot@{ shape: sm-circ }
@@ -614,6 +617,8 @@ flowchart TB
     iReq ---|"Requirements Calculation"| req
     req -.->|"reuses the expansion"| iBom
     iBom ---|"BOM Calculation"| bom
+    server -.-> iSched
+    iSched ---|"Schedule Calculation"| sched
     iSnapshot ---|"Snapshot API"| backend
 
     classDef person fill:#08427b,stroke:#073b6f,color:#fff
@@ -623,8 +628,8 @@ flowchart TB
 
     class manager person
     class backend container
-    class server,kb,bom,req component
-    class iService,iPull,iKb,iReq,iBom,iSnapshot iface
+    class server,kb,bom,req,sched component
+    class iService,iPull,iKb,iReq,iBom,iSnapshot,iSched iface
     style ai fill:none,stroke:#888,stroke-dasharray:5 5
 ```
 
@@ -632,9 +637,10 @@ flowchart TB
 
 | Element              | Type      | Responsibility |
 | :------------------- | :-------- | :------------- |
-| Request Handler      | Component | Accepts requests only from the same machine; checks the service key (`/service/*`) or forwards the Manager token (pull path); validates `scenarioId` and `stockMode`; maps errors to the back end's error format (400, 401, 404, 405, 422, 503, 504) |
+| Request Handler      | Component | Accepts requests only from the same machine; checks the service key (`/service/*`) or forwards the Manager token (pull path); validates `scenarioId` and `stockMode`, or the shape of a schedule request; maps errors to the back end's error format (400, 401, 404, 405, 422, 500, 503, 504) |
 | Knowledge Base       | Component | Validates the whole snapshot and loads it as facts in one step, runs the calculation and clears the facts; calculations run one at a time ([ADR-0021](../adr/0021-knowledge-base-loaded-per-calculation.md)) |
 | BOM                  | Component | Expands the order lines through the BOM, uses the aggregate stock first and expands only what is missing of a produced aggregate ([ADR-0040](../adr/0040-product-aggregates-and-stock-first-bom-expansion.md)); returns items, shortages, production and warnings, or `invalid_data` |
+| Scheduling           | Component | `schedule_api.pl`, `schedule_plan.pl`, `schedule_snapshot.pl`, `schedule_model.pl`, `exhaustive.pl`: turns the queue and kitchen snapshot into an instance with durations from the versioned timing rules, runs `baseline` or `exhaustive`, decodes with the shared best-fit rule, checks the schedule independently and returns the plan with both objective totals (AI07) |
 | Requirements         | Component | Derives the daily net needs of the forecast through the BOM and the stock, and allocates them to the cheapest on-time offer, then the earliest late one ([ADR-0058](../adr/0058-requirements-planning-with-chronological-net-needs-and-on-time-cheapest-supplier.md)) |
 | Back-End Application | Container | External to this view; builds the snapshot and calls the service routes |
 | LaPrizza Manager     | Person    | External to this view; calls the pull routes directly with a token (AI01 demonstration) |
@@ -643,12 +649,13 @@ flowchart TB
 
 | Interface                | Provided by          | Required by          | Purpose |
 | :----------------------- | :------------------- | :------------------- | :------ |
-| Service Routes           | Request Handler      | Back-End Application | `POST /service/bom` and `POST /service/requirements`: calculation with the snapshot in the body (push, AI05); contract in [AI Service Interface](../flows/ai-service-access/service-interface.md) |
+| Service Routes           | Request Handler      | Back-End Application | `POST /service/bom` and `POST /service/requirements`: calculation with the snapshot in the body (push, AI05), contract in [AI Service Interface](../flows/ai-service-access/service-interface.md); `POST /service/schedule` (AI07), contract in [Scheduling Contract](../flows/ai-preparation-scheduling/schedule-contract.md) |
 | Pull Routes              | Request Handler      | LaPrizza Manager     | `POST /bom` and `POST /requirements`: calculation that fetches the snapshot from the back end (pull, AI01) |
 | Snapshot API             | Back-End Application | Request Handler      | `GET /ai-data/snapshot`: snapshot of the scenario (pull path only), [ADR-0020](../adr/0020-planning-snapshot-as-the-data-contract-with-the-ai-service.md) |
 | Load & Calculate         | Knowledge Base       | Request Handler      | Loads the snapshot, runs a calculation and clears the facts |
 | Requirements Calculation | Requirements         | Knowledge Base       | Daily net needs and purchase plan |
 | BOM Calculation          | BOM                  | Knowledge Base, Requirements | BOM expansion, also reused by the requirements calculation |
+| Schedule Calculation     | Scheduling           | Request Handler      | Preparation plan of the pending pizzas (`schedule_response/3`) |
 
 `GET /health` is also provided by the Request Handler for operations (liveness check; it never calls the back end).
 
@@ -887,9 +894,9 @@ flowchart LR
 | Pizza API             | Pizza Config Module          | Web Application                           | Pizza sizes, component types, component size configurations and predefined pizzas |
 | Stock API             | Stock Module                 | Web Application                           | Inventory quantities and adjustments |
 | Kitchen API           | Kitchen Configuration Module | Web Application (including the 3D viewer) | Import, activation and consultation of kitchen and assembly line configurations, and the active kitchen layout |
-| Planning API          | Planning Module              | Web Application                           | Forecasts, supplier scenarios, product export, BOM and requirements executions and the saved runs (`/forecasts`, `/supplier-scenarios`, `/ai-data`, `/planning`) |
+| Planning API          | Planning Module              | Web Application                           | Forecasts, supplier scenarios, product export, BOM and requirements executions, the saved runs and the preparation plan proposal (`/forecasts`, `/supplier-scenarios`, `/ai-data`, `/planning`) |
 | Shared Resources API  | Shared Resources Module      | Web Application                           | Upload, list, download and delete shared files |
-| AI Service API        | AI Scheduling Module         | Planning Module                           | `POST /service/bom` and `POST /service/requirements` with the service key; contract in [AI Service Interface](../flows/ai-service-access/service-interface.md) |
+| AI Service API        | AI Scheduling Module         | Planning Module                           | `POST /service/bom` and `POST /service/requirements` with the service key, contract in [AI Service Interface](../flows/ai-service-access/service-interface.md); `POST /service/schedule`, contract in [Scheduling Contract](../flows/ai-preparation-scheduling/schedule-contract.md) |
 
 ### Level 3 Process View
 
@@ -982,6 +989,15 @@ The API summary, the snapshot format and the facts of the knowledge base are in 
 | [AI05 UC4 - Request a Calculation from the AI Service](../flows/ai-service-access/request-calculation.md) | The AI Scheduling Module accepts only the service key on `/service/*`, validates the request and the snapshot, and answers 200, 400, 401 or 422 | Back-End Application, AI Scheduling Module | [ADR-0021](../adr/0021-knowledge-base-loaded-per-calculation.md) |
 
 The contract of the service routes is in [AI Service Interface](../flows/ai-service-access/service-interface.md); the outcomes seen by the Web Application and the element catalogue are in the [AI Service Access README](../flows/ai-service-access/README.md).
+
+#### AI Preparation Scheduling Flows
+
+| Use Case | Interaction | Containers involved | ADRs |
+| :------- | :---------- | :------------------ | :--- |
+| [AI07 UC1 - Propose a Preparation Plan](../flows/ai-preparation-scheduling/propose-schedule.md) | The Manager asks for a plan with `baseline` or `exhaustive`; the back end checks `planning:execute`, reads the pending orders and the active kitchen configuration, leaves out the orders it cannot plan, calls `POST /service/schedule` with the service key and returns the plan as a proposal; nothing is saved | Back-End Application, Database, AI Scheduling Module | [ADR-0020](../adr/0020-planning-snapshot-as-the-data-contract-with-the-ai-service.md), [ADR-0053](../adr/0053-permission-based-authorization-matrix.md) |
+| [AI07 UC2 - Request a Schedule from the AI Service](../flows/ai-preparation-scheduling/request-schedule.md) | The AI Scheduling Module checks the key, turns the snapshot into an instance, runs the algorithm with the shared decoder, checks the schedule and answers 200, 400, 401 or 422 | Back-End Application, AI Scheduling Module | [ADR-0020](../adr/0020-planning-snapshot-as-the-data-contract-with-the-ai-service.md), [ADR-0018](../adr/0018-secrets-management-strategy.md) |
+
+The planning model, the algorithms and the element catalogue are in the [AI Preparation Scheduling README](../flows/ai-preparation-scheduling/README.md); the contract is in [Scheduling Contract](../flows/ai-preparation-scheduling/schedule-contract.md) and the demonstration cases in [Scheduling Scenarios](../flows/ai-preparation-scheduling/schedule-scenarios.md).
 
 #### Authentication and Access Flows
 

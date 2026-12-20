@@ -2909,11 +2909,28 @@ const baseSpec = {
           },
           cookingRule: {
             type: 'object',
+            description:
+              'AI07: cooking = baseDurationSeconds + perDoughUnitSeconds * (doughUnits - 1) + perToppingEntrySeconds * toppingEntries.',
             required: ['baseDurationSeconds', 'perDoughUnitSeconds', 'perToppingEntrySeconds'],
             properties: {
-              baseDurationSeconds: { type: 'integer', minimum: 0, example: 50 },
-              perDoughUnitSeconds: { type: 'integer', minimum: 0, example: 10 },
-              perToppingEntrySeconds: { type: 'integer', minimum: 0, example: 5 },
+              baseDurationSeconds: {
+                type: 'integer',
+                minimum: 0,
+                example: 60,
+                description: 'Cooking time with one dough unit and no topping entries.',
+              },
+              perDoughUnitSeconds: {
+                type: 'integer',
+                minimum: 0,
+                example: 10,
+                description: 'Seconds per additional dough unit above one.',
+              },
+              perToppingEntrySeconds: {
+                type: 'integer',
+                minimum: 0,
+                example: 5,
+                description: 'Seconds per topping BOM entry (sauce and cheese add nothing).',
+              },
             },
           },
         },

@@ -8,7 +8,9 @@
 %              markers: [GroupId-Marker|null], excludedResources: [Id],
 %              availabilityNotes: [_{resourceId, note[, seconds]}],
 %              pizzaStates: [PizzaId-states(Assembly, Cooking)]   planned|in_progress|completed,
-%              executionWarnings: [warning{code, pizzaId, ...}]}  (AI08, contract 1.1)
+%              executionWarnings: [warning{code, pizzaId, ...}],  (AI08, contract 1.1)
+%              releases: [PizzaId-ReleaseOffset]}  releaseAt - origin rounded up, not clamped
+%                        (the plan clamps it to 0 only for work still to be planned)
 %
 % The snapshot is plain input: nothing is asserted, and nothing is written anywhere.
 % Every problem is collected and reported together, never replaced by a default:
@@ -76,6 +78,7 @@ instance_from_request(Body, instance(Groups, Pizzas, Employees, Ovens), Info) :-
     Instance = instance(Groups, Pizzas, Employees, Ovens),
     validate_instance(Instance),
     optional(Body.snapshot, [meta, snapshotId], SnapshotId),
+    convlist(release_offset(Origin), PizzaDicts, Releases),
     optional(Kitchen, [id], KitchenId),
     optional(Kitchen, [resourceConfigVersion], ResourceVersion),
     optional(RuleVersion, [version], RuleVersionNumber),
@@ -83,7 +86,7 @@ instance_from_request(Body, instance(Groups, Pizzas, Employees, Ovens), Info) :-
               kitchenConfigurationId: KitchenId, resourceConfigVersion: ResourceVersion,
               ruleVersion: RuleVersionNumber, markers: Markers, excludedResources: Excluded,
               availabilityNotes: Notes, pizzaStates: States,
-              executionWarnings: ExecutionWarnings }.
+              executionWarnings: ExecutionWarnings, releases: Releases }.
 
 % --- required parts -------------------------------------------------------------------------
 
@@ -410,6 +413,11 @@ pizza_term(Origin, RuleVersion, Dict, Work, Problems) :-
     durations(RuleVersion, Dict, Id, Assembly, Cooking, P4),
     execution_work(Origin, Dict, pizza(Id, Group, Release, Assembly, Cooking), Work, P5),
     append([P1, P2, P3, P4, P5], Problems).
+
+% release_offset(+Origin, +PizzaDict, -Id-Offset): the release of a valid pizza (WEB11).
+release_offset(Origin, Dict, Id-Offset) :-
+    get_dict(id, Dict, Id0), to_atom(Id0, Id),
+    get_dict(releaseAt, Dict, At), offset(Origin, At, ceiling, Offset).
 
 % acceptance_key(+Dict, +Work, -k(Seq, Id, Work), -Problems)
 acceptance_key(Dict, Work, k(Seq, Id, Work), Problems) :-

@@ -7,6 +7,15 @@ const DEFAULT_TIME_LIMIT_SECONDS = 10;
 
 const iso = (value) => new Date(value).toISOString();
 
+const toMarkerAssignment = (assignment) =>
+  assignment
+    ? {
+        code: assignment.code,
+        assignedAt: iso(assignment.assignedAt),
+        releasedAt: assignment.releasedAt ? iso(assignment.releasedAt) : null,
+      }
+    : null;
+
 /**
  * AI08: the port that gives the real execution of started pizzas (BCK16/BCK17 own it):
  *   listExecutions(workItemIds) -> Map<workItemId, {
@@ -18,8 +27,11 @@ const iso = (value) => new Date(value).toISOString();
 export const noExecutionData = async () => new Map();
 
 /**
- * Pizza queue rows -> the queue of the scheduling contract (docs/schedule-contract.md).
- * Groups are the order groups, keyed by their own id: a delivery marker is only a label.
+ * Pizza queue rows -> the queue of the scheduling contract
+ * (docs/flows/ai-preparation-scheduling/schedule-contract.md).
+ * Groups are the order groups, keyed by their own id: a delivery marker is only a label. The
+ * delivery type and the marker assignment (WEB11) are passed on for the consumers of the plan;
+ * they never change the schedule.
  * AI08: a started pizza (IN_PROGRESS or COMPLETED) carries its execution.
  * @param {object[]} rows - Items of the pizza queue service (BCK12).
  * @param {Map<string, object>} [executions] - Executions of the started pizzas.
@@ -32,7 +44,9 @@ export function toSchedulingQueue(rows, executions = new Map()) {
       groups.set(groupId, {
         id: groupId,
         orderId: row.order.id,
+        deliveryType: row.order.deliveryType ?? null,
         deliveryMarker: row.order.deliveryMarker,
+        markerAssignment: toMarkerAssignment(row.order.markerAssignment),
         confirmedAt: iso(row.order.confirmedAt),
       });
     }

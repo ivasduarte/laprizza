@@ -76,6 +76,10 @@ flowchart LR
             UC_Snapshot(Provide Planning Snapshot)
             UC_KB(Build Knowledge Base)
         end
+        subgraph PreparationScheduling [AI07: Preparation Scheduling]
+            UC_Schedule(Propose a Preparation Plan)
+            UC_Exhaustive(Compare with the Exhaustive Search)
+        end
         subgraph LocalAuth [AA01: Local Authentication]
             UC_LocalLogin(Log In with a Local Account)
             UC_EndSessions(End Sessions)
@@ -113,6 +117,7 @@ flowchart LR
     Manager --> UC_Aggregates
     Manager --> UC_BOM
     Manager --> UC_Requirements
+    Manager --> UC_Schedule
     Manager --> UC_Layout
     Manager --> UC_Lit
     Manager --> UC_AdjustLight
@@ -169,6 +174,8 @@ flowchart LR
     AI -->|pulls| UC_Snapshot
     AI --> UC_KB
     UC_Planning -.->|uses| UC_Snapshot
+    UC_Schedule -->|executes| AI
+    UC_Exhaustive -.->|extend| UC_Schedule
 
     InvitedUser --> UC_CheckLink
     InvitedUser --> UC_Activate

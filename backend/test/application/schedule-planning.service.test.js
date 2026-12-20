@@ -59,8 +59,22 @@ describe('toSchedulingQueue', () => {
       row({ workItemId: 'o2-0-0', acceptanceSeq: 3, group: { kind: 'ORDER', id: 'g2' }, order: { id: 'o2', confirmedAt: new Date('2026-12-10T10:00:10Z'), deliveryMarker: null } }),
     ]);
     assert.deepEqual(queue.groups, [
-      { id: 'g1', orderId: 'o1', deliveryMarker: 'M07', confirmedAt: '2026-12-10T10:00:00.000Z' },
-      { id: 'g2', orderId: 'o2', deliveryMarker: null, confirmedAt: '2026-12-10T10:00:10.000Z' },
+      {
+        id: 'g1',
+        orderId: 'o1',
+        deliveryType: 'TABLE',
+        deliveryMarker: 'M07',
+        markerAssignment: null,
+        confirmedAt: '2026-12-10T10:00:00.000Z',
+      },
+      {
+        id: 'g2',
+        orderId: 'o2',
+        deliveryType: null,
+        deliveryMarker: null,
+        markerAssignment: null,
+        confirmedAt: '2026-12-10T10:00:10.000Z',
+      },
     ]);
     assert.equal(queue.pizzas.length, 3);
     assert.deepEqual(queue.pizzas[0], {
@@ -74,6 +88,27 @@ describe('toSchedulingQueue', () => {
         { id: 'c-dough', role: 'DOUGH', stockUnits: 2 },
         { id: 'c-ham', role: 'TOPPING', stockUnits: 1 },
       ],
+    });
+  });
+
+  it('passes the delivery type and the marker assignment on, with ISO times (WEB11)', () => {
+    const order = {
+      id: 'o1',
+      confirmedAt: new Date('2026-12-10T10:00:00Z'),
+      deliveryType: 'TABLE',
+      deliveryMarker: 'M07',
+      markerAssignment: {
+        code: 'M07',
+        assignedAt: new Date('2026-12-10T10:00:00Z'),
+        releasedAt: null,
+      },
+    };
+    const [group] = toSchedulingQueue([row({ order })]).groups;
+    assert.equal(group.deliveryType, 'TABLE');
+    assert.deepEqual(group.markerAssignment, {
+      code: 'M07',
+      assignedAt: '2026-12-10T10:00:00.000Z',
+      releasedAt: null,
     });
   });
 
@@ -494,7 +529,10 @@ describe('simulated pizzas (AI08, special pizza for VIS10)', () => {
     assert.deepEqual(snapshot.queue.groups[1], {
       id: 'special-group-1',
       orderId: 'special-group-1',
+      // a synthetic group never reserves a marker (BCK12): no delivery type, no assignment
+      deliveryType: null,
       deliveryMarker: null,
+      markerAssignment: null,
       confirmedAt: NOW.toISOString(),
     });
     assert.deepEqual(input.snapshot, snapshot);

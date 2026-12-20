@@ -105,7 +105,7 @@ Content-Type: application/json
   }
 }
 ?? status == 400
-?? js response.parsedBody.error.message.includes('dimensions')
+?? js response.parsedBody.error.message.includes('dimensions') == true
 
 ### 3.3 Dry-run de validação com conteúdo válido (200 OK)
 POST {{baseUrl}}/assembly-line-configurations/validate
@@ -161,7 +161,7 @@ Content-Type: application/json
   }
 }
 ?? status == 400
-?? js response.parsedBody.error.message.includes('/elements/0/modelReference')
+?? js response.parsedBody.error.message.includes('/elements/0/modelReference') == true
 
 ### 3.6 Dry-run com modelReference em URL absoluta (200 OK)
 POST {{baseUrl}}/assembly-line-configurations/validate

@@ -1,0 +1,237 @@
+@baseUrl = http://localhost:3000/api/v2
+@aiUrl = http://localhost:5000
+@managerEmail = admin@laprizza.pt
+@managerPassword = LaPrizzaAdmin_013DI!
+@devPassword = LaPrizzaDev_013DI!
+
+# AI07 - Plano de preparação proposto (POST /planning/schedule).
+# A proposta não grava nada: encomendas, execuções, stock e fila ficam iguais.
+# Pré-requisitos:
+#   - servidor com `npm run dev:flows`, seed AI01 (`npm run seed:ai01-demo -- --confirm`) e contas de
+#     desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword);
+#   - uma configuração de cozinha ativa com recursos e regras de tempos para o tamanho M: a criada e
+#     ativada por kitchen-resources-and-preparation-test-flow.http, que corre antes deste ficheiro;
+#   - serviço Prolog (ai-scheduling) a correr, com AI_SERVICE_KEY igual nos dois lados.
+# A fila acumula as encomendas de execuções anteriores (as pizzas ficam QUEUED), por isso as
+# verificações não dependem do número total de pizzas pendentes.
+
+@margherita = de01b000000000000000000b
+@sizeM = de01a0000000000000000002
+@massa = de01b0000000000000000001
+@molho = de01b0000000000000000002
+@mozzarella = de01b0000000000000000003
+@fiambre = de01b0000000000000000004
+
+### ==========================================
+### 1: AUTENTICAÇÃO
+### ==========================================
+
+### 1.1 Login do Manager (200 OK)
+# @name loginManager
+{{
+  const { randomUUID } = require('crypto');
+  exports.orderKeyA = randomUUID();
+  exports.orderKeyB = randomUUID();
+}}
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{managerEmail}}",
+  "password": "{{managerPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@managerToken = {{loginManager.accessToken}}
+
+### 1.2 Login do Employee (200 OK)
+# @name loginEmployee
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "employee@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@employeeToken = {{loginEmployee.accessToken}}
+
+### ==========================================
+### 2: DADOS DE ENTRADA (2 encomendas novas, sem marcador para não esgotar M01-M99)
+### ==========================================
+
+### 2.1 Encomenda A: 2 Margheritas M (201 Created)
+# @name orderA
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Idempotency-Key: {{orderKeyA}}
+
+{
+  "delivery": { "type": "NON_TABLE" },
+  "items": [{ "kind": "PREDEFINED", "pizzaProductId": "{{margherita}}", "sizeId": "{{sizeM}}", "quantity": 2 }]
+}
+?? status == 201
+
+### 2.2 Encomenda B: 1 pizza personalizada (massa, molho, mozzarella, fiambre) M (201 Created)
+# @name orderB
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Idempotency-Key: {{orderKeyB}}
+
+{
+  "delivery": { "type": "NON_TABLE" },
+  "items": [
+    {
+      "kind": "PERSONALIZED",
+      "pizzaProductId": "{{margherita}}",
+      "sizeId": "{{sizeM}}",
+      "componentIds": ["{{massa}}", "{{molho}}", "{{mozzarella}}", "{{fiambre}}"],
+      "quantity": 1
+    }
+  ]
+}
+?? status == 201
+
+### 2.3 Fila de preparação: cada componente tem o papel de preparação (200 OK)
+# @name queueBefore
+GET {{baseUrl}}/pizza-queue
+Authorization: Bearer {{employeeToken}}
+
+?? status == 200
+?? js response.parsedBody.filter((q) => q.order.id === orderA.order.id).length == 2
+?? js response.parsedBody.filter((q) => q.order.id === orderB.order.id).length == 1
+?? js response.parsedBody.find((q) => q.order.id === orderB.order.id).item.components.map((c) => c.role).sort().join() == CHEESE,DOUGH,SAUCE,TOPPING
+?? js (response.parsedBody.find((q) => q.order.id === orderB.order.id).order.markerAssignment === null) == true
+
+### ==========================================
+### 3: PLANO PROPOSTO (200 OK)
+### ==========================================
+
+### 3.1 Baseline: ordem de aceitação, descodificada uma vez (200 OK)
+# @name baseline
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "baseline" }
+}
+?? status == 200
+?? js response.parsedBody.status == ok
+?? js response.parsedBody.contractVersion == 1.1
+?? js response.parsedBody.simulation == false
+?? js response.parsedBody.timeUnit == seconds
+?? js response.parsedBody.algorithm.name == baseline
+?? js typeof response.parsedBody.versions.snapshotId === 'string' == true
+?? js Number.isInteger(response.parsedBody.versions.resourceConfigVersion) == true
+?? js Number.isInteger(response.parsedBody.versions.ruleVersion) == true
+?? js response.parsedBody.diagnostics.feasible == true
+?? js (response.parsedBody.dispatchSequence.length === response.parsedBody.activities.length) == true
+?? js response.parsedBody.activities.every((a) => a.cooking.startOffset >= a.assembly.endOffset) == true
+?? js response.parsedBody.activities.every((a) => Number.isInteger(a.releaseOffset) && a.releaseOffset >= 0 && a.assembly.startOffset >= a.releaseOffset) == true
+?? js response.parsedBody.activities.every((a) => a.assembly.endOffset - a.assembly.startOffset === a.assembly.duration && a.cooking.endOffset - a.cooking.startOffset === a.cooking.duration) == true
+?? js (response.parsedBody.objective.totalWaitingSeconds === response.parsedBody.tables.reduce((s, t) => s + t.waitingSeconds, 0)) == true
+?? js (response.parsedBody.objective.totalReadinessGapSeconds === response.parsedBody.tables.reduce((s, t) => s + t.readinessGapSeconds, 0)) == true
+
+### 3.2 As pizzas novas estão no plano (200 OK - salvo se a fila exceder 200 encomendas, o que é avisado)
+GET {{baseUrl}}/pizza-queue
+Authorization: Bearer {{employeeToken}}
+
+?? status == 200
+?? js (baseline.diagnostics.warnings.some((w) => w.code === 'queue_truncated') || response.parsedBody.filter((q) => [orderA.order.id, orderB.order.id].includes(q.order.id)).every((q) => baseline.dispatchSequence.includes(q.workItemId))) == true
+
+### 3.3 O cálculo não alterou a fila (200 OK, mesmas pizzas QUEUED)
+GET {{baseUrl}}/pizza-queue
+Authorization: Bearer {{employeeToken}}
+
+?? status == 200
+?? js (response.parsedBody.length === queueBefore.length) == true
+
+### 3.4 Pesquisa exaustiva com limite de 2 s (200 OK - completa, ou interrompida e nunca dada como a melhor de todas)
+# @name exhaustive
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "exhaustive", "parameters": { "timeLimitSeconds": 2 } }
+}
+?? status == 200
+?? js response.parsedBody.algorithm.name == exhaustive
+?? js response.parsedBody.algorithm.parameters.timeLimitSeconds == 2
+?? js ['complete', 'timed_out'].includes(response.parsedBody.algorithm.search.status) == true
+?? js (response.parsedBody.algorithm.search.bestOfAllPermutations === (response.parsedBody.algorithm.search.status === 'complete')) == true
+?? js (response.parsedBody.algorithm.search.status === 'complete' || response.parsedBody.diagnostics.warnings.some((w) => w.code === 'exhaustive_timed_out')) == true
+?? js (response.parsedBody.algorithm.search.status !== 'complete' || response.parsedBody.objective.totalWaitingSeconds <= baseline.objective.totalWaitingSeconds) == true
+
+### ==========================================
+### 4: VALIDAÇÕES E ACESSO
+### ==========================================
+
+### 4.1 Algoritmo desconhecido (400 VALIDATION_ERROR)
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "magic" }
+}
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+?? js response.parsedBody.error.details[0].field == algorithm.name
+
+### 4.2 Baseline não aceita parâmetros (400 VALIDATION_ERROR)
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "baseline", "parameters": { "timeLimitSeconds": 5 } }
+}
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+
+### 4.3 Limite de tempo fora de 1..300 (400 VALIDATION_ERROR)
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "exhaustive", "parameters": { "timeLimitSeconds": 9999 } }
+}
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+
+### 4.4 Sem token (401)
+POST {{baseUrl}}/planning/schedule
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "baseline" }
+}
+?? status == 401
+
+### 4.5 Employee sem planning:execute (403 FORBIDDEN)
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "baseline" }
+}
+?? status == 403
+?? js response.parsedBody.error.code == FORBIDDEN
+
+### 4.6 Serviço Prolog chamado diretamente sem a chave de serviço (401 SERVICE_UNAUTHORIZED - só o back end o chama)
+POST {{aiUrl}}/service/schedule
+Content-Type: application/json
+
+{
+  "request": { "planOrigin": "2026-12-10T10:00:00+00:00", "algorithm": { "name": "baseline", "parameters": {} }, "simulation": true },
+  "snapshot": {}
+}
+?? status == 401
+?? js response.parsedBody.error.code == SERVICE_UNAUTHORIZED

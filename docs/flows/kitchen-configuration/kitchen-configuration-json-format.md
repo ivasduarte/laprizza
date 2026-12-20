@@ -109,6 +109,11 @@ classDiagram
         assemblyRule : AssemblyTimingRule [required]
         cookingRule : CookingTimingRule [required]
     }
+    class CookingTimingRule {
+        baseDurationSeconds : integer >= 0, one dough unit, no toppings [required]
+        perDoughUnitSeconds : integer >= 0, per dough unit above one [required]
+        perToppingEntrySeconds : integer >= 0, per topping BOM entry [required]
+    }
     class ResourceAvailabilityOverride {
         id : string, unique, immutable [required]
         resourceId : string, existing operationalResource id [required]
@@ -137,6 +142,7 @@ classDiagram
     Content *-- "0..*" PreparationDefinition
     Content *-- "0..*" PreparationRuleVersion
     PreparationRuleVersion *-- "1..*" SizePreparationRule
+    SizePreparationRule *-- CookingTimingRule
     Content *-- "0..*" ResourceAvailabilityOverride
     Floor *-- Material
     Element *-- Material
@@ -169,7 +175,7 @@ classDiagram
 | `resourceConfigVersion`, `resourceConfigHistory[]`   | integer, Snapshot[]            | System-maintained immutable versioning of `operationalResources` and `preparationDefinitions` (increments automatically whenever either list changes on update, allowing historical replay via `?resourceConfigVersion=<n>`)                                                                                              |
 | `operationalResources[]`                             | OperationalResource[]          | Optional (BCK13.1). Scheduling resources (`ASSEMBLY_EMPLOYEE` with `capacity = 1`, `OVEN` with `capacity >= 1` pizza slots; finishing employees are excluded). Optional `elementId` maps to an existing 3D element in `elements[]` or the placed `assemblyLine` without making the 3D scene an independent authority      |
 | `preparationDefinitions[]`                           | PreparationDefinition[]        | Optional (BCK13.2). Preparation steps (`stage`: `ASSEMBLY` or `COOKING`, `durationSeconds` or `null`, `requiredResourceType`, optional `resourceIds`, BOM `componentTypeIds`, and acyclic `dependsOn` precedence IDs)                                                                                                     |
-| `preparationRuleVersions[]`                          | PreparationRuleVersion[]       | Optional (BCK13.3). Immutable, strictly increasing versions (`version`, `effectiveFrom`, `sizeRules[]` with `pizzaSizeId`, AI07 `assemblyRule` and `cookingRule`). Each `pizzaSizeId` must have at least one active `BASE_DOUGH` product with `stockUnitsConsumed >= 1`. Historical versions cannot be mutated or deleted |
+| `preparationRuleVersions[]`                          | PreparationRuleVersion[]       | Optional (BCK13.3). Immutable, strictly increasing versions (`version`, `effectiveFrom`, `sizeRules[]` with `pizzaSizeId`, AI07 `assemblyRule` and `cookingRule`). Each `pizzaSizeId` must have at least one active `BASE_DOUGH` product with `stockUnitsConsumed >= 1`. Historical versions cannot be mutated or deleted. Cooking = `baseDurationSeconds + perDoughUnitSeconds × (doughUnits − 1) + perToppingEntrySeconds × toppingEntries` (AI07: `60/10/5`) |
 | `resourceAvailabilityOverrides[]`                    | ResourceAvailabilityOverride[] | Optional (BCK13.4). Immutable audit log of availability changes and blocking intervals (`id`, `resourceId`, `available`, optional `effectiveCapacity`, `reason`, `effectiveAt` and/or `startAt` + `endAt` with `endAt > startAt`, `recordedBy`, `recordedAt`, optional `correlationId`)                                   |
 
 `elements` may be empty. Properties that the schema does not list are not rejected, except in `floor`.
