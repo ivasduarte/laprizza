@@ -13,8 +13,11 @@
   --color-accent: #f6b92a;
   --color-accent-soft: #fde7a8;
   --color-on-accent: #3a0c09; /* text/icons on the accent fill (same in both themes) */
+  /* One active treatment for every selected/open control (language, ☰, account, current page). */
+  --color-active-bg: var(--color-accent);
+  --color-on-active: var(--color-on-accent);
   --color-bg: #fff6e5;
-  --color-bg-dot: rgba(58, 12, 9, 0.07);
+  --color-bg-dot: rgba(58, 12, 9, 0.045); /* texture only: stays calm at zoomed-out views */
   --color-text: #2a1512;
   --color-muted: #6b5450;
   --color-link: #9e1a13;
@@ -68,7 +71,7 @@
   --color-accent: #f2b705; /* accent gold */
   --color-accent-soft: #4a3410;
   --color-bg: #140c07; /* bg-page */
-  --color-bg-dot: rgba(251, 231, 198, 0.06);
+  --color-bg-dot: rgba(247, 239, 228, 0.035);
   --color-text: #ecdfcf; /* body copy, a step softer than headings (12.6:1 on elevated) */
   --color-muted: #cbb9a4; /* text-secondary (8.7:1 on elevated) */
   --color-link: #ff8f80;
@@ -361,12 +364,13 @@ textarea:focus-visible {
 }
 
 .nav-list a:hover {
-  background: var(--color-accent-soft);
+  background: var(--color-surface-hover);
 }
 
+/* Current page: the same active treatment as the header controls (red is for primary actions). */
 .nav-list a[aria-current='page'] {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-active-bg);
+  color: var(--color-on-active);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -392,18 +396,32 @@ textarea:focus-visible {
 }
 
 .icon-button:hover {
-  background: var(--color-accent-soft);
+  background: var(--color-surface-hover);
 }
 
-/* Active state shared by every header control (theme on, menu open, account menu open,
-   selected language): accent fill, dark ink and a "pressed" shadow. Red stays reserved
-   for primary actions. */
+/* Active state shared by every header control (menu open, account menu open, selected
+   language, current page in the menu): --color-active-bg fill, dark ink and a "pressed"
+   shadow. Red stays reserved for primary actions. */
 .icon-button[aria-pressed='true'],
 .icon-button[aria-expanded='true'] {
-  background: var(--color-accent);
+  background: var(--color-active-bg);
   box-shadow: 0 1px 0 var(--color-shadow);
-  color: var(--color-on-accent);
+  color: var(--color-on-active);
   transform: translateY(2px);
+}
+
+/* The theme toggle shows a persistent preference, not a transient selection: the sun/moon
+   icon carries its state (and aria-pressed for assistive tech), so it keeps the neutral
+   surface and dark mode does not show a permanently lit gold button next to the language pill. */
+.icon-button.theme-toggle[aria-pressed='true'] {
+  background: var(--color-surface);
+  box-shadow: 0 3px 0 var(--color-shadow);
+  color: var(--color-ink);
+  transform: none;
+}
+
+.icon-button.theme-toggle[aria-pressed='true']:hover {
+  background: var(--color-surface-hover);
 }
 
 .icon-button.is-placeholder {
@@ -474,7 +492,7 @@ textarea:focus-visible {
   inset: 0 auto 0 0;
   width: var(--lang-option);
   border-radius: 999px;
-  background: var(--color-accent);
+  background: var(--color-active-bg);
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
   transform: translateX(calc(var(--lang-index) * 100%));
 }
@@ -500,7 +518,7 @@ textarea:focus-visible {
 }
 
 .lang-switch-option:has(input:checked) {
-  color: var(--color-on-accent);
+  color: var(--color-on-active);
 }
 
 .lang-switch-option:has(input:focus-visible) {
