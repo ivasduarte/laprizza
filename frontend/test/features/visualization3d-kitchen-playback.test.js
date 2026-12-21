@@ -291,4 +291,16 @@ describe('kitchen playback: clock, tweens and disposal (VIS08)', () => {
     assert.equal(viewer.frame(0.1), false);
     assert.throws(() => viewer.resume(), /after dispose/);
   });
+
+  it('accepts subscriptions after dispose without emitting (StrictMode remount)', () => {
+    const { viewer } = setup();
+    viewer.dispose();
+    assert.equal(viewer.disposed, true);
+    const received = [];
+    const off = viewer.onEvent((event) => received.push(event));
+    assert.equal(typeof off, 'function');
+    off();
+    assert.equal(viewer.getState().status, ViewerStatus.IDLE);
+    assert.deepEqual(received, []);
+  });
 });

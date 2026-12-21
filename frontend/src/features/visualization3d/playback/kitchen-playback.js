@@ -181,9 +181,18 @@ export function createKitchenPlayback({
       setStatus(ViewerStatus.UNAVAILABLE, reason);
     },
 
+    /**
+     * A disposed viewer emits nothing: subscribing to it is a no-op, so a
+     * component effect that runs after disposal (React StrictMode remounts
+     * children before parents) does not break the page.
+     */
     onEvent(listener) {
-      live('onEvent');
+      if (state.disposed) return () => {};
       return events.on(listener);
+    },
+
+    get disposed() {
+      return state.disposed;
     },
 
     getState() {

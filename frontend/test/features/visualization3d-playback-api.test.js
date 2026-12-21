@@ -113,11 +113,13 @@ describe('kitchen viewer mock for WEB10/WEB11 tests', () => {
     assert.equal(viewer.pizzas.size, 1);
   });
 
-  it('refuses calls after dispose and leaves no listeners', () => {
+  it('refuses commands after dispose and leaves no listeners', () => {
     const viewer = createKitchenViewerMock();
     viewer.onEvent(() => {});
     viewer.dispose();
     assert.equal(viewer.listenerCount, 0);
     assert.throws(() => viewer.resume(), /after dispose/);
+    viewer.onEvent(() => {})(); // a no-op, like the real viewer
+    assert.equal(viewer.listenerCount, 0);
   });
 });

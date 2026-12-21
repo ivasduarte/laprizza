@@ -79,6 +79,7 @@ export function createKitchenViewerMock({
       setStatus(ViewerStatus.UNAVAILABLE, reason);
     },
     onEvent(listener) {
+      if (disposed) return () => {};
       record('onEvent', listener);
       return events.on(listener);
     },

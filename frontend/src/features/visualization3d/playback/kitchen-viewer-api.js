@@ -48,7 +48,8 @@ export const ViewerEventType = Object.freeze({
  * setUnavailable(reason): required data is missing or stale; stops playback.
  * upsertPizzas(items): idempotent by work item id.
  * setSpeed(factor): keeps the current simulated instant.
- * onEvent(listener) -> unsubscribe. dispose(): releases everything.
+ * onEvent(listener) -> unsubscribe (a no-op on a disposed viewer).
+ * dispose(): releases everything; commands throw afterwards.
  */
 export const KITCHEN_VIEWER_METHODS = Object.freeze([
   'loadPlan',

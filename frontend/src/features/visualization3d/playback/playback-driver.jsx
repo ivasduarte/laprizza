@@ -9,6 +9,7 @@ import { ViewerEventType } from './kitchen-viewer-api.js';
 export default function PlaybackDriver({ playback }) {
   const invalidate = useThree((state) => state.invalidate);
 
+  // onEvent is a no-op on a disposed playback (StrictMode remount).
   useEffect(
     () =>
       playback.onEvent((event) => {

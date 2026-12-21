@@ -14,7 +14,9 @@ export default function LineAnimations({ playback, line }) {
   useEffect(() => {
     const group = groupRef.current;
     const lineGroup = group?.parent;
-    if (!group || !lineGroup || !playback.mapping.ok) return undefined;
+    if (!group || !lineGroup || playback.disposed || !playback.mapping.ok) {
+      return undefined;
+    }
 
     const actors = createPizzaActors(group);
     const anchors = lineAnchors(line.content?.elements ?? [], playback.mapping);
