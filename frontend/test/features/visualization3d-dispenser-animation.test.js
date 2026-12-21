@@ -9,6 +9,8 @@ import {
   phaseWindow,
 } from '../../src/features/visualization3d/playback/assembly-phases.js';
 import {
+  BELT_TOP_Y,
+  CRUST_RADIUS,
   CRUST_THICKNESS,
   EMPLOYEE_SPOT_SPACING,
   employeeSpot,
@@ -18,6 +20,7 @@ import { createPizzaActors } from '../../src/features/visualization3d/playback/a
 import {
   RELEASE_TRAVEL,
   attachDispenserAnimation,
+  dropTiming,
 } from '../../src/features/visualization3d/playback/animations/dispenser-animation.js';
 
 const readJson = (path) =>
@@ -107,48 +110,120 @@ describe('line geometry (VIS08)', () => {
     assert.ok(close(anchors.landing.y, 0.9 + 0.08 + CRUST_THICKNESS / 2));
   });
 
-  it('gives each assembly employee its own spot along the line', () => {
-    assert.ok(close(employeeSpot(anchors, 0).x, -3.8));
-    assert.ok(close(employeeSpot(anchors, 1).x, -3.8 + EMPLOYEE_SPOT_SPACING));
+  it('places each employee spot on top of the belt, after the platform', () => {
+    // Conveyor at y 0.9: the crust lies on the slats, not inside the belt.
+    assert.ok(close(anchors.beltY, 0.9 + BELT_TOP_Y + CRUST_THICKNESS / 2));
+    assert.ok(close(employeeSpot(anchors, 0).x, -3.8 + EMPLOYEE_SPOT_SPACING));
+    assert.ok(
+      close(employeeSpot(anchors, 1).x, -3.8 + 2 * EMPLOYEE_SPOT_SPACING)
+    );
+    assert.ok(close(employeeSpot(anchors, 1).y, anchors.beltY));
+    // Neighbouring crusts never touch.
+    assert.ok(EMPLOYEE_SPOT_SPACING > 2 * CRUST_RADIUS);
   });
 });
 
+describe('drop timing (VIS08)', () => {
+  const window = { startMs: 1000, durationMs: 9000 };
+
+  it('cuts the drop window into one slice more than the employees', () => {
+    assert.deepEqual(dropTiming(window, 0, 2), {
+      fallStartMs: 1000,
+      fallMs: 3000,
+      slideMs: 3000,
+    });
+    assert.deepEqual(dropTiming(window, 1, 2), {
+      fallStartMs: 4000,
+      fallMs: 3000,
+      slideMs: 3000,
+    });
+  });
+
+  it('ends every slide inside the drop window', () => {
+    for (const index of [0, 1, 2]) {
+      const { fallStartMs, fallMs, slideMs } = dropTiming(window, index, 3);
+      assert.ok(
+        fallStartMs + fallMs + slideMs <=
+          window.startMs + window.durationMs + 1e-9
+      );
+    }
+  });
+});
+
+/** Instant (s) when employee `index` of 2 has finished its fall and slide. */
+const settled = (assemblySeconds, index) => {
+  const { fallStartMs, fallMs, slideMs } = dropTiming(
+    { startMs: 0, durationMs: assemblySeconds * DROP_FRACTION * 1000 },
+    index,
+    2
+  );
+  return (fallStartMs + fallMs + slideMs) / 1000;
+};
+
 describe('dispenser animation (VIS08)', () => {
-  it('drops one crust per started assembly onto the employee spot', () => {
+  it('drops each crust onto the platform, then slides it to its employee spot', () => {
     const { playback, actors, anchors } = setup();
     playback.loadPlan(structuredClone(example.result));
-    // P1 (emp-1, 55 s) and P2 (emp-2, 63 s) start at 0: two crusts, in parallel.
-    advance(playback, 0.05);
+    playback.frame(0.05);
+    // P1 (emp-1) and P2 (emp-2) start at 0: both actors exist, only P1 is falling.
     assert.equal(actors.size, 2);
     const p1 = actors.get('ord-0001-0-0');
-    assert.ok(p1.position.y > anchors.landing.y); // still falling
-    advance(playback, 55 * DROP_FRACTION);
-    assert.ok(close(p1.position.y, anchors.landing.y));
-    assert.ok(close(p1.position.x, employeeSpot(anchors, 0).x));
-    advance(playback, (63 - 55) * DROP_FRACTION); // P2's drop is longer (63 s)
     const p2 = actors.get('ord-0001-1-0');
-    assert.ok(close(p2.position.x, employeeSpot(anchors, 1).x)); // never overlaps P1
+    assert.equal(p1.visible, true);
+    assert.equal(p2.visible, false); // waits until P1 has left the platform
+    assert.ok(close(p1.position.x, anchors.release.x)); // falls straight down
+    assert.ok(p1.position.y < anchors.release.y);
+
+    advance(playback, settled(63, 1));
+    assert.deepEqual(
+      p1.position.toArray(),
+      Object.values(employeeSpot(anchors, 0))
+    );
+    assert.deepEqual(
+      p2.position.toArray(),
+      Object.values(employeeSpot(anchors, 1))
+    );
+    assert.equal(p2.visible, true);
+  });
+
+  it('never has two crusts on the platform at the same time', () => {
+    const { playback, actors, anchors } = setup();
+    playback.loadPlan(structuredClone(example.result));
+    for (let i = 0; i < 250; i += 1) {
+      playback.frame(0.05);
+      // A crust is on the platform when it is down there and within a diameter.
+      const near = ['ord-0001-0-0', 'ord-0001-1-0']
+        .map((id) => actors.get(id))
+        .filter((a) => a.visible)
+        .filter(
+          (a) =>
+            Math.abs(a.position.x - anchors.landing.x) < 2 * CRUST_RADIUS &&
+            Math.abs(a.position.y - anchors.landing.y) < 0.1
+        );
+      assert.ok(near.length <= 1, `two crusts on the platform at frame ${i}`);
+    }
   });
 
   it('falls with the planned timing at any playback speed', () => {
     const { playback, actors, anchors } = setup();
     playback.loadPlan(structuredClone(example.result));
     playback.setSpeed(10);
-    playback.frame(0.05); // 0.5 s of the 8.25 s drop of P1
-    const fraction = 0.5 / (55 * DROP_FRACTION);
+    playback.frame(0.05); // 0.5 s into P1's fall (slice of 55 x 0.15 / 3 s)
+    const fraction = 0.5 / ((55 * DROP_FRACTION) / 3);
     const expected =
       anchors.release.y +
       (anchors.landing.y - anchors.release.y) * fraction * fraction;
     assert.ok(close(actors.get('ord-0001-0-0').position.y, expected));
   });
 
-  it('pushes the chute down and back during each drop', () => {
+  it('pushes the chute down and back during each fall', () => {
     const { playback, release } = setup();
     playback.loadPlan(structuredClone(example.result));
-    advance(playback, (55 * DROP_FRACTION) / 2);
+    const fallSeconds = (55 * DROP_FRACTION) / 3;
+    advance(playback, fallSeconds / 2);
     assert.ok(close(release.position.y, 1.475 - RELEASE_TRAVEL, 1e-3));
-    advance(playback, 55 * DROP_FRACTION);
-    assert.ok(close(release.position.y, 1.475));
+    advance(playback, fallSeconds / 2);
+    assert.ok(close(release.position.y, 1.475, 1e-3));
   });
 
   it('shows a crust already on its spot when a plan is loaded after its drop', () => {
@@ -158,7 +233,11 @@ describe('dispenser animation (VIS08)', () => {
     playback.loadPlan(structuredClone(example.result)); // replanning at 20 s
     playback.frame(0.01);
     const p1 = actors.get('ord-0001-0-0');
-    assert.ok(close(p1.position.y, anchors.landing.y));
+    assert.deepEqual(
+      p1.position.toArray(),
+      Object.values(employeeSpot(anchors, 0))
+    );
+    assert.equal(p1.visible, true);
     assert.equal(actors.size, 2); // no duplicated crust
   });
 

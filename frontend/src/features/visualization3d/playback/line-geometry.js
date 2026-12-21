@@ -11,10 +11,12 @@ export const CRUST_THICKNESS = 0.025;
 export const DISPENSER_CHUTE_BOTTOM_Y = 1.275;
 /** Top of the receiving platform model. */
 export const PLATFORM_TOP_Y = 0.08;
+/** Top of the belt slats in ConveyorBeltModel (belt group 0.13 + half slat). */
+export const BELT_TOP_Y = 0.14;
 /**
- * Distance along the line between the drop spots of two assembly employees.
- * Each employee has a fixed spot (one line, pizzas side by side), so parallel
- * assemblies never overlap.
+ * Distance along the line between two neighbouring crust spots (more than a
+ * crust diameter). Each assembly employee has a fixed spot on the belt, after
+ * the platform, so parallel assemblies never overlap (one line, side by side).
  */
 export const EMPLOYEE_SPOT_SPACING = 0.8;
 
@@ -29,37 +31,39 @@ export function lineAnchors(lineElements, mapping) {
   const byId = new Map(lineElements.map((element) => [element.id, element]));
   const dispenser = byId.get(mapping.line.dispenser);
   const platform = byId.get(mapping.line.platform);
-
-  const landingY =
-    coordinate(platform, 'y') +
-    PLATFORM_TOP_Y * scaled(platform, 'y') +
-    CRUST_THICKNESS / 2;
-  const releaseY =
-    coordinate(dispenser, 'y') +
-    DISPENSER_CHUTE_BOTTOM_Y * scaled(dispenser, 'y') -
+  const conveyor = byId.get(mapping.line.conveyor);
+  const onTop = (element, topY) =>
+    coordinate(element, 'y') +
+    topY * scaled(element, 'y') +
     CRUST_THICKNESS / 2;
 
   return Object.freeze({
     release: Object.freeze({
       x: coordinate(dispenser, 'x'),
-      y: releaseY,
+      y:
+        coordinate(dispenser, 'y') +
+        DISPENSER_CHUTE_BOTTOM_Y * scaled(dispenser, 'y') -
+        CRUST_THICKNESS / 2,
       z: coordinate(dispenser, 'z'),
     }),
     landing: Object.freeze({
       x: coordinate(platform, 'x'),
-      y: landingY,
+      y: onTop(platform, PLATFORM_TOP_Y),
       z: coordinate(platform, 'z'),
     }),
+    /** Height of a crust lying on the belt. */
+    beltY: onTop(conveyor, BELT_TOP_Y),
   });
 }
 
 /**
- * Drop spot of an assembly employee: the platform for the first employee of
- * the configuration, then one spacing further along the line for each next one.
+ * Spot of an assembly employee on the belt: one spacing after the platform
+ * for the first employee of the configuration, then one more for each next.
  */
 export function employeeSpot(anchors, employeeIndex) {
   return Object.freeze({
-    ...anchors.landing,
-    x: anchors.landing.x + employeeIndex * EMPLOYEE_SPOT_SPACING,
+    x: anchors.landing.x + (employeeIndex + 1) * EMPLOYEE_SPOT_SPACING,
+    y: anchors.beltY,
+    z: anchors.landing.z,
   });
 }
