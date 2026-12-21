@@ -1,9 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { Box3, Group } from 'three';
+import { Box3, CanvasTexture, Group } from 'three';
 import { createPizzaActors } from './animations/pizza-actors.js';
 import { attachBeltAnimation } from './animations/belt-animation.js';
 import { attachArmAnimation } from './animations/arm-animation.js';
 import { attachOvenAnimation } from './animations/oven-animation.js';
+import {
+  attachEmployeeMarkers,
+  canvasLabel,
+} from './animations/employee-markers.js';
 import { kitchenOvenAnchors, ovenAnchors } from './oven-geometry.js';
 import { lineAnchors } from './line-geometry.js';
 
@@ -90,7 +94,15 @@ export default function LineAnimations({ playback, line }) {
       panel,
     });
 
+    // Employee labels over the crusts being assembled (VIS08.11).
+    const detachMarkers = attachEmployeeMarkers({
+      playback,
+      actors,
+      makeLabel: (text, colour) => canvasLabel(text, colour, CanvasTexture),
+    });
+
     return () => {
+      detachMarkers();
       detachOvens();
       group.remove(panel);
       detachArms();

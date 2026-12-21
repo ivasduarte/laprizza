@@ -1,9 +1,10 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ViewerMode, ViewerStatus } from './kitchen-viewer-api.js';
 import { SPEED_PRESETS } from './simulation-clock.js';
 import { createSimulatedPizza, formatSimTime } from './simulated-pizzas.js';
 import { usePlaybackState } from './use-playback-state.js';
+import PlaybackTimeline from './playback-timeline.jsx';
 
 /**
  * Playback controls of the animated kitchen (VIS08): mode and status always
@@ -14,6 +15,7 @@ export default function PlaybackPanel({ playback }) {
   const { t } = useTranslation();
   const state = usePlaybackState(playback);
   const nextPizza = useRef(1);
+  const [showTimeline, setShowTimeline] = useState(true);
   if (!state) return null;
 
   const key = (name) => t(`kitchenConfig.viewer.playback.${name}`);
@@ -87,6 +89,14 @@ export default function PlaybackPanel({ playback }) {
           >
             {canResume ? key('resume') : key('pause')}
           </button>
+          <button
+            type="button"
+            className={`viewer-tool${showTimeline ? ' on' : ''}`}
+            aria-pressed={showTimeline}
+            onClick={() => setShowTimeline((shown) => !shown)}
+          >
+            {key('timeline')}
+          </button>
         </div>
         <div
           className="viewer-group"
@@ -108,6 +118,10 @@ export default function PlaybackPanel({ playback }) {
           ))}
         </div>
       </div>
+
+      {showTimeline && (
+        <PlaybackTimeline playback={playback} simTime={state.simTime} />
+      )}
     </section>
   );
 }

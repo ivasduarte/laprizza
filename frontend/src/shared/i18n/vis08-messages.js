@@ -15,6 +15,8 @@ export const vis08Messages = {
           pause: 'Pause',
           resume: 'Resume',
           speed: 'Speed',
+          timeline: 'Timeline',
+          timelineEmpty: 'No planned activities to show.',
           status: {
             idle: 'Idle',
             running: 'Running',
@@ -42,6 +44,8 @@ export const vis08Messages = {
           pause: 'Pausar',
           resume: 'Retomar',
           speed: 'Velocidade',
+          timeline: 'Linha temporal',
+          timelineEmpty: 'Sem atividades planeadas para mostrar.',
           status: {
             idle: 'Parado',
             running: 'A decorrer',
