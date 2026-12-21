@@ -1,0 +1,25 @@
+flowchart LR
+    Manager([LaPrizza Manager])
+    WebApp([Web Application])
+    Viz3D([3D Visualization Module])
+
+    subgraph VIS08 [VIS08: AI-Directed Pizza Assembly-Line Animation]
+        direction TB
+        UC1([UC1: Run the Standalone Simulation])
+        UC2([UC2: Play the Selected AI Plan])
+        UC3([UC3: Watch the Pizza Preparation])
+        UC4([UC4: Follow Employees and Oven Slots])
+        UC5([UC5: Control the Playback])
+    end
+
+    Manager --> UC1
+    Manager --> UC3
+    Manager --> UC4
+    Manager --> UC5
+    WebApp -->|<< provides pizzas and plan >>| UC2
+
+    Viz3D -->|<< animates >>| UC1
+    Viz3D -->|<< animates >>| UC2
+    Viz3D -->|<< animates >>| UC3
+    Viz3D -->|<< re-renders >>| UC4
+    Viz3D -->|<< re-renders >>| UC5

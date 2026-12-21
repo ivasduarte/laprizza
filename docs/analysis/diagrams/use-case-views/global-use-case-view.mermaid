@@ -64,6 +64,13 @@ flowchart LR
             UC_Explore(Explore the Scene with the Camera)
             UC_ResetView(Reset the View)
         end
+        subgraph AssemblyAnimation [VIS08: Assembly-Line Animation]
+            UC_Simulate(Run the Standalone Simulation)
+            UC_PlayPlan(Play the Selected AI Plan)
+            UC_WatchPrep(Watch the Pizza Preparation)
+            UC_FollowWork(Follow Employees and Oven Slots)
+            UC_Playback(Control the Playback)
+        end
         subgraph BillOfMaterials [AI01: Bill of Materials]
             UC_Aggregates(Define Product Aggregates)
             UC_BOM(Calculate Bill of Materials)
@@ -123,6 +130,10 @@ flowchart LR
     Manager --> UC_AdjustLight
     Manager --> UC_Explore
     Manager --> UC_ResetView
+    Manager --> UC_Simulate
+    Manager --> UC_WatchPrep
+    Manager --> UC_FollowWork
+    Manager --> UC_Playback
 
     SystemUser --> UC_Auth
     SystemUser --> UC_LocalLogin
@@ -141,6 +152,7 @@ flowchart LR
     Employee -.->|read-only, active products| UC_Stock
     Employee --> UC_Catalog
     Employee --> UC_Layout
+    Employee --> UC_WatchPrep
 
     Customer --> UC_Catalog
     Customer --> UC_OwnData
@@ -165,6 +177,12 @@ flowchart LR
     Viz3D -->|re-renders| UC_AdjustLight
     Viz3D -->|re-renders| UC_Explore
     Viz3D -->|re-renders| UC_ResetView
+    Viz3D -->|animates| UC_Simulate
+    Viz3D -->|animates| UC_PlayPlan
+    Viz3D -->|animates| UC_WatchPrep
+    Viz3D -->|re-renders| UC_FollowWork
+    Viz3D -->|re-renders| UC_Playback
+    UC_PlayPlan -.->|uses| UC_Schedule
     UC_BOM -->|executes| AI
     UC_BOM -.->|uses| UC_Snapshot
     UC_Requirements -->|executes| AI
