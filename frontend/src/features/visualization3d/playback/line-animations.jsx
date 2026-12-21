@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { Box3, Group } from 'three';
 import { createPizzaActors } from './animations/pizza-actors.js';
 import { attachBeltAnimation } from './animations/belt-animation.js';
 import { attachArmAnimation } from './animations/arm-animation.js';
+import { attachOvenAnimation } from './animations/oven-animation.js';
+import { kitchenOvenAnchors, ovenAnchors } from './oven-geometry.js';
 import { lineAnchors } from './line-geometry.js';
 
 /**
@@ -57,7 +60,39 @@ export default function LineAnimations({ playback, line }) {
       }),
     });
 
+    // Ovens placed elsewhere in the kitchen: from the kitchen JSON, with the
+    // top of the rendered model when it is in the scene.
+    const content = playback.kitchen?.content ?? {};
+    let root = lineGroup;
+    while (root.parent) root = root.parent;
+    const kitchenOven = (oven) => {
+      const element = (content.elements ?? []).find(
+        (e) => e?.id === oven.elementId
+      );
+      const model = element ? root.getObjectByName(element.id) : null;
+      const topY = model ? new Box3().setFromObject(model).max.y : null;
+      return kitchenOvenAnchors(oven, element, content.assemblyLine, topY);
+    };
+
+    const panel = new Group();
+    panel.name = 'oven-slot-indicators';
+    group.add(panel);
+    const detachOvens = attachOvenAnimation({
+      playback,
+      actors,
+      anchors,
+      ovens: new Map(
+        [...playback.mapping.ovens].map(([id, oven]) => [
+          id,
+          ovenAnchors(oven, lineElements) ?? kitchenOven(oven),
+        ])
+      ),
+      panel,
+    });
+
     return () => {
+      detachOvens();
+      group.remove(panel);
       detachArms();
       detachBelt();
       actors.dispose();

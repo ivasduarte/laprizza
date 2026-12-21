@@ -5,6 +5,8 @@ import { Group, Mesh, Object3D } from 'three';
 import { createKitchenPlayback } from '../../src/features/visualization3d/playback/kitchen-playback.js';
 import { beltSchedule } from '../../src/features/visualization3d/playback/belt-schedule.js';
 import { lineAnchors } from '../../src/features/visualization3d/playback/line-geometry.js';
+import { attachOvenAnimation } from '../../src/features/visualization3d/playback/animations/oven-animation.js';
+import { ovenAnchors } from '../../src/features/visualization3d/playback/oven-geometry.js';
 import { createSimulatedPizza } from '../../src/features/visualization3d/playback/simulated-pizzas.js';
 import { createPizzaActors } from '../../src/features/visualization3d/playback/animations/pizza-actors.js';
 import {
@@ -105,8 +107,9 @@ describe('belt animation (VIS08)', () => {
     assert.ok(x > anchors.entryX && x < anchors.endX); // on its way
     playTo(playback, 54.99); // cooking starts at 55 s
     assert.ok(close(actors.get(P1).position.x, anchors.endX, 0.01));
-    playTo(playback, 55);
-    assert.equal(actors.get(P1), null); // interim: taken by the oven (VIS08.10)
+    playTo(playback, 56);
+    // Without the oven animation the crust stays where the belt left it.
+    assert.ok(close(actors.get(P1).position.x, anchors.endX));
   });
 
   it('keeps the second crust behind the first, never through it', () => {
@@ -191,10 +194,19 @@ describe('belt animation (VIS08)', () => {
       assemblyLine: line,
     });
     const actors = createPizzaActors(new Group());
-    attachBeltAnimation({
+    const anchors = lineAnchors(line.content.elements, playback.mapping);
+    attachBeltAnimation({ playback, actors, anchors });
+    attachOvenAnimation({
       playback,
       actors,
-      anchors: lineAnchors(line.content.elements, playback.mapping),
+      anchors,
+      ovens: new Map(
+        [...playback.mapping.ovens].map(([id, oven]) => [
+          id,
+          ovenAnchors(oven, line.content.elements),
+        ])
+      ),
+      panel: new Group(),
     });
     playback.startStandalone();
     const clicks = [0.5, 1, 1.5, 2, 6, 6.2, 12];
@@ -236,11 +248,10 @@ describe('belt animation (VIS08)', () => {
     );
   });
 
-  it('takes the crust away when its cooking starts, and cleans up on detach', () => {
+  it('cleans up the crusts on detach', () => {
     const { playback, actors, detach, lineGroup } = setup();
     playback.loadPlan(structuredClone(example.result));
-    playTo(playback, 56); // P1 cooks from 55 s
-    assert.equal(actors.get(P1), null);
+    playTo(playback, 30);
     detach();
     assert.equal(actors.size, 0);
     assert.equal(lineGroup.children.length, 0);

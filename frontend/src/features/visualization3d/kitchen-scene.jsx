@@ -290,7 +290,13 @@ function SceneElementModel({ element, material }) {
   // 1. FORNO DE PEDRA PROCEDURAL (US2)
   if (element.type === 'equipment') {
     return (
-      <group position={pos} rotation={rot} scale={scl} userData={BLOCKER}>
+      <group
+        name={element.id}
+        position={pos}
+        rotation={rot}
+        scale={scl}
+        userData={BLOCKER}
+      >
         {/* Base de pedra */}
         <mesh position={[0, 0.5, 0]}>
           <boxGeometry args={[2, 1, 2]} />

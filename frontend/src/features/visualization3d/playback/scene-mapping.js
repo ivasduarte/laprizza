@@ -78,7 +78,16 @@ export function buildSceneMapping({
 
   const line = {};
   for (const [key, type] of Object.entries(LinePart)) {
-    const element = lineElements.find((e) => e?.type === type);
+    // The main belt is the longest one; shorter ones are branches to ovens.
+    const element = lineElements
+      .filter((e) => e?.type === type)
+      .reduce(
+        (best, e) =>
+          !best || (Number(e.scale?.x) || 1) > (Number(best.scale?.x) || 1)
+            ? e
+            : best,
+        null
+      );
     if (element) {
       line[key.toLowerCase()] = element.id;
     } else {

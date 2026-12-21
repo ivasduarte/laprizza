@@ -164,17 +164,14 @@ export function attachBeltAnimation({ playback, actors, anchors, parts = {} }) {
       const { plan, simTime } = event;
       schedules = beltSchedule(plan.activities, plan.dispatchSequence, anchors);
       for (const activity of plan.activities) {
-        // Interim until the oven animation (VIS08.10): a crust leaves the scene
-        // when its cooking starts.
-        if (activity.cooking.startOffset <= simTime) continue;
+        // Ready pizzas are gone; a crust whose cooking has started is parked
+        // here and taken into its oven by the oven animation.
+        if (activity.cooking.endOffset <= simTime) continue;
         const schedule = schedules.get(activity.pizzaId);
         if (schedule.conveyEnd <= simTime) parkCrust(schedule);
         else buildCrust(schedule);
       }
       buildBelt();
-    } else if (event.type === ViewerEventType.COOKING_STARTED) {
-      // Interim until the oven animation (VIS08.10) takes the crust in.
-      actors.remove(event.pizzaId);
     }
   });
 
@@ -183,7 +180,12 @@ export function attachBeltAnimation({ playback, actors, anchors, parts = {} }) {
     const onBelt = [];
     for (const schedule of schedules.values()) {
       const actor = actors.get(schedule.pizzaId);
-      if (actor?.visible && simTime >= schedule.conveyStart) {
+      // Once it leaves the belt (cooking starts), the oven animation moves it.
+      if (
+        actor?.visible &&
+        simTime >= schedule.conveyStart &&
+        simTime < schedule.leaveAt
+      ) {
         onBelt.push({
           pizzaId: schedule.pizzaId,
           entryOrder: schedule.entryOrder,

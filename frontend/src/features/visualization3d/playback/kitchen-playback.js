@@ -247,6 +247,10 @@ export function createKitchenPlayback({
     get mapping() {
       return mapping;
     },
+    /** Kitchen configuration the viewer was created with. */
+    get kitchen() {
+      return kitchen;
+    },
     get pizzas() {
       return registry;
     },
