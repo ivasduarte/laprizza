@@ -44,6 +44,12 @@ export function createKitchenPlayback({
   });
 
   const events = createViewerEvents();
+  // Internal hook for the animations: called after the tweens of each frame.
+  const frameListeners = new Set();
+  const afterTweens = () => {
+    tweens.update(clock.simTimeMs);
+    for (const listener of [...frameListeners]) listener(clock.simTime);
+  };
   const registry = createPizzaRegistry();
   const clock = createSimulationClock();
   const tweens = new Group();
@@ -109,6 +115,7 @@ export function createKitchenPlayback({
       emit: forward,
     });
     events.emit({ type: ViewerEventType.PLAN_LOADED, simTime: start, plan });
+    afterTweens(); // the scene shows the new plan at once, even while paused
     setStatus(clock.paused ? ViewerStatus.PAUSED : ViewerStatus.RUNNING);
     return outcome;
   };
@@ -186,6 +193,13 @@ export function createKitchenPlayback({
      * component effect that runs after disposal (React StrictMode remounts
      * children before parents) does not break the page.
      */
+    /** Animation hook: `listener(simTime)` after the tweens of every frame. */
+    onFrame(listener) {
+      if (state.disposed) return () => {};
+      frameListeners.add(listener);
+      return () => frameListeners.delete(listener);
+    },
+
     onEvent(listener) {
       if (state.disposed) return () => {};
       return events.on(listener);
@@ -215,7 +229,7 @@ export function createKitchenPlayback({
       if (state.disposed || state.status !== ViewerStatus.RUNNING) return false;
       clock.tick(realDelta);
       state.scheduler.advanceTo(clock.simTime);
-      tweens.update(clock.simTimeMs);
+      afterTweens();
       if (state.scheduler.finished) {
         setStatus(ViewerStatus.FINISHED);
         return false;
@@ -245,6 +259,7 @@ export function createKitchenPlayback({
       state.disposed = true;
       stopPlayback();
       events.clear();
+      frameListeners.clear();
       registry.clear();
     },
   };

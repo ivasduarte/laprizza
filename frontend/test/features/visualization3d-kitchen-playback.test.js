@@ -194,7 +194,7 @@ describe('kitchen playback: standalone simulation (VIS08)', () => {
     playToEnd(viewer);
     assert.deepEqual(ready(events), [
       [15, 'ord-0001-0-0'],
-      [15, 'ord-0001-1-0'],
+      [17.5, 'ord-0001-1-0'], // one dispenser interval after the first
       [25, 'ord-0002-0-0'],
     ]);
   });
@@ -218,7 +218,7 @@ describe('kitchen playback: standalone simulation (VIS08)', () => {
     const special = events.find(
       (e) => e.type === E.PIZZA_READY && e.pizzaId === 'sp-1'
     );
-    assert.ok(Math.abs(special.simTime - 27) < 1e-6);
+    assert.ok(Math.abs(special.simTime - 27.5) < 1e-6);
     assert.equal(special.special, true);
     assert.equal(
       events.filter(

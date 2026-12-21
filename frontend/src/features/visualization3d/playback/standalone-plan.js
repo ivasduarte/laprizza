@@ -20,6 +20,14 @@ export const STANDALONE_ALGORITHM = 'standalone-fifo';
 /** Fixed demo durations (seconds); not the AI07 timing rules. */
 export const STANDALONE_ASSEMBLY_SECONDS = 10;
 export const STANDALONE_COOKING_SECONDS = 5;
+/**
+ * The line has one crust dispenser: standalone assemblies start at least this
+ * far apart, the time a crust takes to fall, slide onto the belt and move one
+ * crust diameter on it. Consecutive simulated pizzas then travel at the same
+ * pace instead of the later one catching up. (In AI mode the plan's start
+ * times are kept as they are.)
+ */
+export const STANDALONE_DISPENSER_INTERVAL = 2.5;
 
 /**
  * @param options.pizzas Pending pizzas in arrival order (registry.inArrivalOrder()).
@@ -78,9 +86,17 @@ export function buildStandalonePlan({
       a.cooking.endOffset,
     ]);
 
+    let lastStart = Math.max(
+      -Infinity,
+      ...kept.map((a) => a.assembly.startOffset)
+    );
     for (const pizza of pending) {
       const employee = earliest(employees, (e) => employeeFree.get(e.id));
-      const assemblyStart = employeeFree.get(employee.id);
+      const assemblyStart = Math.max(
+        employeeFree.get(employee.id),
+        lastStart + STANDALONE_DISPENSER_INTERVAL
+      );
+      lastStart = assemblyStart;
       const assemblyEnd = assemblyStart + STANDALONE_ASSEMBLY_SECONDS;
       employeeFree.set(employee.id, assemblyEnd);
 

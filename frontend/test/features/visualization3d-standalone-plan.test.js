@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   STANDALONE_ALGORITHM,
+  STANDALONE_DISPENSER_INTERVAL,
   buildStandalonePlan,
 } from '../../src/features/visualization3d/playback/standalone-plan.js';
 import { validatePlan } from '../../src/features/visualization3d/playback/plan-validator.js';
@@ -48,11 +49,11 @@ const row = (a) => [
 ];
 
 describe('standalone simulation plan (VIS08)', () => {
-  it('processes pizzas in FIFO order with 10 s assembly and 5 s cooking', () => {
+  it('processes pizzas in FIFO order with 10 s assembly, 5 s cooking and one dispenser', () => {
     const plan = build(registry());
     assert.deepEqual(plan.activities.map(row), [
       [P1, 'emp-1', 0, 10, 'oven-1#1', 10, 15],
-      [P2, 'emp-2', 0, 10, 'oven-1#2', 10, 15],
+      [P2, 'emp-2', 2.5, 12.5, 'oven-1#2', 12.5, 17.5], // dispenser interval
       [P3, 'emp-1', 10, 20, 'oven-1#1', 20, 25],
     ]);
     assert.deepEqual(plan.dispatchSequence, [P1, P2, P3]);
@@ -116,18 +117,28 @@ describe('standalone simulation plan (VIS08)', () => {
     ]);
     const second = build(r, { from: 12, previous: first });
     assert.deepEqual(second.activities.slice(0, 3), first.activities);
-    // emp-2 is free since 10, so the new pizza starts at 12 (not before it exists).
+    // emp-2 is free at 12.5, after the new pizza exists (12 s).
     assert.deepEqual(row(second.activities[3]), [
       'sp-1',
       'emp-2',
-      12,
-      22,
+      12.5,
+      22.5,
       'oven-1#2',
-      22,
-      27,
+      22.5,
+      27.5,
     ]);
     assert.equal(second.activities[3].releaseOffset, 12);
     assert.equal(validatePlan(second, { resources }).ok, true);
+  });
+
+  it('starts consecutive assemblies one dispenser interval apart', () => {
+    const plan = build(registry());
+    const starts = plan.activities
+      .map((a) => a.assembly.startOffset)
+      .sort((a, b) => a - b);
+    for (let i = 1; i < starts.length; i += 1) {
+      assert.ok(starts[i] - starts[i - 1] >= STANDALONE_DISPENSER_INTERVAL);
+    }
   });
 
   it('replans unstarted pizzas instead of keeping their old allocation', () => {

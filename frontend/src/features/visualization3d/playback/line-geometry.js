@@ -1,11 +1,13 @@
 /**
  * Anchor points of the pizza path in assembly-line local coordinates (VIS08),
- * derived from the line JSON and the VIS03 model dimensions. Elements are
- * placed by position and scale; their y rotation does not move these points.
+ * derived from the line JSON and the VIS03 model dimensions. The line runs
+ * along +x (dispenser and platform on the left, oven on the right); elements
+ * are placed by position and scale.
  */
 
 /** Crust disc (matches the crusts stacked in CrustDispenserModel). */
 export const CRUST_RADIUS = 0.35;
+export const CRUST_DIAMETER = 2 * CRUST_RADIUS;
 export const CRUST_THICKNESS = 0.025;
 /** Bottom of the dispenser chute, in the dispenser model (shelf 1.5 - 0.225). */
 export const DISPENSER_CHUTE_BOTTOM_Y = 1.275;
@@ -13,12 +15,6 @@ export const DISPENSER_CHUTE_BOTTOM_Y = 1.275;
 export const PLATFORM_TOP_Y = 0.08;
 /** Top of the belt slats in ConveyorBeltModel (belt group 0.13 + half slat). */
 export const BELT_TOP_Y = 0.14;
-/**
- * Distance along the line between two neighbouring crust spots (more than a
- * crust diameter). Each assembly employee has a fixed spot on the belt, after
- * the platform, so parallel assemblies never overlap (one line, side by side).
- */
-export const EMPLOYEE_SPOT_SPACING = 0.8;
 
 const coordinate = (element, axis) => Number(element?.position?.[axis]) || 0;
 const scaled = (element, axis) => Number(element?.scale?.[axis]) || 1;
@@ -36,6 +32,7 @@ export function lineAnchors(lineElements, mapping) {
     coordinate(element, 'y') +
     topY * scaled(element, 'y') +
     CRUST_THICKNESS / 2;
+  const beltHalf = scaled(conveyor, 'x') / 2;
 
   return Object.freeze({
     release: Object.freeze({
@@ -51,19 +48,11 @@ export function lineAnchors(lineElements, mapping) {
       y: onTop(platform, PLATFORM_TOP_Y),
       z: coordinate(platform, 'z'),
     }),
-    /** Height of a crust lying on the belt. */
+    /** Height of a crust lying on the belt and its z (belt centre line). */
     beltY: onTop(conveyor, BELT_TOP_Y),
-  });
-}
-
-/**
- * Spot of an assembly employee on the belt: one spacing after the platform
- * for the first employee of the configuration, then one more for each next.
- */
-export function employeeSpot(anchors, employeeIndex) {
-  return Object.freeze({
-    x: anchors.landing.x + (employeeIndex + 1) * EMPLOYEE_SPOT_SPACING,
-    y: anchors.beltY,
-    z: anchors.landing.z,
+    beltZ: coordinate(conveyor, 'z'),
+    /** First and last crust centres fully on the belt. */
+    entryX: coordinate(conveyor, 'x') - beltHalf + CRUST_RADIUS,
+    endX: coordinate(conveyor, 'x') + beltHalf - CRUST_RADIUS,
   });
 }

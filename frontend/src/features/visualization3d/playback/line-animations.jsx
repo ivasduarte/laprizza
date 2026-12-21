@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPizzaActors } from './animations/pizza-actors.js';
-import { attachDispenserAnimation } from './animations/dispenser-animation.js';
+import { attachBeltAnimation } from './animations/belt-animation.js';
+import { attachArmAnimation } from './animations/arm-animation.js';
 import { lineAnchors } from './line-geometry.js';
 
 /**
@@ -23,15 +24,42 @@ export default function LineAnimations({ playback, line }) {
     const part = (elementId, name) =>
       lineGroup.getObjectByName(elementId)?.getObjectByName(name) ?? null;
 
-    const detachDispenser = attachDispenserAnimation({
+    const { dispenser, conveyor } = playback.mapping.line;
+    const detachBelt = attachBeltAnimation({
       playback,
       actors,
       anchors,
-      release: () => part(playback.mapping.line.dispenser, 'release'),
+      parts: {
+        release: () => part(dispenser, 'release'),
+        belt: () => part(conveyor, 'belt'),
+        rollers: () => part(conveyor, 'rollers'),
+      },
+    });
+
+    // After the belt animation: it creates the crusts the arms deposit on.
+    const lineElements = line.content?.elements ?? [];
+    const armX = new Map(
+      [...playback.mapping.arms.values()]
+        .flat()
+        .map((id) => [
+          id,
+          Number(lineElements.find((e) => e.id === id)?.position?.x) || 0,
+        ])
+    );
+    const detachArms = attachArmAnimation({
+      playback,
+      actors,
+      anchors,
+      armX,
+      joints: (armId) => ({
+        shoulder: part(armId, 'shoulder'),
+        elbow: part(armId, 'elbow'),
+      }),
     });
 
     return () => {
-      detachDispenser();
+      detachArms();
+      detachBelt();
       actors.dispose();
     };
   }, [playback, line]);
