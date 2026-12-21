@@ -123,9 +123,7 @@ function checkHeader(plan, report) {
         : '';
     report(
       ProblemCode.INFEASIBLE,
-      errors
-        ? `The AI marked the plan infeasible: ${errors}`
-        : 'The AI marked the plan infeasible'
+      errors ? `The plan is infeasible: ${errors}` : 'The plan is infeasible'
     );
   }
 }

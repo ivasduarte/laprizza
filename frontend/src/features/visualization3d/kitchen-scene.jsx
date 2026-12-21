@@ -48,6 +48,7 @@ import './viewer.css';
 import { elementMaterial, floorMaterial } from './scene-textures.js';
 import PlaybackDriver from './playback/playback-driver.jsx';
 import LineAnimations from './playback/line-animations.jsx';
+import PlaybackPanel from './playback/playback-panel.jsx';
 
 function Model({ url, position, rotation, scale }) {
   const { scene } = useGLTF(url);
@@ -757,6 +758,9 @@ export default function KitchenScene({
           }}
         />
       )}
+
+      {/* VIS08: playback mode, status, simulation and speed controls */}
+      {playback && <PlaybackPanel playback={playback} />}
 
       <ViewerLoading />
 
