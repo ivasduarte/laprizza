@@ -47,6 +47,7 @@ import { useElementLabel } from '../kitchen-configuration/floor-plan/use-element
 import './viewer.css';
 import { elementMaterial, floorMaterial } from './scene-textures.js';
 import PlaybackDriver from './playback/playback-driver.jsx';
+import LineAnimations from './playback/line-animations.jsx';
 
 function Model({ url, position, rotation, scale }) {
   const { scene } = useGLTF(url);
@@ -335,7 +336,7 @@ function SceneElementModel({ element, material }) {
  * placement position/rotation (degrees, like the elements), with the line elements in
  * the line's local coordinates. Named so Sprint 3 animations can find it in the scene.
  */
-function AssemblyLine({ line }) {
+function AssemblyLine({ line, playback = null }) {
   const elements = line.content?.elements || [];
   return (
     <group
@@ -349,6 +350,8 @@ function AssemblyLine({ line }) {
           element={element}
         />
       ))}
+      {/* VIS08: crusts and pizzas moving along the line */}
+      {playback && <LineAnimations playback={playback} line={line} />}
     </group>
   );
 }
@@ -680,7 +683,10 @@ export default function KitchenScene({
             )}
 
             {assemblyLine &&
-              selectable(lineId, <AssemblyLine line={assemblyLine} />)}
+              selectable(
+                lineId,
+                <AssemblyLine line={assemblyLine} playback={playback} />
+              )}
           </ShadowGroup>
         </Suspense>
 
