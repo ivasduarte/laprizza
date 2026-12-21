@@ -46,6 +46,7 @@ import {
 import { useElementLabel } from '../kitchen-configuration/floor-plan/use-element-label.js';
 import './viewer.css';
 import { elementMaterial, floorMaterial } from './scene-textures.js';
+import PlaybackDriver from './playback/playback-driver.jsx';
 
 function Model({ url, position, rotation, scale }) {
   const { scene } = useGLTF(url);
@@ -391,7 +392,11 @@ function InvalidateOn({ value }) {
   return null;
 }
 
-export default function KitchenScene({ config, assemblyLine }) {
+export default function KitchenScene({
+  config,
+  assemblyLine,
+  playback = null,
+}) {
   const { t } = useTranslation();
   const labelFor = useElementLabel();
   const containerRef = useRef(null);
@@ -678,6 +683,9 @@ export default function KitchenScene({ config, assemblyLine }) {
               selectable(lineId, <AssemblyLine line={assemblyLine} />)}
           </ShadowGroup>
         </Suspense>
+
+        {/* VIS08: pizza assembly-line playback (clock, scheduler, tweens) */}
+        {playback && <PlaybackDriver playback={playback} />}
 
         {hoveredId && hoveredId !== selectedId && (
           <HighlightBox box={hoveredBox} color="#ffffff" />

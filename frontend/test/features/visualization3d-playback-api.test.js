@@ -94,7 +94,7 @@ describe('kitchen viewer mock for WEB10/WEB11 tests', () => {
     });
     const statuses = [];
     viewer.onEvent((event) => statuses.push([event.status, event.reason]));
-    const result = viewer.loadPlan({}, []);
+    const result = viewer.loadPlan({});
     assert.equal(result.ok, false);
     assert.deepEqual(viewer.getState().mode, ViewerMode.AI_PLAN);
     assert.deepEqual(statuses, [[ViewerStatus.BLOCKED, 'oven-9 is unknown']]);

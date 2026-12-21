@@ -44,8 +44,8 @@ export function createKitchenViewerMock({
       return disposed;
     },
 
-    loadPlan(plan, resources) {
-      record('loadPlan', plan, resources);
+    loadPlan(plan) {
+      record('loadPlan', plan);
       state.mode = ViewerMode.AI_PLAN;
       setStatus(
         loadPlanResult.ok ? ViewerStatus.RUNNING : ViewerStatus.BLOCKED,
@@ -73,6 +73,10 @@ export function createKitchenViewerMock({
     resume() {
       record('resume');
       setStatus(ViewerStatus.RUNNING);
+    },
+    setUnavailable(reason) {
+      record('setUnavailable', reason);
+      setStatus(ViewerStatus.UNAVAILABLE, reason);
     },
     onEvent(listener) {
       record('onEvent', listener);

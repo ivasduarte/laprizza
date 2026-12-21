@@ -31,6 +31,8 @@ export const ViewerStatus = Object.freeze({
 /** Events emitted by the viewer. All times are simulated seconds from planOrigin. */
 export const ViewerEventType = Object.freeze({
   STATUS_CHANGED: 'status-changed',
+  /** A plan starts playing (also on replanning): animations resync to `simTime`. */
+  PLAN_LOADED: 'plan-loaded',
   ASSEMBLY_STARTED: 'assembly-started',
   ASSEMBLY_FINISHED: 'assembly-finished',
   COOKING_STARTED: 'cooking-started',
@@ -40,8 +42,10 @@ export const ViewerEventType = Object.freeze({
 
 /**
  * Methods of the KitchenViewer interface (real viewer and test mock).
- * loadPlan(plan, resources) -> { ok, problems }: an invalid plan leaves the
- * viewer BLOCKED and never falls back to standalone mode.
+ * loadPlan(plan) -> { ok, problems }: checked against the kitchen the viewer
+ * was created with; an invalid plan leaves the viewer BLOCKED and never falls
+ * back to standalone mode.
+ * setUnavailable(reason): required data is missing or stale; stops playback.
  * upsertPizzas(items): idempotent by work item id.
  * setSpeed(factor): keeps the current simulated instant.
  * onEvent(listener) -> unsubscribe. dispose(): releases everything.
@@ -53,6 +57,7 @@ export const KITCHEN_VIEWER_METHODS = Object.freeze([
   'setSpeed',
   'pause',
   'resume',
+  'setUnavailable',
   'onEvent',
   'getState',
   'dispose',
