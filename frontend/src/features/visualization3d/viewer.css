@@ -367,6 +367,8 @@
   background: var(--color-surface-alt);
   color: var(--color-muted);
   font-size: 0.85rem;
+}
+
 /* VIS08: assembly-line playback controls (bottom centre, between mini-map and help) */
 .viewer-playback {
   position: absolute;
