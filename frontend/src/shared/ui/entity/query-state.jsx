@@ -12,6 +12,7 @@ export default function QueryState({
   unavailableText,
   unavailable = false,
   unavailableAction = null,
+  loading = null,
   children,
 }) {
   const { t } = useTranslation();
@@ -24,7 +25,8 @@ export default function QueryState({
     </div>
   );
 
-  if (query.isPending) return <Loading />;
+  // `loading` replaces the generic spinner (e.g. a skeleton with the shape of the content).
+  if (query.isPending) return loading ?? <Loading />;
 
   if (query.isError) {
     const error = normalizeError(query.error);
@@ -76,4 +78,4 @@ export default function QueryState({
   }
 
   return children;
-}
+}

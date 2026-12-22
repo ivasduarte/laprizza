@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   useGetCatalogue,
   useGetCatalogueId,
@@ -10,6 +10,9 @@ import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
 import { formatPrice } from '../products/use-product-references.js';
 import CatalogueDetail from './catalogue-detail.jsx';
 import MenuCard from './menu-card.jsx';
+import MenuSkeleton from './menu-skeleton.jsx';
+import { usePermissions } from '../../shared/auth/use-can.js';
+import { can } from '../../shared/auth/permissions.js';
 import PizzaIllustration from '../../shared/ui/pizza-illustration.jsx';
 import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 import { matchesMenuSearch, searchesLocally } from './menu-search.js';
@@ -39,6 +42,7 @@ export default function CataloguePage() {
   const localSearch =
     Boolean(q) && searchesLocally(i18n.resolvedLanguage ?? i18n.language);
   const [params, setParams] = useSearchParams();
+  const canOrder = can(usePermissions(), 'orders:create');
   const categoryId = params.get('categoryId') ?? '';
 
   const query = {};
@@ -167,6 +171,7 @@ export default function CataloguePage() {
 
           <QueryState
             query={list}
+            loading={<MenuSkeleton />}
             isEmpty={items.length === 0}
             searchTerm={filtered ? q || '*' : ''}
             emptyText={t('catalogue.empty')}
@@ -204,6 +209,15 @@ export default function CataloguePage() {
               </ul>
             )}
           </QueryState>
+
+          {/* Phones: the order action stays under the thumb while browsing the menu. */}
+          {canOrder && (
+            <div className="menu-order-bar">
+              <Link className="button block" to="/order">
+                {t('catalogue.orderBar')}
+              </Link>
+            </div>
+          )}
         </>
       )}
     </div>

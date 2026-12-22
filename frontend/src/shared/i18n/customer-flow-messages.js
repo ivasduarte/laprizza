@@ -58,6 +58,10 @@ export const customerFlowMessages = {
         contains: 'Contains {{name}}',
         spicy: 'Spicy',
       },
+      ingredients: 'Ingredients',
+      photoSoon: 'Photo coming soon',
+      loadingMenu: 'Loading the menu…',
+      orderBar: 'Build your own pizza',
       filters: {
         exclude: 'Hide products with',
         excludeHint:
@@ -163,6 +167,10 @@ export const customerFlowMessages = {
         contains: 'Contém {{name}}',
         spicy: 'Picante',
       },
+      ingredients: 'Ingredientes',
+      photoSoon: 'Foto em breve',
+      loadingMenu: 'A carregar o menu…',
+      orderBar: 'Criar a sua pizza',
       filters: {
         exclude: 'Esconder produtos com',
         excludeHint:

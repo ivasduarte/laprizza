@@ -3,12 +3,17 @@ import PizzaMedia from './pizza-media.jsx';
 import AllergenTags from '../../shared/ui/allergen-tags.jsx';
 import SpicyMark from './spicy-mark.jsx';
 import { useMenuText } from '../../shared/i18n/use-menu-text.js';
+import { ingredientList } from './menu-card-model.js';
+import { productPhoto } from './product-photos.js';
 import './catalogue.css';
 
+const isPizzaCategory = (name) => /pizza/i.test(name ?? '');
+
 /**
- * Editorial menu card: image area (photo when there is one, else illustration), name with the
- * price aligned right (with a chilli when the description says it is spicy), description and
- * allergen tags. Used by the catalogue and the landing page.
+ * Editorial menu card: image area (photo when there is one, else illustration with a "photo
+ * coming soon" badge), name with the price aligned right (with a chilli when the description
+ * says it is spicy), the ingredients as tags (pizzas; other products keep their sentence) and
+ * the allergen tags. Used by the catalogue and the landing page.
  */
 export default function MenuCard({
   item,
@@ -21,6 +26,11 @@ export default function MenuCard({
   const mt = useMenuText();
   const Heading = `h${headingLevel}`;
   const name = mt(item.name);
+  const description = mt(item.description);
+  const ingredients = isPizzaCategory(item.category?.name)
+    ? ingredientList(description)
+    : null;
+  const hasPhoto = productPhoto(item.name) !== null;
   return (
     <article className="menu-card">
       <div className="menu-card-media">
@@ -33,6 +43,11 @@ export default function MenuCard({
         {item.category?.name && (
           <span className="menu-card-badge">{mt(item.category.name)}</span>
         )}
+        {!hasPhoto && (
+          <span className="menu-card-placeholder">
+            {t('catalogue.photoSoon')}
+          </span>
+        )}
       </div>
       <div className="menu-card-body">
         <div className="menu-card-head">
@@ -42,8 +57,19 @@ export default function MenuCard({
           </Heading>
           <p className="menu-card-price">{price}</p>
         </div>
-        {item.description && (
-          <p className="menu-card-description">{mt(item.description)}</p>
+        {ingredients ? (
+          <ul
+            className="ingredient-list"
+            aria-label={t('catalogue.ingredients')}
+          >
+            {ingredients.map((ingredient) => (
+              <li key={ingredient} className="ingredient-tag">
+                {ingredient}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          description && <p className="menu-card-description">{description}</p>
         )}
         <AllergenTags allergens={item.allergens} />
         <div className="entity-actions menu-card-actions">

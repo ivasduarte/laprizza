@@ -148,6 +148,94 @@
   margin-top: auto;
 }
 
+/* No photo yet: the illustration carries a small badge, bottom right. */
+.menu-card-placeholder {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.65rem;
+  padding: 0.1rem 0.55rem;
+  border: 1.5px dashed var(--color-outline);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+:root[data-theme='dark'] .menu-card-placeholder {
+  border-color: var(--color-border-subtle);
+}
+
+/* Ingredients as small neutral tags (the allergen tags keep the warning colour). */
+.ingredient-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ingredient-tag {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-surface-alt);
+  color: var(--color-ink);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+/* Skeleton of the menu grid while the products load. */
+.menu-card-skeleton {
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.skeleton-block,
+.skeleton-line {
+  background: color-mix(in srgb, var(--color-ink) 9%, transparent);
+}
+
+.skeleton-line {
+  display: block;
+  width: 100%;
+  height: 0.85rem;
+  border-radius: 999px;
+}
+
+.skeleton-title {
+  width: 55%;
+  height: 1.2rem;
+}
+
+.skeleton-price {
+  width: 3.5rem;
+  height: 1.2rem;
+}
+
+.skeleton-short {
+  width: 70%;
+}
+
+.skeleton-pill {
+  width: 40%;
+  height: 1.4rem;
+  margin-top: 0.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-block,
+  .skeleton-line {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
 .menu-count {
   margin: 0 0 1rem;
   color: var(--color-muted);
@@ -156,6 +244,8 @@
 
 /* Allergen exclusion: toggle pills (aria-pressed); the icon and the text both show the state. */
 .filter-pills {
+  /* Fieldsets default to min-width: min-content, which a scrolling row would widen. */
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -202,4 +292,40 @@
   box-shadow: 0 1px 0 var(--color-shadow);
   color: var(--color-on-active);
   transform: translateY(2px);
+}
+
+/* Phones: the order action sticks to the bottom of the screen; hidden on larger screens. */
+.menu-order-bar {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .menu-order-bar {
+    position: sticky;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    z-index: 5;
+    display: block;
+    margin-top: 1.5rem;
+  }
+
+  .menu-order-bar .button {
+    justify-content: center;
+    min-height: 3rem;
+    box-shadow: 0 4px 0 var(--color-shadow);
+  }
+
+  /* The allergen pills scroll sideways instead of filling the screen. */
+  .filter-pill-list {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    padding: 0.25rem 0.25rem 0.5rem 0;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .filter-pill-list > li {
+    flex: none;
+    scroll-snap-align: start;
+  }
 }

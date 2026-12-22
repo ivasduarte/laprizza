@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useGetCatalogue } from '../../api/generated/default/default';
 import { formatPrice } from '../products/use-product-references.js';
 import MenuCard from '../catalogue/menu-card.jsx';
+import MenuSkeleton from '../catalogue/menu-skeleton.jsx';
 import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 import { BasilLeaf, OvenEmblem } from '../../shared/ui/line-art.jsx';
 import { productPhoto } from '../catalogue/product-photos.js';
@@ -17,7 +18,7 @@ function SignaturePizzas({ canOrder }) {
   });
 
   // The landing page stays useful without the API: the section is simply left out.
-  if (catalogue.isPending || catalogue.isError || items.length === 0)
+  if (catalogue.isError || (!catalogue.isPending && items.length === 0))
     return null;
 
   return (
@@ -29,37 +30,41 @@ function SignaturePizzas({ canOrder }) {
         </h2>
         <Link to="/catalogue">{t('landing.signature.all')}</Link>
       </div>
-      <ul className="menu-grid">
-        {items.map((item) => (
-          <li key={item.id}>
-            <MenuCard
-              item={item}
-              headingLevel={3}
-              price={formatPrice(item.price, i18n.language)}
-              action={
-                <>
-                  {canOrder && (
+      {catalogue.isPending ? (
+        <MenuSkeleton count={4} />
+      ) : (
+        <ul className="menu-grid">
+          {items.map((item) => (
+            <li key={item.id}>
+              <MenuCard
+                item={item}
+                headingLevel={3}
+                price={formatPrice(item.price, i18n.language)}
+                action={
+                  <>
+                    {canOrder && (
+                      <Link
+                        className="button small"
+                        to="/order"
+                        aria-label={`${t('landing.signature.order')}: ${mt(item.name)}`}
+                      >
+                        {t('landing.signature.order')}
+                      </Link>
+                    )}
                     <Link
-                      className="button small"
-                      to="/order"
-                      aria-label={`${t('landing.signature.order')}: ${mt(item.name)}`}
+                      className="button secondary small"
+                      to={`/catalogue?id=${encodeURIComponent(item.id)}`}
+                      aria-label={`${t('catalogue.view')}: ${mt(item.name)}`}
                     >
-                      {t('landing.signature.order')}
+                      {t('catalogue.view')}
                     </Link>
-                  )}
-                  <Link
-                    className="button secondary small"
-                    to={`/catalogue?id=${encodeURIComponent(item.id)}`}
-                    aria-label={`${t('catalogue.view')}: ${mt(item.name)}`}
-                  >
-                    {t('catalogue.view')}
-                  </Link>
-                </>
-              }
-            />
-          </li>
-        ))}
-      </ul>
+                  </>
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
