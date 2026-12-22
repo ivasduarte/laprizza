@@ -7,6 +7,7 @@ import MenuSkeleton from '../catalogue/menu-skeleton.jsx';
 import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 import { BasilLeaf, OvenEmblem } from '../../shared/ui/line-art.jsx';
 import { productPhoto } from '../catalogue/product-photos.js';
+import { QUESTIONS_PER_QUIZ } from '../pizza-quiz/quiz-model.js';
 import { restaurantInfo, signatureItems } from './restaurant-info.js';
 
 function SignaturePizzas({ canOrder }) {
@@ -112,14 +113,32 @@ function TrustBadges() {
   );
 }
 
+/** Invitation to the "perfect pizza" quiz, for visitors who cannot decide. */
+function QuizPromo() {
+  const { t } = useTranslation();
+  return (
+    <section className="landing-cta" aria-labelledby="landing-quiz-title">
+      <div className="landing-cta-text">
+        <h2 id="landing-quiz-title">{t('quiz.promo.title')}</h2>
+        <p>{t('quiz.promo.text', { count: QUESTIONS_PER_QUIZ })}</p>
+      </div>
+      <Link className="button" to="/quiz">
+        {t('quiz.start')}
+      </Link>
+    </section>
+  );
+}
+
 const STEPS = ['step1', 'step2', 'step3'];
 
-/** Logged-out home: house favourites, trust badges, how ordering works, opening hours and contacts. */
+/** Logged-out home: house favourites, quiz invitation, trust badges, how ordering works, opening hours and contacts. */
 export default function PublicLanding({ canOrder }) {
   const { t } = useTranslation();
   return (
     <>
       <SignaturePizzas canOrder={canOrder} />
+
+      <QuizPromo />
 
       <TrustBadges />
 
