@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatPrice } from '../products/use-product-references.js';
-import PizzaIllustration from '../../shared/ui/pizza-illustration.jsx';
+import PizzaMedia from '../catalogue/pizza-media.jsx';
 import AllergenTags from '../../shared/ui/allergen-tags.jsx';
+import SpicyMark from '../catalogue/spicy-mark.jsx';
+import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 import {
   ItemKind,
   MAX_QUANTITY_PER_ITEM,
@@ -24,6 +26,8 @@ function useFavorites(owner) {
 /** One menu pizza: size, quantity, "Add" (predefined) and "Build your own" (personalized). */
 function PizzaCard({ pizza, menu, onAdd, onSaveFavorite }) {
   const { t, i18n } = useTranslation();
+  const mt = useMenuText();
+  const name = mt(pizza.name);
   const firstPriced = pizza.sizes.find((size) => size.price !== null);
   const [sizeId, setSizeId] = useState((firstPriced ?? pizza.sizes[0]).sizeId);
   const [quantity, setQuantity] = useState(1);
@@ -48,17 +52,20 @@ function PizzaCard({ pizza, menu, onAdd, onSaveFavorite }) {
       className={`menu-card order-pizza${customizing ? ' is-building' : ''}`}
     >
       <div className="menu-card-media">
-        <PizzaIllustration seed={pizza.productId ?? pizza.name} />
+        <PizzaMedia name={pizza.name} seed={pizza.productId ?? pizza.name} />
       </div>
       <div className="menu-card-body">
         <div className="menu-card-head">
-          <h3 className="menu-card-title">{pizza.name}</h3>
+          <h3 className="menu-card-title">
+            {name}
+            <SpicyMark description={pizza.description} />
+          </h3>
           <p className="menu-card-price">
             {size?.price == null ? '—' : formatPrice(size.price, i18n.language)}
           </p>
         </div>
         {pizza.description && (
-          <p className="menu-card-description">{pizza.description}</p>
+          <p className="menu-card-description">{mt(pizza.description)}</p>
         )}
         <AllergenTags
           allergens={pizza.allergens}
@@ -77,8 +84,8 @@ function PizzaCard({ pizza, menu, onAdd, onSaveFavorite }) {
               {pizza.sizes.map((option) => (
                 <option key={option.sizeId} value={option.sizeId}>
                   {option.price === null
-                    ? `${option.name} (${t('orders.customOnly')})`
-                    : `${option.name} — ${formatPrice(option.price, i18n.language)}`}
+                    ? `${mt(option.name)} (${t('orders.customOnly')})`
+                    : `${mt(option.name)} — ${formatPrice(option.price, i18n.language)}`}
                 </option>
               ))}
             </select>
@@ -103,7 +110,7 @@ function PizzaCard({ pizza, menu, onAdd, onSaveFavorite }) {
             className="small"
             onClick={() => add(ItemKind.PREDEFINED)}
             disabled={size?.price === null || customizing}
-            aria-label={`${t('orders.add')}: ${pizza.name}`}
+            aria-label={`${t('orders.add')}: ${name}`}
           >
             {t('orders.add')}
           </button>
@@ -146,10 +153,11 @@ function PizzaCard({ pizza, menu, onAdd, onSaveFavorite }) {
 
 function Favorites({ owner, menu, onAdd }) {
   const { t, i18n } = useTranslation();
+  const mt = useMenuText();
   const favorites = useFavorites(owner);
   if (favorites.length === 0) return null;
   const componentName = (id) =>
-    menu.components.find((c) => c.id === id)?.name ?? id;
+    mt(menu.components.find((c) => c.id === id)?.name) ?? id;
 
   return (
     <section
@@ -163,7 +171,8 @@ function Favorites({ owner, menu, onAdd }) {
             (p) => p.productId === favorite.pizzaProductId
           );
           const sizeName =
-            pizza?.sizes.find((s) => s.sizeId === favorite.sizeId)?.name ?? '';
+            mt(pizza?.sizes.find((s) => s.sizeId === favorite.sizeId)?.name) ??
+            '';
           const available = favoriteIsAvailable(favorite, menu);
           const line = {
             kind: ItemKind.PERSONALIZED,
@@ -178,7 +187,7 @@ function Favorites({ owner, menu, onAdd }) {
               <div>
                 <strong>
                   <span aria-hidden="true">★ </span>
-                  {favorite.name}
+                  {mt(favorite.name)}
                 </strong>{' '}
                 <span className="entity-hint">
                   {sizeName}
@@ -199,7 +208,7 @@ function Favorites({ owner, menu, onAdd }) {
                   className="small"
                   disabled={!available}
                   onClick={() => onAdd(line)}
-                  aria-label={`${t('orders.add')}: ${favorite.name}`}
+                  aria-label={`${t('orders.add')}: ${mt(favorite.name)}`}
                 >
                   {t('orders.add')}
                 </button>
@@ -207,7 +216,7 @@ function Favorites({ owner, menu, onAdd }) {
                   type="button"
                   className="ghost small"
                   onClick={() => favoritePizzas.remove(owner, favorite.id)}
-                  aria-label={`${t('orders.favorites.remove')}: ${favorite.name}`}
+                  aria-label={`${t('orders.favorites.remove')}: ${mt(favorite.name)}`}
                 >
                   {t('orders.favorites.remove')}
                 </button>

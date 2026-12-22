@@ -7,6 +7,7 @@ import { useCan } from '../../shared/auth/use-can.js';
 import { useConfirm } from '../../shared/feedback/use-feedback.js';
 import { useSubmit } from '../../shared/forms/use-submit.js';
 import { getPredefinedPizzaErrorKey } from './predefined-pizzas-errors.js';
+import { formatPrice } from '../products/use-product-references.js';
 import {
   componentAllergenNames,
   usePizzaReferences,
@@ -32,7 +33,7 @@ export default function PredefinedPizzaDetail({
   onClose,
   onDeactivated,
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const canWrite = useCan('pizzas:write');
   const confirm = useConfirm();
@@ -107,6 +108,21 @@ export default function PredefinedPizzaDetail({
         <dt>{t('predefinedPizzas.fields.sizes')}</dt>
         <dd>
           {(pizza.sizes ?? []).map((size) => size.name).join(', ') || '—'}
+        </dd>
+        <dt>{t('predefinedPizzas.form.sizePrices')}</dt>
+        <dd>
+          {(pizza.sizes ?? [])
+            .map((size) => {
+              const own = (pizza.sizePrices ?? []).find(
+                (p) => p.pizzaSizeId === size.id
+              );
+              return `${size.name}: ${
+                own
+                  ? formatPrice(own.price, i18n.language)
+                  : t('predefinedPizzas.form.sizePricePlaceholder')
+              }`;
+            })
+            .join(' · ') || '—'}
         </dd>
       </dl>
 

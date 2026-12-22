@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useGetCatalogue } from '../../api/generated/default/default';
 import { formatPrice } from '../products/use-product-references.js';
 import MenuCard from '../catalogue/menu-card.jsx';
+import { useMenuText } from '../../shared/i18n/use-menu-text.js';
+import { BasilLeaf, OvenEmblem } from '../../shared/ui/line-art.jsx';
 import {
   addressLine,
   closedDays,
@@ -15,6 +17,7 @@ import {
 
 function SignaturePizzas({ canOrder }) {
   const { t, i18n } = useTranslation();
+  const mt = useMenuText();
   const catalogue = useGetCatalogue();
   const items = signatureItems(catalogue.data);
 
@@ -25,7 +28,8 @@ function SignaturePizzas({ canOrder }) {
   return (
     <section className="landing-section" aria-labelledby="signature-title">
       <div className="landing-section-head">
-        <h2 id="signature-title" className="section-title">
+        <h2 id="signature-title" className="section-title section-title-art">
+          <BasilLeaf className="line-art section-art" />
           {t('landing.signature.title')}
         </h2>
         <Link to="/catalogue">{t('landing.signature.all')}</Link>
@@ -43,7 +47,7 @@ function SignaturePizzas({ canOrder }) {
                     <Link
                       className="button small"
                       to="/order"
-                      aria-label={`${t('landing.signature.order')}: ${item.name}`}
+                      aria-label={`${t('landing.signature.order')}: ${mt(item.name)}`}
                     >
                       {t('landing.signature.order')}
                     </Link>
@@ -51,7 +55,7 @@ function SignaturePizzas({ canOrder }) {
                   <Link
                     className="button secondary small"
                     to={`/catalogue?id=${encodeURIComponent(item.id)}`}
-                    aria-label={`${t('catalogue.view')}: ${item.name}`}
+                    aria-label={`${t('catalogue.view')}: ${mt(item.name)}`}
                   >
                     {t('catalogue.view')}
                   </Link>
@@ -140,7 +144,8 @@ export default function PublicLanding({ canOrder }) {
       <SignaturePizzas canOrder={canOrder} />
 
       <section className="landing-cta" aria-labelledby="landing-cta-title">
-        <div>
+        <OvenEmblem className="line-art landing-cta-art" />
+        <div className="landing-cta-text">
           <h2 id="landing-cta-title">{t('landing.cta.title')}</h2>
           <p>
             {t('landing.cta.text', {

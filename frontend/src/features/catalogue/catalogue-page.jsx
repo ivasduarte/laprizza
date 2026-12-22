@@ -11,6 +11,8 @@ import { formatPrice } from '../products/use-product-references.js';
 import CatalogueDetail from './catalogue-detail.jsx';
 import MenuCard from './menu-card.jsx';
 import PizzaIllustration from '../../shared/ui/pizza-illustration.jsx';
+import { useMenuText } from '../../shared/i18n/use-menu-text.js';
+import { matchesMenuSearch, searchesLocally } from './menu-search.js';
 import {
   EXCLUDE_PARAM,
   allergenOptions,
@@ -21,35 +23,42 @@ import {
 import '../../shared/ui/entity/entity.css';
 import './catalogue.css';
 
-function categoriesOf(items) {
+function categoriesOf(items, mt) {
   const byId = new Map();
   items.forEach((item) => {
-    if (item.category?.id) byId.set(item.category.id, item.category.name);
+    if (item.category?.id) byId.set(item.category.id, mt(item.category.name));
   });
   return [...byId].sort((a, b) => a[1].localeCompare(b[1]));
 }
 
 export default function CataloguePage() {
   const { t, i18n } = useTranslation();
+  const mt = useMenuText();
   const { q, id, search, view, close, reset } = useEntityParams();
+  // The API stores the menu in Portuguese: in English the search runs here, on the translations.
+  const localSearch =
+    Boolean(q) && searchesLocally(i18n.resolvedLanguage ?? i18n.language);
   const [params, setParams] = useSearchParams();
   const categoryId = params.get('categoryId') ?? '';
 
   const query = {};
-  if (q) query.search = q;
+  if (q && !localSearch) query.search = q;
   if (categoryId) query.categoryId = categoryId;
-  const filtered = Object.keys(query).length > 0;
+  const filtered = Boolean(q) || Object.keys(query).length > 0;
+  const requested = Object.keys(query).length > 0;
 
   const all = useGetCatalogue();
-  const list = useGetCatalogue(filtered ? query : undefined);
+  const list = useGetCatalogue(requested ? query : undefined);
   const detail = useGetCatalogueId(id, { query: { enabled: Boolean(id) } });
-  const items = [...(list.data ?? [])].sort((a, b) =>
-    a.name.localeCompare(b.name)
-  );
+  const items = (list.data ?? [])
+    .filter((item) => !localSearch || matchesMenuSearch(item, q))
+    .sort((a, b) => mt(a.name).localeCompare(mt(b.name)));
 
   // Allergen exclusion is applied here, on the items the API returned (?exclude=id1,id2).
   const excluded = parseExcluded(params.get(EXCLUDE_PARAM));
-  const allergenChoices = allergenOptions(all.data ?? []);
+  const allergenChoices = allergenOptions(all.data ?? [])
+    .map((allergen) => ({ ...allergen, name: mt(allergen.name) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const visible = excludeAllergens(items, excluded);
   const setExcluded = (ids) =>
     setParams((current) => {
@@ -108,7 +117,7 @@ export default function CataloguePage() {
                 onChange={(event) => setCategory(event.target.value)}
               >
                 <option value="">{t('catalogue.allCategories')}</option>
-                {categoriesOf(all.data ?? []).map(([value, name]) => (
+                {categoriesOf(all.data ?? [], mt).map(([value, name]) => (
                   <option key={value} value={value}>
                     {name}
                   </option>

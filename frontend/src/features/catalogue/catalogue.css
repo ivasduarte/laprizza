@@ -68,6 +68,14 @@
   }
 }
 
+.menu-card-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .menu-card-media .pizza-art {
   width: min(62%, 10rem);
   height: auto;
@@ -108,6 +116,17 @@
 .menu-card-title {
   margin: 0;
   font-size: 1.25rem;
+}
+
+.spicy-mark {
+  display: inline-flex;
+  margin-left: 0.35em;
+  vertical-align: -0.15em;
+}
+
+.spicy-mark svg {
+  width: 1.1em;
+  height: 1.1em;
 }
 
 .menu-card-price {

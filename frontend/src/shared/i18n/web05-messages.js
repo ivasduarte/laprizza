@@ -483,6 +483,11 @@ export const web05Messages = {
         sizes: 'Available sizes',
         sizesHint:
           'Every chosen component needs a price configured for every chosen size.',
+        sizePrices: 'Menu price per size',
+        sizePricesHint:
+          'Optional. Leave a size empty to charge the sum of its component prices.',
+        sizePrice: 'Price — {{size}} (€)',
+        sizePricePlaceholder: 'Sum of the components',
       },
       errors: {
         notFound:
@@ -1093,6 +1098,11 @@ export const web05Messages = {
         sizes: 'Tamanhos disponíveis',
         sizesHint:
           'Cada componente escolhido precisa de um preço configurado para cada tamanho escolhido.',
+        sizePrices: 'Preço do menu por tamanho',
+        sizePricesHint:
+          'Opcional. Deixe um tamanho vazio para cobrar a soma dos preços dos componentes.',
+        sizePrice: 'Preço — {{size}} (€)',
+        sizePricePlaceholder: 'Soma dos componentes',
       },
       errors: {
         notFound:

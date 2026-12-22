@@ -158,10 +158,54 @@ export function validatePredefinedPizza({
   );
 }
 
-export function createPredefinedPizzaData(productId, sizeIds, componentIds) {
+/**
+ * ADR-0062: optional menu price of the pizza for each of its sizes. A size without an entry is
+ * priced as the sum of its component prices (ADR-0060).
+ *
+ * @param {{pizzaSizeId: string, price: number}[]|undefined|null} sizePrices
+ * @param {string[]} sizeIds - the sizes the pizza is offered in (already validated).
+ * @returns {{pizzaSizeId: string, price: number}[]}
+ */
+export function validateSizePrices(sizePrices, sizeIds) {
+  if (sizePrices === undefined || sizePrices === null) return [];
+  if (!Array.isArray(sizePrices)) {
+    throw new DomainError(`${DEFAULT_PREFIX}: size prices must be an array.`);
+  }
+  const offered = new Set(sizeIds.map(String));
+  const seen = new Set();
+  return sizePrices.map((entry) => {
+    const sizeId = String(entry?.pizzaSizeId ?? '');
+    if (!offered.has(sizeId)) {
+      throw new DomainError(
+        `${DEFAULT_PREFIX}: a size price must refer to one of the pizza's sizes (${sizeId || 'missing'}).`,
+      );
+    }
+    if (seen.has(sizeId)) {
+      throw new DomainError(`${DEFAULT_PREFIX}: the same size cannot have more than one price.`);
+    }
+    seen.add(sizeId);
+    const { price } = entry;
+    if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) {
+      throw new DomainError(`${DEFAULT_PREFIX}: a size price must be a number >= 0.`);
+    }
+    if (Math.abs(Math.round(price * 100) - price * 100) > 1e-9) {
+      throw new DomainError(`${DEFAULT_PREFIX}: a size price has at most 2 decimal places.`);
+    }
+    return { pizzaSizeId: sizeId, price };
+  });
+}
+
+/** The size price of a pizza (ADR-0062), or null when the size has none. */
+export function sizePriceOf(sizePrices, sizeId) {
+  const entry = (sizePrices ?? []).find((p) => String(p.pizzaSizeId) === String(sizeId));
+  return entry && typeof entry.price === 'number' ? entry.price : null;
+}
+
+export function createPredefinedPizzaData(productId, sizeIds, componentIds, sizePrices = []) {
   return {
     productId: String(productId),
     sizeIds,
+    sizePrices,
     defaultConfiguration: { componentIds },
   };
 }

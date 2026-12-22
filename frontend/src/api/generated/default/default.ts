@@ -3598,7 +3598,7 @@ export function useGetPredefinedPizzas<TData = Awaited<ReturnType<typeof getPred
 
 
 /**
- * The pizza is represented by an active sellable product. The default configuration only accepts active pizza components without repetitions, respecting the minimum/maximum of each pizza component type. Every size needs a component size configuration for every component.
+ * The pizza is represented by an active sellable product. The default configuration only accepts active pizza components without repetitions, respecting the minimum/maximum of each pizza component type. Every size needs a component size configuration for every component. Optional sizePrices give the menu price of the pizza for some or all of its sizes (ADR-0062); a size without one is priced as the sum of its component prices (ADR-0060).
  * @summary Create predefined pizza (MANAGER only)
  */
 export const postPredefinedPizzas = (
@@ -3850,7 +3850,7 @@ export function useGetPredefinedPizzasId<TData = Awaited<ReturnType<typeof getPr
 
 
 /**
- * Accepts sizeIds, componentIds and/or { "isActive": false }. When sizes or components change, the full validation of the creation is repeated. Reactivation is not supported.
+ * Accepts sizeIds, componentIds, sizePrices and/or { "isActive": false }. When sizes or components change, the full validation of the creation is repeated. sizePrices replaces all the size prices; when only sizeIds change, the prices of the sizes no longer offered are dropped. Reactivation is not supported.
  * @summary Update or deactivate predefined pizza (MANAGER only)
  */
 export const putPredefinedPizzasId = (

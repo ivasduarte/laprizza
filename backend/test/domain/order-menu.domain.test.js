@@ -102,3 +102,39 @@ test('a recipe using an unavailable component cannot be priced', () => {
     { sizeId: I.MEDIUM, name: 'Medium', price: null },
   ]);
 });
+
+test('a predefined pizza with its own size price shows it; other sizes keep the sum (ADR-0062)', () => {
+  const catalogue = buildCatalogue();
+  catalogue.pizzasByProductId.set(I.MARGHERITA, {
+    ...catalogue.pizzasByProductId.get(I.MARGHERITA),
+    sizePrices: [
+      { pizzaSizeId: I.SMALL, price: 6.5 },
+      { pizzaSizeId: I.LARGE, price: 12 },
+    ],
+  });
+  assert.deepEqual(pizzaOf(buildOrderMenu(catalogue), I.MARGHERITA).sizes, [
+    { sizeId: I.SMALL, name: 'Small', price: 6.5 },
+    { sizeId: I.MEDIUM, name: 'Medium', price: 5.25 },
+    { sizeId: I.LARGE, name: 'Large', price: 12 },
+  ]);
+});
+
+test('an own size price is not shown when a default component has no price for the size', () => {
+  const catalogue = buildCatalogue();
+  const id = 'aaaaaaaaaaaaaaaaaaaa0011';
+  catalogue.pizzasByProductId.set(id, {
+    ...PIZZAS[0],
+    productId: id,
+    name: 'Truffle',
+    sizeIds: [I.SMALL, I.LARGE],
+    sizePrices: [{ pizzaSizeId: I.LARGE, price: 15 }],
+    componentIds: [I.DOUGH, I.NO_LARGE],
+  });
+  assert.deepEqual(
+    pizzaOf(buildOrderMenu(catalogue), id).sizes.map((s) => [s.name, s.price]),
+    [
+      ['Small', 5],
+      ['Large', null],
+    ],
+  );
+});

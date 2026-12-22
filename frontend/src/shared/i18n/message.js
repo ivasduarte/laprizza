@@ -225,6 +225,7 @@ const baseMessages = {
         number_integer: 'Enter a whole number.',
         number_min: 'The value must be at least {{limit}}.',
         number_max: 'The value must be at most {{limit}}.',
+        number_precision: 'Use at most {{limit}} decimal places.',
         number_positive: 'The value must be greater than zero.',
         array_min: 'Select at least {{limit}} item(s).',
         array_max: 'Select at most {{limit}} item(s).',
@@ -930,6 +931,7 @@ const baseMessages = {
         number_base: 'Introduza um número.',
         number_integer: 'Introduza um número inteiro.',
         number_min: 'O valor deve ser pelo menos {{limit}}.',
+        number_precision: 'Use no máximo {{limit}} casas decimais.',
         number_max: 'O valor deve ser no máximo {{limit}}.',
         number_positive: 'O valor deve ser superior a zero.',
         array_min: 'Selecione pelo menos {{limit}} item(ns).',
@@ -1356,7 +1358,8 @@ const baseMessages = {
       unauthorized:
         'Acesso negado. Inicie sessão para ver os recursos partilhados.',
       accessRead: 'O seu acesso: ver e descarregar',
-      accessManage: 'O seu acesso: ver, descarregar, adicionar, substituir e remover',
+      accessManage:
+        'O seu acesso: ver, descarregar, adicionar, substituir e remover',
       listTitle: 'Ficheiros disponíveis',
       refresh: 'Atualizar',
       loading: 'A carregar ficheiros…',

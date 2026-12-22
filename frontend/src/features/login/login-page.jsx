@@ -66,7 +66,7 @@ export default function LoginPage() {
     <section className="login">
       <div className="login-aside">
         <BrandLogoLarge className="login-logo" alt="LaPrizza" />
-        <p className="login-tagline">{t('home.description')}</p>
+        <p className="login-tagline">{t('landing.hero.short')}</p>
       </div>
 
       <div className="login-panel">

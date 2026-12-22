@@ -2,6 +2,14 @@
 export const customerFlowMessages = {
   en: {
     landing: {
+      hero: {
+        eyebrow: 'Pizzeria · Porto',
+        title: 'Wood-fired artisan pizza, crafted fresh to order',
+        lead: 'Slow-proofed dough, rich tomato sauce and fresh toppings, baked hot in our oven. Ready in about {{minutes}} minutes.',
+        short: 'Wood-fired pizza, crafted fresh to order.',
+        badge: 'Wood-fired · baked to order',
+        photoAlt: 'Pepperoni pizza with fresh basil, seen from above',
+      },
       signature: {
         title: 'From our menu',
         all: 'See the full menu',
@@ -29,6 +37,7 @@ export const customerFlowMessages = {
       tags: {
         noAllergens: 'No declared allergens',
         contains: 'Contains {{name}}',
+        spicy: 'Spicy',
       },
       filters: {
         exclude: 'Hide products with',
@@ -77,6 +86,14 @@ export const customerFlowMessages = {
   },
   pt: {
     landing: {
+      hero: {
+        eyebrow: 'Pizzaria · Porto',
+        title: 'Pizza artesanal em forno a lenha, feita na hora',
+        lead: 'Massa de fermentação lenta, molho de tomate encorpado e ingredientes frescos, cozida bem quente no nosso forno. Pronta em cerca de {{minutes}} minutos.',
+        short: 'Pizza em forno a lenha, feita na hora.',
+        badge: 'Forno a lenha · cozida na hora',
+        photoAlt: 'Pizza de pepperoni com manjericão fresco, vista de cima',
+      },
       signature: {
         title: 'Do nosso menu',
         all: 'Ver o menu completo',
@@ -104,6 +121,7 @@ export const customerFlowMessages = {
       tags: {
         noAllergens: 'Sem alergénios declarados',
         contains: 'Contém {{name}}',
+        spicy: 'Picante',
       },
       filters: {
         exclude: 'Esconder produtos com',

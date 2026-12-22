@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatPrice } from '../products/use-product-references.js';
 import AllergenTags from '../../shared/ui/allergen-tags.jsx';
+import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 import {
   ItemKind,
   componentSelectionProblems,
@@ -18,6 +19,7 @@ import {
 /** Assembly preview: chosen layers stacked bottom (first type) to top. */
 function AssemblyPreview({ layers }) {
   const { t } = useTranslation();
+  const mt = useMenuText();
   if (layers.length === 0) {
     return <p className="entity-hint">{t('orders.builder.previewEmpty')}</p>;
   }
@@ -29,9 +31,9 @@ function AssemblyPreview({ layers }) {
           className="builder-layer"
           style={{ '--layer': layers.length - 1 - index }}
         >
-          <span className="builder-layer-type">{type.name}</span>
+          <span className="builder-layer-type">{mt(type.name)}</span>
           <span>
-            {components.map((component) => component.name).join(', ')}
+            {components.map((component) => mt(component.name)).join(', ')}
           </span>
         </li>
       ))}
@@ -54,6 +56,7 @@ export default function PizzaBuilder({
   onSaveFavorite,
 }) {
   const { t, i18n } = useTranslation();
+  const mt = useMenuText();
   const uid = useId();
   const headingRef = useRef(null);
   const steps = builderSteps(menu);
@@ -93,7 +96,7 @@ export default function PizzaBuilder({
     setAnnouncement(
       added.length > 0
         ? t('orders.builder.allergenAdded', {
-            names: added.map((allergen) => allergen.name).join(', '),
+            names: added.map((allergen) => mt(allergen.name)).join(', '),
           })
         : ''
     );
@@ -104,11 +107,11 @@ export default function PizzaBuilder({
   return (
     <section id={id} className="builder" aria-labelledby={`${uid}-title`}>
       <h4 id={`${uid}-title`} className="builder-title">
-        {t('orders.builder.title', { name: pizza.name })}
+        {t('orders.builder.title', { name: mt(pizza.name) })}
       </h4>
 
       <ol className="builder-progress">
-        {[...steps.map((s) => s.type.name), t('orders.builder.review')].map(
+        {[...steps.map((s) => mt(s.type.name)), t('orders.builder.review')].map(
           (label, index) => (
             <li
               key={label + index}
@@ -147,7 +150,7 @@ export default function PizzaBuilder({
                   {t('orders.builder.stepOf', {
                     number: stepIndex + 1,
                     total: steps.length,
-                    name: step.type.name,
+                    name: mt(step.type.name),
                   })}
                 </span>
               </legend>
@@ -180,7 +183,7 @@ export default function PizzaBuilder({
                           }
                         />
                         <span className="builder-option-name">
-                          {component.name}
+                          {mt(component.name)}
                         </span>
                         <span className="builder-option-price">
                           {optionPrice === null
@@ -190,7 +193,9 @@ export default function PizzaBuilder({
                         {component.allergens?.length > 0 && (
                           <span className="builder-option-allergens">
                             <span aria-hidden="true">⚠ </span>
-                            {component.allergens.map((a) => a.name).join(', ')}
+                            {component.allergens
+                              .map((a) => mt(a.name))
+                              .join(', ')}
                           </span>
                         )}
                       </label>
@@ -208,7 +213,7 @@ export default function PizzaBuilder({
                 <p className="message message-warning" role="status">
                   {t('orders.builder.fixSteps', {
                     names: problems.outOfRange
-                      .map((p) => p.type.name)
+                      .map((p) => mt(p.type.name))
                       .join(', '),
                   })}
                 </p>
@@ -218,7 +223,7 @@ export default function PizzaBuilder({
                   {t('orders.unpricedComponents', {
                     names: problems.unpriced
                       .filter(Boolean)
-                      .map((c) => c.name)
+                      .map((c) => mt(c.name))
                       .join(', '),
                   })}
                 </p>

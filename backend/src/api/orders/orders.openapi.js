@@ -79,7 +79,7 @@ const ref = { type: 'object', properties: { id: { type: 'string' }, name: { type
 const itemSnapshot = {
   type: 'object',
   description:
-    'Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.',
+    'Order-time snapshot: later catalogue changes never alter it. Price = the predefined pizza\'s own price for the size (ADR-0062) or, without one and for personalized pizzas, the sum of the component size prices (ADR-0060).',
   properties: {
     index: { type: 'integer' },
     kind: { type: 'string', enum: ['PREDEFINED', 'PERSONALIZED'] },

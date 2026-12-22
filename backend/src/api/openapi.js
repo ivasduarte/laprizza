@@ -412,7 +412,9 @@ const baseSpec = {
           400: errorResponse('Validation failed, invalid address or PHONE_INVALID'),
           401: errorResponse('No valid session'),
           403: errorResponse('Missing permission customers:write:own (FORBIDDEN)'),
-          404: errorResponse('No active customer linked to this account (CUSTOMER_PROFILE_NOT_FOUND)'),
+          404: errorResponse(
+            'No active customer linked to this account (CUSTOMER_PROFILE_NOT_FOUND)',
+          ),
           409: errorResponse('PHONE_IN_USE (another customer uses this phone number)'),
         },
       },
@@ -869,7 +871,7 @@ const baseSpec = {
       post: {
         summary: 'Create predefined pizza (MANAGER only)',
         description:
-          'The pizza is represented by an active sellable product. The default configuration only accepts active pizza components without repetitions, respecting the minimum/maximum of each pizza component type. Every size needs a component size configuration for every component.',
+          'The pizza is represented by an active sellable product. The default configuration only accepts active pizza components without repetitions, respecting the minimum/maximum of each pizza component type. Every size needs a component size configuration for every component. Optional sizePrices give the menu price of the pizza for some or all of its sizes (ADR-0062); a size without one is priced as the sum of its component prices (ADR-0060).',
         security: [{ BearerAuth: [] }],
         requestBody: {
           required: true,
@@ -890,6 +892,7 @@ const baseSpec = {
                     minItems: 1,
                     items: { type: 'string', pattern: '^[0-9a-fA-F]{24}$' },
                   },
+                  sizePrices: { $ref: '#/components/schemas/PredefinedPizzaSizePrices' },
                 },
               },
             },
@@ -961,7 +964,7 @@ const baseSpec = {
       put: {
         summary: 'Update or deactivate predefined pizza (MANAGER only)',
         description:
-          'Accepts sizeIds, componentIds and/or { "isActive": false }. When sizes or components change, the full validation of the creation is repeated. Reactivation is not supported.',
+          'Accepts sizeIds, componentIds, sizePrices and/or { "isActive": false }. When sizes or components change, the full validation of the creation is repeated. sizePrices replaces all the size prices; when only sizeIds change, the prices of the sizes no longer offered are dropped. Reactivation is not supported.',
         security: [{ BearerAuth: [] }],
         parameters: [
           {
@@ -989,6 +992,7 @@ const baseSpec = {
                     minItems: 1,
                     items: { type: 'string', pattern: '^[0-9a-fA-F]{24}$' },
                   },
+                  sizePrices: { $ref: '#/components/schemas/PredefinedPizzaSizePrices' },
                   isActive: { type: 'boolean', enum: [false] },
                 },
               },
@@ -2690,8 +2694,22 @@ const baseSpec = {
           id: { type: 'string', example: '65231abcd345678901234567' },
           productId: { type: 'string', example: '65231abcd345678901234567' },
           sizeIds: { type: 'array', items: { type: 'string' } },
+          sizePrices: { $ref: '#/components/schemas/PredefinedPizzaSizePrices' },
           componentIds: { type: 'array', items: { type: 'string' } },
           isActive: { type: 'boolean' },
+        },
+      },
+      PredefinedPizzaSizePrices: {
+        type: 'array',
+        description:
+          'ADR-0062: menu price of the pizza per size (at most one per offered size). Orders and the order menu use it for predefined items; a size without an entry costs the sum of its component prices.',
+        items: {
+          type: 'object',
+          required: ['pizzaSizeId', 'price'],
+          properties: {
+            pizzaSizeId: { type: 'string', pattern: '^[0-9a-fA-F]{24}$' },
+            price: { type: 'number', minimum: 0, multipleOf: 0.01, example: 10.2 },
+          },
         },
       },
       PredefinedPizzaDetails: {

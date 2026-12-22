@@ -17,6 +17,16 @@ export const restaurantInfo = Object.freeze({
   ]),
   /** Days with no entry above are closed (Monday). */
   averagePrepMinutes: 15,
+  /**
+   * Hero photo of the public home (square, overhead shot, in public/images/). Set it to null
+   * to show the illustrated pizza instead.
+   */
+  heroPhoto: Object.freeze({
+    src: '/images/hero-pizza.webp',
+    width: 900,
+    height: 900,
+    altKey: 'landing.hero.photoAlt',
+  }),
 });
 
 /** One-line address, also used for the map search link. */

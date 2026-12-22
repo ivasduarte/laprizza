@@ -1,11 +1,14 @@
 import { useTranslation } from 'react-i18next';
-import PizzaIllustration from '../../shared/ui/pizza-illustration.jsx';
+import PizzaMedia from './pizza-media.jsx';
 import AllergenTags from '../../shared/ui/allergen-tags.jsx';
+import SpicyMark from './spicy-mark.jsx';
+import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 import './catalogue.css';
 
 /**
- * Editorial menu card: image area (illustration until products have photos), name with the
- * price aligned right, description and allergen tags. Used by the catalogue and the landing page.
+ * Editorial menu card: image area (photo when there is one, else illustration), name with the
+ * price aligned right (with a chilli when the description says it is spicy), description and
+ * allergen tags. Used by the catalogue and the landing page.
  */
 export default function MenuCard({
   item,
@@ -15,22 +18,32 @@ export default function MenuCard({
   headingLevel = 2,
 }) {
   const { t } = useTranslation();
+  const mt = useMenuText();
   const Heading = `h${headingLevel}`;
+  const name = mt(item.name);
   return (
     <article className="menu-card">
       <div className="menu-card-media">
-        <PizzaIllustration seed={item.id ?? item.name} />
+        {/* The photo, chilli and drink art read the API's own text, whatever the language. */}
+        <PizzaMedia
+          name={item.name}
+          seed={item.id ?? item.name}
+          category={item.category?.name}
+        />
         {item.category?.name && (
-          <span className="menu-card-badge">{item.category.name}</span>
+          <span className="menu-card-badge">{mt(item.category.name)}</span>
         )}
       </div>
       <div className="menu-card-body">
         <div className="menu-card-head">
-          <Heading className="menu-card-title">{item.name}</Heading>
+          <Heading className="menu-card-title">
+            {name}
+            <SpicyMark description={item.description} />
+          </Heading>
           <p className="menu-card-price">{price}</p>
         </div>
         {item.description && (
-          <p className="menu-card-description">{item.description}</p>
+          <p className="menu-card-description">{mt(item.description)}</p>
         )}
         <AllergenTags allergens={item.allergens} />
         <div className="entity-actions menu-card-actions">
@@ -40,7 +53,7 @@ export default function MenuCard({
               type="button"
               className="secondary small"
               onClick={onView}
-              aria-label={`${t('catalogue.view')}: ${item.name}`}
+              aria-label={`${t('catalogue.view')}: ${name}`}
             >
               {t('catalogue.view')}
             </button>

@@ -2,8 +2,11 @@
  * Light is the default; [data-theme='dark'] is set on <html> by index.html / theme-store.js. */
 :root {
   color-scheme: light;
-  /* The only typeface of the application (system UI font): one font for daily use. */
-  --font-app: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Type pairing (self-hosted, main.jsx): a bold display serif for headings and banners, and a
+   * humanist sans for body text, prices and table data. System fonts are the fallbacks. */
+  --font-app:
+    'Source Sans 3 Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   --color-primary: #c8231a;
   --color-primary-dark: #9e1a13;
   --color-on-primary: #fff;
@@ -17,7 +20,12 @@
   --color-active-bg: var(--color-accent);
   --color-on-active: var(--color-on-accent);
   --color-bg: #fff6e5;
-  --color-bg-dot: rgba(58, 12, 9, 0.045); /* texture only: stays calm at zoomed-out views */
+  --color-bg-dot: rgba(
+    58,
+    12,
+    9,
+    0.045
+  ); /* texture only: stays calm at zoomed-out views */
   --color-text: #2a1512;
   --color-muted: #6b5450;
   --color-link: #9e1a13;
@@ -149,14 +157,29 @@ h1,
 h2,
 h3 {
   color: var(--color-ink);
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
   font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 h1 {
   margin-top: 0;
   font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+
+/* Numbers line up in tables, prices and times. */
+table,
+.entity-num,
+.menu-card-price,
+.builder-option-price,
+.builder-price,
+time {
+  font-variant-numeric: tabular-nums;
 }
 
 a {
@@ -238,7 +261,9 @@ textarea:focus-visible {
 
   .layout[data-nav='sidebar'] .layout-sidebar {
     position: sticky;
-    top: calc(var(--header-h) + 6px); /* below the header border and accent line */
+    top: calc(
+      var(--header-h) + 6px
+    ); /* below the header border and accent line */
     display: flex;
     flex: none;
     flex-direction: column;
@@ -364,9 +389,10 @@ textarea:focus-visible {
 
 .brand-name {
   color: var(--color-primary);
+  font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 900;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
@@ -898,6 +924,58 @@ button:disabled {
   fill: #3f8a3a;
 }
 
+/* Drinks with no photo (shared/ui/drink-illustration.jsx). */
+.drink-art-glass {
+  fill: rgba(255, 255, 255, 0.28);
+  stroke: var(--color-outline);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.drink-art-liquid--lime {
+  fill: #cfe58a;
+}
+
+.drink-art-liquid--cola {
+  fill: #5a2a1a;
+}
+
+.drink-art-liquid--orange {
+  fill: #f29a2e;
+}
+
+.drink-art-liquid--amber {
+  fill: #e8b44a;
+}
+
+.drink-art-liquid--red {
+  fill: #b8323a;
+}
+
+.drink-art-bubble {
+  fill: rgba(255, 255, 255, 0.75);
+}
+
+.drink-art-straw {
+  fill: none;
+  stroke: #c8462b;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.drink-art-lemon {
+  fill: #f8d77a;
+  stroke: var(--color-outline);
+  stroke-width: 2;
+}
+
+.drink-art-lemon-slice {
+  fill: none;
+  stroke: rgba(58, 12, 9, 0.35);
+  stroke-width: 1.2;
+}
+
 .pizza-art-slice {
   fill: none;
   stroke: rgba(58, 12, 9, 0.35);
@@ -1008,6 +1086,140 @@ th {
   transform: rotate(-4deg);
 }
 
+/* Public hero: editorial headline + food art (photo or illustration) framed by line art. */
+.hero-public {
+  --hero-line: var(--color-hero-text);
+  --hero-basil: #2f6b2a;
+}
+
+:root[data-theme='dark'] .hero-public {
+  --hero-line: var(--color-accent);
+  --hero-basil: #82d48a;
+}
+
+.hero-public h1 {
+  max-width: 14ch;
+  margin-bottom: 1rem;
+  font-size: clamp(2.3rem, 5.6vw, 4rem);
+  font-weight: 850;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+
+.hero-eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--color-hero-text-secondary);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hero-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 2rem);
+}
+
+.hero-plate {
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid var(--color-hero-border);
+  border-radius: 50%;
+  background: var(--color-surface-elevated);
+  box-shadow: 6px 6px 0 var(--color-hero-shadow);
+}
+
+.hero-pizza {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 6%;
+  transform: rotate(-8deg);
+}
+
+.hero-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.line-art {
+  display: block;
+  color: var(--hero-line, var(--color-ink));
+}
+
+.hero-basil,
+.hero-flour {
+  position: absolute;
+  pointer-events: none;
+}
+
+.hero-basil {
+  width: clamp(3rem, 9vw, 4.75rem);
+  color: var(--hero-basil);
+}
+
+.hero-basil-a {
+  top: 0;
+  left: 0;
+  transform: rotate(-24deg);
+}
+
+.hero-basil-b {
+  right: 2%;
+  bottom: 18%;
+  width: clamp(2.4rem, 7vw, 3.6rem);
+  transform: rotate(140deg);
+}
+
+.hero-flour {
+  top: 6%;
+  right: 0;
+  width: clamp(4rem, 12vw, 6.5rem);
+  opacity: 0.7;
+}
+
+.hero-badge {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.35rem 0.9rem 0.35rem 0.4rem;
+  border: 2px solid var(--color-hero-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: 3px 3px 0 var(--color-hero-shadow);
+  color: var(--color-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.hero-oven {
+  width: 2.4rem;
+  height: 2.4rem;
+  color: var(--color-primary);
+}
+
+:root[data-theme='dark'] .hero-oven {
+  color: var(--color-accent);
+}
+
+@media (max-width: 40rem) {
+  .hero-visual {
+    max-width: 20rem;
+  }
+}
+
 @keyframes float {
   0%,
   100% {
@@ -1018,8 +1230,14 @@ th {
   }
 }
 
+/* The staff logo and the public hero photo share the same gentle float. */
+.hero-plate {
+  transform: rotate(-4deg);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .hero-logo {
+  .hero-logo,
+  .hero-plate {
     animation: float 5s ease-in-out infinite;
   }
 }

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useMenuText } from '../i18n/use-menu-text.js';
 
 /**
  * Allergens as tags. Each tag has an icon AND its text (the colour is never the only cue).
@@ -6,6 +7,7 @@ import { useTranslation } from 'react-i18next';
  */
 export default function AllergenTags({ allergens, label }) {
   const { t } = useTranslation();
+  const mt = useMenuText();
   const list = allergens ?? [];
   const title = label ?? t('catalogue.allergens');
 
@@ -25,7 +27,7 @@ export default function AllergenTags({ allergens, label }) {
       {list.map((allergen) => (
         <li key={allergen.id ?? allergen.name} className="tag tag-allergen">
           <span aria-hidden="true">⚠</span>
-          {t('catalogue.tags.contains', { name: allergen.name })}
+          {t('catalogue.tags.contains', { name: mt(allergen.name) })}
         </li>
       ))}
     </ul>

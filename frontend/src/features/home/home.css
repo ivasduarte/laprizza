@@ -51,6 +51,37 @@
   border-color: var(--color-border-subtle);
 }
 
+.landing-cta-art {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  color: var(--color-primary);
+}
+
+:root[data-theme='dark'] .landing-cta-art {
+  color: var(--color-accent);
+}
+
+.landing-cta-text {
+  flex: 1 1 18rem;
+}
+
+.section-title-art {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.section-art {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: #2f6b2a;
+}
+
+:root[data-theme='dark'] .section-art {
+  color: #82d48a;
+}
+
 .landing-cta h2 {
   margin: 0 0 0.35rem;
   font-size: 1.4rem;

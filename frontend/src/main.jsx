@@ -2,6 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
+// Self-hosted fonts (no third-party font CDN): display serif for headings, humanist sans for text.
+import '@fontsource-variable/fraunces/opsz.css';
+import '@fontsource-variable/source-sans-3';
 import './index.css';
 import App from './app.jsx';
 import './shared/i18n/i18n.js';

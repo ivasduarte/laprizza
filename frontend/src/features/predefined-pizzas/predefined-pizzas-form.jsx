@@ -18,6 +18,11 @@ import {
   getPredefinedPizzaErrorKey,
 } from './predefined-pizzas-errors.js';
 import { usePizzaReferences } from './use-pizza-reference.js';
+import {
+  toSizePriceDrafts,
+  toSizePrices,
+  validateSizePriceDrafts,
+} from './size-prices.js';
 
 const idFor = makeIdFor('predefined-pizza');
 
@@ -48,6 +53,11 @@ export default function PredefinedPizzaForm({ pizza, onSaved, onCancel }) {
     ),
     sizeIds: pizza?.sizeIds ?? [],
   });
+  // ADR-0062: own menu price per size; empty = sum of the component prices.
+  const [priceDrafts, setPriceDrafts] = useState(() =>
+    toSizePriceDrafts(pizza)
+  );
+  const [priceErrors, setPriceErrors] = useState({});
   const [problems, setProblems] = useState([]);
   const { submit, submitting, error } = useSubmit();
   const { errors, setErrors, fromApi, clearField } = useFieldErrors(formRef);
@@ -100,12 +110,18 @@ export default function PredefinedPizzaForm({ pizza, onSaved, onCancel }) {
     setProblems([]);
 
     const clientErrors = validate(values, isEdit);
+    const sizePriceErrors = validateSizePriceDrafts(
+      priceDrafts,
+      values.sizeIds
+    );
     setErrors(clientErrors);
-    if (hasErrors(clientErrors)) return;
+    setPriceErrors(sizePriceErrors);
+    if (hasErrors(clientErrors) || hasErrors(sizePriceErrors)) return;
 
     const data = {
       sizeIds: values.sizeIds,
       componentIds: values.componentIds,
+      sizePrices: toSizePrices(priceDrafts, values.sizeIds),
     };
     if (!isEdit) data.productId = values.productId;
     const name = isEdit
@@ -321,6 +337,53 @@ export default function PredefinedPizzaForm({ pizza, onSaved, onCancel }) {
           </label>
         ))}
       </fieldset>
+
+      {values.sizeIds.length > 0 && (
+        <fieldset className="entity-form">
+          <legend>{t('predefinedPizzas.form.sizePrices')}</legend>
+          <p className="entity-hint">
+            {t('predefinedPizzas.form.sizePricesHint')}
+          </p>
+          {sizeOptions
+            .filter((size) => values.sizeIds.includes(size.id))
+            .map((size) => {
+              const id = idFor(`sizePrice-${size.id}`);
+              const fieldError = priceErrors[size.id];
+              return (
+                <div key={size.id}>
+                  <label htmlFor={id}>
+                    {t('predefinedPizzas.form.sizePrice', { size: size.name })}
+                  </label>
+                  <input
+                    id={id}
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder={t(
+                      'predefinedPizzas.form.sizePricePlaceholder'
+                    )}
+                    value={priceDrafts[size.id] ?? ''}
+                    aria-invalid={fieldError ? true : undefined}
+                    aria-describedby={fieldError ? `${id}-error` : undefined}
+                    onChange={(event) => {
+                      const text = event.target.value;
+                      setPriceDrafts((previous) => ({
+                        ...previous,
+                        [size.id]: text,
+                      }));
+                      setPriceErrors((previous) => {
+                        const next = { ...previous };
+                        delete next[size.id];
+                        return next;
+                      });
+                    }}
+                  />
+                  <FieldError id={`${id}-error`} error={fieldError} />
+                </div>
+              );
+            })}
+        </fieldset>
+      )}
 
       <div className="entity-actions entity-form-actions">
         <button

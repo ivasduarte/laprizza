@@ -1,4 +1,5 @@
 import { allergensOf, unitPriceOf } from './order.domain.js';
+import { sizePriceOf } from '../predefined-pizza/predefined-pizza.domain.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 
@@ -12,8 +13,9 @@ function priceFor(component, sizeId) {
 /**
  * WEB08: what a Guest or Customer needs to build an order, from the same catalogue data the
  * order rules use: active and sellable pizzas with their active sizes, and active typed pizza
- * components. Predefined price per size = sum of the default component prices (ADR-0060),
- * or null when one of them has no price for that size. A guide only: quotes and submissions
+ * components. Predefined price per size = the pizza's own price for the size (ADR-0062) or,
+ * without one, the sum of the default component prices (ADR-0060), or null when one of them
+ * has no price for that size. A guide only: quotes and submissions
  * are still validated and priced by the back end.
  *
  * @param {{pizzasByProductId: Map, sizesById: Map, componentsById: Map, componentTypes: object[]}} catalogue
@@ -38,10 +40,13 @@ export function buildOrderMenu(catalogue) {
         .map(activeSize)
         .filter(Boolean)
         .map((size) => {
+          // Every component still needs a price for the size: ordering rejects the item otherwise.
           const prices = recipeAvailable ? defaults.map((c) => priceFor(c, size.id)) : [null];
-          const price = prices.includes(null)
-            ? null
-            : unitPriceOf(prices.map((p) => ({ price: p })));
+          const own = sizePriceOf(pizza.sizePrices, size.id);
+          let price = null;
+          if (!prices.includes(null)) {
+            price = own ?? unitPriceOf(prices.map((p) => ({ price: p })));
+          }
           return { sizeId: String(size.id), name: size.name, price };
         });
       return {

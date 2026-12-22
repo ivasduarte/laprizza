@@ -3235,7 +3235,7 @@
       },
       "post": {
         "summary": "Create predefined pizza (MANAGER only)",
-        "description": "The pizza is represented by an active sellable product. The default configuration only accepts active pizza components without repetitions, respecting the minimum/maximum of each pizza component type. Every size needs a component size configuration for every component.",
+        "description": "The pizza is represented by an active sellable product. The default configuration only accepts active pizza components without repetitions, respecting the minimum/maximum of each pizza component type. Every size needs a component size configuration for every component. Optional sizePrices give the menu price of the pizza for some or all of its sizes (ADR-0062); a size without one is priced as the sum of its component prices (ADR-0060).",
         "security": [
           {
             "BearerAuth": []
@@ -3272,6 +3272,9 @@
                       "type": "string",
                       "pattern": "^[0-9a-fA-F]{24}$"
                     }
+                  },
+                  "sizePrices": {
+                    "$ref": "#/components/schemas/PredefinedPizzaSizePrices"
                   }
                 }
               }
@@ -3481,7 +3484,7 @@
       },
       "put": {
         "summary": "Update or deactivate predefined pizza (MANAGER only)",
-        "description": "Accepts sizeIds, componentIds and/or { \"isActive\": false }. When sizes or components change, the full validation of the creation is repeated. Reactivation is not supported.",
+        "description": "Accepts sizeIds, componentIds, sizePrices and/or { \"isActive\": false }. When sizes or components change, the full validation of the creation is repeated. sizePrices replaces all the size prices; when only sizeIds change, the prices of the sizes no longer offered are dropped. Reactivation is not supported.",
         "security": [
           {
             "BearerAuth": []
@@ -3521,6 +3524,9 @@
                       "type": "string",
                       "pattern": "^[0-9a-fA-F]{24}$"
                     }
+                  },
+                  "sizePrices": {
+                    "$ref": "#/components/schemas/PredefinedPizzaSizePrices"
                   },
                   "isActive": {
                     "type": "boolean",
@@ -7738,7 +7744,7 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                        "description": "Order-time snapshot: later catalogue changes never alter it. Price = the predefined pizza's own price for the size (ADR-0062) or, without one and for personalized pizzas, the sum of the component size prices (ADR-0060).",
                         "properties": {
                           "index": {
                             "type": "integer"
@@ -8101,7 +8107,7 @@
                           "type": "array",
                           "items": {
                             "type": "object",
-                            "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                            "description": "Order-time snapshot: later catalogue changes never alter it. Price = the predefined pizza's own price for the size (ADR-0062) or, without one and for personalized pizzas, the sum of the component size prices (ADR-0060).",
                             "properties": {
                               "index": {
                                 "type": "integer"
@@ -8327,7 +8333,7 @@
                           "type": "array",
                           "items": {
                             "type": "object",
-                            "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                            "description": "Order-time snapshot: later catalogue changes never alter it. Price = the predefined pizza's own price for the size (ADR-0062) or, without one and for personalized pizzas, the sum of the component size prices (ADR-0060).",
                             "properties": {
                               "index": {
                                 "type": "integer"
@@ -8668,7 +8674,7 @@
                         "type": "array",
                         "items": {
                           "type": "object",
-                          "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                          "description": "Order-time snapshot: later catalogue changes never alter it. Price = the predefined pizza's own price for the size (ADR-0062) or, without one and for personalized pizzas, the sum of the component size prices (ADR-0060).",
                           "properties": {
                             "index": {
                               "type": "integer"
@@ -8935,7 +8941,7 @@
                         "type": "array",
                         "items": {
                           "type": "object",
-                          "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                          "description": "Order-time snapshot: later catalogue changes never alter it. Price = the predefined pizza's own price for the size (ADR-0062) or, without one and for personalized pizzas, the sum of the component size prices (ADR-0060).",
                           "properties": {
                             "index": {
                               "type": "integer"
@@ -9194,7 +9200,7 @@
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "description": "Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.",
+                        "description": "Order-time snapshot: later catalogue changes never alter it. Price = the predefined pizza's own price for the size (ADR-0062) or, without one and for personalized pizzas, the sum of the component size prices (ADR-0060).",
                         "properties": {
                           "index": {
                             "type": "integer"
@@ -18323,6 +18329,9 @@
               "type": "string"
             }
           },
+          "sizePrices": {
+            "$ref": "#/components/schemas/PredefinedPizzaSizePrices"
+          },
           "componentIds": {
             "type": "array",
             "items": {
@@ -18331,6 +18340,29 @@
           },
           "isActive": {
             "type": "boolean"
+          }
+        }
+      },
+      "PredefinedPizzaSizePrices": {
+        "type": "array",
+        "description": "ADR-0062: menu price of the pizza per size (at most one per offered size). Orders and the order menu use it for predefined items; a size without an entry costs the sum of its component prices.",
+        "items": {
+          "type": "object",
+          "required": [
+            "pizzaSizeId",
+            "price"
+          ],
+          "properties": {
+            "pizzaSizeId": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            },
+            "price": {
+              "type": "number",
+              "minimum": 0,
+              "multipleOf": 0.01,
+              "example": 10.2
+            }
           }
         }
       },

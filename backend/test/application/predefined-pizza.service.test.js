@@ -84,7 +84,9 @@ const COMPONENT_TYPES = [
 function createPizzaRepository({ products = PRODUCTS, pizza = null } = {}) {
   return {
     findProductById: mock.fn(async (id) => products.find((p) => p.id === String(id)) ?? null),
-    findProductsByIds: mock.fn(async (ids) => products.filter((p) => ids.map(String).includes(p.id))),
+    findProductsByIds: mock.fn(async (ids) =>
+      products.filter((p) => ids.map(String).includes(p.id)),
+    ),
     findSizesByIds: mock.fn(async (ids) => SIZES.filter((s) => ids.map(String).includes(s.id))),
     listComponentTypes: mock.fn(async () => COMPONENT_TYPES),
     create: mock.fn(async (data) => ({ _id: I.pizza, isActive: true, ...data })),
@@ -172,14 +174,34 @@ test('createPredefinedPizza enforces the default configuration rules', async () 
   const pizzaRepository = createPizzaRepository();
 
   const cases = [
-    ['repeated component', { componentIds: [I.dough, I.sauce, I.cheese, I.cheese] }, 'more than once'],
+    [
+      'repeated component',
+      { componentIds: [I.dough, I.sauce, I.cheese, I.cheese] },
+      'more than once',
+    ],
     ['inactive component', { componentIds: [I.dough, I.sauce, I.inactiveTopping] }, 'active'],
     ['unknown component', { componentIds: [I.dough, I.sauce, I.unknown] }, 'not found'],
-    ['product that is not a component', { componentIds: [I.dough, I.sauce, I.pizzaProduct2] }, 'not designated'],
+    [
+      'product that is not a component',
+      { componentIds: [I.dough, I.sauce, I.pizzaProduct2] },
+      'not designated',
+    ],
     ['below minQuantity (no dough)', { componentIds: [I.sauce, I.cheese] }, 'at least 1'],
-    ['above maxQuantity (2 doughs)', { componentIds: [I.dough, I.doughExtra, I.sauce, I.cheese] }, 'at most 1'],
-    ['above maxQuantity (2 cheeses)', { componentIds: [I.dough, I.sauce, I.cheese, I.cheeseExtra] }, 'at most 1'],
-    ['size without Component Size Configuration', { componentIds: [I.dough, I.sauce, I.toppingNoLarge] }, 'Component Size Configuration'],
+    [
+      'above maxQuantity (2 doughs)',
+      { componentIds: [I.dough, I.doughExtra, I.sauce, I.cheese] },
+      'at most 1',
+    ],
+    [
+      'above maxQuantity (2 cheeses)',
+      { componentIds: [I.dough, I.sauce, I.cheese, I.cheeseExtra] },
+      'at most 1',
+    ],
+    [
+      'size without Component Size Configuration',
+      { componentIds: [I.dough, I.sauce, I.toppingNoLarge] },
+      'Component Size Configuration',
+    ],
     ['inactive size', { sizeIds: [I.sizeSmall, I.sizeInactive] }, 'active'],
     ['unknown size', { sizeIds: [I.unknown] }, 'not found'],
   ];
@@ -313,9 +335,71 @@ test('updatePredefinedPizza revalidates the configuration and only supports deac
   assert.deepEqual(pizzaRepository.update.mock.calls[1].arguments[1], {
     sizeIds: [I.sizeSmall],
     defaultConfiguration: { componentIds: [I.cheese, I.dough, I.sauce] },
+    sizePrices: [],
   });
 
   const deactivated = await updatePredefinedPizza(I.pizza, { isActive: false }, pizzaRepository);
   assert.equal(deactivated.isActive, false);
   assert.deepEqual(pizzaRepository.update.mock.calls[2].arguments, [I.pizza, { isActive: false }]);
+});
+
+test('createPredefinedPizza stores the size prices of offered sizes (ADR-0062)', async () => {
+  const pizzaRepository = createPizzaRepository();
+  const sizePrices = [
+    { pizzaSizeId: I.sizeSmall, price: 7.5 },
+    { pizzaSizeId: I.sizeLarge, price: 13.9 },
+  ];
+  const created = await createPredefinedPizza(validPizza({ sizePrices }), pizzaRepository);
+  assert.deepEqual(pizzaRepository.create.mock.calls[0].arguments[0].sizePrices, sizePrices);
+  assert.deepEqual(created.sizePrices, sizePrices);
+
+  await assert.rejects(
+    () =>
+      createPredefinedPizza(
+        validPizza({
+          sizeIds: [I.sizeSmall],
+          sizePrices: [{ pizzaSizeId: I.sizeLarge, price: 9 }],
+        }),
+        pizzaRepository,
+      ),
+    rejects400("one of the pizza's sizes"),
+  );
+  assert.equal(pizzaRepository.create.mock.callCount(), 1);
+});
+
+test('updatePredefinedPizza: sets size prices, and drops the price of a size no longer offered', async () => {
+  const stored = {
+    ...storedPizza(),
+    sizePrices: [
+      { pizzaSizeId: I.sizeSmall, price: 7 },
+      { pizzaSizeId: I.sizeLarge, price: 12 },
+    ],
+  };
+  const pizzaRepository = createPizzaRepository({ pizza: stored });
+
+  const priced = await updatePredefinedPizza(
+    I.pizza,
+    { sizePrices: [{ pizzaSizeId: I.sizeLarge, price: 12.5 }] },
+    pizzaRepository,
+  );
+  assert.deepEqual(pizzaRepository.update.mock.calls[0].arguments[1], {
+    sizePrices: [{ pizzaSizeId: I.sizeLarge, price: 12.5 }],
+  });
+  assert.deepEqual(priced.sizePrices, [{ pizzaSizeId: I.sizeLarge, price: 12.5 }]);
+
+  await updatePredefinedPizza(I.pizza, { sizeIds: [I.sizeSmall] }, pizzaRepository);
+  assert.deepEqual(pizzaRepository.update.mock.calls[1].arguments[1].sizePrices, [
+    { pizzaSizeId: I.sizeSmall, price: 7 },
+  ]);
+
+  await assert.rejects(
+    () =>
+      updatePredefinedPizza(
+        I.pizza,
+        { sizeIds: [I.sizeSmall], sizePrices: [{ pizzaSizeId: I.sizeLarge, price: 1 }] },
+        pizzaRepository,
+      ),
+    rejects400("one of the pizza's sizes"),
+  );
+  assert.equal(pizzaRepository.update.mock.callCount(), 2);
 });

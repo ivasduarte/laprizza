@@ -566,6 +566,8 @@ export * from './postUsersBodyRolesItem';
 export * from './postUsersIdInvitation201';
 export * from './predefinedPizza';
 export * from './predefinedPizzaDetails';
+export * from './predefinedPizzaSizePrices';
+export * from './predefinedPizzaSizePricesItem';
 export * from './preparationDefinition';
 export * from './preparationDefinitionRequiredResourceType';
 export * from './preparationDefinitionStage';

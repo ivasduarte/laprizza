@@ -9,6 +9,7 @@ import {
   createConfirmedOrder,
   deriveOrderStatus,
   expandWorkItems,
+  itemUnitPrice,
   unitPriceOf,
 } from '../../src/domain/orders/order.domain.js';
 import { OrderErrorCode, OrderValidationError } from '../../src/domain/orders/order-errors.js';
@@ -259,4 +260,44 @@ test('order status is derived from its pizzas: one ready pizza is not a ready or
   assert.equal(deriveOrderStatus(order([COMPLETED, QUEUED])), OrderStatus.IN_PREPARATION);
   assert.equal(deriveOrderStatus(order([COMPLETED, COMPLETED])), OrderStatus.READY);
   assert.equal(deriveOrderStatus(order([COMPLETED], OrderStatus.SERVED)), OrderStatus.SERVED);
+});
+
+test('predefined pizza with its own size price: the item costs that price (ADR-0062)', () => {
+  const catalogue = buildCatalogue();
+  const margherita = catalogue.pizzasByProductId.get(I.MARGHERITA);
+  catalogue.pizzasByProductId.set(I.MARGHERITA, {
+    ...margherita,
+    sizePrices: [{ pizzaSizeId: I.MEDIUM, price: 8.9 }],
+  });
+  const lines = buildOrderLines(
+    {
+      delivery: TABLE,
+      items: [
+        predefined(I.MARGHERITA, I.MEDIUM, 2),
+        predefined(I.MARGHERITA, I.SMALL),
+        personalized(I.MARGHERITA, I.MEDIUM, [I.DOUGH, I.SAUCE, I.MOZZARELLA]),
+      ],
+    },
+    catalogue,
+  );
+  const [own, fallback, custom] = lines.items;
+  assert.equal(own.unitPrice, 8.9);
+  assert.equal(own.lineTotal, 17.8);
+  // The components keep their own prices in the snapshot.
+  assert.deepEqual(
+    own.components.map((c) => c.price),
+    [3, 0.75, 1.5],
+  );
+  assert.equal(fallback.unitPrice, 3.5); // no price for Small: sum of the components
+  assert.equal(custom.unitPrice, 5.25); // personalized: always the sum
+  assert.equal(lines.total, 26.55);
+});
+
+test('itemUnitPrice: own price only for PREDEFINED items with a price for the size', () => {
+  const pizza = { sizePrices: [{ pizzaSizeId: 'm', price: 9 }] };
+  const components = [{ price: 2 }, { price: 1.5 }];
+  assert.equal(itemUnitPrice('PREDEFINED', pizza, 'm', components), 9);
+  assert.equal(itemUnitPrice('PREDEFINED', pizza, 's', components), 3.5);
+  assert.equal(itemUnitPrice('PERSONALIZED', pizza, 'm', components), 3.5);
+  assert.equal(itemUnitPrice('PREDEFINED', {}, 'm', components), 3.5);
 });

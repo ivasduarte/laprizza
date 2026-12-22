@@ -43,6 +43,7 @@ import {
   validateSizeIds,
   validateComponentIds,
   validatePredefinedPizza,
+  validateSizePrices,
 } from '../src/domain/predefined-pizza/predefined-pizza.domain.js';
 import { validateStockQuantity } from '../src/domain/stock/stock.domain.js';
 import { validateScenario } from '../src/domain/ai-scenario/ai-scenario.domain.js';
@@ -60,8 +61,8 @@ const fail = (message) => {
   throw new SeedError(message);
 };
 
-export async function loadSeedData() {
-  return JSON.parse(await readFile(SEED_FILE, 'utf8'));
+export async function loadSeedData(seedFile = SEED_FILE) {
+  return JSON.parse(await readFile(seedFile, 'utf8'));
 }
 
 /** Removes credentials and options from the connection string. */
@@ -74,12 +75,16 @@ function describeTarget(uri) {
 // 1. Validation in memory (no database access)
 // ---------------------------------------------------------------------------------------------
 
-export function validateSeedData(data) {
+/**
+ * @param {object} data - the seed file.
+ * @param {{idPrefix?: string}} [options] - reserved _id range of this seed (default: AI01 demo).
+ */
+export function validateSeedData(data, { idPrefix = DEMO_ID_PREFIX } = {}) {
   const ids = new Set();
   const checkId = (id, where) => {
     if (!mongoose.isValidObjectId(id)) fail(`${where}: _id inválido (${id}).`);
-    if (!String(id).startsWith(DEMO_ID_PREFIX)) {
-      fail(`${where}: o _id tem de começar por "${DEMO_ID_PREFIX}" (${id}).`);
+    if (!String(id).startsWith(idPrefix)) {
+      fail(`${where}: o _id tem de começar por "${idPrefix}" (${id}).`);
     }
     if (ids.has(id)) fail(`${where}: _id repetido (${id}).`);
     ids.add(id);
@@ -155,12 +160,13 @@ export function validateSeedData(data) {
       sellable: product.sellable,
       componentTypeId: product.componentType,
     });
-    validateSizeIds(pizza.sizeIds);
+    const pizzaSizeIds = validateSizeIds(pizza.sizeIds);
     validateComponentIds(pizza.componentIds);
+    validateSizePrices(pizza.sizePrices, pizzaSizeIds);
   }
 
   const stockIds = new Set();
-  for (const s of data.stock) {
+  for (const s of data.stock ?? []) {
     const product = productsById.get(s.productId);
     if (!product) fail(`Stock: produto desconhecido (${s.productId}).`);
     if (!product.stockControlled) fail(`Stock: ${product.name} não tem controlo de stock.`);
@@ -174,7 +180,7 @@ export function validateSeedData(data) {
     id: p._id,
     stockControlled: p.stockControlled,
   }));
-  for (const sc of data.scenarios) {
+  for (const sc of data.scenarios ?? []) {
     checkId(sc._id, 'Cenário');
     validateScenario(sc, { pizzas, stockProducts });
   }
@@ -245,7 +251,7 @@ async function checkOwnership(data) {
       collation: CATEGORY_NAME_COLLATION,
     },
     { model: Products, docs: data.products, key: 'name', label: 'Produto' },
-    { model: AiScenario, docs: data.scenarios, key: 'code', label: 'Cenário' },
+    { model: AiScenario, docs: data.scenarios ?? [], key: 'code', label: 'Cenário' },
   ];
 
   const problems = [];
@@ -263,7 +269,8 @@ async function checkOwnership(data) {
       productId: pizza.productId,
       _id: { $ne: pizza._id },
     }).lean();
-    if (clash) problems.push(`Já existe outra pizza predefinida para o produto ${pizza.productId}.`);
+    if (clash)
+      problems.push(`Já existe outra pizza predefinida para o produto ${pizza.productId}.`);
   }
 
   if (problems.length > 0) {
@@ -340,13 +347,14 @@ async function writeSeed(data, typeIdByProduct, allergenIdBySeedId) {
     const result = await upsert(PredefinedPizza, pizza._id, {
       productId: pizza.productId,
       sizeIds: pizza.sizeIds,
+      sizePrices: pizza.sizePrices ?? [],
       defaultConfiguration: { componentIds: pizza.componentIds },
       isActive: true,
     });
     count(summary, 'pizzas predefinidas', result);
   }
 
-  for (const s of data.stock) {
+  for (const s of data.stock ?? []) {
     const result = await Stock.updateOne(
       { productId: s.productId },
       { $set: { quantity: s.quantity } },
@@ -358,7 +366,7 @@ async function writeSeed(data, typeIdByProduct, allergenIdBySeedId) {
   const notControlled = data.products.filter((p) => !p.stockControlled).map((p) => p._id);
   await Stock.deleteMany({ productId: { $in: notControlled } });
 
-  for (const sc of data.scenarios) {
+  for (const sc of data.scenarios ?? []) {
     const result = await upsert(AiScenario, sc._id, {
       code: sc.code,
       name: sc.name,
@@ -376,19 +384,25 @@ async function writeSeed(data, typeIdByProduct, allergenIdBySeedId) {
 
 // ---------------------------------------------------------------------------------------------
 
-async function main() {
+/**
+ * Validates and writes one seed file. Shared by the AI01 demo seed and the menu seed
+ * (scripts/seed-menu.js); each one has its own reserved _id range.
+ *
+ * @param {{seedFile: URL, idPrefix: string, label: string, command: string}} seed
+ */
+export async function runSeed({ seedFile, idPrefix, label, command }) {
   const uri = process.env.MONGODB_URI;
   if (!uri) fail('MONGODB_URI não está definido (carrega o .env antes de correr o seed).');
 
   console.log(`Destino: ${describeTarget(uri)}`);
   if (!process.argv.includes('--confirm')) {
-    console.log('Nada foi escrito. Para continuar: npm run seed:ai01-demo -- --confirm');
+    console.log(`Nada foi escrito. Para continuar: ${command} -- --confirm`);
     process.exitCode = 1;
     return;
   }
 
-  const data = await loadSeedData();
-  validateSeedData(data);
+  const data = await loadSeedData(seedFile);
+  validateSeedData(data, { idPrefix });
 
   await connectDB(uri);
   try {
@@ -396,7 +410,7 @@ async function main() {
     await checkOwnership(data);
     const allergenIdBySeedId = await resolveAllergens(data);
     const summary = await writeSeed(data, typeIdByProduct, allergenIdBySeedId);
-    console.log('Seed AI01 concluído:');
+    console.log(`Seed ${label} concluído:`);
     console.table(summary);
   } finally {
     await mongoose.disconnect();
@@ -404,7 +418,12 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((err) => {
+  runSeed({
+    seedFile: SEED_FILE,
+    idPrefix: DEMO_ID_PREFIX,
+    label: 'AI01',
+    command: 'npm run seed:ai01-demo',
+  }).catch((err) => {
     const code = err.code ? ` [${err.code}]` : '';
     console.error(`Seed AI01 falhou${code}: ${err.message}`);
     process.exitCode = 1;
