@@ -7,6 +7,8 @@ import { useCan } from '../../shared/auth/use-can.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import SearchBar from '../../shared/ui/entity/search-bar.jsx';
 import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
+import Pagination from '../../shared/ui/entity/pagination.jsx';
+import { usePagination } from '../../shared/ui/entity/use-pagination.js';
 import ProductCategoryDetail from './product-category-detail.jsx';
 import ProductCategoryForm from './product-category-form.jsx';
 import '../../shared/ui/entity/entity.css';
@@ -23,6 +25,7 @@ export default function ProductCategoriesPage() {
   });
 
   const categories = list.data ?? [];
+  const pagination = usePagination(categories);
   const showForm = canWrite && (mode === 'new' || mode === 'edit');
   const unavailableAction = (
     <button type="button" className="secondary small" onClick={reset}>
@@ -111,7 +114,7 @@ export default function ProductCategoriesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {categories.map((category) => {
+                  {pagination.items.map((category) => {
                     const active = category.isActive !== false;
                     return (
                       <tr
@@ -157,6 +160,10 @@ export default function ProductCategoriesPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              pagination={pagination}
+              nounKey="entity.nouns.categories"
+            />
           </QueryState>
         </>
       )}

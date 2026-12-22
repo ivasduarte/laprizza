@@ -7,6 +7,8 @@ import { useCan } from '../../shared/auth/use-can.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import SearchBar from '../../shared/ui/entity/search-bar.jsx';
 import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
+import Pagination from '../../shared/ui/entity/pagination.jsx';
+import { usePagination } from '../../shared/ui/entity/use-pagination.js';
 import AllergenDetail from './allergens-detail.jsx';
 import AllergenForm from './allergens-form.jsx';
 import '../../shared/ui/entity/entity.css';
@@ -23,6 +25,7 @@ export default function AllergensPage() {
   });
 
   const allergens = list.data ?? [];
+  const pagination = usePagination(allergens);
   const showForm = canWrite && mode === 'new';
   const panelOpen = Boolean(id) || showForm;
 
@@ -98,7 +101,7 @@ export default function AllergensPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {allergens.map((allergen) => (
+                  {pagination.items.map((allergen) => (
                     <tr key={allergen.id}>
                       <td>{allergen.name}</td>
                       <td>
@@ -116,6 +119,10 @@ export default function AllergensPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              pagination={pagination}
+              nounKey="entity.nouns.allergens"
+            />
           </QueryState>
         </>
       )}

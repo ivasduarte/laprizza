@@ -218,8 +218,82 @@ textarea:focus-visible {
   margin-left: auto;
 }
 
+/* Body: page content, plus the staff sidebar on wide screens. */
+.layout-body {
+  display: flex;
+  flex: 1;
+  width: 100%;
+}
+
+.layout-sidebar,
+.layout-topbar {
+  display: none;
+}
+
+/* Staff and managers (wide screens): persistent sidebar; the ☰ menu is not needed. */
+@media (min-width: 64rem) {
+  .layout[data-nav='sidebar'] .layout-nav {
+    display: none;
+  }
+
+  .layout[data-nav='sidebar'] .layout-sidebar {
+    position: sticky;
+    top: calc(var(--header-h) + 6px); /* below the header border and accent line */
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 1rem;
+    align-self: flex-start;
+    width: 15.5rem;
+    max-height: calc(100dvh - var(--header-h) - 6px);
+    padding: 1.25rem 0.75rem 1.5rem max(0.75rem, env(safe-area-inset-left));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-right: 2px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .layout-sidebar .nav-group-top .nav-list {
+    flex-direction: column;
+  }
+
+  .layout-sidebar .nav-list a {
+    padding: 0.5rem 0.85rem;
+  }
+
+  .layout-sidebar .nav-group-title {
+    padding-inline: 0.85rem;
+  }
+}
+
+/* Visitors and customers (tablet and up): one row of links under the header. */
+@media (min-width: 48rem) {
+  .layout[data-nav='topbar'] .layout-nav {
+    display: none;
+  }
+
+  .layout[data-nav='topbar'] .layout-topbar {
+    display: block;
+    max-width: var(--header-max-width);
+    margin: 0 auto;
+    padding: 0.4rem max(var(--space-page), env(safe-area-inset-right)) 0.5rem
+      max(var(--space-page), env(safe-area-inset-left));
+  }
+}
+
+.nav-list.nav-list-inline {
+  flex-flow: row wrap;
+  gap: 0.35rem;
+}
+
+.nav-list.nav-list-inline a {
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+}
+
 .layout-main {
   flex: 1;
+  min-width: 0;
   width: 100%;
   max-width: var(--max-width);
   margin: 0 auto;

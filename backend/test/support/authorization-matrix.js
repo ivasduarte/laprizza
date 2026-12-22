@@ -114,6 +114,7 @@ export const AUTHORIZATION_MATRIX = Object.freeze([
   ['PATCH', '/customers/:id', MANAGER_ONLY],
   ['GET', '/customers/me', [CUSTOMER]],
   ['POST', '/customers/me', [CUSTOMER]],
+  ['PATCH', '/customers/me', [CUSTOMER]],
 
   // Kitchen viewer and configurations: read by the staff (Table 1), changed by the MANAGER only
   ['GET', '/kitchen-configurations', STAFF],

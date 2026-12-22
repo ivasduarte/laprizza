@@ -5,6 +5,7 @@ import { aa02Messages } from './aa02-messages.js';
 import { web06PlanMessages } from './web06-plan-messages.js';
 import { visViewerMessages } from './vis-viewer-messages.js';
 import { customerFlowMessages } from './customer-flow-messages.js';
+import { navigationMessages } from './navigation-messages.js';
 
 const baseMessages = {
   en: {
@@ -1426,6 +1427,7 @@ export const messages = Object.fromEntries(
       web06PlanMessages,
       visViewerMessages,
       customerFlowMessages,
+      navigationMessages,
     ].reduce(
       (merged, extra) => mergeMessages(merged, extra[language] ?? {}),
       dictionary

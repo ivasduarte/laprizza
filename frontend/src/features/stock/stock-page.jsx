@@ -6,6 +6,8 @@ import { useCan } from '../../shared/auth/use-can.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import SearchBar from '../../shared/ui/entity/search-bar.jsx';
 import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
+import Pagination from '../../shared/ui/entity/pagination.jsx';
+import { usePagination } from '../../shared/ui/entity/use-pagination.js';
 import StockAdjustForm from './stock-adjust-form.jsx';
 import '../../shared/ui/entity/entity.css';
 
@@ -35,12 +37,14 @@ export default function StockPage() {
   if (includeInactive) query.includeInactive = true;
   const list = useGetStock(Object.keys(query).length > 0 ? query : undefined);
   const stocks = [...(list.data ?? [])].sort(byProductName);
+  const pagination = usePagination(stocks);
 
   const toggleInactive = (checked) =>
     setParams((current) => {
       const next = new URLSearchParams(current);
       if (checked) next.set('inactive', '1');
       else next.delete('inactive');
+      next.delete('page');
       return next;
     });
 
@@ -86,7 +90,7 @@ export default function StockPage() {
               </tr>
             </thead>
             <tbody>
-              {stocks.map((stock) => {
+              {pagination.items.map((stock) => {
                 const name = stock.product?.name ?? stock.productId;
                 const active = stock.product?.isActive !== false;
                 const isEditing = editing?.productId === stock.productId;
@@ -119,7 +123,11 @@ export default function StockPage() {
                           {' '}
                           <span className={`entity-badge is-${level}`}>
                             <span aria-hidden="true">⚠ </span>
-                            {t(level === 'out' ? 'stock.outOfStock' : 'stock.lowStock')}
+                            {t(
+                              level === 'out'
+                                ? 'stock.outOfStock'
+                                : 'stock.lowStock'
+                            )}
                           </span>
                         </>
                       )}
@@ -209,6 +217,7 @@ export default function StockPage() {
             </tbody>
           </table>
         </div>
+        <Pagination pagination={pagination} nounKey="entity.nouns.items" />
       </QueryState>
     </div>
   );

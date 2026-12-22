@@ -54,6 +54,7 @@ import type {
   KitchenConfiguration,
   PatchAssemblyLineConfigurationsIdBody,
   PatchCustomersIdBody,
+  PatchCustomersMeBody,
   PatchKitchenConfigurationsIdBody,
   PatchPizzaSizeIdBody,
   PatchProductsIdBody,
@@ -2313,6 +2314,74 @@ export const usePostCustomersMe = <TError = Error,
         TContext
       > => {
       return useMutation(getPostCustomersMeMutationOptions(options), queryClient);
+    }
+    /**
+ * The record is the one linked to the session (an id in the request is never used). Only phoneNumber and address are accepted: any other field answers 400. The address is replaced as a whole.
+ * @summary Update the own phone number and/or address (self-service)
+ */
+export const patchCustomersMe = (
+    patchCustomersMeBody: PatchCustomersMeBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<Customer>(
+      {url: `/customers/me`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: patchCustomersMeBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPatchCustomersMeMutationKey = () => ['patchCustomersMe'] as const;
+
+export const getPatchCustomersMeMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchCustomersMe>>, TError,PatchCustomersMeMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchCustomersMe>>, TError,PatchCustomersMeMutationVariables, TContext> => {
+
+const mutationKey = getPatchCustomersMeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchCustomersMe>>, PatchCustomersMeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  patchCustomersMe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchCustomersMeMutationResult = NonNullable<Awaited<ReturnType<typeof patchCustomersMe>>>
+    export type PatchCustomersMeMutationBody = PatchCustomersMeBody
+    export type PatchCustomersMeMutationError = Error
+    export type PatchCustomersMeMutationVariables = {data: PatchCustomersMeBody}
+
+    /**
+ * @summary Update the own phone number and/or address (self-service)
+ */
+export const usePatchCustomersMe = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchCustomersMe>>, TError,PatchCustomersMeMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof patchCustomersMe>>,
+        TError,
+        PatchCustomersMeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPatchCustomersMeMutationOptions(options), queryClient);
     }
     /**
  * @summary List pizza sizes (MANAGER only)

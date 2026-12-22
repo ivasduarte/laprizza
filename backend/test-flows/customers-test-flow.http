@@ -283,3 +283,49 @@ GET {{baseUrl}}/customers/me
 Authorization: Bearer {{adminToken}}
 
 ?? status == 403
+
+### 6.6 PATCH Os próprios contactos (200 OK - só telefone/morada, o id vem da sessão)
+PATCH {{baseUrl}}/customers/me
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "96{{ 1000000 9999999}}"
+}
+
+?? status == 200
+?? js response.parsedBody.id == {{devCustomerId}}
+
+### 6.7 PATCH Campo não permitido (400 - o email/nome/estado não mudam por aqui)
+PATCH {{baseUrl}}/customers/me
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "email": "outro@laprizza.pt"
+}
+
+?? status == 400
+
+### 6.8 PATCH Telefone inválido (400 PHONE_INVALID)
+PATCH {{baseUrl}}/customers/me
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "abc"
+}
+
+?? status == 400
+?? js response.parsedBody.error.code == PHONE_INVALID
+
+### 6.9 PATCH /me como Manager (403 Forbidden)
+PATCH {{baseUrl}}/customers/me
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "phoneNumber": "912345678"
+}
+
+?? status == 403

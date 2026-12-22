@@ -232,6 +232,7 @@ export const web05Messages = {
         name: 'Name',
         category: 'Category',
         sellable: 'Sellable',
+        price: 'Price',
         stock: 'Stock control',
         component: 'Pizza component',
       },
@@ -596,6 +597,11 @@ export const web05Messages = {
         'Your account does not have customer data yet. Fill in your name, phone number and address to use the customer features.',
       emailFromAccount: '(the e-mail of your account)',
       created: 'Your customer data was saved.',
+      edit: 'Edit phone and address',
+      editTitle: 'Edit your phone and address',
+      editIntro:
+        'You can change your phone number and your address here. To change your name or e-mail, please contact LaPrizza.',
+      updated: 'Your phone and address were saved.',
       errors: {
         emailInUse:
           'There is already a customer record with the e-mail of your account. Please contact LaPrizza.',
@@ -837,6 +843,7 @@ export const web05Messages = {
         name: 'Nome',
         category: 'Categoria',
         sellable: 'Vendável',
+        price: 'Preço',
         stock: 'Controlo de stock',
         component: 'Componente de pizza',
       },
@@ -1202,6 +1209,11 @@ export const web05Messages = {
         'A sua conta ainda não tem dados de cliente. Indique o seu nome, o seu telefone e a sua morada para usar as funcionalidades de cliente.',
       emailFromAccount: '(o email da sua conta)',
       created: 'Os seus dados de cliente foram guardados.',
+      edit: 'Editar telefone e morada',
+      editTitle: 'Editar o seu telefone e a sua morada',
+      editIntro:
+        'Aqui pode alterar o seu telefone e a sua morada. Para alterar o nome ou o email, contacte a LaPrizza.',
+      updated: 'O seu telefone e a sua morada foram guardados.',
       errors: {
         emailInUse:
           'Já existe um registo de cliente com o email da sua conta. Contacte a LaPrizza.',

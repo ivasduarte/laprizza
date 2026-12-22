@@ -7,6 +7,8 @@ import { useCan } from '../../shared/auth/use-can.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import SearchBar from '../../shared/ui/entity/search-bar.jsx';
 import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
+import Pagination from '../../shared/ui/entity/pagination.jsx';
+import { usePagination } from '../../shared/ui/entity/use-pagination.js';
 import PizzaComponentTypeDetail from './pizza-component-types-detail.jsx';
 import PizzaComponentTypeForm from './pizza-component-types-form.jsx';
 import '../../shared/ui/entity/entity.css';
@@ -26,6 +28,7 @@ export default function PizzaComponentTypesPage() {
 
   // The API already sorts the full list; a search result is sorted here too.
   const types = [...(list.data ?? [])].sort(byAssemblyOrder);
+  const pagination = usePagination(types);
   const showForm = canWrite && (mode === 'new' || mode === 'edit');
   const panelOpen = Boolean(id) || (showForm && mode === 'new');
   const maxText = (type) =>
@@ -124,7 +127,7 @@ export default function PizzaComponentTypesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {types.map((type) => {
+                  {pagination.items.map((type) => {
                     const active = type.isActive !== false;
                     return (
                       <tr
@@ -135,7 +138,7 @@ export default function PizzaComponentTypesPage() {
                         <td>
                           {type.name}{' '}
                           {type.isSystem && (
-                            <span className='entity-badge'>
+                            <span className="entity-badge">
                               {t('pizzaComponentTypes.systemBadge')}
                             </span>
                           )}
@@ -178,6 +181,10 @@ export default function PizzaComponentTypesPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              pagination={pagination}
+              nounKey="entity.nouns.componentTypes"
+            />
           </QueryState>
         </>
       )}

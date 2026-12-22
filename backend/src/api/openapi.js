@@ -382,6 +382,40 @@ const baseSpec = {
           ),
         },
       },
+      patch: {
+        summary: 'Update the own phone number and/or address (self-service)',
+        description:
+          'The record is the one linked to the session (an id in the request is never used). ' +
+          'Only phoneNumber and address are accepted: any other field answers 400. The address is replaced as a whole.',
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                minProperties: 1,
+                additionalProperties: false,
+                properties: {
+                  phoneNumber: { type: 'string', example: '912345678' },
+                  address: { $ref: '#/components/schemas/Address' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Updated own customer record. Never cached.',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/Customer' } } },
+          },
+          400: errorResponse('Validation failed, invalid address or PHONE_INVALID'),
+          401: errorResponse('No valid session'),
+          403: errorResponse('Missing permission customers:write:own (FORBIDDEN)'),
+          404: errorResponse('No active customer linked to this account (CUSTOMER_PROFILE_NOT_FOUND)'),
+          409: errorResponse('PHONE_IN_USE (another customer uses this phone number)'),
+        },
+      },
     },
     '/pizza-size': {
       get: {

@@ -24,6 +24,28 @@ export function visibleFeatures(features, { permissions, authenticated }) {
 }
 
 /**
+ * A back-office page: it needs a session and a permission that is not limited to the user's own
+ * data (":own"). Public and customer pages (catalogue, new order, my orders, my data) are not.
+ */
+export const isStaffFeature = (feature) =>
+  Boolean(
+    feature.requiresAuth &&
+    feature.permission &&
+    !feature.permission.endsWith(':own')
+  );
+
+/**
+ * How the visible pages are laid out on wide screens: staff and managers get a persistent
+ * sidebar grouped by section; visitors and customers, with a handful of pages, a top bar.
+ * Narrow screens always use the ☰ menu.
+ *
+ * @returns {'sidebar'|'topbar'}
+ */
+export function navigationMode(visible) {
+  return visible.some(isStaffFeature) ? 'sidebar' : 'topbar';
+}
+
+/**
  * Splits the visible features into the menu sections. Empty sections are dropped, so a
  * visitor never sees a title without links. Features keep their registry order.
  *

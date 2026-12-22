@@ -7,6 +7,8 @@ import { useCan } from '../../shared/auth/use-can.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import SearchBar from '../../shared/ui/entity/search-bar.jsx';
 import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
+import Pagination from '../../shared/ui/entity/pagination.jsx';
+import { usePagination } from '../../shared/ui/entity/use-pagination.js';
 import PredefinedPizzaDetail from './predefined-pizzas-detail.jsx';
 import PredefinedPizzaForm from './predefined-pizzas-form.jsx';
 import { usePizzaReferences } from './use-pizza-reference.js';
@@ -30,6 +32,7 @@ export default function PredefinedPizzasPage() {
       refs.productById.get(b.productId)?.name ?? ''
     )
   );
+  const pagination = usePagination(pizzas);
   const showForm = canWrite && (mode === 'new' || mode === 'edit');
   const panelOpen = Boolean(id) || (showForm && mode === 'new');
 
@@ -119,7 +122,7 @@ export default function PredefinedPizzasPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {pizzas.map((pizza) => {
+                  {pagination.items.map((pizza) => {
                     const product = refs.productById.get(pizza.productId);
                     const name =
                       product?.name ?? t('predefinedPizzas.unknownProduct');
@@ -183,6 +186,7 @@ export default function PredefinedPizzasPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination pagination={pagination} nounKey="entity.nouns.pizzas" />
           </QueryState>
         </>
       )}

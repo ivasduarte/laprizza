@@ -6,11 +6,23 @@
  * OpenAPI spec version: 2.0.0
  */
 
+/**
+ * AI07: cooking = baseDurationSeconds + perDoughUnitSeconds * (doughUnits - 1) + perToppingEntrySeconds * toppingEntries.
+ */
 export type SizePreparationRuleCookingRule = {
-  /** @minimum 0 */
+  /**
+     * Cooking time with one dough unit and no topping entries.
+     * @minimum 0
+     */
   baseDurationSeconds: number;
-  /** @minimum 0 */
+  /**
+     * Seconds per additional dough unit above one.
+     * @minimum 0
+     */
   perDoughUnitSeconds: number;
-  /** @minimum 0 */
+  /**
+     * Seconds per topping BOM entry (sauce and cheese add nothing).
+     * @minimum 0
+     */
   perToppingEntrySeconds: number;
 };

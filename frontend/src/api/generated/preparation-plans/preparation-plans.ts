@@ -46,6 +46,8 @@ import type {
   PostPreparationPlansIdActivate200,
   PostPreparationPlansIdActivateBody,
   PostPreparationPlansIdSave200,
+  PostPreparationPlansSpecialPizzaSimulations200,
+  PostPreparationPlansSpecialPizzaSimulationsBody,
   PutPreparationPlansAutomaticGeneration200,
   PutPreparationPlansAutomaticGenerationBody
 } from '../../model';
@@ -492,6 +494,74 @@ export function useGetPreparationPlansPlanningAlert<TData = Awaited<ReturnType<t
 
 
 /**
+ * AI08 / VIS10: calculates the plan the kitchen would have with one more pizza, against the Active plan (replan reason SPECIAL_PIZZA). Nothing is stored or changed: no order, no plan, no stock. No Idempotency-Key is needed.
+ * @summary Simulate a special pizza in the kitchen (MANAGER)
+ */
+export const postPreparationPlansSpecialPizzaSimulations = (
+    postPreparationPlansSpecialPizzaSimulationsBody: PostPreparationPlansSpecialPizzaSimulationsBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<PostPreparationPlansSpecialPizzaSimulations200>(
+      {url: `/preparation-plans/special-pizza-simulations`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postPreparationPlansSpecialPizzaSimulationsBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostPreparationPlansSpecialPizzaSimulationsMutationKey = () => ['postPreparationPlansSpecialPizzaSimulations'] as const;
+
+export const getPostPreparationPlansSpecialPizzaSimulationsMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPreparationPlansSpecialPizzaSimulations>>, TError,PostPreparationPlansSpecialPizzaSimulationsMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postPreparationPlansSpecialPizzaSimulations>>, TError,PostPreparationPlansSpecialPizzaSimulationsMutationVariables, TContext> => {
+
+const mutationKey = getPostPreparationPlansSpecialPizzaSimulationsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postPreparationPlansSpecialPizzaSimulations>>, PostPreparationPlansSpecialPizzaSimulationsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postPreparationPlansSpecialPizzaSimulations(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostPreparationPlansSpecialPizzaSimulationsMutationResult = NonNullable<Awaited<ReturnType<typeof postPreparationPlansSpecialPizzaSimulations>>>
+    export type PostPreparationPlansSpecialPizzaSimulationsMutationBody = PostPreparationPlansSpecialPizzaSimulationsBody
+    export type PostPreparationPlansSpecialPizzaSimulationsMutationError = Error
+    export type PostPreparationPlansSpecialPizzaSimulationsMutationVariables = {data: PostPreparationPlansSpecialPizzaSimulationsBody}
+
+    /**
+ * @summary Simulate a special pizza in the kitchen (MANAGER)
+ */
+export const usePostPreparationPlansSpecialPizzaSimulations = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPreparationPlansSpecialPizzaSimulations>>, TError,PostPreparationPlansSpecialPizzaSimulationsMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postPreparationPlansSpecialPizzaSimulations>>,
+        TError,
+        PostPreparationPlansSpecialPizzaSimulationsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostPreparationPlansSpecialPizzaSimulationsMutationOptions(options), queryClient);
+    }
+    /**
  * @summary Get a preparation plan (EMPLOYEE, MANAGER)
  */
 export const getPreparationPlansId = (

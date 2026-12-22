@@ -212,6 +212,69 @@ export async function createOwnCustomer(
 }
 
 /**
+ * The signed-in customer updates their own contact data: phone number and/or address. The
+ * customer id comes from the session only, so no other record can be targeted (no IDOR).
+ * Name, e-mail, status and dietary restrictions are not changed here.
+ *
+ * @param {{customerId?: string|null}} principal - The session principal.
+ * @param {{phoneNumber?: string, address?: object}} data - At least one of the two fields.
+ * @param {{customersRepository?: object, postalCodeValidator: object}} deps
+ * @returns {Promise<Object>} The updated customer DTO.
+ * @throws {AppError} 404 CUSTOMER_PROFILE_NOT_FOUND (no linked or active record), 400 PHONE_INVALID
+ *   or an invalid address, 409 PHONE_IN_USE.
+ */
+export async function updateOwnCustomer(
+  principal,
+  data,
+  { customersRepository = defaultCustomerRepo, postalCodeValidator },
+) {
+  const notFound = () =>
+    new AppError(
+      'No customer profile is linked to this account.',
+      404,
+      null,
+      'CUSTOMER_PROFILE_NOT_FOUND',
+    );
+  const customerId = principal?.customerId;
+  if (!customerId || !canReadCustomer(principal, customerId)) throw notFound();
+
+  const customer = await customersRepository.findById(customerId);
+  if (!customer || customer.isActive === false) throw notFound();
+
+  const changes = {};
+  if (data.address !== undefined) {
+    await assertValidAddress(data.address, postalCodeValidator);
+    changes.address = data.address;
+  }
+  if (data.phoneNumber !== undefined) {
+    const phoneNumber = normalizePhoneNumber(data.phoneNumber);
+    if (!phoneNumber) {
+      throw new AppError(
+        'Invalid phone number format.',
+        400,
+        [{ field: 'phoneNumber', type: 'phone.invalid', message: 'Invalid phone number format.' }],
+        OwnCustomerError.PHONE_INVALID,
+      );
+    }
+    changes.phoneNumber = phoneNumber;
+  }
+
+  try {
+    const updated = await customersRepository.update(customerId, changes);
+    if (!updated) throw notFound();
+    return toCustomerDto(updated);
+  } catch (err) {
+    if (err.code !== 11000) throw err;
+    throw new AppError(
+      'Phone number already in use.',
+      409,
+      [{ field: 'phoneNumber', type: 'phone.inUse', message: 'Phone number already in use.' }],
+      OwnCustomerError.PHONE_IN_USE,
+    );
+  }
+}
+
+/**
  * Updates an existing customer's information.
  * Conditionally validates the address and normalizes the phone number if they are provided in the update payload.
  * Handles database duplicate key errors (11000) to ensure email and phone number uniqueness.

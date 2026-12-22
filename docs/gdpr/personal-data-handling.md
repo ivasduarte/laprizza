@@ -100,7 +100,7 @@ Informing the customers is not required when the data was made unintelligible (f
 | Item | Status | Where |
 |---|---|---|
 | Identification and security data, account management, access records | Implemented | `Users`, `Customers`, `security-logger.js`, AA01 to AA07 |
-| Customer area: consult the own data and create the customer record | Implemented | `GET`/`POST /customers/me`, My data page |
+| Customer area: consult the own data, create the customer record and correct the own phone and address (rectification) | Implemented | `GET`/`POST`/`PATCH /customers/me`, My data page |
 | Explicit consent for the dietary restrictions (recorded with its date, withdrawable) | Planned | Customer record and forms |
 | Marketing consent and communications | Planned | - |
 | Order processing | Planned | Out of the scope of Sprint 2 |

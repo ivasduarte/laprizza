@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { useCan } from '../../shared/auth/use-can.js';
 import { useConfirm } from '../../shared/feedback/use-feedback.js';
 import { useSubmit } from '../../shared/forms/use-submit.js';
@@ -55,6 +56,16 @@ export default function KitchenConfigurationPage() {
       fetchConfigs();
     }
   }, [canView, fetchConfigs]);
+
+  // A link to "#kitchen-<id>" (command palette) scrolls to that layout and focuses it.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (loading || !hash) return;
+    const card = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!card) return;
+    card.scrollIntoView({ block: 'center' });
+    card.focus({ preventScroll: true });
+  }, [hash, loading, configs]);
 
   if (!canView) {
     return (
@@ -171,6 +182,8 @@ export default function KitchenConfigurationPage() {
               {configs.map((config) => (
                 <article
                   key={config.id}
+                  id={`kitchen-${config.id}`}
+                  tabIndex={-1}
                   className={`kitchen-config-card ${config.isActive ? 'active' : ''}`}
                 >
                   <header
