@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
+  componentTypePhoto,
   photoKey,
   photoPosition,
   productPhoto,
@@ -49,12 +50,18 @@ test('the 18 menu pizzas, with or without "Pizza", have a photo', () => {
   assert.equal(productPhoto('Atum'), '/images/atum.webp');
 });
 
-test('only the calzone photo is positioned off-centre', () => {
+test('the calzone and the tall drinks are cropped off-centre, the rest centred', () => {
   assert.equal(
     photoPosition(productPhoto('Pizza Calzone (Fechada)')),
     'center 75%'
   );
+  assert.equal(
+    photoPosition(productPhoto('Cerveja Lager 0,33L')),
+    'center 25%'
+  );
   assert.equal(photoPosition(productPhoto('Pizza Diabo')), null);
+  assert.equal(photoPosition(productPhoto('Água Tónica 25cl')), null);
+  assert.equal(photoPosition(productPhoto('Serradura')), null);
 });
 
 test('the 4 starters have a photo', () => {
@@ -132,6 +139,81 @@ test('drinks share a photo across volumes; drinks without one keep the illustrat
     '/images/agua-gas-maracuja.webp'
   );
   assert.equal(productPhoto('Água Tónica 25cl'), '/images/agua-tonica.webp');
-  assert.equal(productPhoto('Refrigerante de Cola Lata'), null);
-  assert.equal(productPhoto('Cerveja Lager 0,33L'), null);
+  assert.equal(productPhoto('Refrigerante de Cola Lata'), '/images/cola.webp');
+  assert.equal(productPhoto('Refrigerante de Cola 1L'), '/images/cola.webp');
+  assert.equal(productPhoto('Refrigerante de Pêssego Lata'), null);
+});
+
+// The menu as the seed (backend/seed/menu.json) creates it.
+const MENU_DRINKS = {
+  'Refrigerante de Cola sem Açúcar Lata': 'cola-sem-acucar',
+  'Refrigerante de Laranja Lata': 'laranja',
+  'Refrigerante de Lima-Limão Lata': 'lima-limao',
+  'Refrigerante de Guaraná Lata': 'guarana',
+  'Chá Frio Lata': 'cha-frio',
+  'Néctar de Fruta 20cl': 'nectar-fruta',
+  'Cerveja Lager 0,33L': 'cerveja-lager',
+  'Cerveja sem Álcool 0,33L': 'cerveja-sem-alcool',
+  'Sidra de Maçã 0,33L': 'sidra-maca',
+  'Cerveja de Trigo Clara 50cl': 'cerveja-trigo-clara',
+  'Cerveja de Trigo Escura 50cl': 'cerveja-trigo-escura',
+  'Cerveja Artesanal Forte 33cl': 'cerveja-artesanal-forte',
+  'Sangria de Maracujá 1L': 'sangria-maracuja',
+  'Spritz de Laranja': 'spritz-laranja',
+  'Vinho do Porto Tónico': 'vinho-porto-tonico',
+  // Added on 22/12.
+  'Refrigerante de Cola sem Açúcar 1L': 'cola-sem-acucar',
+  'Refrigerante de Laranja 1L': 'laranja',
+  'Refrigerante de Lima-Limão 1L': 'lima-limao',
+  'Chá Frio 1,5L': 'cha-frio',
+  Fino: 'cerveja-pressao',
+  Príncipe: 'cerveja-pressao',
+  Caneca: 'cerveja-pressao',
+  'Sangria de Maracujá Copo': 'sangria-maracuja',
+  'Sangria de Maracujá 2,5L': 'sangria-maracuja',
+  'Sangria de Espumante de Morango Copo': 'sangria-espumante-morango',
+  'Sangria de Espumante de Morango 1L': 'sangria-espumante-morango',
+  'Sangria de Espumante de Morango 2,5L': 'sangria-espumante-morango',
+};
+const MENU_DESSERTS = {
+  'Petit Gateau c/ Bola de Gelado': 'petit-gateau',
+  'Mousse de Chocolate': 'mousse-chocolate',
+  'Mousse de Oreo': 'mousse-oreo',
+  'Cheesecake de Frutos Vermelhos': 'cheesecake-frutos-vermelhos',
+  'Cheesecake de Maracujá': 'cheesecake-maracuja',
+  'Bolo de Bolacha': 'bolo-bolacha',
+  'Natas do Céu': 'natas-ceu',
+  Serradura: 'serradura',
+};
+
+test('the other menu drinks and the 8 desserts have a photo that exists', () => {
+  for (const [name, file] of Object.entries({
+    ...MENU_DRINKS,
+    ...MENU_DESSERTS,
+  })) {
+    assert.equal(productPhoto(name), `/images/${file}.webp`, name);
+    assert.ok(existsSync(publicFile(productPhoto(name))), name);
+  }
+});
+
+test('each pizza component type has a group photo, in Portuguese or English', () => {
+  const types = {
+    Massa: 'massa',
+    'Base Dough': 'massa',
+    Molho: 'molho',
+    'Base Sauce': 'molho',
+    Queijo: 'queijo',
+    Cheese: 'queijo',
+    'Ingredientes extra': 'ingredientes',
+    Topping: 'ingredientes',
+  };
+  for (const [name, file] of Object.entries(types)) {
+    assert.equal(
+      componentTypePhoto(name),
+      `/images/componente-${file}.webp`,
+      name
+    );
+    assert.ok(existsSync(publicFile(componentTypePhoto(name))), name);
+  }
+  assert.equal(componentTypePhoto('Sobremesa'), null);
 });

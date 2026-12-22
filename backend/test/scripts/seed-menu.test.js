@@ -21,8 +21,8 @@ test('the menu data passes all validations in its own _id range', () => {
   assert.throws(() => validateSeedData(clone()), SeedError); // not the AI01 demo range
 });
 
-test('57 menu products, 18 predefined pizzas, 3 sizes, no stock and no scenarios', () => {
-  assert.equal(menuProducts.length, 57);
+test('69 menu products, 18 predefined pizzas, 3 sizes, no stock and no scenarios', () => {
+  assert.equal(menuProducts.length, 69);
   assert.equal(data.predefinedPizzas.length, 18);
   assert.deepEqual(
     data.sizes.map((s) => s.name),
@@ -106,7 +106,7 @@ test('the starters use the latest descriptions; the garlic bread also declares m
 
 test('ingredients are not sold, have no stock control and a price for every size', () => {
   const ingredients = data.products.filter((p) => p.componentType);
-  assert.equal(ingredients.length, 27);
+  assert.equal(ingredients.length, 30);
   for (const p of ingredients) {
     assert.equal(p.sellable, false);
     assert.equal(p.stockControlled, false);
@@ -156,6 +156,63 @@ test('the drinks use the generic names of 22/12 and keep their previous _id', ()
   );
   assert.equal(
     data.products.filter((p) => p.categoryId === byName(data.categories, 'Bebidas')._id).length,
-    27,
+    39,
   );
+});
+
+test('the additions of 22/12 keep the existing _ids and have the approved prices', () => {
+  const price = (name) => byName(data.products, name).price;
+  assert.deepEqual(
+    [
+      'Refrigerante de Cola sem Açúcar 1L',
+      'Refrigerante de Laranja 1L',
+      'Refrigerante de Lima-Limão 1L',
+      'Chá Frio 1,5L',
+      'Fino',
+      'Príncipe',
+      'Caneca',
+      'Sangria de Maracujá Copo',
+      'Sangria de Maracujá 1L',
+      'Sangria de Maracujá 2,5L',
+      'Sangria de Espumante de Morango Copo',
+      'Sangria de Espumante de Morango 1L',
+      'Sangria de Espumante de Morango 2,5L',
+    ].map(price),
+    [3, 3, 3, 3.5, 1.5, 2.5, 3.5, 4, 16, 35, 4.5, 18, 40],
+  );
+  assert.equal(byName(data.products, 'Água Tónica 50cl')._id, 'de02b0000000000000000054');
+  assert.equal(
+    byName(data.products, 'Refrigerante de Cola sem Açúcar 1L')._id,
+    'de02b0000000000000000055',
+  );
+  const allergens = (name) =>
+    byName(data.products, name).allergenIds.map((id) => allergenName.get(id));
+  assert.deepEqual(allergens('Fino'), ['Cereais que contêm glúten']);
+  assert.deepEqual(allergens('Sangria de Espumante de Morango 1L'), [
+    'Dióxido de enxofre e sulfitos',
+  ]);
+});
+
+test('gluten-free dough and the two new base sauces; natas and spicy sauce stay as toppings', () => {
+  const ingredient = (name) => byName(data.products, name);
+  assert.equal(ingredient('Massa sem glúten').componentType, 'Base Dough');
+  assert.deepEqual(ingredient('Massa sem glúten').allergenIds, []);
+  assert.deepEqual(
+    ingredient('Massa sem glúten').sizeConfigurations.map((c) => c.price),
+    [5, 7, 10],
+  );
+  for (const name of ['Base de natas', 'Base de molho picante']) {
+    assert.equal(ingredient(name).componentType, 'Base Sauce', name);
+    assert.deepEqual(
+      ingredient(name).sizeConfigurations.map((c) => c.price),
+      [1.2, 1.7, 2.4],
+      name,
+    );
+  }
+  assert.deepEqual(
+    ingredient('Base de natas').allergenIds.map((id) => allergenName.get(id)),
+    ['Leite'],
+  );
+  assert.equal(ingredient('Natas').componentType, 'Topping');
+  assert.equal(ingredient('Molho picante').componentType, 'Topping');
 });

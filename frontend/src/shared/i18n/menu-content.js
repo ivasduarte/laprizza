@@ -55,8 +55,14 @@ const ENTRIES = [
     'Ingrediente: massa com borda recheada de chouriço e queijo.',
     'Ingredient: chouriço and cheese stuffed-crust dough.',
   ],
+  ['Massa sem glúten', 'Gluten-free dough'],
+  ['Ingrediente: massa sem glúten.', 'Ingredient: gluten-free dough.'],
   ['Molho de tomate', 'Tomato sauce'],
   ['Ingrediente: molho de tomate.', 'Ingredient: tomato sauce.'],
+  ['Base de natas', 'Cream base'],
+  ['Ingrediente: base de natas.', 'Ingredient: cream base.'],
+  ['Base de molho picante', 'Spicy sauce base'],
+  ['Ingrediente: base de molho picante.', 'Ingredient: spicy sauce base.'],
   ['Queijo mozzarella', 'Mozzarella cheese'],
   ['Ingrediente: queijo mozzarella.', 'Ingredient: mozzarella cheese.'],
   ['Queijo mozzarella extra', 'Extra mozzarella cheese'],
@@ -261,6 +267,69 @@ const ENTRIES = [
   [
     'Refrigerante gaseificado sabor a cola em garrafa de 1 litro.',
     'Cola-flavoured soft drink in a 1-litre bottle.',
+  ],
+  ['Refrigerante de Cola sem Açúcar 1L', 'Sugar-Free Cola 1L'],
+  [
+    'Refrigerante gaseificado sabor a cola sem açúcar em garrafa de 1 litro.',
+    'Sugar-free cola-flavoured soft drink in a 1-litre bottle.',
+  ],
+  ['Refrigerante de Laranja 1L', 'Orange Soda 1L'],
+  [
+    'Refrigerante gaseificado com sabor a laranja em garrafa de 1 litro.',
+    'Orange-flavoured soft drink in a 1-litre bottle.',
+  ],
+  ['Refrigerante de Lima-Limão 1L', 'Lemon-Lime Soda 1L'],
+  [
+    'Refrigerante gaseificado refrescante de lima-limão em garrafa de 1 litro.',
+    'Refreshing lemon-lime soft drink in a 1-litre bottle.',
+  ],
+  ['Chá Frio 1,5L', 'Iced Tea 1.5L'],
+  [
+    'Bebida refrescante de chá frio (limão ou pêssego) em garrafa de 1,5 litros.',
+    'Refreshing iced tea (lemon or peach) in a 1.5-litre bottle.',
+  ],
+  ['Fino', 'Small Draught Beer'],
+  [
+    'Cerveja à pressão servida bem fresca, em copo de fino.',
+    'Chilled draught beer in a small glass.',
+  ],
+  ['Príncipe', 'Medium Draught Beer'],
+  [
+    'Cerveja à pressão servida bem fresca, em copo príncipe.',
+    'Chilled draught beer in a medium glass.',
+  ],
+  ['Caneca', 'Draught Beer Mug'],
+  [
+    'Cerveja à pressão servida bem fresca, em caneca.',
+    'Chilled draught beer in a mug.',
+  ],
+  ['Sangria de Maracujá Copo', 'Passion Fruit Sangria (Glass)'],
+  [
+    'Sangria frutada fresca de maracujá servida ao copo.',
+    'Fresh fruity passion fruit sangria by the glass.',
+  ],
+  ['Sangria de Maracujá 2,5L', 'Passion Fruit Sangria 2.5L'],
+  [
+    'Sangria frutada fresca de maracujá em jarro de 2,5 litros.',
+    'Fresh fruity passion fruit sangria in a 2.5-litre jug.',
+  ],
+  [
+    'Sangria de Espumante de Morango Copo',
+    'Strawberry Sparkling Sangria (Glass)',
+  ],
+  [
+    'Sangria de espumante com morangos frescos servida ao copo.',
+    'Sparkling wine sangria with fresh strawberries by the glass.',
+  ],
+  ['Sangria de Espumante de Morango 1L', 'Strawberry Sparkling Sangria 1L'],
+  [
+    'Sangria de espumante com morangos frescos em jarro de 1 litro.',
+    'Sparkling wine sangria with fresh strawberries in a 1-litre jug.',
+  ],
+  ['Sangria de Espumante de Morango 2,5L', 'Strawberry Sparkling Sangria 2.5L'],
+  [
+    'Sangria de espumante com morangos frescos em jarro de 2,5 litros.',
+    'Sparkling wine sangria with fresh strawberries in a 2.5-litre jug.',
   ],
   ['Refrigerante de Laranja Lata', 'Orange Soda Can'],
   [

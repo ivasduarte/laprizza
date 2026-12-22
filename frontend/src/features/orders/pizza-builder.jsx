@@ -4,6 +4,11 @@ import { formatPrice } from '../products/use-product-references.js';
 import AllergenTags from '../../shared/ui/allergen-tags.jsx';
 import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 import {
+  PHOTO_HEIGHT,
+  PHOTO_WIDTH,
+  componentTypePhoto,
+} from '../catalogue/product-photos.js';
+import {
   ItemKind,
   componentSelectionProblems,
   estimateUnitPrice,
@@ -154,6 +159,17 @@ export default function PizzaBuilder({
                   })}
                 </span>
               </legend>
+              {componentTypePhoto(step.type.name) && (
+                <img
+                  key={step.type.id}
+                  className="builder-step-photo"
+                  src={componentTypePhoto(step.type.name)}
+                  alt=""
+                  width={PHOTO_WIDTH}
+                  height={PHOTO_HEIGHT}
+                  decoding="async"
+                />
+              )}
               <p
                 className={
                   status.ok ? 'entity-hint' : 'message message-warning'

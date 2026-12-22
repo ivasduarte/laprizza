@@ -1655,6 +1655,249 @@
       "componentType": null,
       "sizeConfigurations": [],
       "aggregate": null
+    },
+    {
+      "_id": "de02b0000000000000000055",
+      "name": "Refrigerante de Cola sem Açúcar 1L",
+      "description": "Refrigerante gaseificado sabor a cola sem açúcar em garrafa de 1 litro.",
+      "allergenIds": [],
+      "price": 3,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b0000000000000000056",
+      "name": "Refrigerante de Laranja 1L",
+      "description": "Refrigerante gaseificado com sabor a laranja em garrafa de 1 litro.",
+      "allergenIds": [],
+      "price": 3,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b0000000000000000057",
+      "name": "Refrigerante de Lima-Limão 1L",
+      "description": "Refrigerante gaseificado refrescante de lima-limão em garrafa de 1 litro.",
+      "allergenIds": [],
+      "price": 3,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b0000000000000000058",
+      "name": "Chá Frio 1,5L",
+      "description": "Bebida refrescante de chá frio (limão ou pêssego) em garrafa de 1,5 litros.",
+      "allergenIds": [],
+      "price": 3.5,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b0000000000000000059",
+      "name": "Fino",
+      "description": "Cerveja à pressão servida bem fresca, em copo de fino.",
+      "allergenIds": ["de02e0000000000000000001"],
+      "price": 1.5,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b000000000000000005a",
+      "name": "Príncipe",
+      "description": "Cerveja à pressão servida bem fresca, em copo príncipe.",
+      "allergenIds": ["de02e0000000000000000001"],
+      "price": 2.5,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b000000000000000005b",
+      "name": "Caneca",
+      "description": "Cerveja à pressão servida bem fresca, em caneca.",
+      "allergenIds": ["de02e0000000000000000001"],
+      "price": 3.5,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b000000000000000005c",
+      "name": "Sangria de Maracujá Copo",
+      "description": "Sangria frutada fresca de maracujá servida ao copo.",
+      "allergenIds": ["de02e000000000000000000c"],
+      "price": 4,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b000000000000000005d",
+      "name": "Sangria de Maracujá 2,5L",
+      "description": "Sangria frutada fresca de maracujá em jarro de 2,5 litros.",
+      "allergenIds": ["de02e000000000000000000c"],
+      "price": 35,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b000000000000000005e",
+      "name": "Sangria de Espumante de Morango Copo",
+      "description": "Sangria de espumante com morangos frescos servida ao copo.",
+      "allergenIds": ["de02e000000000000000000c"],
+      "price": 4.5,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b000000000000000005f",
+      "name": "Sangria de Espumante de Morango 1L",
+      "description": "Sangria de espumante com morangos frescos em jarro de 1 litro.",
+      "allergenIds": ["de02e000000000000000000c"],
+      "price": 18,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b0000000000000000060",
+      "name": "Sangria de Espumante de Morango 2,5L",
+      "description": "Sangria de espumante com morangos frescos em jarro de 2,5 litros.",
+      "allergenIds": ["de02e000000000000000000c"],
+      "price": 40,
+      "sellable": true,
+      "stockControlled": true,
+      "categoryId": "de02ca000000000000000004",
+      "componentType": null,
+      "sizeConfigurations": [],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b0000000000000000061",
+      "name": "Massa sem glúten",
+      "description": "Ingrediente: massa sem glúten.",
+      "allergenIds": [],
+      "price": 0,
+      "sellable": false,
+      "stockControlled": false,
+      "categoryId": "de02ca000000000000000006",
+      "componentType": "Base Dough",
+      "sizeConfigurations": [
+        {
+          "pizzaSizeId": "de02a0000000000000000001",
+          "price": 5,
+          "stockUnitsConsumed": null
+        },
+        {
+          "pizzaSizeId": "de02a0000000000000000002",
+          "price": 7,
+          "stockUnitsConsumed": null
+        },
+        {
+          "pizzaSizeId": "de02a0000000000000000003",
+          "price": 10,
+          "stockUnitsConsumed": null
+        }
+      ],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b0000000000000000062",
+      "name": "Base de natas",
+      "description": "Ingrediente: base de natas.",
+      "allergenIds": ["de02e0000000000000000007"],
+      "price": 0,
+      "sellable": false,
+      "stockControlled": false,
+      "categoryId": "de02ca000000000000000006",
+      "componentType": "Base Sauce",
+      "sizeConfigurations": [
+        {
+          "pizzaSizeId": "de02a0000000000000000001",
+          "price": 1.2,
+          "stockUnitsConsumed": null
+        },
+        {
+          "pizzaSizeId": "de02a0000000000000000002",
+          "price": 1.7,
+          "stockUnitsConsumed": null
+        },
+        {
+          "pizzaSizeId": "de02a0000000000000000003",
+          "price": 2.4,
+          "stockUnitsConsumed": null
+        }
+      ],
+      "aggregate": null
+    },
+    {
+      "_id": "de02b0000000000000000063",
+      "name": "Base de molho picante",
+      "description": "Ingrediente: base de molho picante.",
+      "allergenIds": ["de02e000000000000000000a"],
+      "price": 0,
+      "sellable": false,
+      "stockControlled": false,
+      "categoryId": "de02ca000000000000000006",
+      "componentType": "Base Sauce",
+      "sizeConfigurations": [
+        {
+          "pizzaSizeId": "de02a0000000000000000001",
+          "price": 1.2,
+          "stockUnitsConsumed": null
+        },
+        {
+          "pizzaSizeId": "de02a0000000000000000002",
+          "price": 1.7,
+          "stockUnitsConsumed": null
+        },
+        {
+          "pizzaSizeId": "de02a0000000000000000003",
+          "price": 2.4,
+          "stockUnitsConsumed": null
+        }
+      ],
+      "aggregate": null
     }
   ],
   "predefinedPizzas": [

@@ -125,6 +125,16 @@
   font-weight: 800;
 }
 
+/* Group photo of the step's component type (decorative: the step title names it). */
+.builder-step-photo {
+  display: block;
+  width: min(100%, 20rem);
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border: 2px solid var(--color-outline);
+  border-radius: var(--radius);
+}
+
 .builder-step-title:focus {
   outline: none;
 }
