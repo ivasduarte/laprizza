@@ -36,6 +36,7 @@ import {
   ViewerToolbar,
 } from './viewer-overlays.jsx';
 import { useFullscreen } from './use-fullscreen.js';
+import { lineElementIds, stationDetails } from './station-details.js';
 import ViewerMinimap from './viewer-minimap.jsx';
 import {
   QUALITY_SETTINGS,
@@ -474,16 +475,19 @@ export default function KitchenScene({ config, assemblyLine }) {
         kind: t(`kitchenConfig.viewer.types.${element.type}`, {
           defaultValue: element.type,
         }),
+        // Resources mapped to this element and the activities they run (BCK13).
+        details: stationDetails(content, [element.id]),
       }));
     if (lineId) {
       list.push({
         id: lineId,
         name: assemblyLine.name,
         kind: t('assemblyLine.viewer.showing'),
+        details: stationDetails(content, lineElementIds(assemblyLine)),
       });
     }
     return list;
-  }, [elements, lineId, assemblyLine, labelFor, t]);
+  }, [elements, lineId, assemblyLine, labelFor, t, content]);
   const infoOf = (id) => items.find((item) => item.id === id) ?? null;
 
   if (!dimensions) return null;
@@ -720,6 +724,22 @@ export default function KitchenScene({ config, assemblyLine }) {
               size: t('kitchenConfig.viewer.size'),
               position: t('kitchenConfig.viewer.position'),
               focus: t('kitchenConfig.viewer.focus'),
+              resources: t('kitchenConfig.viewer.station.resources'),
+              steps: t('kitchenConfig.viewer.station.steps'),
+              resource: (resource) =>
+                t('kitchenConfig.viewer.station.resource', {
+                  type: t(
+                    `kitchenConfig.viewer.station.types.${resource.type}`,
+                    { defaultValue: resource.type }
+                  ),
+                  count: resource.capacity,
+                }),
+              available: t('kitchenConfig.viewer.station.available'),
+              unavailable: t('kitchenConfig.viewer.station.unavailable'),
+              stage: (stage) =>
+                t(`kitchenConfig.viewer.station.stages.${stage}`, {
+                  defaultValue: stage,
+                }),
             }}
             onClose={() => {
               setSelectedId(null);

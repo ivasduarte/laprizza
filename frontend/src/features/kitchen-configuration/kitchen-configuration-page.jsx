@@ -16,6 +16,7 @@ import {
 import KitchenConfigurationForm from './kitchen-configuration-form.jsx';
 import KitchenViewer from './kitchen-viewer.jsx';
 import FloorPlanView from './floor-plan/floor-plan-view.jsx';
+import LayoutDetails from './layout-details.jsx';
 import AssemblyLineConfigurationSection from '../assembly-line-configuration/assembly-line-configuration-section.jsx';
 import './kitchen-configuration.css';
 import Loading from '../../shared/ui/feedback/loading.jsx';
@@ -159,10 +160,9 @@ export default function KitchenConfigurationPage() {
       {viewingJson && (
         <div className="kitchen-config-card">
           <h2>{viewingJson.name}</h2>
-          <FloorPlanView content={viewingJson.content} />
-          <pre className="json-viewer">
-            {JSON.stringify(viewingJson.content, null, 2)}
-          </pre>
+          <LayoutDetails name={viewingJson.name} content={viewingJson.content}>
+            <FloorPlanView content={viewingJson.content} />
+          </LayoutDetails>
           <div className="kitchen-config-actions">
             <button className="secondary" onClick={() => setViewingJson(null)}>
               {t('kitchenConfig.closeBtn')}

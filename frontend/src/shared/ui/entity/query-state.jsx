@@ -1,7 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { normalizeError } from '../../api/error-normalizer.js';
 import { errorMessage } from '../../api/error-text.js';
+import { useSearchParams } from 'react-router-dom';
 import Loading from '../feedback/loading.jsx';
+import EmptyState from '../empty-state.jsx';
+import { clearedListParams } from './list-params.js';
 
 export default function QueryState({
   query,
@@ -13,9 +16,13 @@ export default function QueryState({
   unavailable = false,
   unavailableAction = null,
   loading = null,
+  onClear,
   children,
 }) {
   const { t } = useTranslation();
+  const [, setParams] = useSearchParams();
+  // Default "clear": the list pages keep the search and every filter in the address.
+  const clearListParams = () => setParams(clearedListParams);
   const detailMode = unavailableText !== undefined;
 
   const showUnavailable = () => (
@@ -68,12 +75,26 @@ export default function QueryState({
   if (detailMode && unavailable) return showUnavailable();
 
   if (isEmpty) {
+    // Nothing matches a search or a filter: offer the way back to the full list.
+    const clear = searchTerm ? (
+      <button
+        type="button"
+        className="secondary small"
+        onClick={onClear ?? clearListParams}
+      >
+        {t('emptyState.clear')}
+      </button>
+    ) : null;
     return (
-      <p className="message" role="status">
-        {searchTerm
-          ? (noResultsText ?? t('entity.noResults', { term: searchTerm }))
-          : (emptyText ?? t('entity.empty'))}
-      </p>
+      <EmptyState
+        seed={searchTerm ? 'no-results' : 'empty'}
+        text={
+          searchTerm
+            ? (noResultsText ?? t('entity.noResults', { term: searchTerm }))
+            : (emptyText ?? t('entity.empty'))
+        }
+        action={clear}
+      />
     );
   }
 

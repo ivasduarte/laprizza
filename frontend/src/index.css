@@ -1060,6 +1060,64 @@ button:disabled {
   opacity: 0.85;
 }
 
+/* 404 / 403 pages (status-page.jsx) */
+.status-page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem 3rem;
+  max-width: 52rem;
+  margin: 2rem auto;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border: 2px solid var(--color-outline);
+  border-radius: var(--radius);
+  background: var(--color-surface-elevated);
+  box-shadow: 6px 6px 0 var(--color-shadow);
+}
+
+.status-page-art {
+  flex: none;
+  width: clamp(7rem, 22vw, 11rem);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.status-page-body {
+  flex: 1 1 18rem;
+}
+
+.status-page-code {
+  margin: 0 0 0.5rem;
+  color: var(--color-primary);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme='dark'] .status-page-code {
+  color: var(--color-accent);
+}
+
+.status-page h1 {
+  margin-bottom: 0.75rem;
+}
+
+.status-page-message {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.status-page-hint {
+  margin: 0 0 1.5rem;
+  color: var(--color-muted);
+}
+
+.status-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
 /* Tables */
 
 table {

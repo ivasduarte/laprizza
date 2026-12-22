@@ -252,6 +252,11 @@
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
   transform: translateY(-50%);
   white-space: nowrap;
+  /* The card grows upwards from the object: with resources and steps it could pass the top
+     of the view, so it keeps a maximum height and scrolls. */
+  max-height: min(15rem, 38vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .viewer-card-head {
@@ -276,6 +281,31 @@
 .viewer-card dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
+}
+
+/* Station details: resources mapped to the object and the activities they run. */
+.viewer-card-section {
+  margin: 0 0 6px;
+  white-space: normal;
+  max-width: 18rem;
+}
+
+.viewer-card-section ul,
+.viewer-card-section ol {
+  margin: 2px 0 0;
+  padding-left: 1.1rem;
+}
+
+.viewer-card-ok {
+  color: #82d48a;
+}
+
+.viewer-card-off {
+  color: #ffb4a8;
+}
+
+.viewer-card-stage {
+  color: #cdb8a8;
 }
 
 .viewer-card-close {

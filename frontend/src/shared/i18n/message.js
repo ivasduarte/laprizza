@@ -6,6 +6,7 @@ import { web06PlanMessages } from './web06-plan-messages.js';
 import { visViewerMessages } from './vis-viewer-messages.js';
 import { customerFlowMessages } from './customer-flow-messages.js';
 import { navigationMessages } from './navigation-messages.js';
+import { opsMessages } from './ops-messages.js';
 
 const baseMessages = {
   en: {
@@ -595,7 +596,7 @@ const baseMessages = {
       activateBtn: 'Activate',
       deleteBtn: 'Delete',
       editBtn: 'Edit',
-      viewBtn: 'View JSON',
+      viewBtn: 'View details',
       closeBtn: 'Close',
       confirmDelete: 'Are you sure you want to delete this configuration?',
       confirmActivate:
@@ -1315,7 +1316,7 @@ const baseMessages = {
       activateBtn: 'Ativar',
       deleteBtn: 'Apagar',
       editBtn: 'Editar',
-      viewBtn: 'Ver JSON',
+      viewBtn: 'Ver detalhes',
       closeBtn: 'Fechar',
       confirmDelete: 'Tem a certeza que deseja apagar esta configuração?',
       confirmActivate:
@@ -1463,6 +1464,7 @@ export const messages = Object.fromEntries(
       visViewerMessages,
       customerFlowMessages,
       navigationMessages,
+      opsMessages,
     ].reduce(
       (merged, extra) => mergeMessages(merged, extra[language] ?? {}),
       dictionary

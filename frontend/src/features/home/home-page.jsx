@@ -12,6 +12,7 @@ import { usePermissions } from '../../shared/auth/use-can.js';
 import { can } from '../../shared/auth/permissions.js';
 import PublicLanding from './public-landing.jsx';
 import HeroVisual from './hero-visual.jsx';
+import DashboardCards from './dashboard-cards.jsx';
 import { restaurantInfo } from './restaurant-info.js';
 import './home.css';
 
@@ -68,6 +69,7 @@ export default function HomePage() {
             <BrandLogoLarge className="hero-logo" />
           </div>
         </section>
+        <DashboardCards />
         <QuickAccess links={quickLinks} />
       </>
     );

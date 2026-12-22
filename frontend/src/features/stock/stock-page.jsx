@@ -9,16 +9,8 @@ import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
 import Pagination from '../../shared/ui/entity/pagination.jsx';
 import { usePagination } from '../../shared/ui/entity/use-pagination.js';
 import StockAdjustForm from './stock-adjust-form.jsx';
+import { stockLevel } from './stock-level.js';
 import '../../shared/ui/entity/entity.css';
-
-/** Quantities (abstract units) at or below which a product is flagged in the list. */
-const LOW_STOCK_MAX = 1;
-
-function stockLevel(quantity) {
-  if (quantity <= 0) return 'out';
-  if (quantity <= LOW_STOCK_MAX) return 'low';
-  return null;
-}
 
 const byProductName = (a, b) =>
   (a.product?.name ?? '').localeCompare(b.product?.name ?? '');
