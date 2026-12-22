@@ -9,7 +9,7 @@
 | Allowed roles    | Guest and every authenticated user (permission `orders:create`, a Guest permission)                                |
 | Success response | 200 OK `{ items: [snapshot], total, currency: "EUR", quotedAt }`                                                   |
 | Error handling   | 400 `VALIDATION_ERROR` (Joi or business rules, every item checked), 401 (invalid token)                            |
-| ADRs             | [ADR-0060](../../adr/0060-pizza-price-as-the-sum-of-component-size-prices.md)                                      |
+| ADRs             | [ADR-0060](../../adr/0060-pizza-price-as-the-sum-of-component-size-prices.md), [ADR-0062](../../adr/0062-own-size-prices-for-predefined-pizzas.md) |
 
 ## Description
 
@@ -17,7 +17,7 @@ The client asks for the price and the snapshot of a draft before submitting it. 
 
 1. **Authorization and body:** `requirePermission(Permission.ORDERS_CREATE)` (a Guest without `Authorization` header gets the Guest principal), then `validateBody(quoteSchema)` (Joi, `abortEarly: false`, `stripUnknown`: a price or any other unknown field sent by the client is discarded). `componentIds` is required for `PERSONALIZED` and forbidden for `PREDEFINED`.
 2. **Catalogue:** `OrderService.quote` calls `orderCatalogueRepository.loadCatalogue({ pizzaProductIds, sizeIds, componentIds })`: predefined pizzas with their products, sizes, active component types and the components (chosen ones plus the default recipes) with their size configurations and allergens.
-3. **Lines:** `buildOrderLines(command, catalogue, { requireDelivery: false })` builds one snapshot per item (`buildOrderItem`): pizza, size, components sorted by assembly order with `stockUnits` and `price` for the size, `unitPrice` (sum of the component prices, in cents), `lineTotal` and the union of the allergens. All violations are collected into one `OrderValidationError`, mapped to `400 VALIDATION_ERROR` with `details[] = { field, type, message }`.
+3. **Lines:** `buildOrderLines(command, catalogue, { requireDelivery: false })` builds one snapshot per item (`buildOrderItem`): pizza, size, components sorted by assembly order with `stockUnits` and `price` for the size, `unitPrice` (`itemUnitPrice`: the predefined pizza's own price for the size, ADR-0062, or else the sum of the component prices, in cents), `lineTotal` and the union of the allergens. All violations are collected into one `OrderValidationError`, mapped to `400 VALIDATION_ERROR` with `details[] = { field, type, message }`.
 
 ## Diagram
 

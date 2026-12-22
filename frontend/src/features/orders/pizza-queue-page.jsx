@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useGetPizzaQueue } from '../../api/generated/orders/orders';
 import { useCan } from '../../shared/auth/use-can.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
+import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 import { formatDateTime } from './order-format.js';
 import OperationalBanner from './operational-banner.jsx';
 import {
@@ -19,6 +20,7 @@ import '../../shared/ui/entity/entity.css';
  */
 export default function PizzaQueuePage() {
   const { t, i18n } = useTranslation();
+  const mt = useMenuText();
   const canReadOrders = useCan('orders:read');
   const [statuses, setStatuses] = useState(['QUEUED', 'IN_PROGRESS']);
   const queue = useGetPizzaQueue(
@@ -101,8 +103,8 @@ export default function PizzaQueuePage() {
                   </td>
                   <td>{row.order?.deliveryMarker ?? t('orders.nonTable')}</td>
                   <td>
-                    <strong>{row.item?.pizza?.name}</strong> —{' '}
-                    {row.item?.size?.name}{' '}
+                    <strong>{mt(row.item?.pizza?.name)}</strong> —{' '}
+                    {mt(row.item?.size?.name)}{' '}
                     <span className="entity-badge">
                       {row.item?.kind === 'PERSONALIZED'
                         ? t('orders.personalized')
@@ -110,13 +112,13 @@ export default function PizzaQueuePage() {
                     </span>
                     <div className="entity-hint">
                       {(row.item?.components ?? [])
-                        .map((c) => c.name)
+                        .map((c) => mt(c.name))
                         .join(', ')}
                     </div>
                     {row.item?.allergens?.length > 0 && (
                       <div>
                         {t('orders.allergens')}:{' '}
-                        {row.item.allergens.map((a) => a.name).join(', ')}
+                        {row.item.allergens.map((a) => mt(a.name)).join(', ')}
                       </div>
                     )}
                   </td>

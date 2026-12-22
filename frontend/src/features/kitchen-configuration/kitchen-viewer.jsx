@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useKitchenConfiguration } from './use-kitchen-configuration.js';
 import KitchenScene from '../visualization3d/kitchen-scene.jsx';
 import Loading from '../../shared/ui/feedback/loading.jsx';
+import { summarizeLayout } from '../visualization3d/layout-summary.js';
 import ErrorBoundary from '../../shared/ui/feedback/error-boundary.js';
 import { useKitchenPlayback } from '../visualization3d/playback/use-kitchen-playback.js';
 
@@ -43,6 +44,8 @@ export default function KitchenViewer({ withPlayback = false }) {
 
   if (loading) return <Loading />;
 
+  const summary = summarizeLayout(activeConfig, assemblyLine);
+
   if (error || !activeConfig) {
     return (
       <p className="message message-error" role="alert">
@@ -64,7 +67,7 @@ export default function KitchenViewer({ withPlayback = false }) {
         flexDirection: 'column',
       }}
     >
-      <p data-testid="viewer-active-config" style={{ margin: '0 0 1rem 0' }}>
+      <p data-testid="viewer-active-config" style={{ margin: '0 0 0.25rem 0' }}>
         {t('kitchenConfig.viewer.showing', 'Showing')}:{' '}
         <strong>{activeConfig.name}</strong>
         {assemblyLine && (
@@ -77,6 +80,33 @@ export default function KitchenViewer({ withPlayback = false }) {
           </>
         )}
       </p>
+
+      <ul className="viewer-meta" aria-label={t('kitchenConfig.viewer.meta.title')}>
+        {summary.dimensions && (
+          <li>
+            {t('kitchenConfig.viewer.meta.dimensions', summary.dimensions)}
+          </li>
+        )}
+        <li>
+          {t('kitchenConfig.viewer.meta.elements', {
+            count: summary.elementCount,
+          })}
+        </li>
+        {summary.line && (
+          <li>
+            {t('kitchenConfig.viewer.meta.lineElements', {
+              count: summary.line.elementCount,
+            })}
+          </li>
+        )}
+        {summary.line?.wall && (
+          <li>
+            {t('kitchenConfig.viewer.meta.lineWall', {
+              wall: t(`kitchenConfig.viewer.meta.walls.${summary.line.wall}`),
+            })}
+          </li>
+        )}
+      </ul>
 
       {assemblyLineError && (
         <p

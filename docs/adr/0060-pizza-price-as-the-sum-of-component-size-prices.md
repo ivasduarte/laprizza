@@ -1,6 +1,6 @@
 # Pizza Price as the Sum of Component Size Prices
 
-- Status: accepted
+- Status: accepted, amended by [ADR-0062](0062-own-size-prices-for-predefined-pizzas.md) (own size prices of predefined pizzas)
 - Deciders: Development Team
 - Date: 2026-12-05
 

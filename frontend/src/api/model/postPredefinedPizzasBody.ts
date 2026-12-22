@@ -5,6 +5,7 @@
  * Current API version. Application version 0.1.0.
  * OpenAPI spec version: 2.0.0
  */
+import type { PredefinedPizzaSizePrices } from './predefinedPizzaSizePrices';
 
 export type PostPredefinedPizzasBody = {
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -19,4 +20,5 @@ export type PostPredefinedPizzasBody = {
      * @items.pattern ^[0-9a-fA-F]{24}$
      */
   componentIds: string[];
+  sizePrices?: PredefinedPizzaSizePrices;
 };

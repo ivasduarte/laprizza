@@ -31,6 +31,16 @@
   gap: 1rem;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
 }
+/* Grid cells may shrink below their content: a long option (forecast name, version and
+   dates) is cut with an ellipsis instead of running under the next field. */
+.ai-grid > * {
+  min-width: 0;
+}
+.ai-grid select {
+  width: 100%;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
 .ai-entry {
   display: grid;
   gap: 0.75rem;
@@ -46,6 +56,8 @@
 }
 .ai-scroll {
   overflow-x: auto;
+  /* Contains absolutely positioned descendants (visually-hidden labels). */
+  position: relative;
 }
 .ai-table {
   width: 100%;

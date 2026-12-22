@@ -5,11 +5,13 @@
  * Current API version. Application version 0.1.0.
  * OpenAPI spec version: 2.0.0
  */
+import type { PredefinedPizzaSizePrices } from './predefinedPizzaSizePrices';
 
 export interface PredefinedPizza {
   id?: string;
   productId?: string;
   sizeIds?: string[];
+  sizePrices?: PredefinedPizzaSizePrices;
   componentIds?: string[];
   isActive?: boolean;
 }

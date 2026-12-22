@@ -1,0 +1,167 @@
+/* "Perfect pizza" quiz: intro, one question at a time in big colour tiles, and the result. */
+
+.quiz-page {
+  max-width: 56rem;
+}
+
+.quiz-panel {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.quiz-intro {
+  justify-items: center;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border: 2px solid var(--color-outline);
+  border-radius: 20px;
+  background: var(--color-surface-elevated);
+  box-shadow: 4px 4px 0 var(--color-shadow);
+  text-align: center;
+}
+
+:root[data-theme='dark'] .quiz-intro {
+  border-color: var(--color-border-subtle);
+}
+
+.quiz-intro p {
+  max-width: 44ch;
+  margin: 0;
+}
+
+.quiz-intro > p:not(.entity-hint) {
+  font-size: 1.2rem;
+}
+
+.quiz-intro-art {
+  width: 9rem;
+  height: auto;
+}
+
+.quiz-progress {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--color-muted);
+  font-weight: 700;
+}
+
+.quiz-progress progress {
+  width: 100%;
+  height: 0.75rem;
+  accent-color: var(--color-primary);
+}
+
+.quiz-question {
+  margin: 0;
+  /* Clears the sticky header and the progress bar when a new step scrolls into view. */
+  scroll-margin-top: 14rem;
+  font-size: clamp(1.5rem, 4vw, 2.1rem);
+}
+
+/* Focused by script on each step, to be read out: it is not a control. */
+.quiz-question:focus {
+  outline: none;
+}
+
+.quiz-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiz-options > li {
+  display: flex;
+}
+
+/* Fixed light fills with dark text in both themes (over 9:1). */
+.quiz-option {
+  flex: 1;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: clamp(9rem, 24vw, 12rem);
+  padding: 1rem;
+  border-radius: 20px;
+  background: var(--quiz-tile);
+  color: #3a0c09;
+  font-size: clamp(1rem, 2.5vw, 1.2rem);
+  overflow-wrap: anywhere;
+}
+
+.quiz-options > li:nth-child(1) {
+  --quiz-tile: #fbd38a;
+}
+
+.quiz-options > li:nth-child(2) {
+  --quiz-tile: #f9c0b4;
+}
+
+.quiz-options > li:nth-child(3) {
+  --quiz-tile: #c9e3b4;
+}
+
+.quiz-options > li:nth-child(4) {
+  --quiz-tile: #bcdcf0;
+}
+
+.quiz-option:hover {
+  background: color-mix(in srgb, var(--quiz-tile) 80%, #fff);
+}
+
+/* The answer given before, when going back. */
+.quiz-option[aria-pressed='true'] {
+  outline: 4px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.quiz-option[aria-pressed='true']:focus-visible {
+  outline-color: var(--color-focus);
+}
+
+.quiz-option-emoji {
+  font-size: clamp(2.5rem, 8vw, 3.75rem);
+  line-height: 1.1;
+}
+
+.quiz-result {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  align-items: center;
+  gap: 1.5rem 2rem;
+}
+
+.quiz-persona h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.6rem;
+}
+
+.quiz-persona p {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.quiz-persona .quiz-also {
+  margin-top: 1.5rem;
+  font-weight: 700;
+}
+
+.quiz-persona ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quiz-options,
+  .quiz-result {
+    animation: quiz-in 0.2s ease-out;
+  }
+}
+
+@keyframes quiz-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

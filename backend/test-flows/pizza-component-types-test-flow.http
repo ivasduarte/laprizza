@@ -22,6 +22,40 @@ Content-Type: application/json
 ### Extração do Token do Manager
 @adminToken = {{loginAdmin.accessToken}}
 
+### 1.0 Ordens de montagem livres (200 OK)
+# A ordem de montagem é única entre os tipos ativos e a base de dados partilhada acumula tipos de
+# execuções anteriores: uma ordem aleatória pode já estar ocupada (409). Por isso as ordens usadas
+# neste ficheiro são escolhidas aqui entre as que nenhum tipo ativo usa.
+# @name freeOrders
+GET {{baseUrl}}/pizza-component-type
+Authorization: Bearer {{adminToken}}
+
+?? status == 200
+{{
+  const used = new Set((response.parsedBody ?? []).map((t) => t.assemblyOrder));
+  const pick = (min, max) => {
+    for (let i = 0; i < 10000; i++) {
+      const n = min + Math.floor(Math.random() * (max - min + 1));
+      if (!used.has(n)) {
+        used.add(n);
+        return n;
+      }
+    }
+    throw new Error(`No free assemblyOrder in [${min}, ${max}]`);
+  };
+  exports.orderReference = pick(10000, 19999);
+  exports.orderType = pick(20000, 29999);
+  exports.orderUnbounded = pick(30000, 39999);
+  exports.orderNullMax = pick(40000, 49999);
+  exports.orderEqual = pick(50000, 59999);
+  exports.orderIgnoreActive = pick(60000, 69999);
+  exports.orderNormalized = pick(70000, 79999);
+  exports.orderDuplicateName = pick(80000, 89999);
+  exports.orderDuplicateNameCase = pick(80000, 89999);
+  exports.orderUpdate = pick(90000, 99999);
+  exports.orderCustom = pick(200000, 299999);
+}}
+
 ### ==========================================
 ### 2: CRIAÇÃO E VALIDAÇÕES DO TIPO DE COMPONENTES DA PIZZA
 ### ==========================================
@@ -38,7 +72,7 @@ Content-Type: application/json
 
 {
   "name": "{{$randomInt 100000 999999}}",
-  "assemblyOrder": {{$randomInt 10000 19999}},
+  "assemblyOrder": {{orderReference}},
   "minQuantity": 0,
   "maxQuantity": 1
 }
@@ -58,7 +92,7 @@ Content-Type: application/json
 
 {
   "name": "Café {{runId}}",
-  "assemblyOrder": {{$randomInt 20000 29999}},
+  "assemblyOrder": {{orderType}},
   "minQuantity": 1,
   "maxQuantity": 3
 }
@@ -78,7 +112,7 @@ Content-Type: application/json
 
 {
   "name": "Sem Maximo {{runId}}",
-  "assemblyOrder": {{$randomInt 30000 39999}},
+  "assemblyOrder": {{orderUnbounded}},
   "minQuantity": 0
 }
 
@@ -95,7 +129,7 @@ Content-Type: application/json
 
 {
   "name": "Maximo Nulo {{runId}}",
-  "assemblyOrder": {{$randomInt 40000 49999}},
+  "assemblyOrder": {{orderNullMax}},
   "minQuantity": 0,
   "maxQuantity": null
 }
@@ -113,7 +147,7 @@ Content-Type: application/json
 
 {
   "name": "Igual {{runId}}",
-  "assemblyOrder": {{$randomInt 50000 59999}},
+  "assemblyOrder": {{orderEqual}},
   "minQuantity": 1,
   "maxQuantity": 1
 }
@@ -131,7 +165,7 @@ Content-Type: application/json
 
 {
   "name": "Ignora Ativo {{runId}}",
-  "assemblyOrder": {{$randomInt 60000 69999}},
+  "assemblyOrder": {{orderIgnoreActive}},
   "minQuantity": 0,
   "maxQuantity": 2,
   "isActive": false
@@ -151,7 +185,7 @@ Content-Type: application/json
 
 {
   "name": "   Sopa     {{runId}}   ",
-  "assemblyOrder": {{$randomInt 70000 79999}},
+  "assemblyOrder": {{orderNormalized}},
   "minQuantity": 0,
   "maxQuantity": 5
 }
@@ -168,7 +202,7 @@ Content-Type: application/json
 
 {
   "name": "{{typeName}}",
-  "assemblyOrder": {{$randomInt 80000 89999}},
+  "assemblyOrder": {{orderDuplicateName}},
   "minQuantity": 0,
   "maxQuantity": 1
 }
@@ -182,7 +216,7 @@ Content-Type: application/json
 
 {
   "name": "CAFE {{runId}}",
-  "assemblyOrder": {{$randomInt 80000 89999}},
+  "assemblyOrder": {{orderDuplicateNameCase}},
   "minQuantity": 0,
   "maxQuantity": 1
 }
@@ -628,7 +662,7 @@ Content-Type: application/json
 
 {
   "name": "Queijo {{runId}}",
-  "assemblyOrder": {{$randomInt 90000 99999}},
+  "assemblyOrder": {{orderUpdate}},
   "minQuantity": 0,
   "maxQuantity": null
 }
@@ -914,7 +948,7 @@ Content-Type: application/json
 
 {
   "name": "Personalizado {{runId}}",
-  "assemblyOrder": {{$randomInt 200000 299999}},
+  "assemblyOrder": {{orderCustom}},
   "minQuantity": 0,
   "maxQuantity": 1,
   "systemKey": "CHEESE",

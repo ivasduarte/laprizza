@@ -193,6 +193,17 @@ export function estimateUnitPrice(line, menu) {
   return Math.round(prices.reduce((sum, p) => sum + p * 100, 0)) / 100;
 }
 
+/** Estimated total of the draft (cents-exact); null when any line has no menu price. */
+export function estimatedTotal(draft, menu) {
+  let cents = 0;
+  for (const line of draft.items) {
+    const unit = estimateUnitPrice(line, menu);
+    if (unit === null) return null;
+    cents += Math.round(unit * 100) * line.quantity;
+  }
+  return cents / 100;
+}
+
 /**
  * Field errors of a rejected submission. A marker in use (409) is reported on the marker field,
  * even though conflicts carry no validation details.

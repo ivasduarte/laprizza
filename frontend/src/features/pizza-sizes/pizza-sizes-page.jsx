@@ -7,9 +7,43 @@ import { useCan } from '../../shared/auth/use-can.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import SearchBar from '../../shared/ui/entity/search-bar.jsx';
 import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
+import Pagination from '../../shared/ui/entity/pagination.jsx';
+import { usePagination } from '../../shared/ui/entity/use-pagination.js';
+import StatusSwitch from '../../shared/ui/entity/status-switch.jsx';
+import { useNotify } from '../../shared/feedback/use-feedback.js';
 import PizzaSizeDetail from './pizza-sizes-detail.jsx';
 import PizzaSizeForm from './pizza-sizes-form.jsx';
+import { usePizzaSizeActive } from './use-pizza-size-active.js';
+import { getPizzaSizeErrorKey } from './pizza-sizes-errors.js';
 import '../../shared/ui/entity/entity.css';
+
+/** Inline Active/Inactive switch of one row; errors become a toast (the row has no room). */
+function SizeStatusCell({ size, canWrite }) {
+  const notify = useNotify();
+  const { active, action, toggle, submitting } = usePizzaSizeActive(size);
+
+  const handleToggle = async () => {
+    const result = await toggle();
+    if (result.error && !result.error.global) {
+      notify({
+        type: 'error',
+        messageKey:
+          getPizzaSizeErrorKey(action, result.error) ??
+          `feedback.errors.${result.error.kind}`,
+      });
+    }
+  };
+
+  return (
+    <StatusSwitch
+      active={active}
+      name={size.name}
+      onToggle={handleToggle}
+      busy={submitting}
+      readOnly={!canWrite}
+    />
+  );
+}
 
 export default function PizzaSizesPage() {
   const { t } = useTranslation();
@@ -23,6 +57,7 @@ export default function PizzaSizesPage() {
   });
 
   const sizes = list.data ?? [];
+  const pagination = usePagination(sizes);
   const showForm = canWrite && (mode === 'new' || mode === 'edit');
   const panelOpen = Boolean(id) || (showForm && mode === 'new');
 
@@ -69,11 +104,6 @@ export default function PizzaSizesPage() {
     <div className="entity-page">
       <header className="entity-header">
         <h1>{t('pizzaSizes.title')}</h1>
-        {canWrite && !panelOpen && (
-          <button type="button" onClick={create}>
-            {t('pizzaSizes.create')}
-          </button>
-        )}
       </header>
 
       {!canWrite && <p className="message">{t('entity.readOnly')}</p>}
@@ -83,6 +113,13 @@ export default function PizzaSizesPage() {
       ) : (
         <>
           <SearchBar
+            action={
+              canWrite && (
+                <button type="button" onClick={create}>
+                  {t('pizzaSizes.create')}
+                </button>
+              )
+            }
             value={q}
             onSearch={search}
             label={t('pizzaSizes.searchLabel')}
@@ -105,7 +142,7 @@ export default function PizzaSizesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sizes.map((size) => {
+                  {pagination.items.map((size) => {
                     const active = size.isActive !== false;
                     return (
                       <tr
@@ -114,11 +151,7 @@ export default function PizzaSizesPage() {
                       >
                         <td>{size.name}</td>
                         <td>
-                          <span
-                            className={`entity-badge${active ? '' : ' is-inactive'}`}
-                          >
-                            {t(active ? 'entity.active' : 'entity.inactive')}
-                          </span>
+                          <SizeStatusCell size={size} canWrite={canWrite} />
                         </td>
                         <td>
                           <div className="entity-actions">
@@ -148,6 +181,7 @@ export default function PizzaSizesPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination pagination={pagination} nounKey="entity.nouns.sizes" />
           </QueryState>
         </>
       )}

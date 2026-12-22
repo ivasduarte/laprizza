@@ -8,10 +8,44 @@ import { useCan } from '../../shared/auth/use-can.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import SearchBar from '../../shared/ui/entity/search-bar.jsx';
 import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
+import Pagination from '../../shared/ui/entity/pagination.jsx';
+import { usePagination } from '../../shared/ui/entity/use-pagination.js';
+import StatusSwitch from '../../shared/ui/entity/status-switch.jsx';
+import { useNotify } from '../../shared/feedback/use-feedback.js';
 import ProductDetail from './products-detail.jsx';
 import ProductForm from './products-form.jsx';
+import { getProductErrorKey } from './products-errors.js';
+import { useProductActive } from './use-product-active.js';
 import { formatPrice, useProductReferences } from './use-product-references.js';
 import '../../shared/ui/entity/entity.css';
+
+/** Inline Active/Inactive switch of one row; errors become a toast (the row has no room). */
+function ProductStatusCell({ product, canWrite }) {
+  const notify = useNotify();
+  const { active, action, toggle, submitting } = useProductActive(product);
+
+  const handleToggle = async () => {
+    const result = await toggle();
+    if (result.error && !result.error.global) {
+      notify({
+        type: 'error',
+        messageKey:
+          getProductErrorKey(action, result.error) ??
+          `feedback.errors.${result.error.kind}`,
+      });
+    }
+  };
+
+  return (
+    <StatusSwitch
+      active={active}
+      name={product.name}
+      onToggle={handleToggle}
+      busy={submitting}
+      readOnly={!canWrite}
+    />
+  );
+}
 
 const BOOLEAN_FILTER = { yes: true, no: false, active: true, inactive: false };
 
@@ -30,6 +64,7 @@ function useProductFilters(q) {
       else next.delete(name);
       next.delete('id');
       next.delete('mode');
+      next.delete('page');
       return next;
     });
 
@@ -59,6 +94,7 @@ export default function ProductsPage() {
   });
 
   const products = list.data ?? [];
+  const pagination = usePagination(products);
   const showForm = canWrite && (mode === 'new' || mode === 'edit');
   const panelOpen = Boolean(id) || (showForm && mode === 'new');
 
@@ -119,11 +155,6 @@ export default function ProductsPage() {
     <div className="entity-page">
       <header className="entity-header">
         <h1>{t('products.title')}</h1>
-        {canWrite && !panelOpen && (
-          <button type="button" onClick={create}>
-            {t('products.create')}
-          </button>
-        )}
       </header>
 
       {!canWrite && <p className="message">{t('entity.readOnly')}</p>}
@@ -133,6 +164,13 @@ export default function ProductsPage() {
       ) : (
         <>
           <SearchBar
+            action={
+              canWrite && (
+                <button type="button" onClick={create}>
+                  {t('products.create')}
+                </button>
+              )
+            }
             value={q}
             onSearch={search}
             label={t('products.searchLabel')}
@@ -169,15 +207,17 @@ export default function ProductsPage() {
                 <thead>
                   <tr>
                     <th scope="col">{t('products.col.name')}</th>
+                    <th scope="col">{t('entity.status')}</th>
                     <th scope="col">{t('products.col.category')}</th>
                     <th scope="col">{t('products.col.sellable')}</th>
+                    <th scope="col">{t('products.col.price')}</th>
                     <th scope="col">{t('products.col.stock')}</th>
                     <th scope="col">{t('products.col.component')}</th>
                     <th scope="col">{t('entity.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {products.map((product) => {
+                  {pagination.items.map((product) => {
                     const active = product.isActive !== false;
                     const type = refs.typeById.get(
                       product.pizzaComponentTypeId
@@ -187,22 +227,30 @@ export default function ProductsPage() {
                         key={product.id}
                         className={active ? undefined : 'is-inactive'}
                       >
+                        <td>{product.name}</td>
                         <td>
-                          {product.name}{' '}
-                          {!active && (
-                            <span className="entity-badge is-inactive">
-                              {t('entity.inactive')}
-                            </span>
-                          )}
+                          <ProductStatusCell
+                            product={product}
+                            canWrite={canWrite}
+                          />
                         </td>
                         <td>
                           {refs.categoryById.get(product.categoryId)?.name ??
                             t('products.unknownCategory')}
                         </td>
                         <td>
-                          {product.sellable
+                          <span
+                            className={`entity-badge ${product.sellable ? 'is-active' : 'is-inactive'}`}
+                          >
+                            {t(
+                              product.sellable ? 'products.yes' : 'products.no'
+                            )}
+                          </span>
+                        </td>
+                        <td className="entity-num">
+                          {product.sellable && product.price != null
                             ? formatPrice(product.price, i18n.language)
-                            : t('products.no')}
+                            : '—'}
                         </td>
                         <td>
                           {t(
@@ -244,6 +292,10 @@ export default function ProductsPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              pagination={pagination}
+              nounKey="entity.nouns.products"
+            />
           </QueryState>
         </>
       )}

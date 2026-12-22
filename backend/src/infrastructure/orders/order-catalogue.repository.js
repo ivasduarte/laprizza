@@ -8,6 +8,9 @@ const idOf = (value) => (value ? String(value._id ?? value) : null);
 const validIds = (ids) =>
   [...new Set(ids.map(String))].filter((id) => mongoose.isValidObjectId(id));
 
+const toSizePrices = (pizza) =>
+  (pizza.sizePrices ?? []).map((s) => ({ pizzaSizeId: String(s.pizzaSizeId), price: s.price }));
+
 function toComponent(p) {
   return {
     id: String(p._id),
@@ -54,6 +57,7 @@ export async function loadCatalogue({ pizzaProductIds, sizeIds, componentIds }) 
         productActive: product.isActive !== false,
         sellable: product.sellable === true,
         sizeIds: (p.sizeIds ?? []).map(String),
+        sizePrices: toSizePrices(p),
         componentIds: (p.defaultConfiguration?.componentIds ?? []).map(String),
       };
     });
@@ -126,6 +130,7 @@ export async function loadMenuCatalogue(sources = DEFAULT_MENU_SOURCES) {
         productActive: product.isActive !== false,
         sellable: product.sellable === true,
         sizeIds: (p.sizeIds ?? []).map(String),
+        sizePrices: toSizePrices(p),
         componentIds: (p.defaultConfiguration?.componentIds ?? []).map(String),
       };
     });

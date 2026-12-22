@@ -299,6 +299,42 @@ export function cameraAtPose(current, point, setup) {
   };
 }
 
+/** Keyboard camera steps: angle per arrow press (radians) and distance factor per +/- press. */
+export const KEYBOARD_STEP = Object.freeze({
+  angle: Math.PI / 18,
+  zoom: 0.85,
+});
+
+/**
+ * Camera step of a key of the focused 3D view: arrows turn around the target (left/right) or
+ * tilt (up/down), + and - zoom, 0 or Home go back to the initial view. Null for any other key,
+ * so the key keeps its normal behaviour.
+ */
+export function keyboardCameraStep(key) {
+  const { angle, zoom } = KEYBOARD_STEP;
+  switch (key) {
+    case 'ArrowLeft':
+      return { azimuth: -angle };
+    case 'ArrowRight':
+      return { azimuth: angle };
+    case 'ArrowUp':
+      return { polar: -angle };
+    case 'ArrowDown':
+      return { polar: angle };
+    case '+':
+    case '=':
+      return { zoom };
+    case '-':
+    case '_':
+      return { zoom: 1 / zoom };
+    case '0':
+    case 'Home':
+      return { reset: true };
+    default:
+      return null;
+  }
+}
+
 /** Smooth start and end of a camera move (t from 0 to 1). */
 export const easeInOut = (t) =>
   t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;

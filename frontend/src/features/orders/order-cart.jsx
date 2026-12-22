@@ -5,26 +5,34 @@ import {
   MAX_QUANTITY_PER_ITEM,
   estimateUnitPrice,
 } from './order-draft.js';
+import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 
-function describeLine(line, menu) {
+function describeLine(line, menu, mt) {
   const pizza = menu.pizzas.find((p) => p.productId === line.pizzaProductId);
   const size = pizza?.sizes.find((s) => s.sizeId === line.sizeId);
   const componentNames =
     line.kind === ItemKind.PERSONALIZED
       ? line.componentIds.map(
-          (id) => menu.components.find((c) => c.id === id)?.name ?? id
+          (id) => mt(menu.components.find((c) => c.id === id)?.name) ?? id
         )
       : [];
   return {
-    pizzaName: pizza?.name ?? line.pizzaProductId,
-    sizeName: size?.name ?? line.sizeId,
+    pizzaName: mt(pizza?.name) ?? line.pizzaProductId,
+    sizeName: mt(size?.name) ?? line.sizeId,
     componentNames,
   };
 }
 
 /** Lines of the draft, with an estimated price; the quote gives the final one. */
-export default function OrderCart({ draft, menu, onQuantity, onRemove }) {
+export default function OrderCart({
+  draft,
+  menu,
+  onQuantity,
+  onRemove,
+  idPrefix = 'order-line',
+}) {
   const { t, i18n } = useTranslation();
+  const mt = useMenuText();
 
   if (draft.items.length === 0) {
     return (
@@ -61,9 +69,10 @@ export default function OrderCart({ draft, menu, onQuantity, onRemove }) {
           {draft.items.map((line, index) => {
             const { pizzaName, sizeName, componentNames } = describeLine(
               line,
-              menu
+              menu,
+              mt
             );
-            const quantityId = `order-line-${index}-quantity`;
+            const quantityId = `${idPrefix}-${index}-quantity`;
             return (
               <tr key={`${line.pizzaProductId}-${line.sizeId}-${index}`}>
                 <td>

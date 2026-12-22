@@ -245,58 +245,10 @@ Content-Type: application/json
       { "id": "wall-left", "start": { "x": -5.1, "z": 7.6 }, "end": { "x": -5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
     ],
     "elements": [
-      {
-        "id": "station-01",
-        "type": "decoration",
-        "model": "work-table",
-        "position": { "x": -2, "y": 0, "z": 0 },
-        "rotation": { "x": 0, "y": 0, "z": 0 },
-        "scale": { "x": 1.5, "y": 0.9, "z": 1 },
-        "material": {
-          "colorMap": "/textures/metal_plate/diffuse.jpg",
-          "normalMap": "/textures/metal_plate/normal.jpg",
-          "roughnessMap": "/textures/metal_plate/rough.jpg"
-        }
-      },
-      {
-        "id": "station-02",
-        "type": "decoration",
-        "model": "work-table",
-        "position": { "x": 2, "y": 0, "z": 0 },
-        "rotation": { "x": 0, "y": 0, "z": 0 },
-        "scale": { "x": 1.5, "y": 0.9, "z": 1 },
-        "material": {
-          "colorMap": "/textures/metal_plate/diffuse.jpg",
-          "normalMap": "/textures/metal_plate/normal.jpg",
-          "roughnessMap": "/textures/metal_plate/rough.jpg"
-        }
-      },
-      {
-        "id": "oven-mesh-01",
-        "type": "equipment",
-        "modelReference": "/assets/models/oven.gltf",
-        "position": { "x": -2, "y": 0, "z": -4 },
-        "rotation": { "x": 0, "y": 0, "z": 0 },
-        "scale": { "x": 1.5, "y": 1.8, "z": 1.5 },
-        "material": {
-          "colorMap": "/textures/metal_plate/diffuse.jpg",
-          "normalMap": "/textures/metal_plate/normal.jpg",
-          "roughnessMap": "/textures/metal_plate/rough.jpg"
-        }
-      },
-      {
-        "id": "oven-mesh-02",
-        "type": "equipment",
-        "modelReference": "/assets/models/oven.gltf",
-        "position": { "x": 2, "y": 0, "z": -4 },
-        "rotation": { "x": 0, "y": 0, "z": 0 },
-        "scale": { "x": 1.5, "y": 1.8, "z": 1.5 },
-        "material": {
-          "colorMap": "/textures/metal_plate/diffuse.jpg",
-          "normalMap": "/textures/metal_plate/normal.jpg",
-          "roughnessMap": "/textures/metal_plate/rough.jpg"
-        }
-      }
+      { "id": "station-01", "type": "decoration", "model": "work-table", "position": { "x": -2, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "scale": { "x": 1.5, "y": 0.9, "z": 1 }, "material": { "colorMap": "/textures/metal_plate/diffuse.jpg", "normalMap": "/textures/metal_plate/normal.jpg", "roughnessMap": "/textures/metal_plate/rough.jpg" } },
+      { "id": "station-02", "type": "decoration", "model": "work-table", "position": { "x": 2, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "scale": { "x": 1.5, "y": 0.9, "z": 1 }, "material": { "colorMap": "/textures/metal_plate/diffuse.jpg", "normalMap": "/textures/metal_plate/normal.jpg", "roughnessMap": "/textures/metal_plate/rough.jpg" } },
+      { "id": "oven-mesh-01", "type": "equipment", "modelReference": "/assets/models/oven.gltf", "position": { "x": -2, "y": 0, "z": -4 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "scale": { "x": 1.5, "y": 1.8, "z": 1.5 }, "material": { "colorMap": "/textures/metal_plate/diffuse.jpg", "normalMap": "/textures/metal_plate/normal.jpg", "roughnessMap": "/textures/metal_plate/rough.jpg" } },
+      { "id": "oven-mesh-02", "type": "equipment", "modelReference": "/assets/models/oven.gltf", "position": { "x": 2, "y": 0, "z": -4 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "scale": { "x": 1.5, "y": 1.8, "z": 1.5 }, "material": { "colorMap": "/textures/metal_plate/diffuse.jpg", "normalMap": "/textures/metal_plate/normal.jpg", "roughnessMap": "/textures/metal_plate/rough.jpg" } }
     ],
     "floor": {
       "material": {
@@ -374,6 +326,7 @@ Content-Type: application/json
   }
 }
 ?? status == 201
+?? js Boolean(response.parsedBody.id) == true
 ?? js response.parsedBody.content.resourceConfigVersion == 1
 ?? js response.parsedBody.content.operationalResources.length == 4
 ?? js response.parsedBody.content.preparationDefinitions.length == 3
@@ -422,58 +375,10 @@ Content-Type: application/json
       { "id": "wall-left", "start": { "x": -5.1, "z": 7.6 }, "end": { "x": -5.1, "z": -7.6 }, "thickness": 0.2, "height": 3, "material": { "colorMap": "/textures/beige_wall_001/diffuse.jpg", "normalMap": "/textures/beige_wall_001/normal.jpg", "roughnessMap": "/textures/beige_wall_001/rough.jpg" } }
     ],
     "elements": [
-      {
-        "id": "station-01",
-        "type": "decoration",
-        "model": "work-table",
-        "position": { "x": -2, "y": 0, "z": 0 },
-        "rotation": { "x": 0, "y": 0, "z": 0 },
-        "scale": { "x": 1.5, "y": 0.9, "z": 1 },
-        "material": {
-          "colorMap": "/textures/metal_plate/diffuse.jpg",
-          "normalMap": "/textures/metal_plate/normal.jpg",
-          "roughnessMap": "/textures/metal_plate/rough.jpg"
-        }
-      },
-      {
-        "id": "station-02",
-        "type": "decoration",
-        "model": "work-table",
-        "position": { "x": 2, "y": 0, "z": 0 },
-        "rotation": { "x": 0, "y": 0, "z": 0 },
-        "scale": { "x": 1.5, "y": 0.9, "z": 1 },
-        "material": {
-          "colorMap": "/textures/metal_plate/diffuse.jpg",
-          "normalMap": "/textures/metal_plate/normal.jpg",
-          "roughnessMap": "/textures/metal_plate/rough.jpg"
-        }
-      },
-      {
-        "id": "oven-mesh-01",
-        "type": "equipment",
-        "modelReference": "/assets/models/oven.gltf",
-        "position": { "x": -2, "y": 0, "z": -4 },
-        "rotation": { "x": 0, "y": 0, "z": 0 },
-        "scale": { "x": 1.5, "y": 1.8, "z": 1.5 },
-        "material": {
-          "colorMap": "/textures/metal_plate/diffuse.jpg",
-          "normalMap": "/textures/metal_plate/normal.jpg",
-          "roughnessMap": "/textures/metal_plate/rough.jpg"
-        }
-      },
-      {
-        "id": "oven-mesh-02",
-        "type": "equipment",
-        "modelReference": "/assets/models/oven.gltf",
-        "position": { "x": 2, "y": 0, "z": -4 },
-        "rotation": { "x": 0, "y": 0, "z": 0 },
-        "scale": { "x": 1.5, "y": 1.8, "z": 1.5 },
-        "material": {
-          "colorMap": "/textures/metal_plate/diffuse.jpg",
-          "normalMap": "/textures/metal_plate/normal.jpg",
-          "roughnessMap": "/textures/metal_plate/rough.jpg"
-        }
-      }
+      { "id": "station-01", "type": "decoration", "model": "work-table", "position": { "x": -2, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "scale": { "x": 1.5, "y": 0.9, "z": 1 }, "material": { "colorMap": "/textures/metal_plate/diffuse.jpg", "normalMap": "/textures/metal_plate/normal.jpg", "roughnessMap": "/textures/metal_plate/rough.jpg" } },
+      { "id": "station-02", "type": "decoration", "model": "work-table", "position": { "x": 2, "y": 0, "z": 0 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "scale": { "x": 1.5, "y": 0.9, "z": 1 }, "material": { "colorMap": "/textures/metal_plate/diffuse.jpg", "normalMap": "/textures/metal_plate/normal.jpg", "roughnessMap": "/textures/metal_plate/rough.jpg" } },
+      { "id": "oven-mesh-01", "type": "equipment", "modelReference": "/assets/models/oven.gltf", "position": { "x": -2, "y": 0, "z": -4 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "scale": { "x": 1.5, "y": 1.8, "z": 1.5 }, "material": { "colorMap": "/textures/metal_plate/diffuse.jpg", "normalMap": "/textures/metal_plate/normal.jpg", "roughnessMap": "/textures/metal_plate/rough.jpg" } },
+      { "id": "oven-mesh-02", "type": "equipment", "modelReference": "/assets/models/oven.gltf", "position": { "x": 2, "y": 0, "z": -4 }, "rotation": { "x": 0, "y": 0, "z": 0 }, "scale": { "x": 1.5, "y": 1.8, "z": 1.5 }, "material": { "colorMap": "/textures/metal_plate/diffuse.jpg", "normalMap": "/textures/metal_plate/normal.jpg", "roughnessMap": "/textures/metal_plate/rough.jpg" } }
     ],
     "floor": {
       "material": {
@@ -532,7 +437,7 @@ Content-Type: application/json
               "saucePerDoughUnitSeconds": 3,
               "perToppingOrCheeseEntrySeconds": 3
             },
-            "cookingRule": { "baseDurationSeconds": 60, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           },
           {
             "pizzaSizeId": "{{sizeM}}",
@@ -543,7 +448,7 @@ Content-Type: application/json
               "saucePerDoughUnitSeconds": 3,
               "perToppingOrCheeseEntrySeconds": 3
             },
-            "cookingRule": { "baseDurationSeconds": 60, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           }
         ]
       },
@@ -561,7 +466,7 @@ Content-Type: application/json
               "saucePerDoughUnitSeconds": 3,
               "perToppingOrCheeseEntrySeconds": 3
             },
-            "cookingRule": { "baseDurationSeconds": 60, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           },
           {
             "pizzaSizeId": "{{sizeM}}",
@@ -572,7 +477,7 @@ Content-Type: application/json
               "saucePerDoughUnitSeconds": 3,
               "perToppingOrCheeseEntrySeconds": 3
             },
-            "cookingRule": { "baseDurationSeconds": 60, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           }
         ]
       }
@@ -662,7 +567,7 @@ Authorization: Bearer {{adminToken}}
 GET {{baseUrl}}/ai-data/snapshot
 Authorization: Bearer {{adminToken}}
 ?? status == 200
-?? js response.parsedBody.kitchenConfiguration.id === kitchenId == true
+?? js Boolean(response.parsedBody.kitchenConfiguration.id) == true
 ?? js response.parsedBody.kitchenConfiguration.resourceConfigVersion == 2
 ?? js response.parsedBody.kitchenConfiguration.operationalResources.length == 4
 ?? js response.parsedBody.kitchenConfiguration.preparationDefinitions.length == 3

@@ -2,8 +2,11 @@
  * Light is the default; [data-theme='dark'] is set on <html> by index.html / theme-store.js. */
 :root {
   color-scheme: light;
-  /* The only typeface of the application (system UI font): one font for daily use. */
-  --font-app: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Type pairing (self-hosted, main.jsx): a bold display serif for headings and banners, and a
+   * humanist sans for body text, prices and table data. System fonts are the fallbacks. */
+  --font-app:
+    'Source Sans 3 Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   --color-primary: #c8231a;
   --color-primary-dark: #9e1a13;
   --color-on-primary: #fff;
@@ -12,14 +15,26 @@
   --color-shadow: #3a0c09;
   --color-accent: #f6b92a;
   --color-accent-soft: #fde7a8;
+  --color-on-accent: #3a0c09; /* text/icons on the accent fill (same in both themes) */
+  /* One active treatment for every selected/open control (language, ☰, account, current page). */
+  --color-active-bg: var(--color-accent);
+  --color-on-active: var(--color-on-accent);
   --color-bg: #fff6e5;
-  --color-bg-dot: rgba(58, 12, 9, 0.07);
+  --color-bg-dot: rgba(
+    58,
+    12,
+    9,
+    0.045
+  ); /* texture only: stays calm at zoomed-out views */
   --color-text: #2a1512;
   --color-muted: #6b5450;
   --color-link: #9e1a13;
   --color-surface: #fff;
   --color-surface-alt: #f9f4ec;
+  --color-surface-elevated: #fff; /* quick-access cards, lifted above the page */
+  --color-surface-hover: #fde7a8; /* hover/focus highlight of elevated surfaces */
   --color-border: #e6d5bd;
+  --color-border-subtle: #e6d5bd;
   --color-border-strong: #8a6f68;
   --color-focus: #3a0c09;
   --color-info: #1d5fa8;
@@ -37,12 +52,16 @@
   --color-code-text: #fff6e5;
   --color-hero-bg: #f6b92a;
   --color-hero-text: #3a0c09;
+  --color-hero-text-secondary: #5c2a14; /* 6.6:1 on the hero gold */
+  --color-hero-border: #3a0c09;
+  --color-hero-shadow: rgba(58, 12, 9, 0.8);
+  --color-hero-glow: 255 246 229; /* RGB channels, used as rgb(var(--color-hero-glow) / a) */
   --color-footer-bg: #3a0c09;
   --color-footer-text: #fff6e5;
   --color-backdrop: rgba(42, 21, 18, 0.55);
   --radius: 14px;
   --space-page: clamp(1rem, 4vw, 2rem);
-  --max-width: 76rem;
+  --max-width: 82.5rem; /* 1320px: tables, grids and the 3D viewport use the width of large screens */
   --header-max-width: 92rem;
   --header-h: 4.5rem;
   --control-size: 2.5rem;
@@ -50,24 +69,29 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-primary: #c8231a;
-  --color-primary-dark: #a81d15;
+  /* Surfaces step up page → surface → elevated; contrast ratios are against the darkest surface they sit on. */
+  --color-primary: #b91c1c; /* accent red; #fff on it 6.5:1 */
+  --color-primary-dark: #991b1b;
   --color-on-primary: #fff;
-  --color-ink: #fbe7c6;
+  --color-ink: #f7efe4; /* text-primary: headings stay crisp (14.5:1 on elevated) */
   --color-outline: #d9c2a0;
   --color-shadow: #000;
-  --color-accent: #f6b92a;
+  --color-accent: #f2b705; /* accent gold */
   --color-accent-soft: #4a3410;
-  --color-bg: #17100e;
-  --color-bg-dot: rgba(251, 231, 198, 0.06);
-  --color-text: #f3e6d8;
-  --color-muted: #bfa9a0;
+  --color-bg: #140c07; /* bg-page */
+  --color-bg-dot: rgba(247, 239, 228, 0.035);
+  --color-text: #ecdfcf; /* body copy, a step softer than headings (12.6:1 on elevated) */
+  --color-muted: #cbb9a4; /* text-secondary (8.7:1 on elevated) */
   --color-link: #ff8f80;
-  --color-surface: #241815;
-  --color-surface-alt: #2d1f1b;
-  --color-border: #4a3631;
+  --color-surface: #21140c; /* bg-surface */
+  --color-surface-alt: #2c1b10;
+  --color-surface-elevated: #2c1b10; /* bg-surface-elevated */
+  --color-surface-hover: #3a2415;
+  --color-border: #4a3424;
+  /* Gold card/badge edges: 0.55 keeps them at 3.5:1 or more on every dark surface (0.28 was 1.9:1). */
+  --color-border-subtle: rgba(242, 183, 5, 0.55);
   --color-border-strong: #8a716a;
-  --color-focus: #f6b92a;
+  --color-focus: #f2b705;
   --color-info: #8cbcf2;
   --color-info-bg: #132439;
   --color-success: #82d48a;
@@ -76,13 +100,17 @@
   --color-warning-bg: #33240f;
   --color-error: #ff8088;
   --color-error-bg: #3a1418;
-  --color-on-status: #17100e;
+  --color-on-status: #140c07;
   --color-danger: #c42a34;
   --color-danger-hover: #a3212a;
   --color-code-bg: #0e0907;
   --color-code-text: #f3e6d8;
   --color-hero-bg: #2f1f12;
-  --color-hero-text: #fbe7c6;
+  --color-hero-text: #f7efe4;
+  --color-hero-text-secondary: #cbb9a4; /* 8.3:1 on the hero brown */
+  --color-hero-border: rgba(242, 183, 5, 0.55);
+  --color-hero-shadow: rgba(0, 0, 0, 0.55);
+  --color-hero-glow: 242 183 5;
   --color-footer-bg: #0e0907;
   --color-footer-text: #f3e6d8;
   --color-backdrop: rgba(0, 0, 0, 0.65);
@@ -130,14 +158,29 @@ h1,
 h2,
 h3 {
   color: var(--color-ink);
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
   font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 h1 {
   margin-top: 0;
   font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+
+/* Numbers line up in tables, prices and times. */
+table,
+.entity-num,
+.menu-card-price,
+.builder-option-price,
+.builder-price,
+time {
+  font-variant-numeric: tabular-nums;
 }
 
 a {
@@ -148,7 +191,9 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible {
+textarea:focus-visible,
+/* :where() keeps the specificity low: components with their own focus style still win. */
+:where(summary, [tabindex]:not([tabindex='-1'])):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -199,8 +244,84 @@ textarea:focus-visible {
   margin-left: auto;
 }
 
+/* Body: page content, plus the staff sidebar on wide screens. */
+.layout-body {
+  display: flex;
+  flex: 1;
+  width: 100%;
+}
+
+.layout-sidebar,
+.layout-topbar {
+  display: none;
+}
+
+/* Staff and managers (wide screens): persistent sidebar; the ☰ menu is not needed. */
+@media (min-width: 64rem) {
+  .layout[data-nav='sidebar'] .layout-nav {
+    display: none;
+  }
+
+  .layout[data-nav='sidebar'] .layout-sidebar {
+    position: sticky;
+    top: calc(
+      var(--header-h) + 6px
+    ); /* below the header border and accent line */
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 1rem;
+    align-self: flex-start;
+    width: 15.5rem;
+    max-height: calc(100dvh - var(--header-h) - 6px);
+    padding: 1.25rem 0.75rem 1.5rem max(0.75rem, env(safe-area-inset-left));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-right: 2px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .layout-sidebar .nav-group-top .nav-list {
+    flex-direction: column;
+  }
+
+  .layout-sidebar .nav-list a {
+    padding: 0.5rem 0.85rem;
+  }
+
+  .layout-sidebar .nav-group-title {
+    padding-inline: 0.85rem;
+  }
+}
+
+/* Visitors and customers (tablet and up): one row of links under the header. */
+@media (min-width: 48rem) {
+  .layout[data-nav='topbar'] .layout-nav {
+    display: none;
+  }
+
+  .layout[data-nav='topbar'] .layout-topbar {
+    display: block;
+    max-width: var(--header-max-width);
+    margin: 0 auto;
+    padding: 0.4rem max(var(--space-page), env(safe-area-inset-right)) 0.5rem
+      max(var(--space-page), env(safe-area-inset-left));
+  }
+}
+
+.nav-list.nav-list-inline {
+  flex-flow: row wrap;
+  gap: 0.35rem;
+}
+
+.nav-list.nav-list-inline a {
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+}
+
 .layout-main {
   flex: 1;
+  min-width: 0;
   width: 100%;
   max-width: var(--max-width);
   margin: 0 auto;
@@ -224,9 +345,9 @@ textarea:focus-visible {
   gap: 0.5rem 1rem;
   max-width: var(--max-width);
   margin: 0 auto;
-  padding: 0.9rem var(--space-page);
-  padding-bottom: max(0.9rem, env(safe-area-inset-bottom));
-  font-size: 0.9rem;
+  padding: 0.5rem var(--space-page);
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  font-size: 0.85rem;
 }
 
 .layout-footer p {
@@ -241,25 +362,56 @@ textarea:focus-visible {
   font-weight: 800;
 }
 
-.backend-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+/* Hospitality footer (shared/ui/site-footer.jsx). */
+.site-footer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  align-items: start;
+  gap: 1.25rem 2rem;
+  padding-top: 1.75rem;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  font-size: 0.9rem;
 }
 
-.backend-dot {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-  background: #9aa0a6;
+.site-footer-title {
+  margin: 0 0 0.5rem;
+  color: var(--color-accent);
+  font-family: var(--font-display);
+  font-size: 1rem;
 }
 
-.backend-status-ok .backend-dot {
-  background: #5fd068;
+.site-footer-list {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  font-style: normal;
+  list-style: none;
 }
 
-.backend-status-unreachable .backend-dot {
-  background: #ff6b5e;
+.site-footer a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+.site-footer a:hover {
+  color: var(--color-accent);
+}
+
+.site-footer-bottom {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 246, 229, 0.25);
+  font-size: 0.85rem;
+}
+
+.site-footer-ai {
+  max-width: 70ch;
+  opacity: 0.9;
 }
 
 /* Brand */
@@ -292,9 +444,10 @@ textarea:focus-visible {
 
 .brand-name {
   color: var(--color-primary);
+  font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 900;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
@@ -366,12 +519,13 @@ textarea:focus-visible {
 }
 
 .nav-list a:hover {
-  background: var(--color-accent-soft);
+  background: var(--color-surface-hover);
 }
 
+/* Current page: the same active treatment as the header controls (red is for primary actions). */
 .nav-list a[aria-current='page'] {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-active-bg);
+  color: var(--color-on-active);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -397,7 +551,32 @@ textarea:focus-visible {
 }
 
 .icon-button:hover {
-  background: var(--color-accent-soft);
+  background: var(--color-surface-hover);
+}
+
+/* Active state shared by every header control (menu open, account menu open, selected
+   language, current page in the menu): --color-active-bg fill, dark ink and a "pressed"
+   shadow. Red stays reserved for primary actions. */
+.icon-button[aria-pressed='true'],
+.icon-button[aria-expanded='true'] {
+  background: var(--color-active-bg);
+  box-shadow: 0 1px 0 var(--color-shadow);
+  color: var(--color-on-active);
+  transform: translateY(2px);
+}
+
+/* The theme toggle shows a persistent preference, not a transient selection: the sun/moon
+   icon carries its state (and aria-pressed for assistive tech), so it keeps the neutral
+   surface and dark mode does not show a permanently lit gold button next to the language pill. */
+.icon-button.theme-toggle[aria-pressed='true'] {
+  background: var(--color-surface);
+  box-shadow: 0 3px 0 var(--color-shadow);
+  color: var(--color-ink);
+  transform: none;
+}
+
+.icon-button.theme-toggle[aria-pressed='true']:hover {
+  background: var(--color-surface-hover);
 }
 
 .icon-button.is-placeholder {
@@ -468,7 +647,7 @@ textarea:focus-visible {
   inset: 0 auto 0 0;
   width: var(--lang-option);
   border-radius: 999px;
-  background: var(--color-primary);
+  background: var(--color-active-bg);
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
   transform: translateX(calc(var(--lang-index) * 100%));
 }
@@ -494,7 +673,7 @@ textarea:focus-visible {
 }
 
 .lang-switch-option:has(input:checked) {
-  color: var(--color-on-primary);
+  color: var(--color-on-active);
 }
 
 .lang-switch-option:has(input:focus-visible) {
@@ -508,9 +687,8 @@ textarea:focus-visible {
   position: relative;
 }
 
+/* Signed in: neutral round button with the initial; accent only when the menu is open. */
 .account-button.is-authenticated {
-  background: var(--color-accent);
-  color: #3a0c09;
   font-weight: 900;
 }
 
@@ -738,6 +916,208 @@ button:disabled {
   background: var(--color-error-bg);
 }
 
+/* Tags (allergens, dietary info): icon + text, never colour alone. */
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.6rem;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.tag-allergen {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.tag-safe {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+/* Line-art pizza: placeholder for product photos (same warm colours in both themes). */
+
+.pizza-art {
+  display: block;
+}
+
+.pizza-art-crust {
+  fill: #e6a85c;
+  stroke: var(--color-outline);
+  stroke-width: 2.5;
+}
+
+.pizza-art-sauce {
+  fill: #c8462b;
+}
+
+.pizza-art-cheese {
+  fill: #f8d77a;
+}
+
+.pizza-art-topping {
+  fill: #a8281f;
+  stroke: #6e1712;
+  stroke-width: 1;
+}
+
+.pizza-art-basil {
+  fill: #3f8a3a;
+}
+
+/* Drinks with no photo (shared/ui/drink-illustration.jsx). */
+.drink-art-glass {
+  fill: rgba(255, 255, 255, 0.28);
+  stroke: var(--color-outline);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.drink-art-liquid--lime {
+  fill: #cfe58a;
+}
+
+.drink-art-liquid--cola {
+  fill: #5a2a1a;
+}
+
+.drink-art-liquid--orange {
+  fill: #f29a2e;
+}
+
+.drink-art-liquid--amber {
+  fill: #e8b44a;
+}
+
+.drink-art-liquid--red {
+  fill: #b8323a;
+}
+
+.drink-art-bubble {
+  fill: rgba(255, 255, 255, 0.75);
+}
+
+.drink-art-straw {
+  fill: none;
+  stroke: #c8462b;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.drink-art-lemon {
+  fill: #f8d77a;
+  stroke: var(--color-outline);
+  stroke-width: 2;
+}
+
+.drink-art-lemon-slice {
+  fill: none;
+  stroke: rgba(58, 12, 9, 0.35);
+  stroke-width: 1.2;
+}
+
+.pizza-art-slice {
+  fill: none;
+  stroke: rgba(58, 12, 9, 0.35);
+  stroke-width: 1.2;
+}
+
+/* Friendly empty state (no results, everything filtered out). */
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2rem 1rem;
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.empty-state p {
+  max-width: 40ch;
+  margin: 0;
+}
+
+.empty-state-art {
+  width: 5rem;
+  height: 5rem;
+  opacity: 0.85;
+}
+
+/* 404 / 403 pages (status-page.jsx) */
+.status-page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem 3rem;
+  max-width: 52rem;
+  margin: 2rem auto;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border: 2px solid var(--color-outline);
+  border-radius: var(--radius);
+  background: var(--color-surface-elevated);
+  box-shadow: 6px 6px 0 var(--color-shadow);
+}
+
+.status-page-art {
+  flex: none;
+  width: clamp(7rem, 22vw, 11rem);
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.status-page-body {
+  flex: 1 1 18rem;
+}
+
+.status-page-code {
+  margin: 0 0 0.5rem;
+  color: var(--color-primary);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme='dark'] .status-page-code {
+  color: var(--color-accent);
+}
+
+.status-page h1 {
+  margin-bottom: 0.75rem;
+}
+
+.status-page-message {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.status-page-hint {
+  margin: 0 0 1.5rem;
+  color: var(--color-muted);
+}
+
+.status-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
 /* Tables */
 
 table {
@@ -769,27 +1149,26 @@ th {
   gap: clamp(1rem, 4vw, 2.5rem);
   padding: clamp(1.5rem, 5vw, 3.5rem);
   overflow: hidden;
-  border: 2px solid var(--color-outline);
+  border: 1.5px solid var(--color-hero-border);
   border-radius: 28px;
+  /* A wide ellipse with several stops fades the glow behind the logo out smoothly, with no visible ring. */
   background:
     radial-gradient(
-      circle at 85% 40%,
-      rgba(255, 246, 229, 0.55),
-      transparent 55%
+      ellipse 75% 110% at 85% 45%,
+      rgb(var(--color-hero-glow) / var(--hero-glow-a, 0.5)) 0%,
+      rgb(var(--color-hero-glow) / var(--hero-glow-b, 0.22)) 38%,
+      rgb(var(--color-hero-glow) / var(--hero-glow-c, 0.06)) 62%,
+      transparent 82%
     ),
     var(--color-hero-bg);
-  box-shadow: 8px 8px 0 var(--color-shadow);
+  box-shadow: 6px 6px 0 var(--color-hero-shadow);
   color: var(--color-hero-text);
 }
 
 :root[data-theme='dark'] .hero {
-  background:
-    radial-gradient(
-      circle at 85% 40%,
-      rgba(246, 185, 42, 0.22),
-      transparent 60%
-    ),
-    var(--color-hero-bg);
+  --hero-glow-a: 0.2;
+  --hero-glow-b: 0.09;
+  --hero-glow-c: 0.025;
 }
 
 .hero h1 {
@@ -800,6 +1179,7 @@ th {
 .hero-lead {
   max-width: 32rem;
   margin: 0 0 1.5rem;
+  color: var(--color-hero-text-secondary);
   font-size: 1.2rem;
 }
 
@@ -819,6 +1199,140 @@ th {
   transform: rotate(-4deg);
 }
 
+/* Public hero: editorial headline + food art (photo or illustration) framed by line art. */
+.hero-public {
+  --hero-line: var(--color-hero-text);
+  --hero-basil: #2f6b2a;
+}
+
+:root[data-theme='dark'] .hero-public {
+  --hero-line: var(--color-accent);
+  --hero-basil: #82d48a;
+}
+
+.hero-public h1 {
+  max-width: 14ch;
+  margin-bottom: 1rem;
+  font-size: clamp(2.3rem, 5.6vw, 4rem);
+  font-weight: 850;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+
+.hero-eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--color-hero-text-secondary);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hero-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 2rem);
+}
+
+.hero-plate {
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid var(--color-hero-border);
+  border-radius: 50%;
+  background: var(--color-surface-elevated);
+  box-shadow: 6px 6px 0 var(--color-hero-shadow);
+}
+
+.hero-pizza {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 6%;
+  transform: rotate(-8deg);
+}
+
+.hero-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.line-art {
+  display: block;
+  color: var(--hero-line, var(--color-ink));
+}
+
+.hero-basil,
+.hero-flour {
+  position: absolute;
+  pointer-events: none;
+}
+
+.hero-basil {
+  width: clamp(3rem, 9vw, 4.75rem);
+  color: var(--hero-basil);
+}
+
+.hero-basil-a {
+  top: 0;
+  left: 0;
+  transform: rotate(-24deg);
+}
+
+.hero-basil-b {
+  right: 2%;
+  bottom: 18%;
+  width: clamp(2.4rem, 7vw, 3.6rem);
+  transform: rotate(140deg);
+}
+
+.hero-flour {
+  top: 6%;
+  right: 0;
+  width: clamp(4rem, 12vw, 6.5rem);
+  opacity: 0.7;
+}
+
+.hero-badge {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.35rem 0.9rem 0.35rem 0.4rem;
+  border: 2px solid var(--color-hero-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: 3px 3px 0 var(--color-hero-shadow);
+  color: var(--color-ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.hero-oven {
+  width: 2.4rem;
+  height: 2.4rem;
+  color: var(--color-primary);
+}
+
+:root[data-theme='dark'] .hero-oven {
+  color: var(--color-accent);
+}
+
+@media (max-width: 40rem) {
+  .hero-visual {
+    max-width: 20rem;
+  }
+}
+
 @keyframes float {
   0%,
   100% {
@@ -829,8 +1343,14 @@ th {
   }
 }
 
+/* The staff logo and the public hero photo share the same gentle float. */
+.hero-plate {
+  transform: rotate(-4deg);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .hero-logo {
+  .hero-logo,
+  .hero-plate {
     animation: float 5s ease-in-out infinite;
   }
 }
@@ -843,10 +1363,21 @@ th {
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  grid-auto-rows: 1fr;
   gap: 1.1rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.home-section + .home-section {
+  margin-top: 2rem;
+}
+
+.home-section-title {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+  color: var(--color-muted);
 }
 
 .card-grid > li {
@@ -859,10 +1390,11 @@ th {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  min-height: 4.5rem; /* one- and two-line labels get the same card height */
   padding: 1.1rem 1.25rem;
   border: 2px solid var(--color-outline);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--color-surface-elevated);
   box-shadow: 4px 4px 0 var(--color-shadow);
   color: var(--color-ink);
   font-size: 1.1rem;
@@ -871,13 +1403,25 @@ th {
   transition:
     transform 0.1s,
     box-shadow 0.1s,
-    background-color 0.15s;
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
-.card:hover {
-  background: var(--color-accent-soft);
+/* Dark: the card is lifted by its lighter surface, so a thin gold border is enough at rest. */
+:root[data-theme='dark'] .card {
+  border-color: var(--color-border-subtle);
+}
+
+.card:hover,
+.card:focus-visible {
+  background: var(--color-surface-hover);
   box-shadow: 6px 6px 0 var(--color-shadow);
   transform: translate(-2px, -2px);
+}
+
+:root[data-theme='dark'] .card:hover,
+:root[data-theme='dark'] .card:focus-visible {
+  border-color: var(--color-accent);
 }
 
 /* Authentication pages */
@@ -978,6 +1522,237 @@ th {
 }
 
 /* Shared utility (also defined in feedback.css, which is lazy-loaded with the forms). */
+/* Reduced motion: no transitions or animations anywhere (component rules may add more). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Readable line length: paragraphs stop at about 75 characters (components may set less). */
+:where(main) p {
+  max-width: 75ch;
+}
+
+/* Accessibility menu (header popover, accessibility-menu.jsx) */
+
+.a11y-menu {
+  position: relative;
+}
+
+.a11y-button {
+  position: relative;
+}
+
+/* Some option is on: a small dot (the options themselves are read inside the popover). */
+.a11y-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.a11y-popover {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  z-index: 15;
+  display: grid;
+  gap: 0.9rem;
+  width: min(21rem, calc(100vw - 2rem));
+  padding: 0.85rem 1rem 1rem;
+  border: 2px solid var(--color-outline);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: 4px 4px 0 var(--color-shadow);
+  color: var(--color-text);
+}
+
+.a11y-popover[hidden] {
+  display: none;
+}
+
+.a11y-title {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 800;
+}
+
+.a11y-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.a11y-sizes legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.a11y-size {
+  position: relative;
+  cursor: pointer;
+}
+
+.a11y-size input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.a11y-size span {
+  display: block;
+  padding: 0.3rem 0.8rem;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 999px;
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.a11y-size input:checked + span {
+  border-color: var(--color-outline);
+  background: var(--color-active-bg);
+  color: var(--color-on-active);
+}
+
+.a11y-size:has(input:focus-visible) span {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.a11y-toggles {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.a11y-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.a11y-toggle input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.2rem 0 0;
+}
+
+.a11y-toggle strong {
+  display: block;
+  color: var(--color-ink);
+}
+
+.a11y-hint {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+/* Accessibility menu choices: data attributes on <html> (a11y-store.js, index.html). */
+
+:root[data-text-size='115'] {
+  font-size: 115%;
+}
+
+:root[data-text-size='130'] {
+  font-size: 130%;
+}
+
+/* Reading spacing: WCAG 1.4.12 values (letters 0.1em, words 0.16em, lines 1.7). */
+:root[data-spacing='on'] body,
+:root[data-spacing='on'] body * {
+  letter-spacing: 0.1em !important;
+  word-spacing: 0.16em !important;
+}
+
+:root[data-spacing='on'] :is(body, p, li, dd, dt, td, th, label, legend) {
+  line-height: 1.7;
+}
+
+/* High-legibility font for all the text, headings included. */
+:root[data-font='readable'] {
+  --font-app: 'Atkinson Hyperlegible', Verdana, system-ui, sans-serif;
+  --font-display: 'Atkinson Hyperlegible', Verdana, system-ui, sans-serif;
+}
+
+/* Reduce motion from the menu: same rules as the operating-system setting. */
+:root[data-motion='reduce'],
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+/* High contrast: not just other fills. Borders turn to the outline colour and get thicker,
+   secondary text takes the body colour, links are underlined and the page texture goes. */
+:root[data-contrast='high'] {
+  --color-muted: var(--color-text);
+  --color-border: var(--color-outline);
+  --color-border-subtle: var(--color-outline);
+  --color-border-strong: var(--color-outline);
+  --color-bg-dot: transparent;
+}
+
+:root[data-contrast='high']
+  :is(
+    button,
+    .button,
+    input:not([type='checkbox'], [type='radio']),
+    select,
+    textarea,
+    .card,
+    .menu-card,
+    .entity-badge,
+    .tag,
+    .status-switch-track,
+    .kitchen-config-card,
+    .a11y-size span
+  ) {
+  border-width: 3px;
+}
+
+/* Ghost and switch buttons have no edge by default: in high contrast they get one. */
+:root[data-contrast='high'] :is(.ghost, button.status-switch) {
+  border-color: currentColor;
+}
+
+:root[data-contrast='high']
+  a:not(.button, .icon-button, .card, .brand-link, .skip-link) {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.15em;
+}
+
+:root[data-contrast='high'] :focus-visible {
+  outline-width: 4px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -990,8 +1765,22 @@ th {
   border: 0;
 }
 
+.login-register {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  color: var(--color-muted);
+}
+
+.login-register a {
+  font-weight: 800;
+  text-decoration: none;
+}
+
+/* More air between the external provider button and the links below it. */
 .external-login {
-  margin-top: 1rem;
+  margin-top: 1.75rem;
 }
 .external-login-divider {
   text-align: center;
@@ -1100,6 +1889,7 @@ th {
 
   /* Wide tables scroll sideways instead of widening the page. */
   table {
+    position: relative;
     display: block;
     max-width: 100%;
     overflow-x: auto;
@@ -1135,6 +1925,62 @@ th {
 
   .layout-actions {
     gap: 0.35rem;
+  }
+}
+
+/* Narrow phones: one control fewer in the header. Dark mode moves into the accessibility
+   popover (.a11y-theme-item), so every control keeps its size and nothing scrolls sideways. */
+.a11y-theme-item {
+  display: none;
+}
+
+@media (max-width: 26rem) {
+  .layout-actions > .theme-toggle {
+    display: none;
+  }
+
+  .a11y-theme-item {
+    display: block;
+  }
+}
+
+@media (max-width: 22.5rem) {
+  :root {
+    --control-size: 2.1rem;
+  }
+
+  .layout-header-inner,
+  .layout-actions {
+    gap: 0.25rem;
+  }
+
+  .lang-switch {
+    --lang-option: 1.95rem;
+  }
+}
+
+/* Larger text on a phone: the page content grows, the header row keeps its normal size
+   (zoom cancels the text scale), so its six controls still fit a 320px screen. The header
+   height is in px so the content below lines up with it. */
+:root[data-text-size='115'] {
+  --text-scale: 1.15;
+}
+
+:root[data-text-size='130'] {
+  --text-scale: 1.3;
+}
+
+@media (max-width: 30rem) {
+  :root[data-text-size] {
+    --header-h: 64px;
+  }
+
+  :root[data-text-size] .layout-header {
+    zoom: calc(1 / var(--text-scale));
+  }
+
+  :root[data-text-size] .layout-header-inner {
+    height: calc(var(--header-h) * var(--text-scale));
   }
 }
 

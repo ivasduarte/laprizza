@@ -69,6 +69,19 @@ export const createMe = async (req, res, next, deps) => {
   }
 };
 
+/**
+ * The signed-in customer updates their own phone number and/or address (self-service).
+ * The record is always the one linked to the session; an id in the request is never used.
+ */
+export const updateMe = async (req, res, next, deps) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.status(200).json(await customersService.updateOwnCustomer(req.user, req.body, deps));
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const getMe = async (req, res, next, customersRepository) => {
   try {
     res.set('Cache-Control', 'no-store');

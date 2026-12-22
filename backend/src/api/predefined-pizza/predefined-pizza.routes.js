@@ -33,6 +33,21 @@ export default function predefinedPizzaRouterFactory(repositories) {
         'array.min': `At least one ${label} is required`,
       });
 
+  // ADR-0062: optional menu price of the pizza for each size (the domain checks the sizes).
+  const sizePrices = Joi.array()
+    .items(
+      Joi.object({
+        pizzaSizeId: objectId.required().messages({ 'any.required': 'Mandatory field' }),
+        price: Joi.number().min(0).precision(2).strict().required().messages({
+          'any.required': 'Mandatory field',
+          'number.base': 'Price must be a number',
+          'number.min': 'Price must be greater than or equal to 0',
+          'number.precision': 'Price has at most 2 decimal places',
+        }),
+      }),
+    )
+    .messages({ 'array.base': 'sizePrices must be an array' });
+
   const createSchema = Joi.object({
     productId: objectId.required().messages({
       'any.required': 'Mandatory field',
@@ -43,19 +58,21 @@ export default function predefinedPizzaRouterFactory(repositories) {
     componentIds: idList('Pizza Component').required().messages({
       'any.required': 'Mandatory field',
     }),
+    sizePrices,
   });
 
   const updateSchema = Joi.object({
     sizeIds: idList('Pizza Size'),
     componentIds: idList('Pizza Component'),
+    sizePrices,
     isActive: Joi.boolean().valid(false).messages({
       'any.only': 'Only deactivation is supported: isActive must be false',
       'boolean.base': 'isActive must be a boolean',
     }),
   })
-    .or('sizeIds', 'componentIds', 'isActive')
+    .or('sizeIds', 'componentIds', 'sizePrices', 'isActive')
     .messages({
-      'object.missing': 'At least one of sizeIds, componentIds or isActive is required',
+      'object.missing': 'At least one of sizeIds, componentIds, sizePrices or isActive is required',
     });
 
   const searchSchema = Joi.object({
@@ -98,37 +115,24 @@ export default function predefinedPizzaRouterFactory(repositories) {
       }
     };
 
-  router.get(
-    '/',
-    canRead,
-    validate(searchSchema, 'query'),
-    (req, res, next) => controller.list(req, res, next, pizzaRepository),
+  router.get('/', canRead, validate(searchSchema, 'query'), (req, res, next) =>
+    controller.list(req, res, next, pizzaRepository),
   );
 
-  router.post(
-    '/',
-    canWrite,
-    validate(createSchema),
-    (req, res, next) => controller.create(req, res, next, pizzaRepository),
+  router.post('/', canWrite, validate(createSchema), (req, res, next) =>
+    controller.create(req, res, next, pizzaRepository),
   );
 
   router.get('/:id', canRead, validateId, (req, res, next) =>
     controller.getById(req, res, next, pizzaRepository),
   );
 
-  router.get(
-    '/name/:name',
-    canRead,
-    validate(nameParamSchema, 'params'),
-    (req, res, next) => controller.getByName(req, res, next, pizzaRepository),
+  router.get('/name/:name', canRead, validate(nameParamSchema, 'params'), (req, res, next) =>
+    controller.getByName(req, res, next, pizzaRepository),
   );
 
-  router.put(
-    '/:id',
-    canWrite,
-    validateId,
-    validate(updateSchema),
-    (req, res, next) => controller.update(req, res, next, pizzaRepository),
+  router.put('/:id', canWrite, validateId, validate(updateSchema), (req, res, next) =>
+    controller.update(req, res, next, pizzaRepository),
   );
 
   return router;

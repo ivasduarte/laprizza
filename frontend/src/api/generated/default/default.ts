@@ -54,6 +54,7 @@ import type {
   KitchenConfiguration,
   PatchAssemblyLineConfigurationsIdBody,
   PatchCustomersIdBody,
+  PatchCustomersMeBody,
   PatchKitchenConfigurationsIdBody,
   PatchPizzaSizeIdBody,
   PatchProductsIdBody,
@@ -2315,6 +2316,74 @@ export const usePostCustomersMe = <TError = Error,
       return useMutation(getPostCustomersMeMutationOptions(options), queryClient);
     }
     /**
+ * The record is the one linked to the session (an id in the request is never used). Only phoneNumber and address are accepted: any other field answers 400. The address is replaced as a whole.
+ * @summary Update the own phone number and/or address (self-service)
+ */
+export const patchCustomersMe = (
+    patchCustomersMeBody: PatchCustomersMeBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<Customer>(
+      {url: `/customers/me`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: patchCustomersMeBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPatchCustomersMeMutationKey = () => ['patchCustomersMe'] as const;
+
+export const getPatchCustomersMeMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchCustomersMe>>, TError,PatchCustomersMeMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchCustomersMe>>, TError,PatchCustomersMeMutationVariables, TContext> => {
+
+const mutationKey = getPatchCustomersMeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchCustomersMe>>, PatchCustomersMeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  patchCustomersMe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchCustomersMeMutationResult = NonNullable<Awaited<ReturnType<typeof patchCustomersMe>>>
+    export type PatchCustomersMeMutationBody = PatchCustomersMeBody
+    export type PatchCustomersMeMutationError = Error
+    export type PatchCustomersMeMutationVariables = {data: PatchCustomersMeBody}
+
+    /**
+ * @summary Update the own phone number and/or address (self-service)
+ */
+export const usePatchCustomersMe = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchCustomersMe>>, TError,PatchCustomersMeMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof patchCustomersMe>>,
+        TError,
+        PatchCustomersMeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPatchCustomersMeMutationOptions(options), queryClient);
+    }
+    /**
  * @summary List pizza sizes (MANAGER only)
  */
 export const getPizzaSize = (
@@ -3529,7 +3598,7 @@ export function useGetPredefinedPizzas<TData = Awaited<ReturnType<typeof getPred
 
 
 /**
- * The pizza is represented by an active sellable product. The default configuration only accepts active pizza components without repetitions, respecting the minimum/maximum of each pizza component type. Every size needs a component size configuration for every component.
+ * The pizza is represented by an active sellable product. The default configuration only accepts active pizza components without repetitions, respecting the minimum/maximum of each pizza component type. Every size needs a component size configuration for every component. Optional sizePrices give the menu price of the pizza for some or all of its sizes (ADR-0062); a size without one is priced as the sum of its component prices (ADR-0060).
  * @summary Create predefined pizza (MANAGER only)
  */
 export const postPredefinedPizzas = (
@@ -3781,7 +3850,7 @@ export function useGetPredefinedPizzasId<TData = Awaited<ReturnType<typeof getPr
 
 
 /**
- * Accepts sizeIds, componentIds and/or { "isActive": false }. When sizes or components change, the full validation of the creation is repeated. Reactivation is not supported.
+ * Accepts sizeIds, componentIds, sizePrices and/or { "isActive": false }. When sizes or components change, the full validation of the creation is repeated. sizePrices replaces all the size prices; when only sizeIds change, the prices of the sizes no longer offered are dropped. Reactivation is not supported.
  * @summary Update or deactivate predefined pizza (MANAGER only)
  */
 export const putPredefinedPizzasId = (

@@ -8,6 +8,7 @@ import {
   normalizeError,
 } from '../../shared/api/error-normalizer.js';
 import { ConfigurationForm } from '../kitchen-configuration/kitchen-configuration-form.jsx';
+import LayoutDetails from '../kitchen-configuration/layout-details.jsx';
 import {
   assemblyLineConfigurationApi,
   getAssemblyLineErrorKey,
@@ -134,9 +135,10 @@ export default function AssemblyLineConfigurationSection({
       {viewingLine && (
         <div className="kitchen-config-card">
           <h3>{viewingLine.name}</h3>
-          <pre className="json-viewer">
-            {JSON.stringify(viewingLine.content, null, 2)}
-          </pre>
+          <LayoutDetails
+            name={viewingLine.name}
+            content={viewingLine.content}
+          />
           <div className="kitchen-config-actions">
             <button
               type="button"

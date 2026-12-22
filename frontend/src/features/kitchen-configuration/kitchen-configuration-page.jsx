@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { useCan } from '../../shared/auth/use-can.js';
 import { useConfirm } from '../../shared/feedback/use-feedback.js';
 import { useSubmit } from '../../shared/forms/use-submit.js';
@@ -15,6 +16,7 @@ import {
 import KitchenConfigurationForm from './kitchen-configuration-form.jsx';
 import KitchenViewer from './kitchen-viewer.jsx';
 import FloorPlanView from './floor-plan/floor-plan-view.jsx';
+import LayoutDetails from './layout-details.jsx';
 import AssemblyLineConfigurationSection from '../assembly-line-configuration/assembly-line-configuration-section.jsx';
 import './kitchen-configuration.css';
 import Loading from '../../shared/ui/feedback/loading.jsx';
@@ -55,6 +57,16 @@ export default function KitchenConfigurationPage() {
       fetchConfigs();
     }
   }, [canView, fetchConfigs]);
+
+  // A link to "#kitchen-<id>" (command palette) scrolls to that layout and focuses it.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (loading || !hash) return;
+    const card = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!card) return;
+    card.scrollIntoView({ block: 'center' });
+    card.focus({ preventScroll: true });
+  }, [hash, loading, configs]);
 
   if (!canView) {
     return (
@@ -148,10 +160,9 @@ export default function KitchenConfigurationPage() {
       {viewingJson && (
         <div className="kitchen-config-card">
           <h2>{viewingJson.name}</h2>
-          <FloorPlanView content={viewingJson.content} />
-          <pre className="json-viewer">
-            {JSON.stringify(viewingJson.content, null, 2)}
-          </pre>
+          <LayoutDetails name={viewingJson.name} content={viewingJson.content}>
+            <FloorPlanView content={viewingJson.content} />
+          </LayoutDetails>
           <div className="kitchen-config-actions">
             <button className="secondary" onClick={() => setViewingJson(null)}>
               {t('kitchenConfig.closeBtn')}
@@ -171,14 +182,17 @@ export default function KitchenConfigurationPage() {
               {configs.map((config) => (
                 <article
                   key={config.id}
+                  id={`kitchen-${config.id}`}
+                  tabIndex={-1}
                   className={`kitchen-config-card ${config.isActive ? 'active' : ''}`}
                 >
                   <header
                     style={{ display: 'flex', justifyContent: 'space-between' }}
                   >
-                    <h3 style={{ margin: 0 }}>{config.name}</h3>
+                    <h2 className="kitchen-config-name">{config.name}</h2>
                     {config.isActive && (
                       <span className="active-badge">
+                        <span aria-hidden="true">✓ </span>
                         {t('kitchenConfig.activeLabel')}
                       </span>
                     )}

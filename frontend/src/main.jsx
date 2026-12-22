@@ -2,6 +2,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
+// Self-hosted fonts (no third-party font CDN): display serif for headings, humanist sans for text.
+import '@fontsource-variable/fraunces/opsz.css';
+import '@fontsource-variable/source-sans-3';
+// High-legibility font of the accessibility menu: downloaded only when that option is on.
+import '@fontsource/atkinson-hyperlegible/400.css';
+import '@fontsource/atkinson-hyperlegible/700.css';
 import './index.css';
 import App from './app.jsx';
 import './shared/i18n/i18n.js';
@@ -13,10 +19,12 @@ import {
   reloadOnPageRestore,
 } from './shared/auth/session-sync.js';
 import { themeStore } from './shared/theme/theme-store.js';
+import { a11yStore } from './shared/a11y/a11y-store.js';
 import { authApi } from './shared/auth/auth-api.js';
 
-// Before the first render (index.html already applies it to avoid a flash).
+// Before the first render (index.html already applies them to avoid a flash).
 themeStore.init();
+a11yStore.init();
 
 // AA04: a logout/expiry in one tab ends the session in all of them.
 connectSessionSync(sessionStore);

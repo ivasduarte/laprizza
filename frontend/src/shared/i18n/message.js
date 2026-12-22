@@ -4,12 +4,17 @@ import { aa06Messages } from './aa06-messages.js';
 import { aa02Messages } from './aa02-messages.js';
 import { web06PlanMessages } from './web06-plan-messages.js';
 import { visViewerMessages } from './vis-viewer-messages.js';
+import { customerFlowMessages } from './customer-flow-messages.js';
+import { navigationMessages } from './navigation-messages.js';
+import { opsMessages } from './ops-messages.js';
+import { quizMessages } from './quiz-messages.js';
 import { vis08Messages } from './vis08-messages.js';
 
 const baseMessages = {
   en: {
     layout: {
       skipToContent: 'Skip to main content',
+      scrollRegion: 'Table (scrolls sideways with the arrow keys)',
       homeLink: 'LaPrizza - go to the home page',
       primaryNav: 'Primary navigation',
       loading: 'Loading...',
@@ -23,6 +28,21 @@ const baseMessages = {
       dark: 'Dark mode',
       switchToDark: 'Switch to dark mode',
       switchToLight: 'Switch to light mode',
+    },
+    a11y: {
+      open: 'Accessibility options',
+      title: 'Accessibility options',
+      textSize: 'Text size',
+      spacing: 'Reading spacing',
+      spacingHint: 'More space between letters, words and lines.',
+      readableFont: 'High-legibility font',
+      readableFontHint:
+        'Atkinson Hyperlegible: letters such as I, l and 1 are easy to tell apart.',
+      highContrast: 'High contrast',
+      highContrastHint: 'Thicker borders, stronger text and buttons.',
+      reduceMotion: 'Reduce motion',
+      reduceMotionHint: 'Stops animations and smooth scrolling.',
+      reset: 'Restore defaults',
     },
     account: {
       menu: 'Account',
@@ -56,6 +76,11 @@ const baseMessages = {
       welcome: 'Welcome to LaPrizza',
       description: 'Restaurant information system.',
       quickAccess: 'Quick access',
+      sections: {
+        menu: 'Menu & Catalogue',
+        kitchen: 'Kitchen & 3D',
+        people: 'People & Access',
+      },
     },
     auth: {
       email: 'Email',
@@ -219,6 +244,7 @@ const baseMessages = {
         number_integer: 'Enter a whole number.',
         number_min: 'The value must be at least {{limit}}.',
         number_max: 'The value must be at most {{limit}}.',
+        number_precision: 'Use at most {{limit}} decimal places.',
         number_positive: 'The value must be greater than zero.',
         array_min: 'Select at least {{limit}} item(s).',
         array_max: 'Select at most {{limit}} item(s).',
@@ -373,11 +399,6 @@ const baseMessages = {
         workItem: 'Pizza (work item)',
         enqueuedAt: 'Queued at',
       },
-    },
-    backend: {
-      checking: 'Checking...',
-      ok: 'Backend: OK',
-      unreachable: 'Backend: unreachable',
     },
     ai: {
       title: 'AI planning',
@@ -577,7 +598,7 @@ const baseMessages = {
       activateBtn: 'Activate',
       deleteBtn: 'Delete',
       editBtn: 'Edit',
-      viewBtn: 'View JSON',
+      viewBtn: 'View details',
       closeBtn: 'Close',
       confirmDelete: 'Are you sure you want to delete this configuration?',
       confirmActivate:
@@ -651,6 +672,8 @@ const baseMessages = {
       readOnly:
         'You can view and download these files. Only administrators can add or remove them.',
       unauthorized: 'Access denied. Sign in to view the shared resources.',
+      accessRead: 'Your access: view and download',
+      accessManage: 'Your access: view, download, add, replace and remove',
       listTitle: 'Available files',
       refresh: 'Refresh',
       loading: 'Loading files…',
@@ -711,6 +734,7 @@ const baseMessages = {
   pt: {
     layout: {
       skipToContent: 'Saltar para o conteúdo principal',
+      scrollRegion: 'Tabela (desloca-se para o lado com as setas)',
       homeLink: 'LaPrizza - ir para a página inicial',
       primaryNav: 'Navegação principal',
       loading: 'A carregar...',
@@ -724,6 +748,21 @@ const baseMessages = {
       dark: 'Modo escuro',
       switchToDark: 'Mudar para modo escuro',
       switchToLight: 'Mudar para modo claro',
+    },
+    a11y: {
+      open: 'Opções de acessibilidade',
+      title: 'Opções de acessibilidade',
+      textSize: 'Tamanho do texto',
+      spacing: 'Espaçamento de leitura',
+      spacingHint: 'Mais espaço entre letras, palavras e linhas.',
+      readableFont: 'Fonte de leitura fácil',
+      readableFontHint:
+        'Atkinson Hyperlegible: letras como I, l e 1 distinguem-se bem.',
+      highContrast: 'Alto contraste',
+      highContrastHint: 'Bordas mais grossas, texto e botões mais fortes.',
+      reduceMotion: 'Reduzir movimento',
+      reduceMotionHint: 'Para as animações e o deslizar suave.',
+      reset: 'Repor predefinições',
     },
     account: {
       menu: 'Conta',
@@ -757,6 +796,11 @@ const baseMessages = {
       welcome: 'Bem-vindo à LaPrizza',
       description: 'Sistema de informação do restaurante.',
       quickAccess: 'Acesso rápido',
+      sections: {
+        menu: 'Ementa e catálogo',
+        kitchen: 'Cozinha e 3D',
+        people: 'Pessoas e acessos',
+      },
     },
     auth: {
       email: 'Email',
@@ -922,6 +966,7 @@ const baseMessages = {
         number_base: 'Introduza um número.',
         number_integer: 'Introduza um número inteiro.',
         number_min: 'O valor deve ser pelo menos {{limit}}.',
+        number_precision: 'Use no máximo {{limit}} casas decimais.',
         number_max: 'O valor deve ser no máximo {{limit}}.',
         number_positive: 'O valor deve ser superior a zero.',
         array_min: 'Selecione pelo menos {{limit}} item(ns).',
@@ -1078,11 +1123,6 @@ const baseMessages = {
         workItem: 'Pizza (item de trabalho)',
         enqueuedAt: 'Entrou na fila',
       },
-    },
-    backend: {
-      checking: 'A verificar...',
-      ok: 'Backend: OK',
-      unreachable: 'Backend: inacessível',
     },
     ai: {
       title: 'Planeamento de IA',
@@ -1278,7 +1318,7 @@ const baseMessages = {
       activateBtn: 'Ativar',
       deleteBtn: 'Apagar',
       editBtn: 'Editar',
-      viewBtn: 'Ver JSON',
+      viewBtn: 'Ver detalhes',
       closeBtn: 'Fechar',
       confirmDelete: 'Tem a certeza que deseja apagar esta configuração?',
       confirmActivate:
@@ -1352,6 +1392,9 @@ const baseMessages = {
         'Pode ver e descarregar estes ficheiros. Só os administradores os podem adicionar ou remover.',
       unauthorized:
         'Acesso negado. Inicie sessão para ver os recursos partilhados.',
+      accessRead: 'O seu acesso: ver e descarregar',
+      accessManage:
+        'O seu acesso: ver, descarregar, adicionar, substituir e remover',
       listTitle: 'Ficheiros disponíveis',
       refresh: 'Atualizar',
       loading: 'A carregar ficheiros…',
@@ -1421,6 +1464,10 @@ export const messages = Object.fromEntries(
       aa02Messages,
       web06PlanMessages,
       visViewerMessages,
+      customerFlowMessages,
+      navigationMessages,
+      opsMessages,
+      quizMessages,
       vis08Messages,
     ].reduce(
       (merged, extra) => mergeMessages(merged, extra[language] ?? {}),

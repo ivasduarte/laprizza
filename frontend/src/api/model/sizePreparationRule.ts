@@ -12,5 +12,6 @@ export interface SizePreparationRule {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   pizzaSizeId: string;
   assemblyRule: SizePreparationRuleAssemblyRule;
+  /** AI07: cooking = baseDurationSeconds + perDoughUnitSeconds * (doughUnits - 1) + perToppingEntrySeconds * toppingEntries. */
   cookingRule: SizePreparationRuleCookingRule;
 }

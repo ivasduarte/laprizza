@@ -71,6 +71,51 @@ test('KitchenConfig Controller: catches errors and calls next', async () => {
   assert.equal(res.status.mock.callCount(), 0);
 });
 
+test('KitchenConfig Controller (BCK13.4): recordAvailabilityChange records the authenticated userId as recordedBy', async () => {
+  const entity = {
+    _id: '123',
+    __v: 0,
+    name: 'Kitchen',
+    isActive: false,
+    content: {
+      dimensions: { width: 10, length: 10, height: 3 },
+      walls: perimeterWalls({ width: 10, length: 10, height: 3 }),
+      elements: [],
+      operationalResources: [
+        { id: 'oven-01', type: 'OVEN', capacity: 4, availability: true, elementId: 'oven-01' },
+      ],
+    },
+  };
+  const req = {
+    params: { id: '123' },
+    user: { userId: 'mgr-1', roles: ['MANAGER'], sessionId: 's1' },
+    headers: {},
+    body: {
+      resourceId: 'oven-01',
+      available: false,
+      reason: 'Maintenance',
+      effectiveAt: '2026-05-02T12:00:00.000Z',
+    },
+  };
+  const res = createResponseMock();
+  const next = mock.fn();
+  const mockRepo = {
+    findById: mock.fn(async () => entity),
+    appendAvailabilityOverrideAtomic: mock.fn(async (_id, _version, override) => ({
+      ...entity,
+      content: { ...entity.content, resourceAvailabilityOverrides: [override] },
+    })),
+  };
+
+  await controller.recordAvailabilityChange(req, res, next, mockRepo);
+
+  assert.equal(next.mock.callCount(), 0);
+  assert.equal(statusOf(res), 201);
+  const override = mockRepo.appendAvailabilityOverrideAtomic.mock.calls[0].arguments[2];
+  assert.equal(override.recordedBy, 'mgr-1');
+  assert.equal(bodyOf(res).content.resourceAvailabilityOverrides[0].recordedBy, 'mgr-1');
+});
+
 test('KitchenConfig Controller: list returns 200 and array of configs', async () => {
   const req = {};
   const res = createResponseMock();

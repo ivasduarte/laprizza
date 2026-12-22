@@ -12,7 +12,7 @@ import type { GetOrders200ItemItemsItemPizza } from './getOrders200ItemItemsItem
 import type { GetOrders200ItemItemsItemSize } from './getOrders200ItemItemsItemSize';
 
 /**
- * Order-time snapshot: later catalogue changes never alter it. Price = sum of the component size prices.
+ * Order-time snapshot: later catalogue changes never alter it. Price = the predefined pizza's own price for the size (ADR-0062) or, without one and for personalized pizzas, the sum of the component size prices (ADR-0060).
  */
 export type GetOrders200ItemItemsItem = {
   index?: number;

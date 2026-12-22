@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, useGLTF } from '@react-three/drei';
@@ -22,6 +22,7 @@ import {
   cameraAtPose,
   computeCameraSetup,
   focusPose,
+  keyboardCameraStep,
   viewPose,
 } from './camera-view.js';
 import SceneWalls, { WallMode } from './scene-walls.jsx';
@@ -35,6 +36,7 @@ import {
   ViewerToolbar,
 } from './viewer-overlays.jsx';
 import { useFullscreen } from './use-fullscreen.js';
+import { lineElementIds, stationDetails } from './station-details.js';
 import ViewerMinimap from './viewer-minimap.jsx';
 import {
   QUALITY_SETTINGS,
@@ -202,15 +204,18 @@ function SceneLighting({ width, length, height, lineFocus, lighting }) {
  */
 function ShadowGroup({ children }) {
   const ref = useRef();
+  // Meshes already set up. Kept here, not in userData: some meshes share a frozen userData
+  // (BLOCKER), where writing a flag throws on every frame.
+  const done = useRef(new WeakSet());
   // Every rendered frame: with the on-demand frame loop, frames are rare and a mesh that
   // was remounted after its textures loaded must not wait for the next 30th frame.
   useFrame(() => {
     if (!ref.current) return;
     ref.current.traverse((o) => {
-      if (o.isMesh && !o.userData.shadowsSet) {
+      if (o.isMesh && !done.current.has(o)) {
         o.castShadow = true;
         o.receiveShadow = true;
-        o.userData.shadowsSet = true;
+        done.current.add(o);
       }
     });
   });
@@ -410,6 +415,7 @@ export default function KitchenScene({
   const { t } = useTranslation();
   const labelFor = useElementLabel();
   const containerRef = useRef(null);
+  const keysId = useId();
 
   // VIS06: light settings edited through the lil-gui panel.
   const [lighting, setLighting] = useState(DEFAULT_LIGHTING);
@@ -427,6 +433,7 @@ export default function KitchenScene({
     list: false,
     map: true,
     help: !readHelpClosed(),
+    lighting: false, // VIS06 panel starts hidden: the canvas gets the whole viewer
   }));
   const togglePanel = (panel) =>
     setPanels((current) => ({ ...current, [panel]: !current[panel] }));
@@ -483,16 +490,19 @@ export default function KitchenScene({
         kind: t(`kitchenConfig.viewer.types.${element.type}`, {
           defaultValue: element.type,
         }),
+        // Resources mapped to this element and the activities they run (BCK13).
+        details: stationDetails(content, [element.id]),
       }));
     if (lineId) {
       list.push({
         id: lineId,
         name: assemblyLine.name,
         kind: t('assemblyLine.viewer.showing'),
+        details: stationDetails(content, lineElementIds(assemblyLine)),
       });
     }
     return list;
-  }, [elements, lineId, assemblyLine, labelFor, t]);
+  }, [elements, lineId, assemblyLine, labelFor, t, content]);
   const infoOf = (id) => items.find((item) => item.id === id) ?? null;
 
   if (!dimensions) return null;
@@ -595,11 +605,32 @@ export default function KitchenScene({
 
   const selectedInfo = selectedId ? infoOf(selectedId) : null;
 
+  // Keyboard camera (arrows, + / -, 0): only when the view itself has the focus, so the
+  // toolbar buttons and panels inside it keep their own keys.
+  const onViewerKeyDown = (event) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = keyboardCameraStep(event.key);
+    if (!step) return;
+    event.preventDefault();
+    if (step.reset) cameraControlsRef.current?.reset();
+    else cameraControlsRef.current?.nudge(step);
+  };
+
   return (
     <div
       ref={containerRef}
       className={`viewer${fullscreen ? ' viewer-fullscreen' : ''}`}
+      // role="application": screen readers pass the arrow keys to the view.
+      role="application"
+      tabIndex={0}
+      aria-label={t('kitchenConfig.viewer.region')}
+      aria-describedby={keysId}
+      onKeyDown={onViewerKeyDown}
     >
+      <p id={keysId} className="visually-hidden">
+        {t('kitchenConfig.viewer.keys')}
+      </p>
       <Canvas
         shadows
         frameloop="demand"
@@ -714,6 +745,22 @@ export default function KitchenScene({
               size: t('kitchenConfig.viewer.size'),
               position: t('kitchenConfig.viewer.position'),
               focus: t('kitchenConfig.viewer.focus'),
+              resources: t('kitchenConfig.viewer.station.resources'),
+              steps: t('kitchenConfig.viewer.station.steps'),
+              resource: (resource) =>
+                t('kitchenConfig.viewer.station.resource', {
+                  type: t(
+                    `kitchenConfig.viewer.station.types.${resource.type}`,
+                    { defaultValue: resource.type }
+                  ),
+                  count: resource.capacity,
+                }),
+              available: t('kitchenConfig.viewer.station.available'),
+              unavailable: t('kitchenConfig.viewer.station.unavailable'),
+              stage: (stage) =>
+                t(`kitchenConfig.viewer.station.stages.${stage}`, {
+                  defaultValue: stage,
+                }),
             }}
             onClose={() => {
               setSelectedId(null);
@@ -770,8 +817,8 @@ export default function KitchenScene({
 
       <ViewerLoading />
 
-      {/* VIS06: lighting controls (lil-gui, open by default) */}
-      <LightingControls onChange={setLighting} />
+      {/* VIS06: lighting controls (lil-gui). Hidden by default, opened from the toolbar. */}
+      <LightingControls onChange={setLighting} visible={panels.lighting} />
     </div>
   );
 }

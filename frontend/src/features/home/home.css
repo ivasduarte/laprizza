@@ -1,0 +1,258 @@
+/* Public landing page (logged-out home). */
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.hero-login {
+  color: inherit;
+  font-weight: 700;
+}
+
+.landing-section {
+  margin-top: 2.5rem;
+}
+
+.landing-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.landing-section-head .section-title {
+  margin-bottom: 1rem;
+}
+
+.landing-section-head a {
+  font-weight: 700;
+}
+
+/* Call to action strip between the menu and the visit details. */
+.landing-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 2.5rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 2px solid var(--color-outline);
+  border-radius: 20px;
+  background: var(--color-surface-elevated);
+  box-shadow: 4px 4px 0 var(--color-shadow);
+}
+
+:root[data-theme='dark'] .landing-cta {
+  border-color: var(--color-border-subtle);
+}
+
+.landing-cta-art {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  color: var(--color-primary);
+}
+
+:root[data-theme='dark'] .landing-cta-art {
+  color: var(--color-accent);
+}
+
+.landing-cta-text {
+  flex: 1 1 18rem;
+}
+
+.section-title-art {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.section-art {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: #2f6b2a;
+}
+
+:root[data-theme='dark'] .section-art {
+  color: #82d48a;
+}
+
+.landing-cta h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.4rem;
+}
+
+.landing-cta p {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--color-muted);
+}
+
+/* Trust badges: facts the system guarantees (prep time, allergens, baked to order). */
+.landing-trust {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-trust-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border: 2px solid var(--color-outline);
+  border-radius: 999px;
+  background: var(--color-surface-elevated);
+  box-shadow: 3px 3px 0 var(--color-shadow);
+}
+
+:root[data-theme='dark'] .landing-trust-badge {
+  border-color: var(--color-border-subtle);
+}
+
+.landing-trust-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: #3a0c09;
+  font-size: 1.05rem;
+}
+
+.landing-trust-badge strong,
+.landing-step strong {
+  display: block;
+  color: var(--color-ink);
+}
+
+.landing-trust-hint,
+.landing-step-text {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+/* "How it works": three numbered steps inside the call-to-action strip. */
+.landing-steps {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.landing-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.landing-step-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 2px solid var(--color-outline);
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+@media (max-width: 48rem) {
+  .hero-actions {
+    justify-content: center;
+  }
+}
+
+/* Staff dashboard: operations overview above the quick links (dashboard-cards.jsx). */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-grid > li {
+  display: flex;
+}
+
+.dashboard-card {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 1rem 1.25rem 1.1rem;
+  border: 2px solid var(--color-outline);
+  border-left-width: 6px;
+  border-radius: var(--radius);
+  background: var(--color-surface-elevated);
+  box-shadow: 4px 4px 0 var(--color-shadow);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+:root[data-theme='dark'] .dashboard-card {
+  border-color: var(--color-border-subtle);
+}
+
+/* The state is in the icon and the words too; the side stripe only repeats it. */
+.dashboard-card.is-alert {
+  border-left-color: var(--color-error);
+}
+
+.dashboard-card.is-ok {
+  border-left-color: var(--color-success);
+}
+
+.dashboard-card:hover,
+.dashboard-card:focus-visible {
+  background: var(--color-surface-hover);
+}
+
+.dashboard-label {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.dashboard-value {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-value-text {
+  display: block;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-value.is-muted {
+  color: var(--color-muted);
+}
+
+.dashboard-detail {
+  color: var(--color-text);
+  font-size: 0.9rem;
+}

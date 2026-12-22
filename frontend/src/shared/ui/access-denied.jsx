@@ -1,20 +1,17 @@
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import StatusPage from './status-page.jsx';
 
 export default function AccessDenied() {
   const { t } = useTranslation();
 
   return (
-    <section aria-labelledby="access-denied-title">
-      <h1 id="access-denied-title">{t('access.deniedTitle')}</h1>
-      <p className="message message-error" role="alert">
-        {t('access.deniedMessage')}
-      </p>
-      <p>
-        <Link className="button" to="/">
-          {t('access.goHome')}
-        </Link>
-      </p>
-    </section>
+    <StatusPage
+      id="access-denied-title"
+      code={t('access.deniedCode')}
+      title={t('access.deniedTitle')}
+      message={t('access.deniedMessage')}
+      hint={t('access.deniedHint')}
+      alert
+    />
   );
 }

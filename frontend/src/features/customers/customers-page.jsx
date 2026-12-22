@@ -7,6 +7,8 @@ import { useCan } from '../../shared/auth/use-can.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import SearchBar from '../../shared/ui/entity/search-bar.jsx';
 import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
+import Pagination from '../../shared/ui/entity/pagination.jsx';
+import { usePagination } from '../../shared/ui/entity/use-pagination.js';
 import CustomerDetail from './customers-detail.jsx';
 import CustomerForm from './customers-form.jsx';
 import '../../shared/ui/entity/entity.css';
@@ -25,6 +27,7 @@ export default function CustomersPage() {
   const customers = [...(list.data ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name)
   );
+  const pagination = usePagination(customers);
   const showForm = canWrite && (mode === 'new' || mode === 'edit');
   const panelOpen = Boolean(id) || (showForm && mode === 'new');
 
@@ -71,11 +74,6 @@ export default function CustomersPage() {
     <div className="entity-page">
       <header className="entity-header">
         <h1>{t('customers.title')}</h1>
-        {canWrite && !panelOpen && (
-          <button type="button" onClick={create}>
-            {t('customers.create')}
-          </button>
-        )}
       </header>
 
       {!canWrite && <p className="message">{t('entity.readOnly')}</p>}
@@ -85,6 +83,13 @@ export default function CustomersPage() {
       ) : (
         <>
           <SearchBar
+            action={
+              canWrite && (
+                <button type="button" onClick={create}>
+                  {t('customers.create')}
+                </button>
+              )
+            }
             value={q}
             onSearch={search}
             label={t('customers.searchLabel')}
@@ -110,7 +115,7 @@ export default function CustomersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {customers.map((customer) => {
+                  {pagination.items.map((customer) => {
                     const active = customer.isActive !== false;
                     return (
                       <tr
@@ -123,7 +128,7 @@ export default function CustomersPage() {
                         <td>{customer.address?.city}</td>
                         <td>
                           <span
-                            className={`entity-badge${active ? '' : ' is-inactive'}`}
+                            className={`entity-badge ${active ? 'is-active' : 'is-inactive'}`}
                           >
                             {t(active ? 'entity.active' : 'entity.inactive')}
                           </span>
@@ -156,6 +161,10 @@ export default function CustomersPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              pagination={pagination}
+              nounKey="entity.nouns.customers"
+            />
           </QueryState>
         </>
       )}

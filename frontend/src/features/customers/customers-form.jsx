@@ -71,6 +71,12 @@ const SCHEMA = {
 const SELF_SCHEMA = Object.fromEntries(
   Object.entries(SCHEMA).filter(([field]) => field !== 'email')
 );
+/** Self-service edit (PATCH /customers/me): only the phone number and the address change. */
+const SELF_EDIT_SCHEMA = Object.fromEntries(
+  Object.entries(SCHEMA).filter(
+    ([field]) => field === 'phoneNumber' || field.startsWith('address.')
+  )
+);
 
 const ADDRESS_FIELDS = [
   'street',
@@ -95,12 +101,15 @@ function initialValues(customer) {
   return values;
 }
 
-function toPayload(values, self = false) {
+function toPayload(values, self = false, selfEdit = false) {
   const address = {};
   ADDRESS_FIELDS.forEach((field) => {
     const value = values[`address.${field}`].trim();
     if (value) address[field] = value;
   });
+  if (selfEdit) {
+    return { phoneNumber: values.phoneNumber.trim(), address };
+  }
   if (self) {
     return {
       name: values.name.trim(),
@@ -117,7 +126,7 @@ function toPayload(values, self = false) {
   };
 }
 
-/** Field errors of the self-service creation (POST /customers/me), from the error code. */
+/** Field errors of the self-service creation and edit (POST/PATCH /customers/me), from the error code. */
 function selfFieldErrors(error) {
   if (error.code === 'PHONE_IN_USE')
     return { phoneNumber: { type: 'customer.phoneTaken' } };
@@ -132,7 +141,8 @@ function selfFieldErrors(error) {
 
 /**
  * @param {{customer?: object, onSaved: Function, onCancel?: Function, self?: boolean}} props
- *   `self`: the signed-in Customer creates their own record (My data).
+ *   `self`: the signed-in Customer creates their own record (My data); with `customer`, they
+ *   edit only their phone number and address (PATCH /customers/me).
  */
 export default function CustomerForm({
   customer,
@@ -144,6 +154,7 @@ export default function CustomerForm({
   const queryClient = useQueryClient();
   const formRef = useRef(null);
   const isEdit = Boolean(customer?.id);
+  const selfEdit = self && isEdit;
   const { user } = useSession();
   const canReadAllergens = useCan('allergens:read');
   const allergens = useGetAllergens(undefined, {
@@ -177,11 +188,30 @@ export default function CustomerForm({
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    const clientErrors = validateForm(values, self ? SELF_SCHEMA : SCHEMA);
+    const clientErrors = validateForm(
+      values,
+      selfEdit ? SELF_EDIT_SCHEMA : self ? SELF_SCHEMA : SCHEMA
+    );
     setErrors(clientErrors);
     if (hasErrors(clientErrors)) return;
 
-    const data = toPayload(values, self);
+    const data = toPayload(values, self, selfEdit);
+    if (selfEdit) {
+      const result = await submit(() => api.patch('/customers/me', data), {
+        successKey: 'myData.updated',
+      });
+      if (result.ok || result.error?.outcomeUnknown) {
+        await invalidateResource(queryClient, '/customers/me');
+      }
+      if (result.ok) {
+        onSaved(result.value);
+      } else if (result.error) {
+        const fieldErrors = selfFieldErrors(result.error);
+        if (fieldErrors) setErrors(fieldErrors);
+        else fromApi(result.error); // the inputs keep their values
+      }
+      return;
+    }
     if (self) {
       const result = await submit(() => api.post('/customers/me', data), {
         successKey: 'myData.created',
@@ -278,13 +308,15 @@ export default function CustomerForm({
       aria-busy={submitting}
     >
       <h2>
-        {self
-          ? t('myData.createTitle')
-          : isEdit
-            ? t('customers.form.editTitle', { name: customer.name })
-            : t('customers.form.createTitle')}
+        {selfEdit
+          ? t('myData.editTitle')
+          : self
+            ? t('myData.createTitle')
+            : isEdit
+              ? t('customers.form.editTitle', { name: customer.name })
+              : t('customers.form.createTitle')}
       </h2>
-      {self && <p>{t('myData.createIntro')}</p>}
+      {self && <p>{t(selfEdit ? 'myData.editIntro' : 'myData.createIntro')}</p>}
       <p className="entity-hint">{t('entity.required')}</p>
 
       <FormErrors
@@ -299,16 +331,23 @@ export default function CustomerForm({
         </p>
       )}
 
-      {textField('name', {
-        autoComplete: 'off',
-        hint: t('customers.form.nameHint'),
-      })}
+      {selfEdit ? (
+        <p>
+          {labels.name}: <strong>{customer.name}</strong>
+        </p>
+      ) : (
+        textField('name', {
+          autoComplete: 'off',
+          hint: t('customers.form.nameHint'),
+        })
+      )}
 
       <fieldset className="entity-form">
         <legend>{t('customers.form.contacts')}</legend>
         {self ? (
           <p>
-            {labels.email}: <strong>{user?.email}</strong>
+            {labels.email}:{' '}
+            <strong>{selfEdit ? customer.email : user?.email}</strong>
             <span className="entity-hint"> {t('myData.emailFromAccount')}</span>
           </p>
         ) : (
@@ -336,7 +375,7 @@ export default function CustomerForm({
       </fieldset>
 
       {/* Dietary restrictions only for users who can read allergens (MANAGER). */}
-      {canReadAllergens && (
+      {canReadAllergens && !self && (
         <fieldset className="entity-form">
           <legend>{labels.dietaryRestrictions}</legend>
           {(allergens.data ?? []).length === 0 && (

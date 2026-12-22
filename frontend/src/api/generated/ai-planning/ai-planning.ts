@@ -32,7 +32,9 @@ import type {
   PostPlanningBom200,
   PostPlanningBomBody,
   PostPlanningRequirements200,
-  PostPlanningRequirementsBody
+  PostPlanningRequirementsBody,
+  PostPlanningSchedule200,
+  PostPlanningScheduleBody
 } from '../../model';
 
 import { axiosInstance } from '../../orval-mutator.js';
@@ -196,6 +198,74 @@ export const usePostPlanningRequirements = <TError = Error,
         TContext
       > => {
       return useMutation(getPostPlanningRequirementsMutationOptions(options), queryClient);
+    }
+    /**
+ * AI07: schedules the assembly (one assembly employee) and the cooking (one oven slot) of every pending pizza, first minimising the total table waiting time and then the total readiness gap. The back end reads the orders with QUEUED pizzas (at most 200, oldest first) and the active kitchen configuration (resources, availability overrides and the latest timing-rule version), and calls the Prolog AI service with its service key. Orders with work already started, or with a component type without preparation role, are left out and reported as order_left_out warnings. A proposal only: nothing is saved, and no order, execution, stock or queue entry changes. Times are integer seconds from planOrigin. Contract: docs/flows/ai-preparation-scheduling/schedule-contract.md.
+ * @summary Proposed preparation plan of the pending pizzas (MANAGER only)
+ */
+export const postPlanningSchedule = (
+    postPlanningScheduleBody: PostPlanningScheduleBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<PostPlanningSchedule200>(
+      {url: `/planning/schedule`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postPlanningScheduleBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostPlanningScheduleMutationKey = () => ['postPlanningSchedule'] as const;
+
+export const getPostPlanningScheduleMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPlanningSchedule>>, TError,PostPlanningScheduleMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postPlanningSchedule>>, TError,PostPlanningScheduleMutationVariables, TContext> => {
+
+const mutationKey = getPostPlanningScheduleMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postPlanningSchedule>>, PostPlanningScheduleMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postPlanningSchedule(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostPlanningScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof postPlanningSchedule>>>
+    export type PostPlanningScheduleMutationBody = PostPlanningScheduleBody
+    export type PostPlanningScheduleMutationError = Error
+    export type PostPlanningScheduleMutationVariables = {data: PostPlanningScheduleBody}
+
+    /**
+ * @summary Proposed preparation plan of the pending pizzas (MANAGER only)
+ */
+export const usePostPlanningSchedule = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPlanningSchedule>>, TError,PostPlanningScheduleMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postPlanningSchedule>>,
+        TError,
+        PostPlanningScheduleMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostPlanningScheduleMutationOptions(options), queryClient);
     }
     /**
  * Results already calculated (at most 100), each with the inputs it used. The full plan is only in GET /planning/runs/{id}.

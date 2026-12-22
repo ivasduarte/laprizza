@@ -201,6 +201,14 @@ export const features = [
     load: () => import('./catalogue/catalogue-page.jsx'),
   },
   {
+    // Fun quiz that suggests a pizza of the catalogue; runs in the browser only.
+    id: 'pizza-quiz',
+    path: '/quiz',
+    labelKey: 'nav.pizzaQuiz',
+    navGroup: 'menu',
+    load: () => import('./pizza-quiz/pizza-quiz-page.jsx'),
+  },
+  {
     // WEB08: Guests and Customers create, quote and submit their own pizza orders (orders:create).
     id: 'new-order',
     path: '/order',

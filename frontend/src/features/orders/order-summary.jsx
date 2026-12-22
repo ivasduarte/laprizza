@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from './order-format.js';
 import OrderLines from './order-lines.jsx';
+import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 
 /**
  * Identity and state of one order: id, recorded client submission (= confirmation, no staff
@@ -9,6 +10,7 @@ import OrderLines from './order-lines.jsx';
  */
 export default function OrderSummary({ order }) {
   const { t, i18n } = useTranslation();
+  const mt = useMenuText();
   return (
     <>
       <dl className="entity-fields">
@@ -41,7 +43,7 @@ export default function OrderSummary({ order }) {
             {(order.pizzas ?? []).map((pizza) => (
               <li key={pizza.id}>
                 <code>{pizza.id}</code> —{' '}
-                {order.items?.[pizza.itemIndex]?.pizza?.name} (
+                {mt(order.items?.[pizza.itemIndex]?.pizza?.name)} (
                 {t(`orders.pizzaStatus.${pizza.status}`, {
                   defaultValue: pizza.status,
                 })}

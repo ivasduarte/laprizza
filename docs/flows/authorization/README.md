@@ -73,7 +73,7 @@ All paths are under `/api/v2` (current version). `/api/v1` is a deprecated alias
 |---|---|---|
 | `/catalogue` | `catalogue:read` (public, rate limited per IP for Guests) | - |
 | `/customers`, `/customers/{id}` | `customers:read` | `customers:write` |
-| `/customers/me` | `customers:read:own` | `customers:write:own` (`POST`, create the own record once) |
+| `/customers/me` | `customers:read:own` | `customers:write:own` (`POST`, create the own record once; `PATCH`, change the own phone and address) |
 | `/products`, `/product-categories`, `/pizza-size`, `/pizza-component-type`, `/predefined-pizzas`, `/products/{productId}/size-configurations` | `products:read` | `products:write`, `categories:write`, `pizzas:write` |
 | `/allergens` | `allergens:read` | `allergens:write` |
 | `/stock` | `stock:read` (active products); `stock:read:inactive` with `includeInactive=true` | `stock:write` |

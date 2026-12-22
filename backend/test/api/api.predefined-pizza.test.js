@@ -339,6 +339,7 @@ test('API /predefined-pizzas update revalidates the configuration', async (t) =>
   assert.deepEqual(pizzaRepo.update.mock.calls.at(-1).arguments[1], {
     sizeIds: [I.sizeSmall],
     defaultConfiguration: { componentIds: [I.dough, I.sauce, I.cheeseExtra] },
+    sizePrices: [],
   });
 });
 

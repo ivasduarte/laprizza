@@ -23,6 +23,16 @@
         }
         document.documentElement.dataset.theme = theme;
         document.documentElement.style.colorScheme = theme;
+        // Accessibility menu choices. Keep in sync with src/shared/a11y/a11y-store.js.
+        try {
+          var a11y = JSON.parse(localStorage.getItem('laprizza.a11y') || 'null') || {};
+          var root = document.documentElement;
+          if (a11y.textSize === 115 || a11y.textSize === 130) root.setAttribute('data-text-size', String(a11y.textSize));
+          if (a11y.spacing === true) root.setAttribute('data-spacing', 'on');
+          if (a11y.readableFont === true) root.setAttribute('data-font', 'readable');
+          if (a11y.highContrast === true) root.setAttribute('data-contrast', 'high');
+          if (a11y.reduceMotion === true) root.setAttribute('data-motion', 'reduce');
+        } catch (e) {}
       })();
     </script>
   </head>

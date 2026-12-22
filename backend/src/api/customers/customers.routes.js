@@ -188,6 +188,30 @@ export default function customersRouterFactory(
       }),
   );
 
+  // Self-service: the customer changes their own phone number and/or address. Any other field
+  // (name, e-mail, status, an id...) is refused, so nothing else can be changed through here.
+  const updateOwnCustomerSchema = Joi.object({
+    phoneNumber: Joi.string().trim().max(LIMITS.phoneNumber).optional(),
+    address: addressSchema.optional(),
+  })
+    .min(1)
+    .messages({ 'object.min': 'You must provide at least one field to update.' });
+
+  router.patch(
+    '/me',
+    requirePermission(Permission.CUSTOMERS_WRITE_OWN),
+    (req, res, next) => {
+      const { error, value } = updateOwnCustomerSchema.validate(req.body ?? {}, {
+        abortEarly: false,
+      });
+      if (error) return next(new AppError('Validation failed', 400, joiDetails(error)));
+      req.body = value;
+      next();
+    },
+    (req, res, next) =>
+      controller.updateMe(req, res, next, { customersRepository, postalCodeValidator }),
+  );
+
   // Check by ID (Manager only)
   router.get('/:id', requirePermission(Permission.CUSTOMERS_READ), validateId, (req, res, next) =>
     controller.getById(req, res, next, customersRepository),

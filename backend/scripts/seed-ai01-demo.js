@@ -1,17 +1,22 @@
 /**
- * AI01 demo seed: [Demo] catalogue, live stock and the BOM scenarios.
+ * AI01 demo seed: demo catalogue, live stock and the BOM scenarios.
  *
  *   npm run seed:ai01-demo -- --confirm
  *
  * - Uses production dependencies only (runs on the VM after `npm prune --omit=dev`).
  * - Idempotent: upsert by fixed _id; running it again restores the demo values.
- * - Only touches the documents listed in seed/ai01-demo.json (fixed _id and "[Demo]" names).
+ * - Only touches the documents listed in seed/ai01-demo.json. They are identified by their fixed
+ *   _id (reserved range "de01…"), not by their name, so the names stay clean for demos.
+ * - Never overwrites other data: if a real record already uses one of the seed names, the seed
+ *   stops and lists every clash. Allergens are shared: an existing allergen with the same name is
+ *   reused instead of duplicated.
  * - Validates everything with the domain functions before writing.
  */
 import { readFile } from 'node:fs/promises';
 import mongoose from 'mongoose';
 import { connectDB } from '../src/infrastructure/database.js';
 import PizzaSize from '../src/infrastructure/pizza-size/pizza-size.model.js';
+import Allergen from '../src/infrastructure/allergen/allergen.model.js';
 import ProductCategory, {
   NAME_COLLATION as CATEGORY_NAME_COLLATION,
 } from '../src/infrastructure/product-categories/product-categories.model.js';
@@ -38,12 +43,15 @@ import {
   validateSizeIds,
   validateComponentIds,
   validatePredefinedPizza,
+  validateSizePrices,
 } from '../src/domain/predefined-pizza/predefined-pizza.domain.js';
 import { validateStockQuantity } from '../src/domain/stock/stock.domain.js';
 import { validateScenario } from '../src/domain/ai-scenario/ai-scenario.domain.js';
 import { pathToFileURL } from 'node:url';
 
-const DEMO_PREFIX = '[Demo] ';
+/** Reserved _id range of the seed documents: this is what marks them as the seed's own. */
+const DEMO_ID_PREFIX = 'de01';
+const ALLERGEN_NAME_COLLATION = { locale: 'en', strength: 2 }; // same as the unique index
 const DATABASE_NAME = 'laprizza'; // the same as connectDB (src/infrastructure/database.js)
 const SEED_FILE = new URL('../seed/ai01-demo.json', import.meta.url);
 
@@ -53,8 +61,8 @@ const fail = (message) => {
   throw new SeedError(message);
 };
 
-export async function loadSeedData() {
-  return JSON.parse(await readFile(SEED_FILE, 'utf8'));
+export async function loadSeedData(seedFile = SEED_FILE) {
+  return JSON.parse(await readFile(seedFile, 'utf8'));
 }
 
 /** Removes credentials and options from the connection string. */
@@ -67,26 +75,35 @@ function describeTarget(uri) {
 // 1. Validation in memory (no database access)
 // ---------------------------------------------------------------------------------------------
 
-export function validateSeedData(data) {
+/**
+ * @param {object} data - the seed file.
+ * @param {{idPrefix?: string}} [options] - reserved _id range of this seed (default: AI01 demo).
+ */
+export function validateSeedData(data, { idPrefix = DEMO_ID_PREFIX } = {}) {
   const ids = new Set();
   const checkId = (id, where) => {
     if (!mongoose.isValidObjectId(id)) fail(`${where}: _id inválido (${id}).`);
+    if (!String(id).startsWith(idPrefix)) {
+      fail(`${where}: o _id tem de começar por "${idPrefix}" (${id}).`);
+    }
     if (ids.has(id)) fail(`${where}: _id repetido (${id}).`);
     ids.add(id);
-  };
-  const checkDemoName = (name, where) => {
-    if (typeof name !== 'string' || !name.startsWith(DEMO_PREFIX)) {
-      fail(`${where}: o nome tem de começar por "${DEMO_PREFIX}" (${name}).`);
-    }
   };
 
   for (const s of data.sizes) {
     checkId(s._id, 'Tamanho');
-    checkDemoName(s.name, 'Tamanho');
   }
   for (const c of data.categories) {
     checkId(c._id, 'Categoria');
-    checkDemoName(c.name, 'Categoria');
+  }
+
+  const allergenIds = new Set();
+  for (const a of data.allergens ?? []) {
+    checkId(a._id, 'Alergénio');
+    if (typeof a.name !== 'string' || a.name.trim() === '') {
+      fail(`Alergénio ${a._id}: nome em falta.`);
+    }
+    allergenIds.add(a._id);
   }
 
   const sizeIds = new Set(data.sizes.map((s) => s._id));
@@ -97,11 +114,13 @@ export function validateSeedData(data) {
   for (const p of data.products) {
     const where = `Produto ${p.name}`;
     checkId(p._id, 'Produto');
-    checkDemoName(p.name, 'Produto');
     validateProductName(p.name);
     validateProductDescription(p.description);
     if (p.sellable) validatePrice(p.price);
     if (!categoryIds.has(p.categoryId)) fail(`${where}: categoria desconhecida.`);
+    for (const id of p.allergenIds ?? []) {
+      if (!allergenIds.has(id)) fail(`${where}: alergénio desconhecido (${id}).`);
+    }
 
     for (const cfg of p.sizeConfigurations) {
       validateProductIsPizzaComponent({ pizzaComponentTypeId: p.componentType });
@@ -141,12 +160,13 @@ export function validateSeedData(data) {
       sellable: product.sellable,
       componentTypeId: product.componentType,
     });
-    validateSizeIds(pizza.sizeIds);
+    const pizzaSizeIds = validateSizeIds(pizza.sizeIds);
     validateComponentIds(pizza.componentIds);
+    validateSizePrices(pizza.sizePrices, pizzaSizeIds);
   }
 
   const stockIds = new Set();
-  for (const s of data.stock) {
+  for (const s of data.stock ?? []) {
     const product = productsById.get(s.productId);
     if (!product) fail(`Stock: produto desconhecido (${s.productId}).`);
     if (!product.stockControlled) fail(`Stock: ${product.name} não tem controlo de stock.`);
@@ -160,9 +180,8 @@ export function validateSeedData(data) {
     id: p._id,
     stockControlled: p.stockControlled,
   }));
-  for (const sc of data.scenarios) {
+  for (const sc of data.scenarios ?? []) {
     checkId(sc._id, 'Cenário');
-    checkDemoName(sc.name, 'Cenário');
     validateScenario(sc, { pizzas, stockProducts });
   }
 }
@@ -217,9 +236,9 @@ async function resolveComponentTypes(data) {
 }
 
 /**
- * Makes sure the seed never overwrites data that is not its own:
- * the fixed _id must be free or already hold the same "[Demo]" document,
- * and the unique names/codes must not belong to another document.
+ * Makes sure the seed never overwrites data that is not its own. A fixed _id from the reserved
+ * range is either free or already the seed's document; what can clash are the unique names/codes
+ * held by ANOTHER document (e.g. a real "Margherita"). Every clash is reported at once.
  */
 async function checkOwnership(data) {
   const checks = [
@@ -232,19 +251,16 @@ async function checkOwnership(data) {
       collation: CATEGORY_NAME_COLLATION,
     },
     { model: Products, docs: data.products, key: 'name', label: 'Produto' },
-    { model: AiScenario, docs: data.scenarios, key: 'code', label: 'Cenário' },
+    { model: AiScenario, docs: data.scenarios ?? [], key: 'code', label: 'Cenário' },
   ];
 
+  const problems = [];
   for (const { model, docs, key, label, collation } of checks) {
     for (const doc of docs) {
-      const existing = await model.findById(doc._id).lean();
-      if (existing && !String(existing.name ?? '').startsWith(DEMO_PREFIX)) {
-        fail(`${label} ${doc._id} já existe e não é de demonstração ("${existing.name}").`);
-      }
       let query = model.findOne({ [key]: doc[key], _id: { $ne: doc._id } });
       if (collation) query = query.collation(collation);
       const clash = await query.lean();
-      if (clash) fail(`${label} "${doc[key]}" já existe com outro _id (${clash._id}).`);
+      if (clash) problems.push(`${label} "${doc[key]}" já existe com outro _id (${clash._id}).`);
     }
   }
 
@@ -253,8 +269,31 @@ async function checkOwnership(data) {
       productId: pizza.productId,
       _id: { $ne: pizza._id },
     }).lean();
-    if (clash) fail(`Já existe outra pizza predefinida para o produto ${pizza.productId}.`);
+    if (clash)
+      problems.push(`Já existe outra pizza predefinida para o produto ${pizza.productId}.`);
   }
+
+  if (problems.length > 0) {
+    fail(
+      `O seed não foi aplicado porque há dados existentes com os mesmos nomes:\n - ${problems.join('\n - ')}\n` +
+        'Renomeie ou apague esses registos e volte a correr.',
+    );
+  }
+}
+
+/**
+ * Allergens are shared business data: an allergen that already exists (same name, case and
+ * accents of the unique index) is reused. Returns seed _id -> real _id.
+ */
+async function resolveAllergens(data) {
+  const idBySeedId = new Map();
+  for (const a of data.allergens ?? []) {
+    const existing = await Allergen.findOne({ name: a.name })
+      .collation(ALLERGEN_NAME_COLLATION)
+      .lean();
+    idBySeedId.set(a._id, existing ? String(existing._id) : a._id);
+  }
+  return idBySeedId;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -270,8 +309,13 @@ function count(summary, label, result) {
   else entry.repostos += 1;
 }
 
-async function writeSeed(data, typeIdByProduct) {
+async function writeSeed(data, typeIdByProduct, allergenIdBySeedId) {
   const summary = {};
+
+  for (const a of data.allergens ?? []) {
+    if (allergenIdBySeedId.get(a._id) !== a._id) continue; // an existing allergen is reused
+    count(summary, 'alergénios', await upsert(Allergen, a._id, { name: a.name, isActive: true }));
+  }
 
   for (const s of data.sizes) {
     count(summary, 'tamanhos', await upsert(PizzaSize, s._id, { name: s.name, isActive: true }));
@@ -292,7 +336,7 @@ async function writeSeed(data, typeIdByProduct) {
       stockControlled: p.stockControlled,
       categoryId: p.categoryId,
       pizzaComponentTypeId: typeIdByProduct.get(p._id) ?? null,
-      allergenIds: [],
+      allergenIds: (p.allergenIds ?? []).map((id) => allergenIdBySeedId.get(id)),
       sizeConfigurations: p.sizeConfigurations,
       aggregate: normalizeAggregate(p.aggregate),
       isActive: true,
@@ -303,13 +347,14 @@ async function writeSeed(data, typeIdByProduct) {
     const result = await upsert(PredefinedPizza, pizza._id, {
       productId: pizza.productId,
       sizeIds: pizza.sizeIds,
+      sizePrices: pizza.sizePrices ?? [],
       defaultConfiguration: { componentIds: pizza.componentIds },
       isActive: true,
     });
     count(summary, 'pizzas predefinidas', result);
   }
 
-  for (const s of data.stock) {
+  for (const s of data.stock ?? []) {
     const result = await Stock.updateOne(
       { productId: s.productId },
       { $set: { quantity: s.quantity } },
@@ -321,7 +366,7 @@ async function writeSeed(data, typeIdByProduct) {
   const notControlled = data.products.filter((p) => !p.stockControlled).map((p) => p._id);
   await Stock.deleteMany({ productId: { $in: notControlled } });
 
-  for (const sc of data.scenarios) {
+  for (const sc of data.scenarios ?? []) {
     const result = await upsert(AiScenario, sc._id, {
       code: sc.code,
       name: sc.name,
@@ -339,26 +384,33 @@ async function writeSeed(data, typeIdByProduct) {
 
 // ---------------------------------------------------------------------------------------------
 
-async function main() {
+/**
+ * Validates and writes one seed file. Shared by the AI01 demo seed and the menu seed
+ * (scripts/seed-menu.js); each one has its own reserved _id range.
+ *
+ * @param {{seedFile: URL, idPrefix: string, label: string, command: string}} seed
+ */
+export async function runSeed({ seedFile, idPrefix, label, command }) {
   const uri = process.env.MONGODB_URI;
   if (!uri) fail('MONGODB_URI não está definido (carrega o .env antes de correr o seed).');
 
   console.log(`Destino: ${describeTarget(uri)}`);
   if (!process.argv.includes('--confirm')) {
-    console.log('Nada foi escrito. Para continuar: npm run seed:ai01-demo -- --confirm');
+    console.log(`Nada foi escrito. Para continuar: ${command} -- --confirm`);
     process.exitCode = 1;
     return;
   }
 
-  const data = await loadSeedData();
-  validateSeedData(data);
+  const data = await loadSeedData(seedFile);
+  validateSeedData(data, { idPrefix });
 
   await connectDB(uri);
   try {
     const typeIdByProduct = await resolveComponentTypes(data);
     await checkOwnership(data);
-    const summary = await writeSeed(data, typeIdByProduct);
-    console.log('Seed AI01 concluído:');
+    const allergenIdBySeedId = await resolveAllergens(data);
+    const summary = await writeSeed(data, typeIdByProduct, allergenIdBySeedId);
+    console.log(`Seed ${label} concluído:`);
     console.table(summary);
   } finally {
     await mongoose.disconnect();
@@ -366,7 +418,12 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((err) => {
+  runSeed({
+    seedFile: SEED_FILE,
+    idPrefix: DEMO_ID_PREFIX,
+    label: 'AI01',
+    command: 'npm run seed:ai01-demo',
+  }).catch((err) => {
     const code = err.code ? ` [${err.code}]` : '';
     console.error(`Seed AI01 falhou${code}: ${err.message}`);
     process.exitCode = 1;

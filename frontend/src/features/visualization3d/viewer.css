@@ -16,6 +16,12 @@
   color-scheme: dark;
 }
 
+/* Keyboard focus of the 3D view (inset: the frame around it clips outer outlines). */
+.viewer:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: -3px;
+}
+
 .viewer-fullscreen {
   border-radius: 0;
 }
@@ -30,12 +36,17 @@
   position: absolute;
   top: 8px;
   left: 8px;
-  right: 260px; /* room for the lil-gui lighting panel */
+  right: 8px;
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   pointer-events: none;
+}
+
+/* Room for the lil-gui lighting panel, only while it is open. */
+.viewer-toolbar.has-lighting {
+  right: 260px;
 }
 
 .viewer-group {
@@ -241,6 +252,11 @@
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
   transform: translateY(-50%);
   white-space: nowrap;
+  /* The card grows upwards from the object: with resources and steps it could pass the top
+     of the view, so it keeps a maximum height and scrolls. */
+  max-height: min(15rem, 38vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .viewer-card-head {
@@ -265,6 +281,31 @@
 .viewer-card dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
+}
+
+/* Station details: resources mapped to the object and the activities they run. */
+.viewer-card-section {
+  margin: 0 0 6px;
+  white-space: normal;
+  max-width: 18rem;
+}
+
+.viewer-card-section ul,
+.viewer-card-section ol {
+  margin: 2px 0 0;
+  padding-left: 1.1rem;
+}
+
+.viewer-card-ok {
+  color: #82d48a;
+}
+
+.viewer-card-off {
+  color: #ffb4a8;
+}
+
+.viewer-card-stage {
+  color: #cdb8a8;
 }
 
 .viewer-card-close {
@@ -292,7 +333,8 @@
 }
 
 @media (max-width: 48rem) {
-  .viewer-toolbar {
+  .viewer-toolbar,
+  .viewer-toolbar.has-lighting {
     right: 8px;
   }
 
@@ -306,6 +348,25 @@
   .viewer-progress div {
     transition: none;
   }
+}
+
+/* Active layout summary above the viewer: dimensions, element count, line wall. */
+.viewer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.viewer-meta li {
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-alt);
+  color: var(--color-muted);
+  font-size: 0.85rem;
 }
 
 /* VIS08: assembly-line playback controls (bottom centre, between mini-map and help) */

@@ -31,7 +31,7 @@
 .users-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+  gap: 1.25rem 1.5rem;
 }
 
 .users-grid input {
@@ -42,6 +42,7 @@
   border: 0;
   margin: 0;
   padding: 0;
+  padding-top: 0.25rem;
 }
 
 .users-roles legend {
@@ -73,6 +74,8 @@
 
 .users-scroll {
   overflow-x: auto;
+  /* Contains absolutely positioned descendants (visually-hidden labels). */
+  position: relative;
 }
 
 .users-chips {
@@ -115,4 +118,5 @@
 
 .users-page .danger {
   background: var(--color-danger);
+  color: var(--color-on-primary); /* button.danger sets red text: unreadable on red */
 }

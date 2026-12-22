@@ -47,6 +47,7 @@ const PUBLIC = [
   'auth-callback',
   'activate-account',
   'catalogue',
+  'pizza-quiz',
 ];
 
 describe('Registry permissions (WEB03)', () => {

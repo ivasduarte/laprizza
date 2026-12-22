@@ -1,5 +1,6 @@
 import { DomainError } from '../domain-error.js';
 import {
+  sizePriceOf,
   validateComponentIds,
   validateComponents,
 } from '../predefined-pizza/predefined-pizza.domain.js';
@@ -56,10 +57,20 @@ const fromCents = (cents) => cents / 100;
 /**
  * Team assumption (System Specification II.3.1.2 leaves the rule to the user stories and none
  * defines it): the price of a pizza is the sum of the Component Size Configuration prices of
- * its components for the selected size. Same rule for predefined and personalized pizzas.
+ * its components for the selected size (ADR-0060). A predefined pizza with its own price for
+ * the size uses that price instead (ADR-0062): see `itemUnitPrice`.
  */
 export function unitPriceOf(components) {
   return fromCents(components.reduce((sum, c) => sum + toCents(c.price), 0));
+}
+
+/**
+ * ADR-0062: unit price of an order item. PREDEFINED with a size price -> that price;
+ * otherwise (PERSONALIZED, or no size price) -> sum of the component prices.
+ */
+export function itemUnitPrice(kind, pizza, sizeId, components) {
+  const own = kind === ItemKind.PREDEFINED ? sizePriceOf(pizza.sizePrices, sizeId) : null;
+  return own !== null ? fromCents(toCents(own)) : unitPriceOf(components);
 }
 
 /** Union of the allergens of the components, without repetitions, sorted by name. */
@@ -190,7 +201,7 @@ export function buildOrderItem(command, index, catalogue) {
     command.kind === ItemKind.PREDEFINED ? pizza.componentIds : command.componentIds;
   const components = resolveComponents(componentIds, size, at('componentIds'), catalogue);
 
-  const unitPrice = unitPriceOf(components);
+  const unitPrice = itemUnitPrice(command.kind, pizza, size.id, components);
   return {
     index,
     kind: command.kind,

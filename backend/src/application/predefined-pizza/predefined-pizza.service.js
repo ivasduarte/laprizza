@@ -4,6 +4,7 @@ import {
   validateComponentIds,
   validatePizzaProduct,
   validatePredefinedPizza,
+  validateSizePrices,
   createPredefinedPizzaData,
 } from '../../domain/predefined-pizza/predefined-pizza.domain.js';
 import { DomainError } from '../../domain/domain-error.js';
@@ -15,6 +16,10 @@ export function toPredefinedPizzaDto(pizza) {
     id: pizza._id || pizza.id,
     productId: pizza.productId ? String(pizza.productId) : pizza.productId,
     sizeIds: (pizza.sizeIds ?? []).map(String),
+    sizePrices: (pizza.sizePrices ?? []).map((p) => ({
+      pizzaSizeId: String(p.pizzaSizeId),
+      price: p.price,
+    })),
     defaultConfiguration: {
       componentIds: (pizza.defaultConfiguration?.componentIds ?? []).map(String),
     },
@@ -133,10 +138,11 @@ export async function createPredefinedPizza(pizzaData, pizzaRepository = default
     pizzaData.componentIds,
     pizzaRepository,
   );
+  const sizePrices = guard(() => validateSizePrices(pizzaData.sizePrices, sizeIds));
 
   try {
     const created = await pizzaRepository.create(
-      createPredefinedPizzaData(pizzaData.productId, sizeIds, componentIds),
+      createPredefinedPizzaData(pizzaData.productId, sizeIds, componentIds, sizePrices),
     );
 
     await invalidate('predefined-pizza');
@@ -164,16 +170,25 @@ export async function updatePredefinedPizza(
   }
 
   const changes = {};
+  const current = toPredefinedPizzaDto(pizza);
+  let sizeIds = current.sizeIds;
 
   if (updateData.sizeIds !== undefined || updateData.componentIds !== undefined) {
-    const current = toPredefinedPizzaDto(pizza);
-    const { sizeIds, componentIds } = await validateReferences(
+    const validated = await validateReferences(
       updateData.sizeIds ?? current.sizeIds,
       updateData.componentIds ?? current.defaultConfiguration.componentIds,
       pizzaRepository,
     );
-    changes.sizeIds = sizeIds;
-    changes.defaultConfiguration = { componentIds };
+    sizeIds = validated.sizeIds;
+    changes.sizeIds = validated.sizeIds;
+    changes.defaultConfiguration = { componentIds: validated.componentIds };
+  }
+
+  if (updateData.sizePrices !== undefined) {
+    changes.sizePrices = guard(() => validateSizePrices(updateData.sizePrices, sizeIds));
+  } else if (changes.sizeIds) {
+    // A size that is no longer offered keeps no price (ADR-0062).
+    changes.sizePrices = current.sizePrices.filter((p) => sizeIds.includes(p.pizzaSizeId));
   }
 
   if (updateData.isActive === false) {

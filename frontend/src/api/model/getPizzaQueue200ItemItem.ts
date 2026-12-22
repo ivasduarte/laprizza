@@ -5,8 +5,21 @@
  * Current API version. Application version 0.1.0.
  * OpenAPI spec version: 2.0.0
  */
+import type { GetPizzaQueue200ItemItemAllergensItem } from './getPizzaQueue200ItemItemAllergensItem';
+import type { GetPizzaQueue200ItemItemComponentsItem } from './getPizzaQueue200ItemItemComponentsItem';
+import type { GetPizzaQueue200ItemItemKind } from './getPizzaQueue200ItemItemKind';
+import type { GetPizzaQueue200ItemItemPizza } from './getPizzaQueue200ItemItemPizza';
+import type { GetPizzaQueue200ItemItemSize } from './getPizzaQueue200ItemItemSize';
 
 /**
  * Item snapshot without prices, plus index/unitIndex.
  */
-export type GetPizzaQueue200ItemItem = { [key: string]: unknown };
+export type GetPizzaQueue200ItemItem = {
+  index?: number;
+  unitIndex?: number;
+  kind?: GetPizzaQueue200ItemItemKind;
+  pizza?: GetPizzaQueue200ItemItemPizza;
+  size?: GetPizzaQueue200ItemItemSize;
+  components?: GetPizzaQueue200ItemItemComponentsItem[];
+  allergens?: GetPizzaQueue200ItemItemAllergensItem[];
+};

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { formatPrice } from '../products/use-product-references.js';
+import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 
 /**
  * Order-time snapshot lines (quote or confirmed order): pizza, size, components, allergens and
@@ -7,6 +8,7 @@ import { formatPrice } from '../products/use-product-references.js';
  */
 export default function OrderLines({ items, total }) {
   const { t, i18n } = useTranslation();
+  const mt = useMenuText();
   return (
     <div className="entity-table-scroll">
       <table>
@@ -23,24 +25,24 @@ export default function OrderLines({ items, total }) {
           {items.map((item) => (
             <tr key={item.index}>
               <td>
-                <strong>{item.pizza?.name}</strong>{' '}
+                <strong>{mt(item.pizza?.name)}</strong>{' '}
                 <span className="entity-badge">
                   {item.kind === 'PERSONALIZED'
                     ? t('orders.personalized')
                     : t('orders.predefined')}
                 </span>
                 <div className="entity-hint">
-                  {(item.components ?? []).map((c) => c.name).join(', ')}
+                  {(item.components ?? []).map((c) => mt(c.name)).join(', ')}
                 </div>
                 <div>
                   <strong>
                     {item.allergens?.length
-                      ? `${t('orders.allergens')}: ${item.allergens.map((a) => a.name).join(', ')}`
+                      ? `${t('orders.allergens')}: ${item.allergens.map((a) => mt(a.name)).join(', ')}`
                       : t('orders.noAllergens')}
                   </strong>
                 </div>
               </td>
-              <td>{item.size?.name}</td>
+              <td>{mt(item.size?.name)}</td>
               <td>{item.quantity}</td>
               <td>{formatPrice(item.unitPrice, i18n.language)}</td>
               <td>{formatPrice(item.lineTotal, i18n.language)}</td>

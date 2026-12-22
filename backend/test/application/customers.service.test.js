@@ -9,6 +9,7 @@ import {
   listCustomers,
   getOwnCustomer,
   createOwnCustomer,
+  updateOwnCustomer,
 } from '../../src/application/customers/customers.service.js';
 
 const CUSTOMER_ID = 'c0c0c0000000000000000001';
@@ -442,4 +443,116 @@ test('createOwnCustomer undoes the creation when another request linked a record
     'CUSTOMER_PROFILE_EXISTS',
   );
   assert.deepEqual(deps.customersRepository.deleteById.mock.calls[0].arguments, [CUSTOMER_ID]);
+});
+
+/* ===================== Self-service update (PATCH /customers/me) ===================== */
+
+const OWN_PRINCIPAL = {
+  customerId: CUSTOMER_ID,
+  permissions: ['catalogue:read', 'customers:read:own', 'customers:write:own'],
+};
+
+const ownUpdateDeps = (stored = { _id: CUSTOMER_ID, name: 'Own', email: 'o@o.pt', phoneNumber: '911111111', address: OWN_ADDRESS, isActive: true }) => ({
+  postalCodeValidator: createValidator(true),
+  customersRepository: {
+    findById: mock.fn(async (id) => (id === CUSTOMER_ID ? stored : null)),
+    update: mock.fn(async (_id, changes) => ({ ...stored, ...changes })),
+  },
+});
+
+/**
+ * Unit test: the customer changes the phone (normalized) and the address of the record linked
+ * to the session, and nothing else.
+ */
+test('updateOwnCustomer updates only phone and address of the linked customer', async () => {
+  const deps = ownUpdateDeps();
+  const address = { ...OWN_ADDRESS, street: 'Rua Nova' };
+
+  const dto = await updateOwnCustomer(
+    OWN_PRINCIPAL,
+    { phoneNumber: '+351 912 345 678', address },
+    deps,
+  );
+
+  assert.deepEqual(deps.customersRepository.update.mock.calls[0].arguments, [
+    CUSTOMER_ID,
+    { address, phoneNumber: '912345678' },
+  ]);
+  assert.equal(dto.phoneNumber, '912345678');
+  assert.equal(dto.address.street, 'Rua Nova');
+  assert.equal(dto.name, 'Own');
+  assert.equal(deps.postalCodeValidator.isValidMatch.mock.callCount(), 1);
+});
+
+/**
+ * Unit test: only the phone is sent -> the address is neither validated nor written.
+ */
+test('updateOwnCustomer with only a phone does not touch the address', async () => {
+  const deps = ownUpdateDeps();
+
+  await updateOwnCustomer(OWN_PRINCIPAL, { phoneNumber: '912345678' }, deps);
+
+  assert.deepEqual(deps.customersRepository.update.mock.calls[0].arguments[1], {
+    phoneNumber: '912345678',
+  });
+  assert.equal(deps.postalCodeValidator.isValidMatch.mock.callCount(), 0);
+});
+
+/**
+ * Unit test (no IDOR): without a linked, active customer -> 404 CUSTOMER_PROFILE_NOT_FOUND
+ * and nothing is written.
+ */
+test('updateOwnCustomer answers 404 without a linked active customer', async () => {
+  const cases = [
+    [{ ...OWN_PRINCIPAL, customerId: null }, ownUpdateDeps()],
+    [{ customerId: CUSTOMER_ID, permissions: ['catalogue:read'] }, ownUpdateDeps()],
+    [OWN_PRINCIPAL, ownUpdateDeps({ _id: CUSTOMER_ID, isActive: false })],
+  ];
+  const missing = ownUpdateDeps();
+  missing.customersRepository.findById = mock.fn(async () => null);
+  cases.push([OWN_PRINCIPAL, missing]);
+
+  for (const [principal, deps] of cases) {
+    await assert.rejects(updateOwnCustomer(principal, { phoneNumber: '912345678' }, deps), (err) => {
+      assert.equal(err.status, 404);
+      assert.equal(err.code, 'CUSTOMER_PROFILE_NOT_FOUND');
+      return true;
+    });
+    assert.equal(deps.customersRepository.update.mock.callCount(), 0);
+  }
+});
+
+/**
+ * Unit test: invalid phone -> 400 PHONE_INVALID; invalid address -> 400; nothing is written.
+ */
+test('updateOwnCustomer rejects an invalid phone or address without writing', async () => {
+  const deps = ownUpdateDeps();
+  await assert.rejects(updateOwnCustomer(OWN_PRINCIPAL, { phoneNumber: 'abc' }, deps), (err) => {
+    assert.equal(err.status, 400);
+    assert.equal(err.code, 'PHONE_INVALID');
+    return true;
+  });
+
+  deps.postalCodeValidator = createValidator(false);
+  await assert.rejects(
+    updateOwnCustomer(OWN_PRINCIPAL, { address: OWN_ADDRESS }, deps),
+    (err) => err instanceof AppError && err.status === 400,
+  );
+  assert.equal(deps.customersRepository.update.mock.callCount(), 0);
+});
+
+/**
+ * Unit test: a phone already used by another customer -> 409 PHONE_IN_USE.
+ */
+test('updateOwnCustomer maps a duplicate phone to 409 PHONE_IN_USE', async () => {
+  const deps = ownUpdateDeps();
+  deps.customersRepository.update.mock.mockImplementationOnce(async () => {
+    throw duplicateKeyError('phoneNumber');
+  });
+
+  await assert.rejects(updateOwnCustomer(OWN_PRINCIPAL, { phoneNumber: '912345678' }, deps), (err) => {
+    assert.equal(err.status, 409);
+    assert.equal(err.code, 'PHONE_IN_USE');
+    return true;
+  });
 });

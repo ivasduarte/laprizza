@@ -220,6 +220,7 @@ export const web05Messages = {
         category: 'Category',
         allCategories: 'All categories',
         sellable: 'Sellable',
+        price: 'Price',
         status: 'Status',
         all: 'All',
         yes: 'Yes',
@@ -231,6 +232,7 @@ export const web05Messages = {
         name: 'Name',
         category: 'Category',
         sellable: 'Sellable',
+        price: 'Price',
         stock: 'Stock control',
         component: 'Pizza component',
       },
@@ -395,6 +397,9 @@ export const web05Messages = {
       increase: 'Stock in',
       decrease: 'Stock out',
       set: 'Stock count',
+      moreActions: 'More',
+      outOfStock: 'Out of stock',
+      lowStock: 'Low stock',
       form: {
         increaseTitle: 'Stock in of {{name}}',
         decreaseTitle: 'Stock out of {{name}}',
@@ -436,7 +441,9 @@ export const web05Messages = {
       col: {
         pizza: 'Pizza',
         sizes: 'Sizes',
+        price: 'Price',
         components: 'Components',
+        status: 'Status',
       },
       componentCount_one: '{{count}} component',
       componentCount_other: '{{count}} components',
@@ -476,6 +483,11 @@ export const web05Messages = {
         sizes: 'Available sizes',
         sizesHint:
           'Every chosen component needs a price configured for every chosen size.',
+        sizePrices: 'Menu price per size',
+        sizePricesHint:
+          'Optional. Leave a size empty to charge the sum of its component prices.',
+        sizePrice: 'Price — {{size}} (€)',
+        sizePricePlaceholder: 'Sum of the components',
       },
       errors: {
         notFound:
@@ -590,6 +602,11 @@ export const web05Messages = {
         'Your account does not have customer data yet. Fill in your name, phone number and address to use the customer features.',
       emailFromAccount: '(the e-mail of your account)',
       created: 'Your customer data was saved.',
+      edit: 'Edit phone and address',
+      editTitle: 'Edit your phone and address',
+      editIntro:
+        'You can change your phone number and your address here. To change your name or e-mail, please contact LaPrizza.',
+      updated: 'Your phone and address were saved.',
       errors: {
         emailInUse:
           'There is already a customer record with the e-mail of your account. Please contact LaPrizza.',
@@ -819,6 +836,7 @@ export const web05Messages = {
         category: 'Categoria',
         allCategories: 'Todas as categorias',
         sellable: 'Vendável',
+        price: 'Preço',
         status: 'Estado',
         all: 'Todos',
         yes: 'Sim',
@@ -830,6 +848,7 @@ export const web05Messages = {
         name: 'Nome',
         category: 'Categoria',
         sellable: 'Vendável',
+        price: 'Preço',
         stock: 'Controlo de stock',
         component: 'Componente de pizza',
       },
@@ -993,6 +1012,9 @@ export const web05Messages = {
       increase: 'Entrada',
       decrease: 'Saída',
       set: 'Contagem',
+      moreActions: 'Mais',
+      outOfStock: 'Sem stock',
+      lowStock: 'Stock baixo',
       form: {
         increaseTitle: 'Entrada de stock de {{name}}',
         decreaseTitle: 'Saída de stock de {{name}}',
@@ -1035,7 +1057,9 @@ export const web05Messages = {
       col: {
         pizza: 'Pizza',
         sizes: 'Tamanhos',
+        price: 'Preço',
         components: 'Componentes',
+        status: 'Estado',
       },
       componentCount_one: '{{count}} componente',
       componentCount_other: '{{count}} componentes',
@@ -1074,6 +1098,11 @@ export const web05Messages = {
         sizes: 'Tamanhos disponíveis',
         sizesHint:
           'Cada componente escolhido precisa de um preço configurado para cada tamanho escolhido.',
+        sizePrices: 'Preço do menu por tamanho',
+        sizePricesHint:
+          'Opcional. Deixe um tamanho vazio para cobrar a soma dos preços dos componentes.',
+        sizePrice: 'Preço — {{size}} (€)',
+        sizePricePlaceholder: 'Soma dos componentes',
       },
       errors: {
         notFound:
@@ -1190,6 +1219,11 @@ export const web05Messages = {
         'A sua conta ainda não tem dados de cliente. Indique o seu nome, o seu telefone e a sua morada para usar as funcionalidades de cliente.',
       emailFromAccount: '(o email da sua conta)',
       created: 'Os seus dados de cliente foram guardados.',
+      edit: 'Editar telefone e morada',
+      editTitle: 'Editar o seu telefone e a sua morada',
+      editIntro:
+        'Aqui pode alterar o seu telefone e a sua morada. Para alterar o nome ou o email, contacte a LaPrizza.',
+      updated: 'O seu telefone e a sua morada foram guardados.',
       errors: {
         emailInUse:
           'Já existe um registo de cliente com o email da sua conta. Contacte a LaPrizza.',

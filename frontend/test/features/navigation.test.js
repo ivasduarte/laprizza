@@ -87,7 +87,7 @@ const menuOf = (persona) =>
 
 describe('Dynamic navigation menu (WEB03)', () => {
   it('a Guest only sees the public pages (WEB05 catalogue, WEB08 order pages)', () => {
-    assert.deepEqual(menuOf('GUEST'), ['home', 'catalogue', 'new-order', 'my-orders']);
+    assert.deepEqual(menuOf('GUEST'), ['home', 'catalogue', 'pizza-quiz', 'new-order', 'my-orders']);
   });
 
   it('a Customer also sees the shared resources (team decision)', () => {
@@ -95,6 +95,7 @@ describe('Dynamic navigation menu (WEB03)', () => {
       'home',
       'shared-resources',
       'catalogue',
+      'pizza-quiz',
       'new-order',
       'my-orders',
       'my-data',
@@ -102,7 +103,7 @@ describe('Dynamic navigation menu (WEB03)', () => {
   });
 
   it('a user without roles sees what a Guest sees', () => {
-    assert.deepEqual(menuOf('NO_ROLES'), ['home', 'catalogue', 'new-order', 'my-orders']);
+    assert.deepEqual(menuOf('NO_ROLES'), ['home', 'catalogue', 'pizza-quiz', 'new-order', 'my-orders']);
   });
 
   it('an Employee sees the shared resources, the read-only catalogue pages and the kitchen viewer (Table 1)', () => {
@@ -120,6 +121,7 @@ describe('Dynamic navigation menu (WEB03)', () => {
       'stock',
       'predefined-pizzas',
       'catalogue',
+      'pizza-quiz',
       'new-order',
       'my-orders',
     ]);
@@ -142,6 +144,7 @@ describe('Dynamic navigation menu (WEB03)', () => {
       'stock',
       'predefined-pizzas',
       'catalogue',
+      'pizza-quiz',
       'new-order',
       'my-orders',
       'customers',
@@ -154,6 +157,7 @@ describe('Dynamic navigation menu (WEB03)', () => {
       'shared-resources',
       'users',
       'catalogue',
+      'pizza-quiz',
       'new-order',
       'my-orders',
     ]);
@@ -225,7 +229,7 @@ describe('Dynamic navigation menu (WEB03)', () => {
         permissions,
         authenticated: true,
       }).map((f) => f.id);
-      assert.deepEqual(ids, ['home', 'catalogue'], String(permissions));
+      assert.deepEqual(ids, ['home', 'catalogue', 'pizza-quiz'], String(permissions));
     }
   });
 });

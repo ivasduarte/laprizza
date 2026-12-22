@@ -38,6 +38,17 @@ export function UserIcon(props) {
   );
 }
 
+/** Accessibility options (person in a circle). */
+export function AccessibilityIcon(props) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="7.5" r="1.2" />
+      <path d="M7.5 10.5 12 11.5l4.5-1M12 11.5V15m0 0-2.2 3.5M12 15l2.2 3.5" />
+    </svg>
+  );
+}
+
 export function GlobeIcon(props) {
   return (
     <svg {...base} {...props}>

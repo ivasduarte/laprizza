@@ -22,6 +22,30 @@ Content-Type: application/json
 ### Extração do Token do Manager
 @adminToken = {{loginAdmin.accessToken}}
 
+### 1.0 Ordens de montagem livres (200 OK)
+# A ordem de montagem é única entre os tipos ativos e a base de dados partilhada acumula tipos de
+# execuções anteriores: uma ordem aleatória pode já estar ocupada (409). Por isso as ordens usadas
+# neste ficheiro são escolhidas aqui entre as que nenhum tipo ativo usa.
+# @name freeOrders
+GET {{baseUrl}}/pizza-component-type
+Authorization: Bearer {{adminToken}}
+
+?? status == 200
+{{
+  const used = new Set((response.parsedBody ?? []).map((t) => t.assemblyOrder));
+  const pick = (min, max) => {
+    for (let i = 0; i < 10000; i++) {
+      const n = min + Math.floor(Math.random() * (max - min + 1));
+      if (!used.has(n)) {
+        used.add(n);
+        return n;
+      }
+    }
+    throw new Error(`No free assemblyOrder in [${min}, ${max}]`);
+  };
+  exports.orderType = pick(10000, 19999);
+}}
+
 ### ==========================================
 ### 2: PREPARAÇÃO DOS DADOS DE APOIO
 ### ==========================================
@@ -56,7 +80,7 @@ Content-Type: application/json
 
 {
   "name": "Queijo {{runId}}",
-  "assemblyOrder": {{$randomInt 10000 19999}},
+  "assemblyOrder": {{orderType}},
   "minQuantity": 0,
   "maxQuantity": 2
 }

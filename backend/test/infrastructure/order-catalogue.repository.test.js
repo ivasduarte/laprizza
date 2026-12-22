@@ -45,6 +45,7 @@ test('loads only active data and maps it to the catalogue shape used by the orde
       {
         productId: PIZZA,
         sizeIds: [MEDIUM],
+        sizePrices: [{ pizzaSizeId: MEDIUM, price: 9.5 }],
         defaultConfiguration: { componentIds: [DOUGH] },
         isActive: true,
       },
@@ -80,6 +81,7 @@ test('loads only active data and maps it to the catalogue shape used by the orde
     productActive: true,
     sellable: true,
     sizeIds: [MEDIUM],
+    sizePrices: [{ pizzaSizeId: MEDIUM, price: 9.5 }],
     componentIds: [DOUGH],
   });
   assert.deepEqual(catalogue.sizesById.get(MEDIUM), { id: MEDIUM, name: 'Medium', isActive: true });
@@ -96,7 +98,7 @@ test('loads only active data and maps it to the catalogue shape used by the orde
   ]);
 
   const menu = buildOrderMenu(catalogue);
-  assert.deepEqual(menu.pizzas[0].sizes, [{ sizeId: MEDIUM, name: 'Medium', price: 3 }]);
+  assert.deepEqual(menu.pizzas[0].sizes, [{ sizeId: MEDIUM, name: 'Medium', price: 9.5 }]); // own size price (ADR-0062)
 });
 
 test('a predefined pizza whose product no longer exists is left out', async () => {

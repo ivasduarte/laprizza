@@ -7,6 +7,8 @@ import { useCan } from '../../shared/auth/use-can.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import SearchBar from '../../shared/ui/entity/search-bar.jsx';
 import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
+import Pagination from '../../shared/ui/entity/pagination.jsx';
+import { usePagination } from '../../shared/ui/entity/use-pagination.js';
 import ProductCategoryDetail from './product-category-detail.jsx';
 import ProductCategoryForm from './product-category-form.jsx';
 import '../../shared/ui/entity/entity.css';
@@ -23,6 +25,7 @@ export default function ProductCategoriesPage() {
   });
 
   const categories = list.data ?? [];
+  const pagination = usePagination(categories);
   const showForm = canWrite && (mode === 'new' || mode === 'edit');
   const unavailableAction = (
     <button type="button" className="secondary small" onClick={reset}>
@@ -73,11 +76,6 @@ export default function ProductCategoriesPage() {
     <div className="entity-page">
       <header className="entity-header">
         <h1>{t('productCategories.title')}</h1>
-        {canWrite && !panelOpen && (
-          <button type="button" onClick={create}>
-            {t('productCategories.create')}
-          </button>
-        )}
       </header>
 
       {!canWrite && <p className="message">{t('entity.readOnly')}</p>}
@@ -87,6 +85,13 @@ export default function ProductCategoriesPage() {
       ) : (
         <>
           <SearchBar
+            action={
+              canWrite && (
+                <button type="button" onClick={create}>
+                  {t('productCategories.create')}
+                </button>
+              )
+            }
             value={q}
             onSearch={search}
             label={t('productCategories.searchLabel')}
@@ -109,7 +114,7 @@ export default function ProductCategoriesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {categories.map((category) => {
+                  {pagination.items.map((category) => {
                     const active = category.isActive !== false;
                     return (
                       <tr
@@ -119,7 +124,7 @@ export default function ProductCategoriesPage() {
                         <td>{category.name}</td>
                         <td>
                           <span
-                            className={`entity-badge${active ? '' : ' is-inactive'}`}
+                            className={`entity-badge ${active ? 'is-active' : 'is-inactive'}`}
                           >
                             {t(active ? 'entity.active' : 'entity.inactive')}
                           </span>
@@ -155,6 +160,10 @@ export default function ProductCategoriesPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination
+              pagination={pagination}
+              nounKey="entity.nouns.categories"
+            />
           </QueryState>
         </>
       )}

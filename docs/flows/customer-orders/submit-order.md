@@ -9,7 +9,7 @@
 | Allowed roles    | Guest and every authenticated user (permission `orders:create`)                                                                                                                                                            |
 | Success response | 201 Created `{ order, guestToken? }` with `Location: /orders/{id}`; 200 OK `{ order, guestToken? }` for a retry of the same submission                                                                                     |
 | Error handling   | 400 `IDEMPOTENCY_KEY_REQUIRED`, 400 `VALIDATION_ERROR`, 409 `ORDER_MARKER_IN_USE`, 409 `IDEMPOTENCY_KEY_REUSED`, 401                                                                                                       |
-| ADRs             | [ADR-0059](../../adr/0059-order-consistency-without-multi-document-transactions.md), [ADR-0060](../../adr/0060-pizza-price-as-the-sum-of-component-size-prices.md), [ADR-0061](../../adr/0061-guest-order-access-token.md) |
+| ADRs             | [ADR-0059](../../adr/0059-order-consistency-without-multi-document-transactions.md), [ADR-0060](../../adr/0060-pizza-price-as-the-sum-of-component-size-prices.md), [ADR-0062](../../adr/0062-own-size-prices-for-predefined-pizzas.md), [ADR-0061](../../adr/0061-guest-order-access-token.md) |
 
 ## Description
 

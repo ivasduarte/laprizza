@@ -5,6 +5,7 @@
  * Current API version. Application version 0.1.0.
  * OpenAPI spec version: 2.0.0
  */
+import type { GetPizzaQueue200ItemOrderMarkerAssignment } from './getPizzaQueue200ItemOrderMarkerAssignment';
 
 export type GetPizzaQueue200ItemOrder = {
   id?: string;
@@ -16,4 +17,9 @@ export type GetPizzaQueue200ItemOrder = {
      * @pattern ^M(0[1-9]|[1-9]\d)$
      */
   deliveryMarker?: string | null;
+  /**
+     * Assignment of the delivery marker to this order: still assigned while releasedAt is null. Null without a marker (NON_TABLE).
+     * @nullable
+     */
+  markerAssignment?: GetPizzaQueue200ItemOrderMarkerAssignment;
 };

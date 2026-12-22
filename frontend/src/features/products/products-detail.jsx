@@ -1,14 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
-import {
-  useGetCatalogueId,
-  usePatchProductsId,
-} from '../../api/generated/default/default';
-import { invalidateResource } from '../../shared/api/invalidate.js';
+import { useGetCatalogueId } from '../../api/generated/default/default';
 import { useCan } from '../../shared/auth/use-can.js';
-import { useConfirm } from '../../shared/feedback/use-feedback.js';
-import { useSubmit } from '../../shared/forms/use-submit.js';
-import { getProductErrorKey } from './products-errors.js';
+import { useProductActive } from './use-product-active.js';
 import ProductSizeConfigs from '../product-size-configurations/products-size-configs.jsx';
 import { formatPrice, useProductReferences } from './use-product-references.js';
 
@@ -56,59 +49,18 @@ function ProductAllergens({ product, refs }) {
 
 export default function ProductDetail({ product, onEdit, onClose }) {
   const { t, i18n } = useTranslation();
-  const queryClient = useQueryClient();
   const canWrite = useCan('products:write');
-  const confirm = useConfirm();
-  const { submit, submitting, error } = useSubmit();
-  const updateProduct = usePatchProductsId();
   const refs = useProductReferences({
     withProducts: Boolean(product.aggregate),
   });
-  const active = product.isActive !== false;
+  const {
+    active,
+    toggle: handleToggleActive,
+    submitting,
+    error,
+    errorKey,
+  } = useProductActive(product);
   const yesNo = (value) => t(value ? 'products.yes' : 'products.no');
-
-  const handleToggleActive = async () => {
-    if (active) {
-      const confirmed = await confirm({
-        titleKey: 'products.confirmDeactivateTitle',
-        messageKey: 'products.confirmDeactivate',
-        params: { name: product.name },
-        confirmKey: 'products.deactivate',
-        tone: 'danger',
-      });
-      if (!confirmed) return;
-    }
-
-    const result = await submit(
-      () =>
-        updateProduct.mutateAsync({
-          id: product.id,
-          data: { isActive: !active },
-        }),
-      {
-        successKey: active ? 'products.deactivated' : 'products.activated',
-        successParams: { name: product.name },
-      }
-    );
-    if (
-      result.ok ||
-      result.error?.outcomeUnknown ||
-      result.error?.status === 404
-    ) {
-      await invalidateResource(
-        queryClient,
-        '/products',
-        '/catalogue',
-        '/stock',
-        '/predefined-pizzas'
-      );
-    }
-  };
-
-  const errorKey = getProductErrorKey(
-    active ? 'deactivate' : 'activate',
-    error
-  );
   const category = refs.categoryById.get(product.categoryId);
   const type = refs.typeById.get(product.pizzaComponentTypeId);
   const aggregate = product.aggregate;
@@ -148,7 +100,7 @@ export default function ProductDetail({ product, onEdit, onClose }) {
         )}
         <dt>{t('entity.status')}</dt>
         <dd>
-          <span className={`entity-badge${active ? '' : ' is-inactive'}`}>
+          <span className={`entity-badge ${active ? 'is-active' : 'is-inactive'}`}>
             {t(active ? 'entity.active' : 'entity.inactive')}
           </span>
         </dd>

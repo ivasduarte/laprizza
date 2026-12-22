@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Box3, MOUSE, Vector3 } from 'three';
+import { Box3, MOUSE, Spherical, Vector3 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   CAMERA_BLOCKER,
@@ -11,13 +11,10 @@ import {
   easeInOut,
   isCameraPositionAllowed,
 } from './camera-view.js';
+import { prefersReducedMotion as reducedMotion } from '../../shared/a11y/a11y-store.js';
 
 /** Duration of a quick-view or focus transition (seconds). */
 const FLIGHT_SECONDS = 0.7;
-
-const reducedMotion = () =>
-  typeof window !== 'undefined' &&
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** The obstacle boxes are recomputed at most every BOXES_TTL ms (elements load late). */
 const BOXES_TTL = 500;
@@ -53,7 +50,7 @@ function moveTo(controls, view) {
     view.position.z
   );
   controls.update();
-  controls.enableDamping = true;
+  controls.enableDamping = !reducedMotion();
 }
 
 /**
@@ -83,7 +80,8 @@ export default function CameraControls({ setup, ref, onPoseChange }) {
       RIGHT: MOUSE.ROTATE,
     };
     Object.assign(controls, CONTROL_SPEEDS);
-    controls.enableDamping = true;
+    // Reduced motion: the camera stops with the drag, without the inertia glide.
+    controls.enableDamping = !reducedMotion();
     controls.screenSpacePanning = false; // pan slides parallel to the floor
     controls.zoomToCursor = false; // the wheel always dollies towards the target
     controls.minDistance = setup.minDistance;
@@ -206,6 +204,27 @@ export default function CameraControls({ setup, ref, onPoseChange }) {
             pose.position.z
           ),
         };
+        invalidate();
+      },
+      /**
+       * Keyboard step ({azimuth, polar, zoom}, see keyboardCameraStep): turns, tilts or zooms
+       * around the target. The VIS07 limits still apply (update() clamps the angles and the
+       * distance; the "change" listener keeps the camera out of objects).
+       */
+      nudge: ({ azimuth = 0, polar = 0, zoom = 1 }) => {
+        const controls = controlsRef.current;
+        if (!controls) return;
+        flightRef.current = null;
+        const offset = controls.object.position.clone().sub(controls.target);
+        const spherical = new Spherical().setFromVector3(offset);
+        spherical.theta += azimuth;
+        spherical.phi += polar;
+        spherical.radius *= zoom;
+        spherical.makeSafe();
+        controls.object.position
+          .copy(controls.target)
+          .add(new Vector3().setFromSpherical(spherical));
+        controls.update();
         invalidate();
       },
       /** Current pose (copies), e.g. to focus an object keeping the viewing direction. */

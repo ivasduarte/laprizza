@@ -34,7 +34,11 @@ import PizzaPicker from './pizza-picker.jsx';
 import OrderCart from './order-cart.jsx';
 import OrderLines from './order-lines.jsx';
 import OrderAcknowledgement from './order-acknowledgement.jsx';
+import OrderCartDrawer from './order-cart-drawer.jsx';
+import { useSession } from '../../shared/auth/use-session.js';
 import '../../shared/ui/entity/entity.css';
+import '../catalogue/catalogue.css';
+import './orders.css';
 
 const idFor = makeIdFor('new-order');
 
@@ -50,6 +54,11 @@ export default function NewOrderPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const formRef = useRef(null);
+  const checkoutRef = useRef(null);
+  const { status, user } = useSession();
+  // Favourite custom pizzas are kept per signed-in account; guests have none.
+  const favoritesOwner =
+    status === 'authenticated' ? (user?.id ?? user?.email ?? null) : null;
 
   const menu = useGetOrdersMenu();
   const [draft, setDraft] = useState(() => emptyDraft());
@@ -180,6 +189,7 @@ export default function NewOrderPage() {
               <h2 id="order-menu-title">{t('orders.menuTitle')}</h2>
               <PizzaPicker
                 menu={menu.data}
+                owner={favoritesOwner}
                 onAdd={(item) => {
                   change(addItem(draft, item));
                   clearField('items');
@@ -187,8 +197,23 @@ export default function NewOrderPage() {
               />
             </section>
 
+            <OrderCartDrawer
+              draft={draft}
+              menu={menu.data}
+              onQuantity={(index, quantity) =>
+                change(updateQuantity(draft, index, quantity))
+              }
+              onRemove={(index) => change(removeItem(draft, index))}
+              onCheckout={() => {
+                checkoutRef.current?.scrollIntoView({ block: 'start' });
+                checkoutRef.current?.focus({ preventScroll: true });
+              }}
+            />
+
             <form ref={formRef} onSubmit={submitOrder} noValidate>
-              <h2>{t('orders.cart')}</h2>
+              <h2 ref={checkoutRef} tabIndex={-1} className="order-checkout-title">
+                {t('orders.cart')}
+              </h2>
               <FormErrors
                 errors={errors}
                 error={

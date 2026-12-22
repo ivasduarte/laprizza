@@ -6,7 +6,10 @@ import { useCan } from '../../shared/auth/use-can.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import SearchBar from '../../shared/ui/entity/search-bar.jsx';
 import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
+import Pagination from '../../shared/ui/entity/pagination.jsx';
+import { usePagination } from '../../shared/ui/entity/use-pagination.js';
 import StockAdjustForm from './stock-adjust-form.jsx';
+import { stockLevel } from './stock-level.js';
 import '../../shared/ui/entity/entity.css';
 
 const byProductName = (a, b) =>
@@ -26,12 +29,14 @@ export default function StockPage() {
   if (includeInactive) query.includeInactive = true;
   const list = useGetStock(Object.keys(query).length > 0 ? query : undefined);
   const stocks = [...(list.data ?? [])].sort(byProductName);
+  const pagination = usePagination(stocks);
 
   const toggleInactive = (checked) =>
     setParams((current) => {
       const next = new URLSearchParams(current);
       if (checked) next.set('inactive', '1');
       else next.delete('inactive');
+      next.delete('page');
       return next;
     });
 
@@ -77,19 +82,22 @@ export default function StockPage() {
               </tr>
             </thead>
             <tbody>
-              {stocks.map((stock) => {
+              {pagination.items.map((stock) => {
                 const name = stock.product?.name ?? stock.productId;
                 const active = stock.product?.isActive !== false;
                 const isEditing = editing?.productId === stock.productId;
+                const level = active ? stockLevel(stock.quantity) : null;
                 return (
                   <tr
                     key={stock.productId}
                     className={
                       isEditing
                         ? 'is-selected'
-                        : active
-                          ? undefined
-                          : 'is-inactive'
+                        : !active
+                          ? 'is-inactive'
+                          : level
+                            ? `is-${level}`
+                            : undefined
                     }
                   >
                     <th scope="row">
@@ -102,6 +110,19 @@ export default function StockPage() {
                     </th>
                     <td>
                       <strong>{stock.quantity}</strong>
+                      {level && (
+                        <>
+                          {' '}
+                          <span className={`entity-badge is-${level}`}>
+                            <span aria-hidden="true">⚠ </span>
+                            {t(
+                              level === 'out'
+                                ? 'stock.outOfStock'
+                                : 'stock.lowStock'
+                            )}
+                          </span>
+                        </>
+                      )}
                     </td>
                     <td>
                       {isEditing ? (
@@ -113,18 +134,11 @@ export default function StockPage() {
                         />
                       ) : (
                         <div className="entity-actions">
-                          <Link
-                            className="button secondary small"
-                            to={`/products?id=${stock.productId}`}
-                            aria-label={`${t('stock.viewProduct')}: ${name}`}
-                          >
-                            {t('stock.viewProduct')}
-                          </Link>
                           {canWrite && (
                             <>
                               <button
                                 type="button"
-                                className="secondary small"
+                                className="small"
                                 onClick={() =>
                                   setEditing({
                                     productId: stock.productId,
@@ -150,23 +164,42 @@ export default function StockPage() {
                               >
                                 {t('stock.decrease')}
                               </button>
-                              {/* WEB04: record a physical count directly. */}
-                              <button
-                                type="button"
-                                className="secondary small"
-                                onClick={() =>
-                                  setEditing({
-                                    productId: stock.productId,
-                                    operation: 'set',
-                                  })
-                                }
-                                disabled={editing !== null}
-                                aria-label={`${t('stock.set')}: ${name}`}
-                              >
-                                {t('stock.set')}
-                              </button>
                             </>
                           )}
+                          <details className="entity-more">
+                            <summary
+                              className="button ghost small"
+                              aria-label={`${t('stock.moreActions')}: ${name}`}
+                            >
+                              {t('stock.moreActions')}
+                            </summary>
+                            <div className="entity-more-panel">
+                              <Link
+                                className="button secondary small"
+                                to={`/products?id=${stock.productId}`}
+                                aria-label={`${t('stock.viewProduct')}: ${name}`}
+                              >
+                                {t('stock.viewProduct')}
+                              </Link>
+                              {/* WEB04: record a physical count directly. */}
+                              {canWrite && (
+                                <button
+                                  type="button"
+                                  className="secondary small"
+                                  onClick={() =>
+                                    setEditing({
+                                      productId: stock.productId,
+                                      operation: 'set',
+                                    })
+                                  }
+                                  disabled={editing !== null}
+                                  aria-label={`${t('stock.set')}: ${name}`}
+                                >
+                                  {t('stock.set')}
+                                </button>
+                              )}
+                            </div>
+                          </details>
                         </div>
                       )}
                     </td>
@@ -176,6 +209,7 @@ export default function StockPage() {
             </tbody>
           </table>
         </div>
+        <Pagination pagination={pagination} nounKey="entity.nouns.items" />
       </QueryState>
     </div>
   );

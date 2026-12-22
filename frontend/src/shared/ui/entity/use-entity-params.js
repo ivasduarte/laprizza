@@ -34,9 +34,12 @@ export function useEntityParams() {
 
   const actions = useMemo(
     () => ({
-      /** New search: closes the detail and the form. */
-      search: (term) =>
-        update({ q: String(term ?? '').trim(), id: null, mode: null }),
+      /** New search: closes the detail and the form. Live searches pass { replace: true }. */
+      search: (term, options) =>
+        update(
+          { q: String(term ?? '').trim(), id: null, mode: null, page: null },
+          options
+        ),
       /** Opens the detail of a record. */
       view: (recordId) => update({ id: recordId, mode: null }),
       /** Opens the empty form. */

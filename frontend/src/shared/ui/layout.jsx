@@ -1,17 +1,35 @@
-import { Suspense, useCallback, useId, useRef, useState } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
+import NavSections from './nav-sections.jsx';
+import CommandPalette, {
+  CommandPaletteButton,
+} from './command-palette/command-palette.jsx';
+import { isPaletteShortcut } from './command-palette/palette-model.js';
 import { features } from '../../features/registry.js';
 import { useTranslation } from 'react-i18next';
 import AuthButton from './auth-button.jsx';
-import BackendStatus from './backend-status.jsx';
 import LanguageSwitcher from './language-switcher.jsx';
+import AccessibilityMenu from './accessibility-menu.jsx';
 import Logo from './logo.jsx';
+import SiteFooter from './site-footer.jsx';
+import { useScrollRegions } from './use-scroll-regions.js';
 import ThemeToggle from './theme-toggle.jsx';
 import GlobalProgress from './feedback/global-progress.jsx';
 import ToastRegion from './feedback/toast-region.jsx';
 import ConfirmDialogHost from './feedback/confirm-dialog-host.jsx';
 import { useDismiss } from './use-dismiss.js';
-import { groupFeatures, visibleFeatures } from '../../features/navigation.js';
+import {
+  groupFeatures,
+  navigationMode,
+  visibleFeatures,
+} from '../../features/navigation.js';
 import Loading from './feedback/loading.jsx';
 import Breadcrumbs from './breadcrumbs.jsx';
 import { usePermissions } from '../auth/use-can.js';
@@ -22,18 +40,37 @@ export default function Layout() {
 
   const permissions = usePermissions();
   const { status } = useSession();
-  const navSections = groupFeatures(
-    visibleFeatures(features, {
-      permissions,
-      authenticated: status === 'authenticated',
-    })
-  );
+  const visible = visibleFeatures(features, {
+    permissions,
+    authenticated: status === 'authenticated',
+  });
+  const navSections = groupFeatures(visible);
+  const mode = navigationMode(visible);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const headerRef = useRef(null);
+  const mainRef = useRef(null);
+  // Wide tables that scroll sideways (small screens, 200-400% zoom) stay keyboard-scrollable.
+  useScrollRegions(mainRef, t('layout.scrollRegion'));
   const toggleRef = useRef(null);
   const navListId = useId();
+  const sidebarId = useId();
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+
+  // Ctrl+K / Cmd+K opens the command palette from anywhere (also inside inputs).
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (isPaletteShortcut(event)) {
+        event.preventDefault();
+        setMenuOpen(false);
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useDismiss({
     open: menuOpen,
@@ -43,7 +80,7 @@ export default function Layout() {
   });
 
   return (
-    <div className="layout">
+    <div className="layout" data-nav={mode}>
       <GlobalProgress />
       <a className="skip-link" href="#main-content">
         {t('layout.skipToContent')}
@@ -72,63 +109,64 @@ export default function Layout() {
               <span className="nav-toggle-bars" aria-hidden="true" />
             </button>
             <div id={navListId} className="nav-panel">
-              {navSections.map((section) => {
-                const titleId = section.id && `${navListId}-${section.id}`;
-                return (
-                  <div
-                    key={section.id ?? 'top'}
-                    className={
-                      section.id ? 'nav-group' : 'nav-group nav-group-top'
-                    }
-                  >
-                    {section.labelKey && (
-                      <p id={titleId} className="nav-group-title">
-                        {t(section.labelKey)}
-                      </p>
-                    )}
-                    <ul
-                      className="nav-list"
-                      aria-labelledby={titleId || undefined}
-                    >
-                      {section.items.map((feature) => (
-                        <li key={feature.id}>
-                          <NavLink
-                            to={feature.path}
-                            end={feature.path === '/'}
-                            onClick={closeMenu}
-                          >
-                            {t(feature.labelKey)}
-                          </NavLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
+              <NavSections
+                sections={navSections}
+                idPrefix={navListId}
+                onNavigate={closeMenu}
+              />
             </div>
           </nav>
 
           <div className="layout-actions">
+            <CommandPaletteButton onOpen={() => setPaletteOpen(true)} />
             <LanguageSwitcher />
+            <AccessibilityMenu />
             <ThemeToggle />
             <AuthButton />
           </div>
         </div>
+        {/* Visitors and customers (few pages): one row of links under the header. */}
+        {mode === 'topbar' && (
+          <nav className="layout-topbar" aria-label={t('layout.primaryNav')}>
+            <ul className="nav-list nav-list-inline">
+              {visible.map((feature) => (
+                <li key={feature.id}>
+                  <NavLink to={feature.path} end={feature.path === '/'}>
+                    {t(feature.labelKey)}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
       </header>
-      <main id="main-content" className="layout-main" tabIndex={-1}>
-        <Breadcrumbs features={features} />
-        <Suspense fallback={<Loading variant="page" />}>
-          <Outlet />
-        </Suspense>
-      </main>
-      <footer className="layout-footer">
-        <div className="layout-footer-inner">
-          <span className="footer-brand">LaPrizza</span>
-          <BackendStatus />
-        </div>
-      </footer>
+      <div className="layout-body">
+        {/* Staff and managers: persistent sidebar grouped by section (wide screens). */}
+        {mode === 'sidebar' && (
+          <nav className="layout-sidebar" aria-label={t('layout.primaryNav')}>
+            <NavSections sections={navSections} idPrefix={sidebarId} />
+          </nav>
+        )}
+        <main
+          id="main-content"
+          ref={mainRef}
+          className="layout-main"
+          tabIndex={-1}
+        >
+          <Breadcrumbs features={features} />
+          <Suspense fallback={<Loading variant="page" />}>
+            <Outlet />
+          </Suspense>
+        </main>
+      </div>
+      <SiteFooter features={visible} />
       <ToastRegion />
       <ConfirmDialogHost />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={closePalette}
+        features={visible}
+      />
     </div>
   );
 }

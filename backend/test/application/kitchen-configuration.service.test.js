@@ -448,6 +448,33 @@ test('validateConfigurationContent accepts sizes with active BASE_DOUGH configur
   );
 });
 
+test('validateConfigurationContent accepts a dough product whose pizzaComponentTypeId is populated (products.listProducts populates the reference)', async () => {
+  const pizzaSizeRepo = { listPizzaSizes: async () => [{ _id: sizeS, name: 'Small' }] };
+  const componentTypeRepo = {
+    listPizzaComponentTypes: async () => [{ _id: doughTypeId, systemKey: 'BASE_DOUGH' }],
+  };
+  const productsRepoPopulated = {
+    listProducts: async () => [
+      {
+        _id: 'prod-dough',
+        isActive: true,
+        pizzaComponentTypeId: { _id: doughTypeId, name: 'Base Dough', systemKey: 'BASE_DOUGH' },
+        sizeConfigurations: [{ pizzaSizeId: sizeS, stockUnitsConsumed: 1 }],
+      },
+    ],
+  };
+
+  const result = await service.validateConfigurationContent(
+    contentWithRuleSizes([sizeS]),
+    undefined,
+    componentTypeRepo,
+    pizzaSizeRepo,
+    productsRepoPopulated,
+  );
+
+  assert.equal(result.valid, true);
+});
+
 test('assemblyLineService.updateConfiguration throws 409 when removing a 3D element mapped to a kitchen operational resource (A7)', async () => {
   const lineId = '65231abcd345678901234590';
   const existingLine = {

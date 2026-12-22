@@ -19,9 +19,15 @@
     "orval": "orval --config ./orval.config.js"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/source-sans-3": "^5.3.2",
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "@tanstack/react-query": "^5.105.3",
     "i18next": "^26.7.1",
     "i18next-browser-languagedetector": "^8.3.0",
+    "lil-gui": "^0.21.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-i18next": "^17.1.11",

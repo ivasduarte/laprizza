@@ -4,6 +4,24 @@ export const visViewerMessages = {
     kitchenConfig: {
       viewer: {
         toolbar: '3D viewer tools',
+        camera: 'Camera',
+        lighting: 'Lighting',
+        meta: {
+          title: 'Active layout',
+          dimensions: '{{width}} × {{length}} × {{height}} m',
+          elements_one: '{{count}} element',
+          elements_other: '{{count}} elements',
+          lineElements_one: 'Line: {{count}} element',
+          lineElements_other: 'Line: {{count}} elements',
+          lineWall: 'Line on the {{wall}} wall',
+          walls: {
+            back: 'back',
+            front: 'front',
+            left: 'left',
+            right: 'right',
+            centre: 'central area (no wall)',
+          },
+        },
         views: {
           top: 'Top',
           front: 'Front',
@@ -32,6 +50,10 @@ export const visViewerMessages = {
         helpZoom: 'Wheel: zoom in and out',
         helpSelect: 'Click an object: see its details',
         helpFocus: 'Double click an object: bring it to the centre',
+        helpKeys:
+          'Keyboard (with the view focused): arrows turn and tilt, + and - zoom, 0 resets',
+        region: '3D view of the kitchen',
+        keys: 'Use the left and right arrows to turn around the kitchen, the up and down arrows to tilt, + and - to zoom and 0 to go back to the initial view. The summary of the layout is above the view.',
         fullscreen: 'Full screen',
         exitFullscreen: 'Exit full screen',
         loading: 'Loading the kitchen... {{percent}}%',
@@ -40,6 +62,15 @@ export const visViewerMessages = {
         size: 'Size',
         position: 'Position',
         focus: 'Focus',
+        station: {
+          resources: 'Resources',
+          steps: 'Preparation steps',
+          resource: '{{type}} · capacity {{count}}',
+          available: 'Available',
+          unavailable: 'Unavailable',
+          types: { OVEN: 'Oven', ASSEMBLY_EMPLOYEE: 'Assembly employee' },
+          stages: { ASSEMBLY: 'assembly', COOKING: 'cooking' },
+        },
       },
     },
   },
@@ -47,6 +78,24 @@ export const visViewerMessages = {
     kitchenConfig: {
       viewer: {
         toolbar: 'Ferramentas do visualizador 3D',
+        camera: 'Câmara',
+        lighting: 'Iluminação',
+        meta: {
+          title: 'Disposição ativa',
+          dimensions: '{{width}} × {{length}} × {{height}} m',
+          elements_one: '{{count}} elemento',
+          elements_other: '{{count}} elementos',
+          lineElements_one: 'Linha: {{count}} elemento',
+          lineElements_other: 'Linha: {{count}} elementos',
+          lineWall: 'Linha na parede {{wall}}',
+          walls: {
+            back: 'do fundo',
+            front: 'da frente',
+            left: 'esquerda',
+            right: 'direita',
+            centre: 'zona central (sem parede)',
+          },
+        },
         views: {
           top: 'Topo',
           front: 'Frente',
@@ -75,6 +124,10 @@ export const visViewerMessages = {
         helpZoom: 'Roda do rato: aproximar e afastar',
         helpSelect: 'Clicar num objeto: ver os detalhes',
         helpFocus: 'Duplo clique num objeto: trazê-lo para o centro',
+        helpKeys:
+          'Teclado (com a vista em foco): setas rodam e inclinam, + e - aproximam e afastam, 0 repõe',
+        region: 'Vista 3D da cozinha',
+        keys: 'Use as setas esquerda e direita para rodar à volta da cozinha, as setas para cima e para baixo para inclinar, + e - para aproximar e afastar e 0 para voltar à vista inicial. O resumo da disposição está acima da vista.',
         fullscreen: 'Ecrã inteiro',
         exitFullscreen: 'Sair do ecrã inteiro',
         loading: 'A carregar a cozinha... {{percent}}%',
@@ -83,6 +136,18 @@ export const visViewerMessages = {
         size: 'Tamanho',
         position: 'Posição',
         focus: 'Focar',
+        station: {
+          resources: 'Recursos',
+          steps: 'Passos de preparação',
+          resource: '{{type}} · capacidade {{count}}',
+          available: 'Disponível',
+          unavailable: 'Indisponível',
+          types: {
+            OVEN: 'Forno',
+            ASSEMBLY_EMPLOYEE: 'Funcionário de montagem',
+          },
+          stages: { ASSEMBLY: 'montagem', COOKING: 'cozedura' },
+        },
       },
     },
   },
