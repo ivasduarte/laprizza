@@ -23,7 +23,13 @@ function describeLine(line, menu) {
 }
 
 /** Lines of the draft, with an estimated price; the quote gives the final one. */
-export default function OrderCart({ draft, menu, onQuantity, onRemove }) {
+export default function OrderCart({
+  draft,
+  menu,
+  onQuantity,
+  onRemove,
+  idPrefix = 'order-line',
+}) {
   const { t, i18n } = useTranslation();
 
   if (draft.items.length === 0) {
@@ -63,7 +69,7 @@ export default function OrderCart({ draft, menu, onQuantity, onRemove }) {
               line,
               menu
             );
-            const quantityId = `order-line-${index}-quantity`;
+            const quantityId = `${idPrefix}-${index}-quantity`;
             return (
               <tr key={`${line.pizzaProductId}-${line.sizeId}-${index}`}>
                 <td>

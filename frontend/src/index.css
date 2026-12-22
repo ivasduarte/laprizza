@@ -761,6 +761,98 @@ button:disabled {
   background: var(--color-error-bg);
 }
 
+/* Tags (allergens, dietary info): icon + text, never colour alone. */
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.6rem;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.tag-allergen {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.tag-safe {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+/* Line-art pizza: placeholder for product photos (same warm colours in both themes). */
+
+.pizza-art {
+  display: block;
+}
+
+.pizza-art-crust {
+  fill: #e6a85c;
+  stroke: var(--color-outline);
+  stroke-width: 2.5;
+}
+
+.pizza-art-sauce {
+  fill: #c8462b;
+}
+
+.pizza-art-cheese {
+  fill: #f8d77a;
+}
+
+.pizza-art-topping {
+  fill: #a8281f;
+  stroke: #6e1712;
+  stroke-width: 1;
+}
+
+.pizza-art-basil {
+  fill: #3f8a3a;
+}
+
+.pizza-art-slice {
+  fill: none;
+  stroke: rgba(58, 12, 9, 0.35);
+  stroke-width: 1.2;
+}
+
+/* Friendly empty state (no results, everything filtered out). */
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2rem 1rem;
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.empty-state p {
+  max-width: 40ch;
+  margin: 0;
+}
+
+.empty-state-art {
+  width: 5rem;
+  height: 5rem;
+  opacity: 0.85;
+}
+
 /* Tables */
 
 table {

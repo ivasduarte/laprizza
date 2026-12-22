@@ -5,6 +5,9 @@ import BrandLogoLarge from '../../shared/ui/brand-logo-large.jsx';
 import { useSession } from '../../shared/auth/use-session.js';
 import { groupFeatures, visibleFeatures } from '../navigation.js';
 import { usePermissions } from '../../shared/auth/use-can.js';
+import { can } from '../../shared/auth/permissions.js';
+import PublicLanding from './public-landing.jsx';
+import './home.css';
 
 /** Home sections, in display order; each one gathers menu groups (see NAV_GROUPS). */
 const HOME_SECTIONS = [
@@ -28,7 +31,8 @@ function homeSections(features) {
   });
   // A link outside the known groups is shown untitled rather than hidden.
   const rest = features.filter((feature) => !placed.has(feature.id));
-  if (rest.length > 0) sections.push({ id: 'other', labelKey: null, items: rest });
+  if (rest.length > 0)
+    sections.push({ id: 'other', labelKey: null, items: rest });
   return sections.filter((section) => section.items.length > 0);
 }
 
@@ -37,6 +41,8 @@ export default function HomePage() {
   const { status } = useSession();
 
   const permissions = usePermissions();
+  const anonymous = status === 'anonymous';
+  const canOrder = can(permissions, 'orders:create');
   const quickLinks = visibleFeatures(features, {
     permissions,
     authenticated: status === 'authenticated',
@@ -48,10 +54,20 @@ export default function HomePage() {
         <div>
           <h1>{t('home.welcome')}</h1>
           <p className="hero-lead">{t('home.description')}</p>
-          {status === 'anonymous' && (
-            <Link className="button" to="/login">
-              {t('nav.login')}
-            </Link>
+          {anonymous && (
+            <div className="hero-actions">
+              {canOrder && (
+                <Link className="button" to="/order">
+                  {t('landing.cta.build')}
+                </Link>
+              )}
+              <Link className="button secondary" to="/catalogue">
+                {t('landing.cta.browse')}
+              </Link>
+              <Link className="hero-login" to="/login">
+                {t('nav.login')}
+              </Link>
+            </div>
           )}
         </div>
         <div className="hero-art">
@@ -59,7 +75,10 @@ export default function HomePage() {
         </div>
       </section>
 
-      {quickLinks.length > 0 && (
+      {/* Visitors get the restaurant landing; signed-in users keep their quick access grid. */}
+      {anonymous && <PublicLanding canOrder={canOrder} />}
+
+      {!anonymous && quickLinks.length > 0 && (
         <section aria-labelledby="quick-access-title">
           <h2 id="quick-access-title" className="section-title">
             {t('home.quickAccess')}

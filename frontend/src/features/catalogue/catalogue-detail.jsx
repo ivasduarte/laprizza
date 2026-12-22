@@ -5,22 +5,6 @@ import {
   useCataloguePizza,
 } from './use-catalogue-pizza.js';
 
-/** Allergens of a catalogue item, always visible to every profile. */
-export function CatalogueAllergens({ allergens }) {
-  const { t } = useTranslation();
-  if (!allergens || allergens.length === 0) {
-    return <p>{t('catalogue.noAllergens')}</p>;
-  }
-  return (
-    <p>
-      <strong>
-        {t('catalogue.allergens')}:{' '}
-        {allergens.map((allergen) => allergen.name).join(', ')}
-      </strong>
-    </p>
-  );
-}
-
 export default function CatalogueDetail({ item, onClose }) {
   const { t, i18n } = useTranslation();
   const extra = useCataloguePizza(item.id);

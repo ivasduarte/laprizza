@@ -1,0 +1,136 @@
+/* Public landing page (logged-out home). */
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.hero-login {
+  color: inherit;
+  font-weight: 700;
+}
+
+.landing-section {
+  margin-top: 2.5rem;
+}
+
+.landing-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.landing-section-head .section-title {
+  margin-bottom: 1rem;
+}
+
+.landing-section-head a {
+  font-weight: 700;
+}
+
+/* Call to action strip between the menu and the visit details. */
+.landing-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 2.5rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 2px solid var(--color-outline);
+  border-radius: 20px;
+  background: var(--color-surface-elevated);
+  box-shadow: 4px 4px 0 var(--color-shadow);
+}
+
+:root[data-theme='dark'] .landing-cta {
+  border-color: var(--color-border-subtle);
+}
+
+.landing-cta h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.4rem;
+}
+
+.landing-cta p {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.landing-visit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 1.1rem;
+}
+
+.landing-panel {
+  padding: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.landing-panel h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.landing-hours {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.landing-hours > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.landing-hours dt {
+  font-weight: 700;
+}
+
+.landing-hours dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-address {
+  display: grid;
+  gap: 0.15rem;
+  font-style: normal;
+}
+
+.landing-address a {
+  margin-top: 0.5rem;
+  font-weight: 700;
+}
+
+.landing-contacts {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-contacts li {
+  display: grid;
+}
+
+.landing-contacts .entity-hint {
+  margin: 0;
+}
+
+@media (max-width: 48rem) {
+  .hero-actions {
+    justify-content: center;
+  }
+}

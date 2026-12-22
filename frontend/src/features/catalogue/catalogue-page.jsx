@@ -8,8 +8,18 @@ import QueryState from '../../shared/ui/entity/query-state.jsx';
 import SearchBar from '../../shared/ui/entity/search-bar.jsx';
 import { useEntityParams } from '../../shared/ui/entity/use-entity-params.js';
 import { formatPrice } from '../products/use-product-references.js';
-import CatalogueDetail, { CatalogueAllergens } from './catalogue-detail.jsx';
+import CatalogueDetail from './catalogue-detail.jsx';
+import MenuCard from './menu-card.jsx';
+import PizzaIllustration from '../../shared/ui/pizza-illustration.jsx';
+import {
+  EXCLUDE_PARAM,
+  allergenOptions,
+  excludeAllergens,
+  parseExcluded,
+  toggleExcluded,
+} from './allergen-filter.js';
 import '../../shared/ui/entity/entity.css';
+import './catalogue.css';
 
 function categoriesOf(items) {
   const byId = new Map();
@@ -36,6 +46,18 @@ export default function CataloguePage() {
   const items = [...(list.data ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name)
   );
+
+  // Allergen exclusion is applied here, on the items the API returned (?exclude=id1,id2).
+  const excluded = parseExcluded(params.get(EXCLUDE_PARAM));
+  const allergenChoices = allergenOptions(all.data ?? []);
+  const visible = excludeAllergens(items, excluded);
+  const setExcluded = (ids) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (ids.length > 0) next.set(EXCLUDE_PARAM, ids.join(','));
+      else next.delete(EXCLUDE_PARAM);
+      return next;
+    });
 
   const setCategory = (value) =>
     setParams((current) => {
@@ -95,6 +117,45 @@ export default function CataloguePage() {
             </div>
           </div>
 
+          {allergenChoices.length > 0 && (
+            <fieldset className="filter-pills">
+              <legend>{t('catalogue.filters.exclude')}</legend>
+              <p className="entity-hint" id="catalogue-exclude-hint">
+                {t('catalogue.filters.excludeHint')}
+              </p>
+              <ul className="filter-pill-list">
+                {allergenChoices.map((allergen) => {
+                  const on = excluded.includes(allergen.id);
+                  return (
+                    <li key={allergen.id}>
+                      <button
+                        type="button"
+                        className="filter-pill"
+                        aria-pressed={on}
+                        aria-describedby="catalogue-exclude-hint"
+                        onClick={() =>
+                          setExcluded(toggleExcluded(excluded, allergen.id))
+                        }
+                      >
+                        <span aria-hidden="true">{on ? '⊘' : '+'}</span>
+                        {allergen.name}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {excluded.length > 0 && (
+                <button
+                  type="button"
+                  className="ghost small"
+                  onClick={() => setExcluded([])}
+                >
+                  {t('catalogue.filters.clear')}
+                </button>
+              )}
+            </fieldset>
+          )}
+
           <QueryState
             query={list}
             isEmpty={items.length === 0}
@@ -102,31 +163,37 @@ export default function CataloguePage() {
             emptyText={t('catalogue.empty')}
             noResultsText={t('catalogue.noResults')}
           >
-            <ul className="entity-grid">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <article className="entity-card">
-                    <h2>{item.name}</h2>
-                    <p className="entity-hint">{item.category?.name}</p>
-                    <p>{item.description}</p>
-                    <p>
-                      <strong>{formatPrice(item.price, i18n.language)}</strong>
-                    </p>
-                    <CatalogueAllergens allergens={item.allergens} />
-                    <div className="entity-actions">
-                      <button
-                        type="button"
-                        className="secondary small"
-                        onClick={() => view(item.id)}
-                        aria-label={`${t('catalogue.view')}: ${item.name}`}
-                      >
-                        {t('catalogue.view')}
-                      </button>
-                    </div>
-                  </article>
-                </li>
-              ))}
-            </ul>
+            <p className="menu-count" role="status" aria-live="polite">
+              {t('catalogue.filters.showing', {
+                shown: visible.length,
+                count: items.length,
+              })}
+            </p>
+            {visible.length === 0 ? (
+              <div className="empty-state" role="status">
+                <PizzaIllustration seed="empty" className="empty-state-art" />
+                <p>{t('catalogue.filters.allExcluded')}</p>
+                <button
+                  type="button"
+                  className="secondary small"
+                  onClick={() => setExcluded([])}
+                >
+                  {t('catalogue.filters.clear')}
+                </button>
+              </div>
+            ) : (
+              <ul className="menu-grid">
+                {visible.map((item) => (
+                  <li key={item.id}>
+                    <MenuCard
+                      item={item}
+                      price={formatPrice(item.price, i18n.language)}
+                      onView={() => view(item.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
           </QueryState>
         </>
       )}
