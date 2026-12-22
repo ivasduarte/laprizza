@@ -11,13 +11,10 @@ import {
   easeInOut,
   isCameraPositionAllowed,
 } from './camera-view.js';
+import { prefersReducedMotion as reducedMotion } from '../../shared/a11y/a11y-store.js';
 
 /** Duration of a quick-view or focus transition (seconds). */
 const FLIGHT_SECONDS = 0.7;
-
-const reducedMotion = () =>
-  typeof window !== 'undefined' &&
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** The obstacle boxes are recomputed at most every BOXES_TTL ms (elements load late). */
 const BOXES_TTL = 500;

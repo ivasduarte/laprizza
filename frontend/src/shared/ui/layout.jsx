@@ -16,6 +16,7 @@ import { features } from '../../features/registry.js';
 import { useTranslation } from 'react-i18next';
 import AuthButton from './auth-button.jsx';
 import LanguageSwitcher from './language-switcher.jsx';
+import AccessibilityMenu from './accessibility-menu.jsx';
 import Logo from './logo.jsx';
 import SiteFooter from './site-footer.jsx';
 import { useScrollRegions } from './use-scroll-regions.js';
@@ -119,6 +120,7 @@ export default function Layout() {
           <div className="layout-actions">
             <CommandPaletteButton onOpen={() => setPaletteOpen(true)} />
             <LanguageSwitcher />
+            <AccessibilityMenu />
             <ThemeToggle />
             <AuthButton />
           </div>

@@ -100,7 +100,7 @@ export default function ProductDetail({ product, onEdit, onClose }) {
         )}
         <dt>{t('entity.status')}</dt>
         <dd>
-          <span className={`entity-badge${active ? '' : ' is-inactive'}`}>
+          <span className={`entity-badge ${active ? 'is-active' : 'is-inactive'}`}>
             {t(active ? 'entity.active' : 'entity.inactive')}
           </span>
         </dd>

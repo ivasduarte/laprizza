@@ -26,6 +26,21 @@ const baseMessages = {
       switchToDark: 'Switch to dark mode',
       switchToLight: 'Switch to light mode',
     },
+    a11y: {
+      open: 'Accessibility options',
+      title: 'Accessibility options',
+      textSize: 'Text size',
+      spacing: 'Reading spacing',
+      spacingHint: 'More space between letters, words and lines.',
+      readableFont: 'High-legibility font',
+      readableFontHint:
+        'Atkinson Hyperlegible: letters such as I, l and 1 are easy to tell apart.',
+      highContrast: 'High contrast',
+      highContrastHint: 'Thicker borders, stronger text and buttons.',
+      reduceMotion: 'Reduce motion',
+      reduceMotionHint: 'Stops animations and smooth scrolling.',
+      reset: 'Restore defaults',
+    },
     account: {
       menu: 'Account',
       signedInAs: 'Signed in as',
@@ -730,6 +745,21 @@ const baseMessages = {
       dark: 'Modo escuro',
       switchToDark: 'Mudar para modo escuro',
       switchToLight: 'Mudar para modo claro',
+    },
+    a11y: {
+      open: 'Opções de acessibilidade',
+      title: 'Opções de acessibilidade',
+      textSize: 'Tamanho do texto',
+      spacing: 'Espaçamento de leitura',
+      spacingHint: 'Mais espaço entre letras, palavras e linhas.',
+      readableFont: 'Fonte de leitura fácil',
+      readableFontHint:
+        'Atkinson Hyperlegible: letras como I, l e 1 distinguem-se bem.',
+      highContrast: 'Alto contraste',
+      highContrastHint: 'Bordas mais grossas, texto e botões mais fortes.',
+      reduceMotion: 'Reduzir movimento',
+      reduceMotionHint: 'Para as animações e o deslizar suave.',
+      reset: 'Repor predefinições',
     },
     account: {
       menu: 'Conta',

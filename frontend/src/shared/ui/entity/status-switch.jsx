@@ -16,7 +16,7 @@ export default function StatusSwitch({
 
   if (readOnly) {
     return (
-      <span className={`entity-badge${active ? '' : ' is-inactive'}`}>
+      <span className={`entity-badge ${active ? 'is-active' : 'is-inactive'}`}>
         {text}
       </span>
     );

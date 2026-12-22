@@ -124,7 +124,7 @@ export default function CustomerDetail({ customer, onEdit, onClose }) {
       <dl className="entity-fields">
         <dt>{t('entity.status')}</dt>
         <dd>
-          <span className={`entity-badge${active ? '' : ' is-inactive'}`}>
+          <span className={`entity-badge ${active ? 'is-active' : 'is-inactive'}`}>
             {t(active ? 'entity.active' : 'entity.inactive')}
           </span>
         </dd>

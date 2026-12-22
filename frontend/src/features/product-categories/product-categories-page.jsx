@@ -124,7 +124,7 @@ export default function ProductCategoriesPage() {
                         <td>{category.name}</td>
                         <td>
                           <span
-                            className={`entity-badge${active ? '' : ' is-inactive'}`}
+                            className={`entity-badge ${active ? 'is-active' : 'is-inactive'}`}
                           >
                             {t(active ? 'entity.active' : 'entity.inactive')}
                           </span>

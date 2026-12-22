@@ -240,7 +240,7 @@ export default function ProductsPage() {
                         </td>
                         <td>
                           <span
-                            className={`entity-badge${product.sellable ? '' : ' is-inactive'}`}
+                            className={`entity-badge ${product.sellable ? 'is-active' : 'is-inactive'}`}
                           >
                             {t(
                               product.sellable ? 'products.yes' : 'products.no'

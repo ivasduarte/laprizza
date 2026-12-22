@@ -192,6 +192,7 @@ export default function KitchenConfigurationPage() {
                     <h2 className="kitchen-config-name">{config.name}</h2>
                     {config.isActive && (
                       <span className="active-badge">
+                        <span aria-hidden="true">✓ </span>
                         {t('kitchenConfig.activeLabel')}
                       </span>
                     )}

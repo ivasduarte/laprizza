@@ -107,6 +107,22 @@ tr.is-selected td {
   color: var(--color-muted);
 }
 
+/* Colour is never the only cue: a check for Active and a dash for Inactive, next to the word.
+   The empty alternative text keeps screen readers on the word alone. */
+.entity-badge.is-active::before,
+.status-switch[aria-checked='true'] .status-switch-text::before {
+  content: '✓';
+  content: '✓' / '';
+  margin-right: 0.3em;
+}
+
+.entity-badge.is-inactive::before,
+.status-switch[aria-checked='false'] .status-switch-text::before {
+  content: '–';
+  content: '–' / '';
+  margin-right: 0.3em;
+}
+
 /* Detail: label/value pairs. */
 .entity-fields {
   display: grid;

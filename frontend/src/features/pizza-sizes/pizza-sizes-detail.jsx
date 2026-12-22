@@ -35,7 +35,7 @@ export default function PizzaSizeDetail({ size, onEdit, onClose }) {
         <dd>{size.name}</dd>
         <dt>{t('entity.status')}</dt>
         <dd>
-          <span className={`entity-badge${active ? '' : ' is-inactive'}`}>
+          <span className={`entity-badge ${active ? 'is-active' : 'is-inactive'}`}>
             {t(active ? 'entity.active' : 'entity.inactive')}
           </span>
         </dd>

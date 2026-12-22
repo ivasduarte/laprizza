@@ -88,7 +88,8 @@
   --color-surface-elevated: #2c1b10; /* bg-surface-elevated */
   --color-surface-hover: #3a2415;
   --color-border: #4a3424;
-  --color-border-subtle: rgba(242, 183, 5, 0.28);
+  /* Gold card/badge edges: 0.55 keeps them at 3.5:1 or more on every dark surface (0.28 was 1.9:1). */
+  --color-border-subtle: rgba(242, 183, 5, 0.55);
   --color-border-strong: #8a716a;
   --color-focus: #f2b705;
   --color-info: #8cbcf2;
@@ -1475,6 +1476,225 @@ th {
   }
 }
 
+/* Readable line length: paragraphs stop at about 75 characters (components may set less). */
+:where(main) p {
+  max-width: 75ch;
+}
+
+/* Accessibility menu (header popover, accessibility-menu.jsx) */
+
+.a11y-menu {
+  position: relative;
+}
+
+.a11y-button {
+  position: relative;
+}
+
+/* Some option is on: a small dot (the options themselves are read inside the popover). */
+.a11y-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.a11y-popover {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  z-index: 15;
+  display: grid;
+  gap: 0.9rem;
+  width: min(21rem, calc(100vw - 2rem));
+  padding: 0.85rem 1rem 1rem;
+  border: 2px solid var(--color-outline);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: 4px 4px 0 var(--color-shadow);
+  color: var(--color-text);
+}
+
+.a11y-popover[hidden] {
+  display: none;
+}
+
+.a11y-title {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 800;
+}
+
+.a11y-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.a11y-sizes legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.a11y-size {
+  position: relative;
+  cursor: pointer;
+}
+
+.a11y-size input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.a11y-size span {
+  display: block;
+  padding: 0.3rem 0.8rem;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 999px;
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.a11y-size input:checked + span {
+  border-color: var(--color-outline);
+  background: var(--color-active-bg);
+  color: var(--color-on-active);
+}
+
+.a11y-size:has(input:focus-visible) span {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.a11y-toggles {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.a11y-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.a11y-toggle input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.2rem 0 0;
+}
+
+.a11y-toggle strong {
+  display: block;
+  color: var(--color-ink);
+}
+
+.a11y-hint {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+/* Accessibility menu choices: data attributes on <html> (a11y-store.js, index.html). */
+
+:root[data-text-size='115'] {
+  font-size: 115%;
+}
+
+:root[data-text-size='130'] {
+  font-size: 130%;
+}
+
+/* Reading spacing: WCAG 1.4.12 values (letters 0.1em, words 0.16em, lines 1.7). */
+:root[data-spacing='on'] body,
+:root[data-spacing='on'] body * {
+  letter-spacing: 0.1em !important;
+  word-spacing: 0.16em !important;
+}
+
+:root[data-spacing='on'] :is(body, p, li, dd, dt, td, th, label, legend) {
+  line-height: 1.7;
+}
+
+/* High-legibility font for all the text, headings included. */
+:root[data-font='readable'] {
+  --font-app: 'Atkinson Hyperlegible', Verdana, system-ui, sans-serif;
+  --font-display: 'Atkinson Hyperlegible', Verdana, system-ui, sans-serif;
+}
+
+/* Reduce motion from the menu: same rules as the operating-system setting. */
+:root[data-motion='reduce'],
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+/* High contrast: not just other fills. Borders turn to the outline colour and get thicker,
+   secondary text takes the body colour, links are underlined and the page texture goes. */
+:root[data-contrast='high'] {
+  --color-muted: var(--color-text);
+  --color-border: var(--color-outline);
+  --color-border-subtle: var(--color-outline);
+  --color-border-strong: var(--color-outline);
+  --color-bg-dot: transparent;
+}
+
+:root[data-contrast='high']
+  :is(
+    button,
+    .button,
+    input:not([type='checkbox'], [type='radio']),
+    select,
+    textarea,
+    .card,
+    .menu-card,
+    .entity-badge,
+    .tag,
+    .status-switch-track,
+    .kitchen-config-card,
+    .a11y-size span
+  ) {
+  border-width: 3px;
+}
+
+/* Ghost and switch buttons have no edge by default: in high contrast they get one. */
+:root[data-contrast='high'] :is(.ghost, button.status-switch) {
+  border-color: currentColor;
+}
+
+:root[data-contrast='high']
+  a:not(.button, .icon-button, .card, .brand-link, .skip-link) {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.15em;
+}
+
+:root[data-contrast='high'] :focus-visible {
+  outline-width: 4px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -1647,6 +1867,62 @@ th {
 
   .layout-actions {
     gap: 0.35rem;
+  }
+}
+
+/* Narrow phones: one control fewer in the header. Dark mode moves into the accessibility
+   popover (.a11y-theme-item), so every control keeps its size and nothing scrolls sideways. */
+.a11y-theme-item {
+  display: none;
+}
+
+@media (max-width: 26rem) {
+  .layout-actions > .theme-toggle {
+    display: none;
+  }
+
+  .a11y-theme-item {
+    display: block;
+  }
+}
+
+@media (max-width: 22.5rem) {
+  :root {
+    --control-size: 2.1rem;
+  }
+
+  .layout-header-inner,
+  .layout-actions {
+    gap: 0.25rem;
+  }
+
+  .lang-switch {
+    --lang-option: 1.95rem;
+  }
+}
+
+/* Larger text on a phone: the page content grows, the header row keeps its normal size
+   (zoom cancels the text scale), so its six controls still fit a 320px screen. The header
+   height is in px so the content below lines up with it. */
+:root[data-text-size='115'] {
+  --text-scale: 1.15;
+}
+
+:root[data-text-size='130'] {
+  --text-scale: 1.3;
+}
+
+@media (max-width: 30rem) {
+  :root[data-text-size] {
+    --header-h: 64px;
+  }
+
+  :root[data-text-size] .layout-header {
+    zoom: calc(1 / var(--text-scale));
+  }
+
+  :root[data-text-size] .layout-header-inner {
+    height: calc(var(--header-h) * var(--text-scale));
   }
 }
 

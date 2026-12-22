@@ -82,7 +82,7 @@ export default function PizzaComponentTypeDetail({
         </dd>
         <dt>{t('entity.status')}</dt>
         <dd>
-          <span className="entity-badge">{t('entity.active')}</span>
+          <span className="entity-badge is-active">{t('entity.active')}</span>
         </dd>
       </dl>
 
