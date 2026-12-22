@@ -1,0 +1,127 @@
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ViewerMode, ViewerStatus } from './kitchen-viewer-api.js';
+import { SPEED_PRESETS } from './simulation-clock.js';
+import { createSimulatedPizza, formatSimTime } from './simulated-pizzas.js';
+import { usePlaybackState } from './use-playback-state.js';
+import PlaybackTimeline from './playback-timeline.jsx';
+
+/**
+ * Playback controls of the animated kitchen (VIS08): mode and status always
+ * visible, standalone simulation start, simulated pizzas, pause and the
+ * presentation speed factor.
+ */
+export default function PlaybackPanel({ playback }) {
+  const { t } = useTranslation();
+  const state = usePlaybackState(playback);
+  const nextPizza = useRef(1);
+  const [showTimeline, setShowTimeline] = useState(true);
+  if (!state) return null;
+
+  const key = (name) => t(`kitchenConfig.viewer.playback.${name}`);
+  const standalone = state.mode === ViewerMode.STANDALONE;
+  const canPause = state.status === ViewerStatus.RUNNING;
+  const canResume = state.status === ViewerStatus.PAUSED;
+  const modeLabel = !state.mode
+    ? key('noPlan')
+    : standalone
+      ? key('standalone')
+      : t('kitchenConfig.viewer.playback.aiPlan', { id: state.planId ?? '-' });
+
+  const addPizza = () => {
+    playback.upsertPizzas([createSimulatedPizza(nextPizza.current)]);
+    nextPizza.current += 1;
+  };
+
+  return (
+    <section
+      className="viewer-playback"
+      aria-label={key('title')}
+      data-testid="viewer-playback"
+    >
+      <div className="viewer-playback-row">
+        <span
+          className={`viewer-badge viewer-badge-${standalone ? 'simulation' : state.mode ? 'plan' : 'idle'}`}
+          data-testid="playback-mode"
+        >
+          {modeLabel}
+        </span>
+        <span
+          className={`viewer-badge viewer-status-${state.status}`}
+          role="status"
+          data-testid="playback-status"
+        >
+          {t(`kitchenConfig.viewer.playback.status.${state.status}`)}
+        </span>
+        <span className="viewer-playback-time" data-testid="playback-time">
+          t = {formatSimTime(state.simTime)}
+        </span>
+      </div>
+
+      {state.reason && (
+        <p className="viewer-playback-reason" role="alert">
+          {state.reason}
+        </p>
+      )}
+
+      <div className="viewer-playback-row">
+        <div className="viewer-group">
+          <button
+            type="button"
+            className="viewer-tool"
+            onClick={() => playback.startStandalone()}
+          >
+            {key('startStandalone')}
+          </button>
+          <button
+            type="button"
+            className="viewer-tool"
+            onClick={addPizza}
+            disabled={!standalone}
+          >
+            {key('addPizza')}
+          </button>
+          <button
+            type="button"
+            className="viewer-tool"
+            onClick={() => (canPause ? playback.pause() : playback.resume())}
+            disabled={!canPause && !canResume}
+          >
+            {canResume ? key('resume') : key('pause')}
+          </button>
+          <button
+            type="button"
+            className={`viewer-tool${showTimeline ? ' on' : ''}`}
+            aria-pressed={showTimeline}
+            onClick={() => setShowTimeline((shown) => !shown)}
+          >
+            {key('timeline')}
+          </button>
+        </div>
+        <div
+          className="viewer-group"
+          role="radiogroup"
+          aria-label={key('speed')}
+        >
+          <span className="viewer-group-label">{key('speed')}</span>
+          {SPEED_PRESETS.map((factor) => (
+            <button
+              key={factor}
+              type="button"
+              role="radio"
+              aria-checked={state.speed === factor}
+              className={`viewer-tool${state.speed === factor ? ' on' : ''}`}
+              onClick={() => playback.setSpeed(factor)}
+            >
+              {factor}×
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {showTimeline && (
+        <PlaybackTimeline playback={playback} simTime={state.simTime} />
+      )}
+    </section>
+  );
+}

@@ -16,7 +16,7 @@ export default function Visualization3dPage() {
       <h1>{t('nav.visualization3d')}</h1>
 
       {/* The viewer loads the data and displays the 3D engine within the SPA layout */}
-      <KitchenViewer />
+      <KitchenViewer withPlayback />
     </div>
   );
 }

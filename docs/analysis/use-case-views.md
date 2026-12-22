@@ -1,6 +1,6 @@
 # Use Case Views
 
-This document shows who uses the LaPrizza information system and which business capabilities are available to each actor in Sprint 1, plus the Kitchen Configuration, AI Planning, AI Bill of Materials, AI Service Access, AI Knowledge Base, AI Preparation Scheduling, Scene Lighting, Light Controls, Perspective Camera Interaction, Local Authentication and Account Activation user stories (WEB01, WEB02, WEB03, WEB04, WEB06, WEB07, AA01 to AA07, VIS01 to VIS07, AI01, AI02, AI05, AI06, AI07). The system is treated as a black box: only actors and use cases are represented, with no internal components.
+This document shows who uses the LaPrizza information system and which business capabilities are available to each actor in Sprint 1, plus the Kitchen Configuration, AI Planning, AI Bill of Materials, AI Service Access, AI Knowledge Base, AI Preparation Scheduling, Scene Lighting, Light Controls, Perspective Camera Interaction, AI-Directed Pizza Assembly-Line Animation, Local Authentication and Account Activation user stories (WEB01, WEB02, WEB03, WEB04, WEB06, WEB07, AA01 to AA07, VIS01 to VIS08, AI01, AI02, AI05, AI06, AI07). The system is treated as a black box: only actors and use cases are represented, with no internal components.
 
 - [Use Case Views](#use-case-views)
   - [Actors](#actors)
@@ -90,21 +90,24 @@ This document shows who uses the LaPrizza information system and which business 
     - [VIS07: Perspective Camera Interaction](#vis07-perspective-camera-interaction)
       - [Use Case Descriptions](#use-case-descriptions-19)
       - [Flow Mapping](#flow-mapping-31)
-    - [AI01: Prolog Bill of Materials and Stock Requirements](#ai01-prolog-bill-of-materials-and-stock-requirements)
+    - [VIS08: AI-Directed Pizza Assembly-Line Animation](#vis08-ai-directed-pizza-assembly-line-animation)
       - [Use Case Descriptions](#use-case-descriptions-20)
       - [Flow Mapping](#flow-mapping-32)
-    - [AI02: Prolog Requirements Planning and Supplier Selection](#ai02-prolog-requirements-planning-and-supplier-selection)
+    - [AI01: Prolog Bill of Materials and Stock Requirements](#ai01-prolog-bill-of-materials-and-stock-requirements)
       - [Use Case Descriptions](#use-case-descriptions-21)
       - [Flow Mapping](#flow-mapping-33)
-    - [AI05: Artificial Intelligence Service Access](#ai05-artificial-intelligence-service-access)
+    - [AI02: Prolog Requirements Planning and Supplier Selection](#ai02-prolog-requirements-planning-and-supplier-selection)
       - [Use Case Descriptions](#use-case-descriptions-22)
       - [Flow Mapping](#flow-mapping-34)
-    - [AI06: Back-End Data and Prolog Knowledge Base](#ai06-back-end-data-and-prolog-knowledge-base)
+    - [AI05: Artificial Intelligence Service Access](#ai05-artificial-intelligence-service-access)
       - [Use Case Descriptions](#use-case-descriptions-23)
       - [Flow Mapping](#flow-mapping-35)
-    - [AI07: Prolog Scheduling of Pizza Assembly and Cooking](#ai07-prolog-scheduling-of-pizza-assembly-and-cooking)
+    - [AI06: Back-End Data and Prolog Knowledge Base](#ai06-back-end-data-and-prolog-knowledge-base)
       - [Use Case Descriptions](#use-case-descriptions-24)
       - [Flow Mapping](#flow-mapping-36)
+    - [AI07: Prolog Scheduling of Pizza Assembly and Cooking](#ai07-prolog-scheduling-of-pizza-assembly-and-cooking)
+      - [Use Case Descriptions](#use-case-descriptions-25)
+      - [Flow Mapping](#flow-mapping-37)
 
 ## Actors
 
@@ -1175,6 +1178,60 @@ flowchart LR
 | **VIS07**  | UC4: Reset the View   | LaPrizza Manager | [Reset the View](../flows/camera-interaction/reset-view.md)     |
 
 The camera limits, the mouse mapping, the element catalogue and the notes of the feature are in the [Camera Interaction README](../flows/camera-interaction/README.md).
+
+### VIS08: AI-Directed Pizza Assembly-Line Animation
+
+The 3D viewer animates the pizza preparation on the assembly line following the preparation plan selected by the AI (AI07): crusts drop one by one from the dispenser onto the receiving platform, travel along the belt while the robotic arms deposit the selected ingredients, and cook in the oven and slot assigned by the AI, with its start times and durations. Every activity runs at its offset from the common plan origin on its assigned resource, so parallel work stays parallel; the dispatch sequence only breaks ties and FIFO is never imposed. The assembly employees are shown as labels over the crusts and on a timeline linked to the scene, without animated human models. One shared simulation clock drives every animation (tween.js), with a visible speed factor that keeps the current instant and never changes the plan. An optional standalone simulation (local FIFO queue, five seconds of cooking) can be started explicitly and is always identified; a missing or invalid AI plan blocks the viewer with the reason and never falls back to it. The playback runs in the browser and calls no endpoint: the Web Application (WEB10, WEB11) provides the pizzas and the plan through the `KitchenViewer` API. It is shown on `/visualization3d` to users with the `kitchen:read` permission.
+
+```mermaid
+flowchart LR
+    Manager([LaPrizza Manager])
+    WebApp([Web Application])
+    Viz3D([3D Visualization Module])
+
+    subgraph VIS08 [VIS08: AI-Directed Pizza Assembly-Line Animation]
+        direction TB
+        UC1([UC1: Run the Standalone Simulation])
+        UC2([UC2: Play the Selected AI Plan])
+        UC3([UC3: Watch the Pizza Preparation])
+        UC4([UC4: Follow Employees and Oven Slots])
+        UC5([UC5: Control the Playback])
+    end
+
+    Manager --> UC1
+    Manager --> UC3
+    Manager --> UC4
+    Manager --> UC5
+    WebApp -->|<< provides pizzas and plan >>| UC2
+
+    Viz3D -->|<< animates >>| UC1
+    Viz3D -->|<< animates >>| UC2
+    Viz3D -->|<< animates >>| UC3
+    Viz3D -->|<< re-renders >>| UC4
+    Viz3D -->|<< re-renders >>| UC5
+```
+
+#### Use Case Descriptions
+
+| Use Case                                 | Primary Actor               | Description                                                                                                                                       | Main Rules                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | ADRs                                                                                                                                                       |
+| :--------------------------------------- | :-------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **UC1: Run the Standalone Simulation**   | LaPrizza Manager / Employee | "Start simulation" plays a locally built plan and "+ Simulated pizza" adds local pizzas to it.                                                    | FIFO arrival order, 10 s assembly, 5 s cooking, starts at least 2.5 s apart (one dispenser), on the employees and oven slots of the active configuration. Same contract, validation and animations as an AI plan, marked `simulation: true` with the badge "Standalone simulation · FIFO, 5 s baking". A new pizza replans from the current instant, keeping started work. Started only by its button; no order, stock or execution record.                                                                   | [ADR-0062](../adr/0062-plan-driven-playback-with-tween-js-on-a-shared-simulation-clock.md), [ADR-0063](../adr/0063-assembly-line-as-one-queue.md)          |
+| **UC2: Play the Selected AI Plan**       | Web Application             | The Web Application sends the pizzas (`upsertPizzas`) and then the selected plan (`loadPlan`), which the viewer validates and plays.              | Planning contract 1.1. Every problem is reported (version, status, units, origin, feasibility, kitchen/resource version, intervals, release, precedence, resources, slots, dispatch sequence, conflicts, 3D mapping); any problem leaves the viewer **Blocked** with the reason, never in standalone mode. A fresh plan starts at its first unfinished activity; a replacement keeps the current instant. `setUnavailable` shows missing or stale data.                                                       | [ADR-0062](../adr/0062-plan-driven-playback-with-tween-js-on-a-shared-simulation-clock.md)                                                                 |
+| **UC3: Watch the Pizza Preparation**     | LaPrizza Manager / Employee | The crusts fall from the dispenser, queue on the belt, receive their ingredients from the arms and go into their oven slot.                       | Tweens start at the planned instants and follow the shared clock. One crust on the platform at a time; on the belt a crust stops one diameter behind every earlier crust, reaching its stop point at the planned assembly end (passes over only when it could not wait). Each sauce, cheese or topping BOM entry is deposited once by an arm of its role. Transfer to the oven at the planned cooking start; concurrent cooking up to each oven's capacity. **Finished** only when no scheduled work remains. | [ADR-0062](../adr/0062-plan-driven-playback-with-tween-js-on-a-shared-simulation-clock.md), [ADR-0063](../adr/0063-assembly-line-as-one-queue.md)          |
+| **UC4: Follow Employees and Oven Slots** | LaPrizza Manager / Employee | Labels show the employee assembling each crust, indicators above the ovens show each slot cooking, and the timeline shows the plan with a cursor. | Labels with the employee id and colour, visible during the planned assembly. One indicator per slot (raw to baked, bar over the AI cooking duration). Timeline: one row per employee and per oven slot, AI bars, same colours, special pizzas outlined, cursor at the simulated time.                                                                                                                                                                                                                         | [ADR-0063](../adr/0063-assembly-line-as-one-queue.md), [ADR-0019](../adr/0019-internationalization-of-the-web-application-%28english-and-portuguese%29.md) |
+| **UC5: Control the Playback**            | LaPrizza Manager / Employee | Chooses the speed factor (1×, 2×, 5×, 10×, 20×) and pauses or resumes the playback.                                                               | The factor is always visible. Changing it keeps the current simulated instant and every activity's progress; all activities are scaled the same way. The plan, its units and its values are never changed and no operational event is generated. Pause and resume keep the instant.                                                                                                                                                                                                                           | [ADR-0062](../adr/0062-plan-driven-playback-with-tween-js-on-a-shared-simulation-clock.md)                                                                 |
+
+#### Flow Mapping
+
+| User Story | Use Case                             | Primary Actor               | Flow Document (SAD)                                                                                    |
+| :--------- | :----------------------------------- | :-------------------------- | :----------------------------------------------------------------------------------------------------- |
+| **VIS08**  | UC1: Run the Standalone Simulation   | LaPrizza Manager / Employee | [Run the Standalone Simulation](../flows/assembly-line-animation/run-standalone-simulation.md)         |
+| **VIS08**  | UC2: Play the Selected AI Plan       | Web Application             | [Play the Selected AI Plan](../flows/assembly-line-animation/play-ai-plan.md)                          |
+| **VIS08**  | UC3: Watch the Pizza Preparation     | LaPrizza Manager / Employee | [Watch the Pizza Preparation](../flows/assembly-line-animation/watch-pizza-preparation.md)             |
+| **VIS08**  | UC4: Follow Employees and Oven Slots | LaPrizza Manager / Employee | [Follow Employees and Oven Slots](../flows/assembly-line-animation/follow-employees-and-oven-slots.md) |
+| **VIS08**  | UC5: Control the Playback            | LaPrizza Manager / Employee | [Control the Playback](../flows/assembly-line-animation/control-playback.md)                           |
+
+The playback modes and states, the plan checks, the queue rules, the element catalogue and the notes of the feature are in the [Assembly-Line Animation README](../flows/assembly-line-animation/README.md).
 
 ### AI01: Prolog Bill of Materials and Stock Requirements
 

@@ -48,6 +48,9 @@ import {
 import { useElementLabel } from '../kitchen-configuration/floor-plan/use-element-label.js';
 import './viewer.css';
 import { elementMaterial, floorMaterial } from './scene-textures.js';
+import PlaybackDriver from './playback/playback-driver.jsx';
+import LineAnimations from './playback/line-animations.jsx';
+import PlaybackPanel from './playback/playback-panel.jsx';
 
 function Model({ url, position, rotation, scale }) {
   const { scene } = useGLTF(url);
@@ -292,7 +295,13 @@ function SceneElementModel({ element, material }) {
   // 1. FORNO DE PEDRA PROCEDURAL (US2)
   if (element.type === 'equipment') {
     return (
-      <group position={pos} rotation={rot} scale={scl} userData={BLOCKER}>
+      <group
+        name={element.id}
+        position={pos}
+        rotation={rot}
+        scale={scl}
+        userData={BLOCKER}
+      >
         {/* Base de pedra */}
         <mesh position={[0, 0.5, 0]}>
           <boxGeometry args={[2, 1, 2]} />
@@ -339,7 +348,7 @@ function SceneElementModel({ element, material }) {
  * placement position/rotation (degrees, like the elements), with the line elements in
  * the line's local coordinates. Named so Sprint 3 animations can find it in the scene.
  */
-function AssemblyLine({ line }) {
+function AssemblyLine({ line, playback = null }) {
   const elements = line.content?.elements || [];
   return (
     <group
@@ -353,6 +362,8 @@ function AssemblyLine({ line }) {
           element={element}
         />
       ))}
+      {/* VIS08: crusts and pizzas moving along the line */}
+      {playback && <LineAnimations playback={playback} line={line} />}
     </group>
   );
 }
@@ -396,7 +407,11 @@ function InvalidateOn({ value }) {
   return null;
 }
 
-export default function KitchenScene({ config, assemblyLine }) {
+export default function KitchenScene({
+  config,
+  assemblyLine,
+  playback = null,
+}) {
   const { t } = useTranslation();
   const labelFor = useElementLabel();
   const containerRef = useRef(null);
@@ -706,9 +721,15 @@ export default function KitchenScene({ config, assemblyLine }) {
             )}
 
             {assemblyLine &&
-              selectable(lineId, <AssemblyLine line={assemblyLine} />)}
+              selectable(
+                lineId,
+                <AssemblyLine line={assemblyLine} playback={playback} />
+              )}
           </ShadowGroup>
         </Suspense>
+
+        {/* VIS08: pizza assembly-line playback (clock, scheduler, tweens) */}
+        {playback && <PlaybackDriver playback={playback} />}
 
         {hoveredId && hoveredId !== selectedId && (
           <HighlightBox box={hoveredBox} color="#ffffff" />
@@ -790,6 +811,9 @@ export default function KitchenScene({ config, assemblyLine }) {
           }}
         />
       )}
+
+      {/* VIS08: playback mode, status, simulation and speed controls */}
+      {playback && <PlaybackPanel playback={playback} />}
 
       <ViewerLoading />
 

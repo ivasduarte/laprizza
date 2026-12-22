@@ -4,6 +4,8 @@ import { useKitchenConfiguration } from './use-kitchen-configuration.js';
 import KitchenScene from '../visualization3d/kitchen-scene.jsx';
 import Loading from '../../shared/ui/feedback/loading.jsx';
 import { summarizeLayout } from '../visualization3d/layout-summary.js';
+import ErrorBoundary from '../../shared/ui/feedback/error-boundary.js';
+import { useKitchenPlayback } from '../visualization3d/playback/use-kitchen-playback.js';
 
 /**
  * Integration point of the 3D Visualization module (VIS01-VIS07).
@@ -16,8 +18,11 @@ import { summarizeLayout } from '../visualization3d/layout-summary.js';
  *
  * The assembly line referenced by the kitchen (content.assemblyLine) is resolved too. If it
  * cannot be loaded, the kitchen is still shown with a visible warning, never with another line.
+ *
+ * With `withPlayback` (3D Visualization page), the assembly-line playback of VIS08 is
+ * created for the loaded kitchen and disposed when the viewer unmounts.
  */
-export default function KitchenViewer() {
+export default function KitchenViewer({ withPlayback = false }) {
   const { t } = useTranslation();
   const {
     activeConfig,
@@ -27,6 +32,10 @@ export default function KitchenViewer() {
     error,
     loadActive,
   } = useKitchenConfiguration();
+  const playback = useKitchenPlayback(
+    withPlayback ? activeConfig : null,
+    assemblyLine
+  );
 
   useEffect(() => {
     // The error is already exposed through the hook state.
@@ -118,7 +127,38 @@ export default function KitchenViewer() {
           border: '2px solid var(--color-outline)',
         }}
       >
-        <KitchenScene config={activeConfig} assemblyLine={assemblyLine} />
+        {/* A 3D or playback error stays inside the viewer, never blanks the SPA */}
+        <ErrorBoundary
+          resetKey={activeConfig.id}
+          fallback={(viewerError, retry) => (
+            <div
+              className="message message-error"
+              role="alert"
+              data-testid="viewer-error"
+              style={{ margin: '1rem' }}
+            >
+              <p style={{ margin: '0 0 0.5rem 0' }}>
+                {t('kitchenConfig.viewer.crashed')}
+              </p>
+              <p style={{ margin: '0 0 0.75rem 0' }}>
+                <code>{viewerError.message}</code>
+              </p>
+              <button
+                type="button"
+                className="button secondary small"
+                onClick={retry}
+              >
+                {t('kitchenConfig.viewer.retry')}
+              </button>
+            </div>
+          )}
+        >
+          <KitchenScene
+            config={activeConfig}
+            assemblyLine={assemblyLine}
+            playback={playback}
+          />
+        </ErrorBoundary>
       </div>
     </div>
   );

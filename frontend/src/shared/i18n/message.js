@@ -8,6 +8,7 @@ import { customerFlowMessages } from './customer-flow-messages.js';
 import { navigationMessages } from './navigation-messages.js';
 import { opsMessages } from './ops-messages.js';
 import { quizMessages } from './quiz-messages.js';
+import { vis08Messages } from './vis08-messages.js';
 
 const baseMessages = {
   en: {
@@ -1467,6 +1468,7 @@ export const messages = Object.fromEntries(
       navigationMessages,
       opsMessages,
       quizMessages,
+      vis08Messages,
     ].reduce(
       (merged, extra) => mergeMessages(merged, extra[language] ?? {}),
       dictionary
