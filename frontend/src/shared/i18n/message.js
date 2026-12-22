@@ -11,6 +11,7 @@ const baseMessages = {
   en: {
     layout: {
       skipToContent: 'Skip to main content',
+      scrollRegion: 'Table (scrolls sideways with the arrow keys)',
       homeLink: 'LaPrizza - go to the home page',
       primaryNav: 'Primary navigation',
       loading: 'Loading...',
@@ -715,6 +716,7 @@ const baseMessages = {
   pt: {
     layout: {
       skipToContent: 'Saltar para o conteúdo principal',
+      scrollRegion: 'Tabela (desloca-se para o lado com as setas)',
       homeLink: 'LaPrizza - ir para a página inicial',
       primaryNav: 'Navegação principal',
       loading: 'A carregar...',

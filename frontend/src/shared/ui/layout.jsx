@@ -18,6 +18,7 @@ import AuthButton from './auth-button.jsx';
 import LanguageSwitcher from './language-switcher.jsx';
 import Logo from './logo.jsx';
 import SiteFooter from './site-footer.jsx';
+import { useScrollRegions } from './use-scroll-regions.js';
 import ThemeToggle from './theme-toggle.jsx';
 import GlobalProgress from './feedback/global-progress.jsx';
 import ToastRegion from './feedback/toast-region.jsx';
@@ -48,6 +49,9 @@ export default function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const headerRef = useRef(null);
+  const mainRef = useRef(null);
+  // Wide tables that scroll sideways (small screens, 200-400% zoom) stay keyboard-scrollable.
+  useScrollRegions(mainRef, t('layout.scrollRegion'));
   const toggleRef = useRef(null);
   const navListId = useId();
   const sidebarId = useId();
@@ -141,7 +145,12 @@ export default function Layout() {
             <NavSections sections={navSections} idPrefix={sidebarId} />
           </nav>
         )}
-        <main id="main-content" className="layout-main" tabIndex={-1}>
+        <main
+          id="main-content"
+          ref={mainRef}
+          className="layout-main"
+          tabIndex={-1}
+        >
           <Breadcrumbs features={features} />
           <Suspense fallback={<Loading variant="page" />}>
             <Outlet />

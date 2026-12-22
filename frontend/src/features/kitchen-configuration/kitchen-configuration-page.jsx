@@ -189,7 +189,7 @@ export default function KitchenConfigurationPage() {
                   <header
                     style={{ display: 'flex', justifyContent: 'space-between' }}
                   >
-                    <h3 style={{ margin: 0 }}>{config.name}</h3>
+                    <h2 className="kitchen-config-name">{config.name}</h2>
                     {config.isActive && (
                       <span className="active-badge">
                         {t('kitchenConfig.activeLabel')}

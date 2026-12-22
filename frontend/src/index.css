@@ -190,7 +190,9 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible {
+textarea:focus-visible,
+/* :where() keeps the specificity low: components with their own focus style still win. */
+:where(summary, [tabindex]:not([tabindex='-1'])):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -1461,6 +1463,18 @@ th {
 }
 
 /* Shared utility (also defined in feedback.css, which is lazy-loaded with the forms). */
+/* Reduced motion: no transitions or animations anywhere (component rules may add more). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -1597,6 +1611,7 @@ th {
 
   /* Wide tables scroll sideways instead of widening the page. */
   table {
+    position: relative;
     display: block;
     max-width: 100%;
     overflow-x: auto;

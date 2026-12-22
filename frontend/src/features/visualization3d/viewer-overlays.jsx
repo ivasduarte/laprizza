@@ -157,6 +157,7 @@ export function ViewerHelp({ onClose }) {
         <li>{t('kitchenConfig.viewer.helpZoom')}</li>
         <li>{t('kitchenConfig.viewer.helpSelect')}</li>
         <li>{t('kitchenConfig.viewer.helpFocus')}</li>
+        <li>{t('kitchenConfig.viewer.helpKeys')}</li>
       </ul>
     </div>
   );

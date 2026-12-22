@@ -299,6 +299,13 @@
   display: none;
 }
 
+/* The sticky order bar must not hide the focused element (WCAG 2.4.11). */
+@media (max-width: 40rem) {
+  :root:has(.menu-order-bar) {
+    scroll-padding-bottom: 5rem;
+  }
+}
+
 @media (max-width: 40rem) {
   .menu-order-bar {
     position: sticky;

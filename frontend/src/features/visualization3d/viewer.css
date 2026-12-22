@@ -16,6 +16,12 @@
   color-scheme: dark;
 }
 
+/* Keyboard focus of the 3D view (inset: the frame around it clips outer outlines). */
+.viewer:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: -3px;
+}
+
 .viewer-fullscreen {
   border-radius: 0;
 }

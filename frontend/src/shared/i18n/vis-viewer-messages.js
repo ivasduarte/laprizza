@@ -50,6 +50,10 @@ export const visViewerMessages = {
         helpZoom: 'Wheel: zoom in and out',
         helpSelect: 'Click an object: see its details',
         helpFocus: 'Double click an object: bring it to the centre',
+        helpKeys:
+          'Keyboard (with the view focused): arrows turn and tilt, + and - zoom, 0 resets',
+        region: '3D view of the kitchen',
+        keys: 'Use the left and right arrows to turn around the kitchen, the up and down arrows to tilt, + and - to zoom and 0 to go back to the initial view. The summary of the layout is above the view.',
         fullscreen: 'Full screen',
         exitFullscreen: 'Exit full screen',
         loading: 'Loading the kitchen... {{percent}}%',
@@ -111,6 +115,10 @@ export const visViewerMessages = {
         helpZoom: 'Roda do rato: aproximar e afastar',
         helpSelect: 'Clicar num objeto: ver os detalhes',
         helpFocus: 'Duplo clique num objeto: trazê-lo para o centro',
+        helpKeys:
+          'Teclado (com a vista em foco): setas rodam e inclinam, + e - aproximam e afastam, 0 repõe',
+        region: 'Vista 3D da cozinha',
+        keys: 'Use as setas esquerda e direita para rodar à volta da cozinha, as setas para cima e para baixo para inclinar, + e - para aproximar e afastar e 0 para voltar à vista inicial. O resumo da disposição está acima da vista.',
         fullscreen: 'Ecrã inteiro',
         exitFullscreen: 'Sair do ecrã inteiro',
         loading: 'A carregar a cozinha... {{percent}}%',

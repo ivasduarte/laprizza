@@ -51,6 +51,12 @@
   overflow-x: auto;
 }
 
+/* Card title: an h2 under the page h1 (heading order), sized like a card heading. */
+.kitchen-config-name {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
 .json-viewer {
   background: var(--color-code-bg);
   color: var(--color-code-text);

@@ -46,6 +46,8 @@
 }
 .ai-scroll {
   overflow-x: auto;
+  /* Contains absolutely positioned descendants (visually-hidden labels). */
+  position: relative;
 }
 .ai-table {
   width: 100%;

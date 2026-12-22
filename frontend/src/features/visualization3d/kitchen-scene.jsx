@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, useGLTF } from '@react-three/drei';
@@ -22,6 +22,7 @@ import {
   cameraAtPose,
   computeCameraSetup,
   focusPose,
+  keyboardCameraStep,
   viewPose,
 } from './camera-view.js';
 import SceneWalls, { WallMode } from './scene-walls.jsx';
@@ -199,15 +200,18 @@ function SceneLighting({ width, length, height, lineFocus, lighting }) {
  */
 function ShadowGroup({ children }) {
   const ref = useRef();
+  // Meshes already set up. Kept here, not in userData: some meshes share a frozen userData
+  // (BLOCKER), where writing a flag throws on every frame.
+  const done = useRef(new WeakSet());
   // Every rendered frame: with the on-demand frame loop, frames are rare and a mesh that
   // was remounted after its textures loaded must not wait for the next 30th frame.
   useFrame(() => {
     if (!ref.current) return;
     ref.current.traverse((o) => {
-      if (o.isMesh && !o.userData.shadowsSet) {
+      if (o.isMesh && !done.current.has(o)) {
         o.castShadow = true;
         o.receiveShadow = true;
-        o.userData.shadowsSet = true;
+        done.current.add(o);
       }
     });
   });
@@ -395,6 +399,7 @@ export default function KitchenScene({ config, assemblyLine }) {
   const { t } = useTranslation();
   const labelFor = useElementLabel();
   const containerRef = useRef(null);
+  const keysId = useId();
 
   // VIS06: light settings edited through the lil-gui panel.
   const [lighting, setLighting] = useState(DEFAULT_LIGHTING);
@@ -581,11 +586,32 @@ export default function KitchenScene({ config, assemblyLine }) {
 
   const selectedInfo = selectedId ? infoOf(selectedId) : null;
 
+  // Keyboard camera (arrows, + / -, 0): only when the view itself has the focus, so the
+  // toolbar buttons and panels inside it keep their own keys.
+  const onViewerKeyDown = (event) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = keyboardCameraStep(event.key);
+    if (!step) return;
+    event.preventDefault();
+    if (step.reset) cameraControlsRef.current?.reset();
+    else cameraControlsRef.current?.nudge(step);
+  };
+
   return (
     <div
       ref={containerRef}
       className={`viewer${fullscreen ? ' viewer-fullscreen' : ''}`}
+      // role="application": screen readers pass the arrow keys to the view.
+      role="application"
+      tabIndex={0}
+      aria-label={t('kitchenConfig.viewer.region')}
+      aria-describedby={keysId}
+      onKeyDown={onViewerKeyDown}
     >
+      <p id={keysId} className="visually-hidden">
+        {t('kitchenConfig.viewer.keys')}
+      </p>
       <Canvas
         shadows
         frameloop="demand"
