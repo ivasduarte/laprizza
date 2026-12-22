@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import AuthButton from './auth-button.jsx';
 import LanguageSwitcher from './language-switcher.jsx';
 import Logo from './logo.jsx';
+import SiteFooter from './site-footer.jsx';
 import ThemeToggle from './theme-toggle.jsx';
 import GlobalProgress from './feedback/global-progress.jsx';
 import ToastRegion from './feedback/toast-region.jsx';
@@ -147,11 +148,7 @@ export default function Layout() {
           </Suspense>
         </main>
       </div>
-      <footer className="layout-footer">
-        <div className="layout-footer-inner">
-          <span className="footer-brand">LaPrizza</span>
-        </div>
-      </footer>
+      <SiteFooter features={visible} />
       <ToastRegion />
       <ConfirmDialogHost />
       <CommandPalette

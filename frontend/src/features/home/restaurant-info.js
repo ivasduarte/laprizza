@@ -64,11 +64,37 @@ export function dayRangeLabel(days, language) {
 
 export const SIGNATURE_COUNT = 4;
 
-/** Landing "From our menu": first catalogue items by name (the API has no "featured" flag yet). */
-export function signatureItems(items, count = SIGNATURE_COUNT) {
+/**
+ * House favourites shown right below the hero, by product name (the API has no "featured" flag
+ * yet). Placeholder choice from the menu: replace with the restaurant's real favourites.
+ */
+export const SIGNATURE_NAMES = Object.freeze([
+  'Pizza da Casa',
+  'Pizza Margherita',
+  'Pizza Diabo',
+  'Pizza Ibérica',
+]);
+
+/**
+ * Landing signature strip: the house favourites above (in that order), then pizzas with a
+ * photo, then the rest, each group by name. `hasPhoto(name)` says whether a product has a photo.
+ */
+export function signatureItems(
+  items,
+  {
+    count = SIGNATURE_COUNT,
+    names = SIGNATURE_NAMES,
+    hasPhoto = () => false,
+  } = {}
+) {
+  const rank = (item) => {
+    const favourite = names.indexOf(item.name);
+    if (favourite >= 0) return favourite;
+    return names.length + (hasPhoto(item.name) ? 0 : 1);
+  };
   return [...(items ?? [])]
     .filter((item) => item?.id && item?.name)
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
     .slice(0, count);
 }
 

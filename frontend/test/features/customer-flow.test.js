@@ -30,6 +30,7 @@ import {
   dayRangeLabel,
   mapUrl,
   restaurantInfo,
+  SIGNATURE_NAMES,
   signatureItems,
   telHref,
 } from '../../src/features/home/restaurant-info.js';
@@ -341,7 +342,7 @@ describe('Cart estimated total', () => {
 });
 
 describe('Public landing data', () => {
-  it('picks the first catalogue items by name for "From our menu"', () => {
+  it('picks the first catalogue items by name when no favourite is on the menu', () => {
     const items = ['Diavola', 'Calzone', 'Margherita', 'Bianca', 'Quattro'].map(
       (name, i) => ({ id: String(i), name })
     );
@@ -351,6 +352,28 @@ describe('Public landing data', () => {
     );
     assert.equal(SIGNATURE_COUNT, 4);
     assert.deepEqual(signatureItems([{ id: '', name: 'x' }, null]), []);
+  });
+
+  it('puts the house favourites first, then the products with a photo', () => {
+    const items = [
+      'Água Tónica 25cl',
+      'Pizza Diabo',
+      'Bolo de Bolacha',
+      'Pizza Funghi',
+      'Pizza da Casa',
+    ].map((name, i) => ({ id: String(i), name }));
+    assert.deepEqual(
+      signatureItems(items, {
+        hasPhoto: (name) => name.startsWith('Pizza') || name.startsWith('Água'),
+      }).map((item) => item.name),
+      ['Pizza da Casa', 'Pizza Diabo', 'Água Tónica 25cl', 'Pizza Funghi']
+    );
+    assert.deepEqual(SIGNATURE_NAMES, [
+      'Pizza da Casa',
+      'Pizza Margherita',
+      'Pizza Diabo',
+      'Pizza Ibérica',
+    ]);
   });
 
   it('formats the opening days and finds the closed ones', () => {

@@ -93,71 +93,86 @@
   color: var(--color-muted);
 }
 
-.landing-visit-grid {
+/* Trust badges: facts the system guarantees (prep time, allergens, baked to order). */
+.landing-trust {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
-  gap: 1.1rem;
-}
-
-.landing-panel {
-  padding: 1.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-}
-
-.landing-panel h3 {
-  margin: 0 0 0.75rem;
-  font-size: 1.1rem;
-}
-
-.landing-hours {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-}
-
-.landing-hours > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 1rem;
-}
-
-.landing-hours dt {
-  font-weight: 700;
-}
-
-.landing-hours dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.landing-address {
-  display: grid;
-  gap: 0.15rem;
-  font-style: normal;
-}
-
-.landing-address a {
-  margin-top: 0.5rem;
-  font-weight: 700;
-}
-
-.landing-contacts {
-  display: grid;
-  gap: 0.6rem;
-  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 2rem 0 0;
   padding: 0;
   list-style: none;
 }
 
-.landing-contacts li {
-  display: grid;
+.landing-trust-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border: 2px solid var(--color-outline);
+  border-radius: 999px;
+  background: var(--color-surface-elevated);
+  box-shadow: 3px 3px 0 var(--color-shadow);
 }
 
-.landing-contacts .entity-hint {
+:root[data-theme='dark'] .landing-trust-badge {
+  border-color: var(--color-border-subtle);
+}
+
+.landing-trust-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: #3a0c09;
+  font-size: 1.05rem;
+}
+
+.landing-trust-badge strong,
+.landing-step strong {
+  display: block;
+  color: var(--color-ink);
+}
+
+.landing-trust-hint,
+.landing-step-text {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+/* "How it works": three numbered steps inside the call-to-action strip. */
+.landing-steps {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 1rem;
   margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.landing-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.landing-step-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 2px solid var(--color-outline);
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 800;
 }
 
 @media (max-width: 48rem) {
