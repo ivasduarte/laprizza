@@ -272,6 +272,7 @@ export function createKitchenPlayback({
 /**
  * Where a fresh plan starts: the earliest activity not yet completed, so fixed
  * completed work is not replayed and in-progress work is shown in progress.
+ * Work started before the plan origin (negative offset) is joined at the origin.
  */
 function firstUnfinishedInstant(plan) {
   const starts = plan.activities.flatMap(({ assembly, cooking }) =>
@@ -279,5 +280,5 @@ function firstUnfinishedInstant(plan) {
       .filter((activity) => activity.state !== ActivityState.COMPLETED)
       .map((activity) => activity.startOffset)
   );
-  return starts.length ? Math.min(...starts) : 0;
+  return starts.length ? Math.max(0, Math.min(...starts)) : 0;
 }

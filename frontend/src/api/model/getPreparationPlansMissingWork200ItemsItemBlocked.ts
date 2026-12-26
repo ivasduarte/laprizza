@@ -6,6 +6,7 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { GetPreparationPlansMissingWork200ItemsItemBlockedReason } from './getPreparationPlansMissingWork200ItemsItemBlockedReason';
+import type { GetPreparationPlansMissingWork200ItemsItemBlockedSizesItem } from './getPreparationPlansMissingWork200ItemsItemBlockedSizesItem';
 
 /**
  * @nullable
@@ -13,4 +14,6 @@ import type { GetPreparationPlansMissingWork200ItemsItemBlockedReason } from './
 export type GetPreparationPlansMissingWork200ItemsItemBlocked = {
   reason?: GetPreparationPlansMissingWork200ItemsItemBlockedReason;
   componentTypes?: string[];
+  /** Sizes without a timing rule (size_without_timing_rule). */
+  sizes?: GetPreparationPlansMissingWork200ItemsItemBlockedSizesItem[];
 } | null;

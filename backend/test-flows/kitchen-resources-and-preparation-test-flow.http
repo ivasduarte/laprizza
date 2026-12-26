@@ -307,7 +307,7 @@ Content-Type: application/json
               "saucePerDoughUnitSeconds": 3,
               "perToppingOrCheeseEntrySeconds": 3
             },
-            "cookingRule": { "baseDurationSeconds": 60, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           },
           {
             "pizzaSizeId": "{{sizeM}}",
@@ -318,7 +318,7 @@ Content-Type: application/json
               "saucePerDoughUnitSeconds": 3,
               "perToppingOrCheeseEntrySeconds": 3
             },
-            "cookingRule": { "baseDurationSeconds": 60, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           }
         ]
       }
@@ -466,7 +466,7 @@ Content-Type: application/json
               "saucePerDoughUnitSeconds": 3,
               "perToppingOrCheeseEntrySeconds": 3
             },
-            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+            "cookingRule": { "baseDurationSeconds": 60, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           },
           {
             "pizzaSizeId": "{{sizeM}}",
@@ -477,7 +477,7 @@ Content-Type: application/json
               "saucePerDoughUnitSeconds": 3,
               "perToppingOrCheeseEntrySeconds": 3
             },
-            "cookingRule": { "baseDurationSeconds": 50, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
+            "cookingRule": { "baseDurationSeconds": 60, "perDoughUnitSeconds": 10, "perToppingEntrySeconds": 5 }
           }
         ]
       }

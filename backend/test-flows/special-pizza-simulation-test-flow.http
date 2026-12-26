@@ -115,6 +115,7 @@ Content-Type: application/json
 ?? js response.parsedBody.result.dispatchSequence.includes(response.parsedBody.specialPizza.pizzaId) == true
 ?? js response.parsedBody.result.tables.some((t) => t.groupId === response.parsedBody.specialPizza.groupId) == true
 ?? js response.parsedBody.previousPlanId === (activeBefore[0]?.id ?? null) == true
+?? js response.parsedBody.queue.pizzas.some((p) => p.id === response.parsedBody.specialPizza.pizzaId && p.components.length === 5) == true
 
 ### 2.2 Com plano Active: comparação com o motivo SPECIAL_PIZZA e as encomendas aceites protegidas (200 OK)
 # Sem plano Active, a comparison não existe e as verificações seguintes são saltadas (true).

@@ -6,6 +6,7 @@ import {
   noExecutionData,
   simulatedRows,
   splitPlannable,
+  timedSizeIdsOf,
   toSchedulingQueue,
 } from '../../src/application/planning/schedule-planning.service.js';
 import { AppError } from '../../src/application/app-error.js';
@@ -278,6 +279,55 @@ describe('orders that cannot be planned yet (AI07)', () => {
       reason: LeftOutReason.COMPONENT_WITHOUT_PREPARATION_ROLE,
       componentTypes: ['Drizzle'],
     });
+  });
+
+  it('leaves out an order with a size without timing rule, not the whole queue (WEB11)', async () => {
+    const kitchen = {
+      ...KITCHEN,
+      activeRuleVersion: { version: 2, sizeRules: [{ pizzaSizeId: 's-m' }] },
+    };
+    const family = inGroup('g1', 'o1', 'o1-0-1');
+    family.item = { ...family.item, size: { id: 's-f', name: 'Family' } };
+    const rows = [inGroup('g1', 'o1', 'o1-0-0'), family, inGroup('g2', 'o2', 'o2-0-0')];
+    const { service, aiServiceClient } = build({ rows, kitchen });
+    const result = await service.proposePlan({ algorithm: { name: 'baseline', parameters: {} } });
+    assert.deepEqual(
+      aiServiceClient.calculate.mock.calls[0].arguments[2].queue.pizzas.map((p) => p.id),
+      ['o2-0-0'],
+    );
+    assert.deepEqual(result.diagnostics.warnings, [
+      {
+        code: 'order_left_out',
+        groupId: 'g1',
+        orderId: 'o1',
+        deliveryMarker: 'M07',
+        pizzaIds: ['o1-0-0', 'o1-0-1'],
+        reason: LeftOutReason.SIZE_WITHOUT_TIMING_RULE,
+        sizes: [{ id: 's-f', name: 'Family' }],
+      },
+    ]);
+  });
+
+  it('a simulated pizza without timing rule is still sent, so the AI service refuses it', async () => {
+    const kitchen = {
+      ...KITCHEN,
+      activeRuleVersion: { version: 2, sizeRules: [{ pizzaSizeId: 's-m' }] },
+    };
+    const item = { size: { id: 's-f', name: 'Family' }, components: [] };
+    const { service, aiServiceClient } = build({ kitchen });
+    await service.calculatePlan({
+      algorithm: { name: 'baseline' },
+      simulatedPizzas: [{ id: 'special-1', groupId: 'special-group-1', item }],
+    });
+    assert.deepEqual(
+      aiServiceClient.calculate.mock.calls[0].arguments[2].queue.pizzas.map((p) => p.id),
+      ['o1-0-0', 'special-1'],
+    );
+  });
+
+  it('timedSizeIdsOf: null when the kitchen has no timing rule (the AI service reports it)', () => {
+    assert.equal(timedSizeIdsOf(null), null);
+    assert.equal(timedSizeIdsOf(KITCHEN), null);
   });
 
   it('a started order wins over an unresolved component (one reason per order)', async () => {

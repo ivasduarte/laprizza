@@ -180,7 +180,7 @@ Exhaustive search, complete:
 | `unavailable`, `future_change_not_supported`, `blocking_interval_not_supported` | AI service | `resourceId` | The resource is left out of the plan |
 | `exhaustive_timed_out` | AI service | `evaluated`, `theoreticalPermutations` | The search stopped at the time limit; the plan is the best sequence evaluated, not the best of all |
 | `queue_truncated` | Back end | `maxOrders` | More than 200 orders were pending; the oldest were planned |
-| `order_left_out` | Back end | `groupId`, `orderId`, `deliveryMarker`, `pizzaIds`, `reason` (`work_already_started` \| `component_without_preparation_role`), `componentTypes` (second reason) | The order was not planned |
+| `order_left_out` | Back end | `groupId`, `orderId`, `deliveryMarker`, `pizzaIds`, `reason` (`work_already_started` \| `component_without_preparation_role` \| `size_without_timing_rule`), `componentTypes` (second reason), `sizes` (`{ id, name }`, third reason) | The order was not planned |
 
 ## 4. Errors
 

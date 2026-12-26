@@ -7,6 +7,7 @@
  */
 import type { PostPlanningSchedule200DiagnosticsWarningsItemCode } from './postPlanningSchedule200DiagnosticsWarningsItemCode';
 import type { PostPlanningSchedule200DiagnosticsWarningsItemReason } from './postPlanningSchedule200DiagnosticsWarningsItemReason';
+import type { PostPlanningSchedule200DiagnosticsWarningsItemSizesItem } from './postPlanningSchedule200DiagnosticsWarningsItemSizesItem';
 
 export type PostPlanningSchedule200DiagnosticsWarningsItem = {
   code: PostPlanningSchedule200DiagnosticsWarningsItemCode;
@@ -23,5 +24,7 @@ export type PostPlanningSchedule200DiagnosticsWarningsItem = {
   pizzaIds?: string[];
   reason?: PostPlanningSchedule200DiagnosticsWarningsItemReason;
   componentTypes?: string[];
+  /** Sizes without a timing rule (size_without_timing_rule). */
+  sizes?: PostPlanningSchedule200DiagnosticsWarningsItemSizesItem[];
   [key: string]: unknown;
  };

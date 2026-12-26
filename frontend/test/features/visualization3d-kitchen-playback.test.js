@@ -98,6 +98,35 @@ describe('kitchen playback: AI plan (VIS08)', () => {
     assert.equal(viewer.getState().mode, ViewerMode.AI_PLAN);
   });
 
+  it('joins work started before the plan origin at the origin (WEB11)', () => {
+    const { viewer, events } = setup();
+    viewer.upsertPizzas(feed());
+    const outcome = viewer.loadPlan(
+      aiPlan((p) => {
+        const [first] = p.activities;
+        first.releaseOffset = -40;
+        Object.assign(first.assembly, {
+          startOffset: -30,
+          endOffset: 25,
+          state: 'in_progress',
+        });
+      })
+    );
+    assert.deepEqual(outcome, { ok: true, problems: [] });
+    assert.equal(viewer.getState().simTime, 0);
+    viewer.setSpeed(20);
+    playToEnd(viewer);
+    // Its start is already past; its end and its cooking are played as planned.
+    const ofFirst = events
+      .filter((e) => e.pizzaId === 'ord-0001-0-0')
+      .map((e) => [e.type, e.simTime]);
+    assert.deepEqual(ofFirst, [
+      [E.ASSEMBLY_FINISHED, 25],
+      [E.COOKING_STARTED, 55],
+      [E.PIZZA_READY, 135],
+    ]);
+  });
+
   it('blocks an invalid plan and never falls back to standalone mode', () => {
     const { viewer, events } = setup();
     viewer.upsertPizzas(feed());

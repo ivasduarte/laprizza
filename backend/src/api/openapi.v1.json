@@ -6626,13 +6626,29 @@
                                 "type": "string",
                                 "enum": [
                                   "work_already_started",
-                                  "component_without_preparation_role"
+                                  "component_without_preparation_role",
+                                  "size_without_timing_rule"
                                 ]
                               },
                               "componentTypes": {
                                 "type": "array",
                                 "items": {
                                   "type": "string"
+                                }
+                              },
+                              "sizes": {
+                                "type": "array",
+                                "description": "Sizes without a timing rule (size_without_timing_rule).",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  }
                                 }
                               }
                             }
@@ -10980,6 +10996,28 @@
                         }
                       }
                     },
+                    "queue": {
+                      "type": "object",
+                      "description": "The queue that was planned (snapshot.queue of the scheduling contract 1.1), with the special pizza: groups and pizzas with their size and components, as the kitchen viewer needs them.",
+                      "required": [
+                        "groups",
+                        "pizzas"
+                      ],
+                      "properties": {
+                        "groups": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "pizzas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    },
                     "result": {
                       "type": "object",
                       "description": "Result of the AI service (scheduling contract 1.1, simulation: true). The orders of the Active plan stay protected: the special pizza never delays them."
@@ -12203,13 +12241,29 @@
                                 "type": "string",
                                 "enum": [
                                   "work_already_started",
-                                  "component_without_preparation_role"
+                                  "component_without_preparation_role",
+                                  "size_without_timing_rule"
                                 ]
                               },
                               "componentTypes": {
                                 "type": "array",
                                 "items": {
                                   "type": "string"
+                                }
+                              },
+                              "sizes": {
+                                "type": "array",
+                                "description": "Sizes without a timing rule (size_without_timing_rule).",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  }
                                 }
                               }
                             },

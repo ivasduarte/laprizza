@@ -107,6 +107,33 @@ test('invalid, unknown or non-controlled stock rows are reported and excluded', 
   }
 });
 
+test('a predefined pizza whose product is not active is left out and reported', () => {
+  const s = seed();
+  s.pizzas.push({
+    productId: 'gone',
+    sizeIds: ['s'],
+    defaultConfiguration: { componentIds: ['dough'] },
+  });
+  const scenario = { code: 'DEMO', name: 'Demo', version: 1, orders: [], stock: [] };
+  const issue = { code: 'PIZZA_PRODUCT_UNAVAILABLE', pizzaId: 'gone' };
+
+  const plain = buildSnapshot(s);
+  const simulated = buildScenarioSnapshot({ ...s, scenario }, 'scenario');
+
+  assert.deepEqual(
+    simulated.pizzas.map((p) => p.id),
+    ['pz'],
+  );
+  for (const snap of [plain, simulated]) {
+    assert.ok(!snap.bom.some((b) => b.pizzaId === 'gone'));
+    assert.ok(snap.bom.some((b) => b.pizzaId === 'pz'));
+    assert.deepEqual(
+      snap.issues.filter((i) => i.pizzaId === 'gone'),
+      [issue],
+    );
+  }
+});
+
 test('snapshot exposes no customer data', () => {
   const snap = buildSnapshot(seed());
   assert.ok(!JSON.stringify(snap).includes('must-not-leak'));

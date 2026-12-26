@@ -291,6 +291,23 @@ export function toPlanningSize(doc) {
   return { id: String(doc._id), name: doc.name };
 }
 
+/**
+ * Deactivating a product does not deactivate its predefined pizza. Such a pizza cannot be sold,
+ * so it is left out of the snapshot and reported: one leftover never blocks every calculation.
+ * An order or a forecast that uses it is still refused by the AI service (unknown pizza).
+ * @returns {{available: object[], issues: {code: string, pizzaId: string}[]}}
+ */
+export function splitAvailablePizzas(pizzas, productsById) {
+  const available = [];
+  const issues = [];
+  for (const pizza of pizzas) {
+    const pizzaId = String(pizza.productId);
+    if (productsById.has(pizzaId)) available.push(pizza);
+    else issues.push({ code: 'PIZZA_PRODUCT_UNAVAILABLE', pizzaId });
+  }
+  return { available, issues };
+}
+
 export function buildBom(pizzas, productsById, { reportUnmeasured = false } = {}) {
   const bom = [];
   const issues = [];
@@ -345,7 +362,9 @@ export function buildSnapshot(
 ) {
   const productsById = new Map(products.map((p) => [String(p._id), p]));
   const componentTypesById = new Map(componentTypes.map((t) => [String(t._id ?? t.id), t]));
-  const { bom, issues } = buildBom(pizzas, productsById);
+  const { available, issues: pizzaIssues } = splitAvailablePizzas(pizzas, productsById);
+  const { bom, issues } = buildBom(available, productsById);
+  issues.push(...pizzaIssues);
 
   const stockEntries = [];
   for (const s of stock) {
@@ -472,7 +491,9 @@ export function buildScenarioSnapshot(
 ) {
   const productsById = new Map(products.map((p) => [String(p._id), p]));
   const componentTypesById = new Map(componentTypes.map((t) => [String(t._id ?? t.id), t]));
-  const { bom, issues } = buildBom(pizzas, productsById, { reportUnmeasured: true });
+  const { available, issues: pizzaIssues } = splitAvailablePizzas(pizzas, productsById);
+  const { bom, issues } = buildBom(available, productsById, { reportUnmeasured: true });
+  issues.push(...pizzaIssues);
   const retrievedAt = now.toISOString();
 
   const mappedKitchen = toSnapshotKitchenConfiguration(kitchenConfiguration, {
@@ -485,7 +506,7 @@ export function buildScenarioSnapshot(
     sizes: sizes.map(toPlanningSize).sort(cmp('id')),
     bom: bom.sort(cmp('pizzaId', 'sizeId', 'componentId')),
     aggregates: buildAggregates(products),
-    pizzas: buildPizzas(pizzas),
+    pizzas: buildPizzas(available),
   };
   const stockEntries =
     stockMode === 'live'

@@ -400,9 +400,10 @@ export function createApp(config = loadConfig(), repos = {}) {
       pizzaComponentTypeRepository: scheduleDeps.pizzaComponentTypeRepository,
     });
   const aiDataRepository = repos.aiDataRepository ?? createDefaultAiDataRepository();
+  const loadActiveKitchen = async () =>
+    toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration());
   const activationChecks = createActivationChecks({
-    loadKitchenConfiguration: async () =>
-      toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration()),
+    loadKitchenConfiguration: loadActiveKitchen,
     orderRepository: repos.orderRepository ?? defaultOrderRepository,
   });
   const planningAlertService =
@@ -461,6 +462,7 @@ export function createApp(config = loadConfig(), repos = {}) {
             pizzaComponentTypeRepository:
               scheduleDeps.pizzaComponentTypeRepository ?? defaultPizzaComponentTypeRepository,
           }),
+          loadKitchenConfiguration: loadActiveKitchen,
           planRepository: repos.preparationPlanRepository,
           controlRepository: repos.activePlanControlRepository,
         }),

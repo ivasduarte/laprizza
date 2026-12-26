@@ -179,7 +179,8 @@ Authorization: Bearer {{adminToken}}
 ?? status == 404
 
 ### 4.5 GET Por Nome parcial não faz match (404 Not Found)
-GET {{baseUrl}}/allergens/name/Gluten
+# "Gluten" sozinho existe quando o seed AI01 foi aplicado; "Gluten_" é só o prefixo do alergénio criado no passo 2.
+GET {{baseUrl}}/allergens/name/Gluten_
 Authorization: Bearer {{adminToken}}
 ?? status == 404
 

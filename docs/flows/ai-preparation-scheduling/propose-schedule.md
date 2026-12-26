@@ -22,7 +22,7 @@ The back end:
 3. `SchedulePlanningService.proposePlan` calls `calculatePlan`:
    1. `loadKitchenConfiguration` reads the active kitchen configuration and projects it with `toSnapshotKitchenConfiguration` (BCK13): `id`, `resourceConfigVersion`, `operationalResources`, `activeRuleVersion` (the latest rule version), `resourceAvailabilityOverrides`. Without an active configuration: 409 `KITCHEN_CONFIGURATION_NOT_ACTIVE`, and the AI service is not called.
    2. `PizzaQueueService.listPendingOrders` reads every pizza, of any status, of the orders that still have a `QUEUED` pizza (`listWorkItemsOfPendingOrders`, at most 200 orders, oldest first, never cutting an order). The roles of the components come from one `findByIds` of their types (`preparationRoleOf`: `BASE_DOUGH` → `DOUGH`, `BASE_SAUCE` → `SAUCE`, `CHEESE`, `TOPPING`; a custom type → `null`).
-   3. `splitPlannable` groups the pizzas by order. An order with a pizza already started (`work_already_started`) or with a component without role (`component_without_preparation_role`) is left out and reported; an order with nothing queued is ignored. No pending pizza at all: 409 `NO_PENDING_PIZZAS`. Every pending order left out: 409 `NO_PLANNABLE_PIZZAS` with `details { leftOut, warnings }`.
+   3. `splitPlannable` groups the pizzas by order. An order with a pizza already started (`work_already_started`) or with a component without role (`component_without_preparation_role`) or with a size without a rule in the active timing rules (`size_without_timing_rule`) is left out and reported; an order with nothing queued is ignored. No pending pizza at all: 409 `NO_PENDING_PIZZAS`. Every pending order left out: 409 `NO_PLANNABLE_PIZZAS` with `details { leftOut, warnings }`.
    4. Builds the request (`planOrigin` = the time the data was read, the algorithm with its effective parameters, `exhaustive` with `timeLimitSeconds: 10` by default, `simulation: false`) and the snapshot (`meta { snapshotId (UUID), retrievedAt, simulated: false }`, the kitchen configuration and `toSchedulingQueue(plannable)`: groups `{ id, orderId, deliveryMarker, confirmedAt }` and pizzas `{ id, groupId, acceptanceSeq, releaseAt, status, sizeId, components[{ id, role, stockUnits }] }`).
 4. `AiServiceClient.calculate('schedule', request, snapshot)` sends `POST {AI_SERVICE_URL}/service/schedule` with `X-Api-Key`, never the user's token. It waits `AI_SERVICE_TIMEOUT_SECONDS` (15 s), or `timeLimitSeconds + 10 s` when that is longer (`timeoutFor`).
 
@@ -87,7 +87,7 @@ sequenceDiagram
         queue->>queue: preparationRoleOf(type) → role of each component
         queue-->>service: { items, truncated, maxOrders }
         deactivate queue
-        service->>service: splitPlannable(items) → plannable, leftOut
+        service->>service: splitPlannable(items, executions, timed sizes) → plannable, leftOut
         alt Nothing pending / nothing plannable
           service-->>controller: AppError 409 NO_PENDING_PIZZAS / NO_PLANNABLE_PIZZAS { leftOut, warnings }
         else Pizzas to plan

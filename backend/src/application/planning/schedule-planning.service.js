@@ -93,7 +93,18 @@ export function simulatedRows(pizzas, rows, at) {
 export const LeftOutReason = Object.freeze({
   WORK_ALREADY_STARTED: 'work_already_started',
   COMPONENT_WITHOUT_PREPARATION_ROLE: 'component_without_preparation_role',
+  SIZE_WITHOUT_TIMING_RULE: 'size_without_timing_rule',
 });
+
+/**
+ * Pizza sizes with a rule in the active timing rules of the kitchen. Null when the kitchen has
+ * no rule at all: that is a configuration problem, reported by the AI service, not by the orders.
+ * @param {object|null} kitchenConfiguration - Kitchen of the planning snapshot (BCK13).
+ */
+export function timedSizeIdsOf(kitchenConfiguration) {
+  const rules = kitchenConfiguration?.activeRuleVersion?.sizeRules ?? [];
+  return rules.length > 0 ? new Set(rules.map((rule) => String(rule.pizzaSizeId))) : null;
+}
 
 /**
  * Splits the pending work into the order groups that can be planned and the ones that cannot.
@@ -101,15 +112,18 @@ export const LeftOutReason = Object.freeze({
  *  - it also has a pizza already IN_PROGRESS or COMPLETED without its execution data: planning
  *    only its queued pizzas would give wrong waiting and readiness-gap values;
  *  - one of its pizzas has a component whose type has no preparation role (a custom component
- *    type): the timing rules only cover dough, sauce, cheese and toppings.
+ *    type): the timing rules only cover dough, sauce, cheese and toppings;
+ *  - one of its pizzas has a size without a rule in the active timing rules of the kitchen: its
+ *    durations cannot be calculated and are never invented.
  * AI08: when every started pizza of the group has its execution, the group is planned with all
  * its pizzas (the started ones are fixed work, contract 1.1, 2.4). A group with work in progress
  * and nothing queued is sent too, so the AI service knows the employees and oven slots it uses.
  * One unplannable order never blocks the rest of the queue.
  * @param {object[]} rows - Pizza queue rows of every status.
  * @param {Map<string, object>} [executions] - Executions of the started pizzas.
+ * @param {Set<string>|null} [timedSizeIds] - See timedSizeIdsOf; null: sizes are not checked.
  */
-export function splitPlannable(rows, executions = new Map()) {
+export function splitPlannable(rows, executions = new Map(), timedSizeIds = null) {
   const byGroup = new Map();
   for (const row of rows) {
     const id = String(row.group.id);
@@ -145,6 +159,19 @@ export function splitPlannable(rows, executions = new Map()) {
         ...base,
         reason: LeftOutReason.COMPONENT_WITHOUT_PREPARATION_ROLE,
         componentTypes: unresolved,
+      });
+      continue;
+    }
+    const untimed = new Map(
+      groupRows
+        .filter((r) => timedSizeIds && !timedSizeIds.has(String(r.item.size.id)))
+        .map((r) => [String(r.item.size.id), r.item.size.name]),
+    );
+    if (untimed.size > 0) {
+      leftOut.push({
+        ...base,
+        reason: LeftOutReason.SIZE_WITHOUT_TIMING_RULE,
+        sizes: [...untimed].map(([id, name]) => ({ id, name })),
       });
       continue;
     }
@@ -215,7 +242,11 @@ export function createSchedulePlanningService({
       .filter((row) => row.status !== WorkItemStatus.QUEUED)
       .map((row) => row.workItemId);
     const executions = startedIds.length > 0 ? await listExecutions(startedIds) : new Map();
-    const { plannable, leftOut } = splitPlannable(items, executions);
+    const { plannable, leftOut } = splitPlannable(
+      items,
+      executions,
+      timedSizeIdsOf(kitchenConfiguration),
+    );
     const queueWarnings = truncated ? [{ code: 'queue_truncated', maxOrders }] : [];
     // Work in progress alone is not something to plan: a plan needs a waiting pizza.
     const simulated = simulatedPizzas.length > 0;

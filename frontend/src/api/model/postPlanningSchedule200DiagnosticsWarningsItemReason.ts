@@ -12,4 +12,5 @@ export type PostPlanningSchedule200DiagnosticsWarningsItemReason = typeof PostPl
 export const PostPlanningSchedule200DiagnosticsWarningsItemReason = {
   work_already_started: 'work_already_started',
   component_without_preparation_role: 'component_without_preparation_role',
+  size_without_timing_rule: 'size_without_timing_rule',
 } as const;

@@ -314,9 +314,21 @@ const missingWork = {
             properties: {
               reason: {
                 type: 'string',
-                enum: ['work_already_started', 'component_without_preparation_role'],
+                enum: [
+                  'work_already_started',
+                  'component_without_preparation_role',
+                  'size_without_timing_rule',
+                ],
               },
               componentTypes: { type: 'array', items: { type: 'string' } },
+              sizes: {
+                type: 'array',
+                description: 'Sizes without a timing rule (size_without_timing_rule).',
+                items: {
+                  type: 'object',
+                  properties: { id: { type: 'string' }, name: { type: 'string' } },
+                },
+              },
             },
           }),
         },

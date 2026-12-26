@@ -29,7 +29,7 @@ const row = (workItemId, seq, { group = 'g1', status = 'QUEUED', role = 'TOPPING
   },
 });
 
-function setup({ rows, activePlanId = ACTIVE, plannedIds = [] }) {
+function setup({ rows, activePlanId = ACTIVE, plannedIds = [], kitchen = null }) {
   const pizzaQueueService = {
     listPendingOrders: mock.fn(async () => ({ items: rows, truncated: false, maxOrders: 200 })),
   };
@@ -47,6 +47,7 @@ function setup({ rows, activePlanId = ACTIVE, plannedIds = [] }) {
   const controlRepository = { findControl: mock.fn(async () => ({ activePlanId })) };
   return createMissingWorkService({
     pizzaQueueService,
+    loadKitchenConfiguration: async () => kitchen,
     planRepository,
     controlRepository,
     clock: { now: () => NOW },
@@ -120,6 +121,22 @@ test('BCK15 missing work: orders with started work or unknown components are not
     ],
   );
   assert.equal(result.plannableCount, 1);
+});
+
+test('WEB11 missing work: a size without timing rule in the active kitchen is not plannable', async () => {
+  const service = setup({
+    rows: [row('p1', 1)],
+    activePlanId: null,
+    kitchen: { activeRuleVersion: { version: 1, sizeRules: [{ pizzaSizeId: 'size-s' }] } },
+  });
+
+  const { items, plannableCount } = await service.getMissingWork();
+
+  assert.deepEqual(items[0].blocked, {
+    reason: 'size_without_timing_rule',
+    sizes: [{ id: 'size-m', name: 'M' }],
+  });
+  assert.equal(plannableCount, 0);
 });
 
 test('BCK15 missing work: nothing is missing when the Active plan allocates every queued pizza', async () => {

@@ -2,6 +2,8 @@
  * Timeline of a plan (VIS08): one row per assembly employee and per oven
  * slot, with the AI activity intervals as bars, so the 3D scene can be read
  * against the plan. Pure data; times in simulated seconds from planOrigin.
+ * The timeline starts at the origin: work started before it is cut there, and
+ * work finished before it has no bar.
  */
 
 /** Colours of the assembly employees, shared by the 3D markers and the timeline. */
@@ -57,12 +59,14 @@ export function buildTimeline(plan, mapping, isSpecial = () => false) {
     const bar = (interval) => ({
       pizzaId,
       label: shortPizzaId(pizzaId),
-      start: interval.startOffset,
+      start: Math.max(0, interval.startOffset),
       end: interval.endOffset,
       special: isSpecial(pizzaId),
     });
-    byId.get(assembly.employeeId)?.bars.push(bar(assembly));
-    byId.get(`${cooking.ovenId}#${cooking.slot}`)?.bars.push(bar(cooking));
+    if (assembly.endOffset > 0)
+      byId.get(assembly.employeeId)?.bars.push(bar(assembly));
+    if (cooking.endOffset > 0)
+      byId.get(`${cooking.ovenId}#${cooking.slot}`)?.bars.push(bar(cooking));
     end = Math.max(end, cooking.endOffset);
   }
   for (const r of rows) r.bars.sort((a, b) => a.start - b.start);

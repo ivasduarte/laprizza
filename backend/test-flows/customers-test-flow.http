@@ -290,7 +290,7 @@ Authorization: Bearer {{customerToken}}
 Content-Type: application/json
 
 {
-  "phoneNumber": "96{{ 1000000 9999999}}"
+  "phoneNumber": "96{{$randomInt 1000000 9999999}}"
 }
 
 ?? status == 200

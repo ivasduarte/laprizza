@@ -12,4 +12,5 @@ export type GetPreparationPlansMissingWork200ItemsItemBlockedReason = typeof Get
 export const GetPreparationPlansMissingWork200ItemsItemBlockedReason = {
   work_already_started: 'work_already_started',
   component_without_preparation_role: 'component_without_preparation_role',
+  size_without_timing_rule: 'size_without_timing_rule',
 } as const;
