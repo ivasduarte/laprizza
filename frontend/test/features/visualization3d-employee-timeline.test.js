@@ -17,12 +17,11 @@ import {
   shortPizzaId,
   timelineShare,
 } from '../../src/features/visualization3d/playback/timeline-model.js';
+import { waitingExample } from '../support/schedule-example.js';
 
 const readJson = (path) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url)));
-const example = readJson(
-  '../../../ai-scheduling/fixtures/schedule-example.json'
-);
+const example = waitingExample();
 const line = {
   content: readJson(
     '../../../backend/test/domain/fixtures/assembly-line-configurations/valid-vis03-line.json'

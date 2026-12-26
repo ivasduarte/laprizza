@@ -1,11 +1,11 @@
 :- use_module(library(plunit)).
+:- use_module(schedule_example).
 :- use_module(library(http/json)).
 :- use_module('../schedule_plan').
 :- use_module('../schedule_model').
 
-fixture(Doc) :-
-    setup_call_cleanup(open('fixtures/schedule-example.json', read, In, [encoding(utf8)]),
-                       json_read_dict(In, Doc), close(In)).
+% The waiting orders of the shared example; the complete example is checked in started_work_example.
+fixture(Doc) :- waiting_example(Doc).
 
 body(Body) :- fixture(D), Body = _{ request: D.request, snapshot: D.snapshot }.
 
@@ -46,7 +46,7 @@ caught(Body, Error) :-
 
 :- begin_tests(baseline).
 
-test(matches_the_hand_calculated_result_of_the_shared_example) :-
+test(matches_the_hand_calculated_result_of_the_waiting_orders) :-
     fixture(Doc), body(B), plan_schedule(B, Result),
     assertion(same_json(Result, Doc.result)).
 
@@ -108,6 +108,43 @@ test(the_result_changes_nothing_in_the_request) :-
     assertion(Before == After).
 
 :- end_tests(baseline).
+
+:- begin_tests(started_work_example).
+
+% The complete shared example (WEB11): request, snapshot and result, with an order already started.
+shared_body(Doc, Body) :-
+    shared_example(Doc), Body = _{ request: Doc.request, snapshot: Doc.snapshot }.
+
+activity_of(R, Id, A) :-
+    member(A, R.activities), get_dict(pizzaId, A, P0), atom_string(P0, S), atom_string(Id, S), !.
+
+test(matches_the_hand_calculated_result_of_the_shared_example) :-
+    shared_body(Doc, B), plan_schedule(B, Result),
+    assertion(same_json(Result, Doc.result)).
+
+test(started_work_keeps_its_real_times_before_the_origin) :-
+    shared_body(_, B), plan_schedule(B, R),
+    activity_of(R, 'ord-0000-0-0', Ready), activity_of(R, 'ord-0000-1-0', InOven),
+    assertion(Ready.cooking.state == completed),
+    assertion(Ready.cooking.startOffset-Ready.cooking.endOffset == -74-(-14)),
+    assertion(InOven.assembly.state-InOven.cooking.state == completed-in_progress),
+    assertion(InOven.cooking.startOffset-InOven.cooking.endOffset == -60-20),
+    assertion(R.objective.totalWaitingSeconds == 439),        % 140 + 153 + 146
+    assertion(R.objective.totalReadinessGapSeconds == 52).    % 34 + 18 + 0
+
+test(waiting_pizzas_have_the_same_activities_without_the_started_order) :-
+    shared_body(_, B), body(B0), plan_schedule(B, R), plan_schedule(B0, R0),
+    forall(( member(A0, R0.activities), get_dict(pizzaId, A0, Id) ),
+           ( activity_of(R, Id, A), assertion(same_json(A, A0)) )).
+
+test(exhaustive_search_never_moves_started_work) :-
+    shared_body(_, B0), with_algorithm("exhaustive", _{ timeLimitSeconds: 5 }, B0, B),
+    plan_schedule(B0, Base), plan_schedule(B, R),
+    assertion(R.algorithm.search.theoreticalPermutations == 6),
+    forall(member(Id, ['ord-0000-0-0', 'ord-0000-1-0']),
+           ( activity_of(Base, Id, A0), activity_of(R, Id, A), assertion(same_json(A, A0)) )).
+
+:- end_tests(started_work_example).
 
 :- begin_tests(exhaustive_selector).
 

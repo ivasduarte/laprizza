@@ -9,12 +9,11 @@ import {
   isKitchenViewer,
 } from '../../src/features/visualization3d/playback/kitchen-viewer-api.js';
 import { createKitchenPlayback } from '../../src/features/visualization3d/playback/kitchen-playback.js';
+import { sharedExample, waitingExample } from '../support/schedule-example.js';
 
 const readJson = (path) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url)));
-const example = readJson(
-  '../../../ai-scheduling/fixtures/schedule-example.json'
-);
+const example = waitingExample();
 const line = {
   content: readJson(
     '../../../backend/test/domain/fixtures/assembly-line-configurations/valid-vis03-line.json'
@@ -96,6 +95,23 @@ describe('kitchen playback: AI plan (VIS08)', () => {
       ViewerStatus.FINISHED,
     ]);
     assert.equal(viewer.getState().mode, ViewerMode.AI_PLAN);
+  });
+
+  it('plays the complete example: the started order is joined, not replayed (WEB11)', () => {
+    const { result, snapshot } = sharedExample();
+    const { viewer, events } = setup();
+    viewer.upsertPizzas(snapshot.queue.pizzas);
+    assert.equal(viewer.loadPlan(result).ok, true);
+    assert.equal(viewer.getState().simTime, 0);
+    viewer.setSpeed(20);
+    playToEnd(viewer);
+    assert.deepEqual(ready(events), [
+      [20, 'ord-0000-1-0'], // in the oven since -60
+      [135, 'ord-0001-0-0'],
+      [153, 'ord-0001-1-0'],
+      [156, 'ord-0002-0-0'],
+    ]);
+    assert.ok(!events.some((e) => e.pizzaId === 'ord-0000-0-0')); // ready before the origin
   });
 
   it('joins work started before the plan origin at the origin (WEB11)', () => {

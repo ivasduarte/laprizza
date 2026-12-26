@@ -1,6 +1,5 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import {
   STANDALONE_ALGORITHM,
   STANDALONE_DISPENSER_INTERVAL,
@@ -8,16 +7,10 @@ import {
 } from '../../src/features/visualization3d/playback/standalone-plan.js';
 import { validatePlan } from '../../src/features/visualization3d/playback/plan-validator.js';
 import { createPizzaRegistry } from '../../src/features/visualization3d/playback/pizza-registry.js';
+import { waitingExample } from '../support/schedule-example.js';
 
 // Kitchen of the shared example: emp-1, emp-2, oven-1 (2 slots), oven-2 (1 slot).
-const example = JSON.parse(
-  readFileSync(
-    new URL(
-      '../../../ai-scheduling/fixtures/schedule-example.json',
-      import.meta.url
-    )
-  )
-);
+const example = waitingExample();
 const resources = example.snapshot.kitchenConfiguration.operationalResources;
 const kitchen = { id: 'kc-demo', resourceConfigVersion: 3 };
 const planOrigin = '2026-12-20T12:00:00.000Z';

@@ -1,20 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import {
   ProblemCode,
   validatePlan,
 } from '../../src/features/visualization3d/playback/plan-validator.js';
+import { sharedExample, waitingExample } from '../support/schedule-example.js';
 
 // The planning example shared by the back end, AI and viewer (WEB11).
-const example = JSON.parse(
-  readFileSync(
-    new URL(
-      '../../../ai-scheduling/fixtures/schedule-example.json',
-      import.meta.url
-    )
-  )
-);
+const example = waitingExample();
 const resources = example.snapshot.kitchenConfiguration.operationalResources;
 
 const plan = (change = () => {}) => {
@@ -34,6 +27,15 @@ describe('plan validator (VIS08)', () => {
         kitchenConfigurationId: 'kc-demo',
         resourceConfigVersion: 3,
       },
+    });
+    assert.deepEqual(outcome, { ok: true, problems: [] });
+  });
+
+  it('accepts the complete example, with an order already started (WEB11)', () => {
+    const { result, snapshot } = sharedExample();
+    const outcome = validatePlan(result, {
+      resources,
+      knownPizzaIds: new Set(snapshot.queue.pizzas.map((p) => p.id)),
     });
     assert.deepEqual(outcome, { ok: true, problems: [] });
   });

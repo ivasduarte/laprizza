@@ -1,10 +1,10 @@
 :- use_module(library(plunit)).
+:- use_module(schedule_example).
 :- use_module(library(http/json)).
 :- use_module('../schedule_api').
 
 body(Body) :-
-    setup_call_cleanup(open('fixtures/schedule-example.json', read, In, [encoding(utf8)]),
-                       json_read_dict(In, Doc), close(In)),
+    shared_example(Doc),
     Body = _{ request: Doc.request, snapshot: Doc.snapshot }.
 
 error_of(Body, Code, Details) :- E = Body.error, Code = E.code, Details = E.details.
@@ -15,7 +15,7 @@ test(a_valid_request_is_a_plan) :-
     body(B), schedule_response(B, Status, R),
     assertion(Status == 200),
     assertion(R.status == "ok"),
-    assertion(R.objective.totalWaitingSeconds == 299).
+    assertion(R.objective.totalWaitingSeconds == 439).
 
 test(body_that_is_not_an_object) :-
     schedule_response(invalid_body, Status, R),
@@ -80,7 +80,7 @@ test(nested_problems_keep_their_parts) :-
     Details.problems = [Problem],
     assertion(Problem.code == "pizza_timing"),
     Problem.arguments = [PizzaId, Inner],
-    assertion(PizzaId == "ord-0001-0-0"),
+    assertion(PizzaId == "ord-0000-0-0"),
     assertion(Inner.code == "missing_size_rule"),
     assertion(Inner.arguments == ["size-xl"]).
 

@@ -21,12 +21,11 @@ import {
   attachArmAnimation,
   scatter,
 } from '../../src/features/visualization3d/playback/animations/arm-animation.js';
+import { waitingExample } from '../support/schedule-example.js';
 
 const readJson = (path) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url)));
-const example = readJson(
-  '../../../ai-scheduling/fixtures/schedule-example.json'
-);
+const example = waitingExample();
 // VIS03 line: arm-01..arm-06 at x -2.5, -1.5, ..., 2.5 (sauce, cheese, toppings in pairs).
 const line = {
   content: readJson(

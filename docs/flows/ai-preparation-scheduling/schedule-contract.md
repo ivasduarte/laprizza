@@ -2,7 +2,7 @@
 
 Versioned contract (`contractVersion: "1.1"`) between the back end and the AI Scheduling Module for the preparation plan. The back end sends `{ request, snapshot }` to `POST /service/schedule` and receives the plan. The same plan is the answer of `POST /api/v2/planning/schedule`, with the warnings of the queue added.
 
-All bodies are JSON. **Times in the plan are integer seconds from `planOrigin`** (`timeUnit: "seconds"`); the timestamps of the snapshot are ISO-8601 with a timezone. Errors always have the form `{ "error": { "status", "code", "message", "details"? } }`. A complete example of request, snapshot and expected result is in `ai-scheduling/fixtures/schedule-example.json`, used by the tests (section 6).
+All bodies are JSON. **Times in the plan are integer seconds from `planOrigin`** (`timeUnit: "seconds"`); the timestamps of the snapshot are ISO-8601 with a timezone. Errors always have the form `{ "error": { "status", "code", "message", "details"? } }`. A complete example of request, snapshot and expected result is in `ai-scheduling/fixtures/schedule-example.json`, used by the tests (section 6). The formal definition is [`schedule-contract.schema.json`](./schedule-contract.schema.json) (JSON Schema draft-07); `backend/test/contract/schedule-contract.schema.test.js` validates the example and the queue built by the back end against it.
 
 | Version | Change |
 |---|---|
@@ -91,9 +91,14 @@ classDiagram
         groupId : string
         acceptanceSeq : integer >= 0, unique
         releaseAt : ISO-8601
-        status : QUEUED
+        status : QUEUED, IN_PROGRESS or COMPLETED
+        execution : Execution, required once started
         sizeId : string
         components : Component[]
+    }
+    class Execution {
+        assembly : employeeId, startedAt, endedAt or null
+        cooking : ovenId, slot, startedAt, endedAt or null, or null
     }
     class Component {
         id : string
@@ -111,6 +116,7 @@ classDiagram
     Queue *-- "1..*" Pizza
     Group *-- "0..1" MarkerAssignment
     Pizza *-- "1..*" Component
+    Pizza *-- "0..1" Execution
 ```
 
 - `kitchenConfiguration` is the BCK13 projection of the active configuration (`toSnapshotKitchenConfiguration`), the same as in `GET /ai-data/snapshot` ([BCK13 UC8](../kitchen-configuration/expose-kitchen-inputs-to-ai.md)). Resources of other types are ignored.
@@ -132,8 +138,12 @@ classDiagram
   "planOrigin": "2026-12-10T10:00:00+00:00",
   "versions": { "snapshotId": "snap-0001", "kitchenConfigurationId": "kc-demo", "resourceConfigVersion": 3, "ruleVersion": 2 },
   "algorithm": { "name": "baseline", "parameters": {}, "restriction": "decoder best-fit, sequence = acceptanceSeq" },
-  "dispatchSequence": ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"],
+  "dispatchSequence": ["ord-0000-0-0", "ord-0000-1-0", "ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"],
   "activities": [
+    { "pizzaId": "ord-0000-1-0", "groupId": "grp-t00", "releaseOffset": -120,
+      "assembly": { "employeeId": "emp-1", "startOffset": -115, "endOffset": -60, "duration": 55, "state": "completed" },
+      "cooking": { "ovenId": "oven-1", "slot": 1, "startOffset": -60, "endOffset": 20, "duration": 80, "dependsOn": "assembly",
+                   "state": "in_progress" } },
     { "pizzaId": "ord-0001-0-0", "groupId": "grp-t01", "releaseOffset": 0,
       "assembly": { "employeeId": "emp-1", "startOffset": 0, "endOffset": 55, "duration": 55, "state": "planned" },
       "cooking": { "ovenId": "oven-1", "slot": 1, "startOffset": 55, "endOffset": 135, "duration": 80, "dependsOn": "assembly",
@@ -141,12 +151,14 @@ classDiagram
     "..."
   ],
   "tables": [
+    { "groupId": "grp-t00", "deliveryMarker": "M03", "confirmedOffset": -120, "firstReadyOffset": -14, "lastReadyOffset": 20,
+      "waitingSeconds": 140, "readinessGapSeconds": 34, "protectedDeadlineOffset": null, "completedPizzas": 1 },
     { "groupId": "grp-t01", "deliveryMarker": "M07", "confirmedOffset": 0, "firstReadyOffset": 135, "lastReadyOffset": 153,
       "waitingSeconds": 153, "readinessGapSeconds": 18, "protectedDeadlineOffset": null, "completedPizzas": 0 },
     { "groupId": "grp-t02", "deliveryMarker": "M12", "confirmedOffset": 10, "firstReadyOffset": 156, "lastReadyOffset": 156,
       "waitingSeconds": 146, "readinessGapSeconds": 0, "protectedDeadlineOffset": null, "completedPizzas": 0 }
   ],
-  "objective": { "totalWaitingSeconds": 299, "totalReadinessGapSeconds": 18, "planFinishSeconds": 156,
+  "objective": { "totalWaitingSeconds": 439, "totalReadinessGapSeconds": 52, "planFinishSeconds": 156,
                  "priority": ["totalWaitingSeconds", "totalReadinessGapSeconds"] },
   "diagnostics": { "feasible": true, "errors": [], "warnings": [] }
 }
@@ -241,6 +253,7 @@ Exhaustive search, complete:
 | WEB11 item | In the example |
 |---|---|
 | Order and group identifiers, delivery markers and their assignment state | `queue.groups[]`: `id`, `orderId`, `deliveryType`, `deliveryMarker`, `markerAssignment` (assigned, not released) |
+| Fixed execution data | Order `grp-t00`: `ord-0000-0-0` is ready (`COMPLETED`) and `ord-0000-1-0` is in the oven (`IN_PROGRESS`), with their `execution`; in the result, negative offsets and `state` `completed` / `in_progress` |
 | Submission and release times | `groups[].confirmedAt`, `pizzas[].releaseAt` |
 | Dough units, BOM entries and types | `pizzas[].components[]` (`role`, `stockUnits` of `DOUGH`) |
 | Employees, ovens and slots | `operationalResources` |
@@ -251,4 +264,6 @@ Exhaustive search, complete:
 | Algorithm and parameters, feasibility diagnostics | `result.algorithm`, `result.diagnostics` |
 | Per-table and total objective values | `result.tables[]`, `result.objective` |
 
-Not in contract 1.1: account or guest references (planning does not need them, so they are never sent) and fixed execution data (an order with work already started is left out, section 3; keeping started and completed work fixed is AI08).
+The started order was chosen so that the waiting pizzas have the same activities with and without it. The tests about waiting work use the example without that order (`waiting_example/1` in `ai-scheduling/test/schedule_example.pl`, `waitingExample()` in `frontend/test/support/schedule-example.js`): total waiting 299 and total gap 18.
+
+Not in contract 1.1: account or guest references (planning does not need them, so they are never sent). Until BCK16 and BCK17 record executions, the back end leaves out an order with work already started (`work_already_started`, section 3).
