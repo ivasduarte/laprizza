@@ -1,23 +1,35 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
+import { useCan } from '../../shared/auth/use-can.js';
 import ForecastsPanel from './forecasts/forecasts-panel.jsx';
 import SuppliersPanel from './suppliers/suppliers-panel.jsx';
 import PlanningPanel from './planning/planning-panel.jsx';
 import RunsPanel from './runs/runs-panel.jsx';
+import PreparationPanel from './preparation/preparation-panel.jsx';
 import './ai-page.css';
 
 const TABS = ['forecasts', 'suppliers', 'execution', 'results'];
+/** WEB11: preparation plan of the real queue, for who can generate plans (`/ai?tab=preparation`). */
+const PREPARATION = 'preparation';
 
 /**
  * WEB07 "AI configuration and execution" (MANAGER only: the route requires forecasts:read and
- * the back end authorizes every request). Every calculation is a simulation: stock is never
- * changed and no purchase order is created.
+ * the back end authorizes every request). Every calculation of those tabs is a simulation: stock
+ * is never changed and no purchase order is created. The preparation plan tab (WEB11) works on
+ * the real orders and only creates plan proposals.
  */
 export default function AiPage() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState('forecasts');
+  const canPlan = useCan('plans:generate');
+  const tabs = canPlan ? [...TABS, PREPARATION] : TABS;
+  const [searchParams] = useSearchParams();
+  const requested = searchParams.get('tab');
+  const [tab, setTab] = useState(
+    tabs.includes(requested) ? requested : TABS[0]
+  );
 
-  const [visited, setVisited] = useState(() => new Set(['forecasts']));
+  const [visited, setVisited] = useState(() => new Set([tab]));
   const show = (id) => {
     setTab(id);
     setVisited((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
@@ -34,16 +46,16 @@ export default function AiPage() {
 
   // Roving focus of the WAI-ARIA tabs pattern (arrows, Home, End).
   function onKeyDown(event) {
-    const index = TABS.indexOf(tab);
+    const index = tabs.indexOf(tab);
     const moves = {
-      ArrowRight: (index + 1) % TABS.length,
-      ArrowLeft: (index - 1 + TABS.length) % TABS.length,
+      ArrowRight: (index + 1) % tabs.length,
+      ArrowLeft: (index - 1 + tabs.length) % tabs.length,
       Home: 0,
-      End: TABS.length - 1,
+      End: tabs.length - 1,
     };
     if (event.key in moves) {
       event.preventDefault();
-      select(TABS[moves[event.key]]);
+      select(tabs[moves[event.key]]);
     }
   }
 
@@ -60,7 +72,9 @@ export default function AiPage() {
     <>
       <h1>{t('ai.title')}</h1>
       <p>{t('ai.intro')}</p>
-      <p className="message message-warning">{t('ai.ui.simulationBanner')}</p>
+      {tab !== PREPARATION && (
+        <p className="message message-warning">{t('ai.ui.simulationBanner')}</p>
+      )}
 
       <div
         className="ai-tabs"
@@ -68,7 +82,7 @@ export default function AiPage() {
         aria-label={t('ai.sections')}
         onKeyDown={onKeyDown}
       >
-        {TABS.map((id) => (
+        {tabs.map((id) => (
           <button
             key={id}
             ref={(el) => {
@@ -88,7 +102,7 @@ export default function AiPage() {
         ))}
       </div>
 
-      {TABS.map((id) => (
+      {tabs.map((id) => (
         <section
           key={id}
           role="tabpanel"
@@ -109,6 +123,9 @@ export default function AiPage() {
           )}
           {visited.has(id) && id === 'results' && (
             <RunsPanel key={openRunId ?? 'none'} openRunId={openRunId} />
+          )}
+          {visited.has(id) && id === PREPARATION && (
+            <PreparationPanel visible={tab === id} />
           )}
         </section>
       ))}

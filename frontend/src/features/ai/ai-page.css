@@ -276,3 +276,8 @@ summary {
     margin-top: 0;
   }
 }
+.ai-plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
