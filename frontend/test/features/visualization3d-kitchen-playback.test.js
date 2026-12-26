@@ -114,6 +114,40 @@ describe('kitchen playback: AI plan (VIS08)', () => {
     assert.ok(!events.some((e) => e.pizzaId === 'ord-0000-0-0')); // ready before the origin
   });
 
+  it('announces the plan again to animations attached after it was loaded (WEB11)', () => {
+    const { viewer } = setup();
+    viewer.upsertPizzas(feed());
+    viewer.loadPlan(aiPlan());
+    viewer.frame(0.1);
+    const late = [];
+    viewer.onEvent((event) => late.push([event.type, event.simTime]));
+    viewer.attachScene();
+    assert.deepEqual(late, [[E.PLAN_LOADED, viewer.getState().simTime]]);
+  });
+
+  it('tells once when the scene can show a plan (WEB11)', () => {
+    const { viewer } = setup();
+    let calls = 0;
+    const count = () => (calls += 1);
+    viewer.whenSceneReady(count);
+    viewer.whenSceneReady(() => assert.fail('unsubscribed'))();
+    assert.equal(calls, 0);
+    viewer.attachScene();
+    viewer.attachScene();
+    assert.equal(calls, 1);
+    viewer.whenSceneReady(count); // already attached
+    assert.equal(calls, 2);
+  });
+
+  it('does not wait for a scene that cannot be mapped: the plan is blocked at once (WEB11)', () => {
+    const { viewer } = setup(
+      kitchen((c) => (c.content.operationalResources[3].elementId = 'missing'))
+    );
+    viewer.whenSceneReady(() => viewer.loadPlan(aiPlan()));
+    assert.equal(viewer.getState().status, ViewerStatus.BLOCKED);
+    assert.equal(viewer.getState().problems[0].code, 'UNMAPPED_RESOURCE');
+  });
+
   it('joins work started before the plan origin at the origin (WEB11)', () => {
     const { viewer, events } = setup();
     viewer.upsertPizzas(feed());

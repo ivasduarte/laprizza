@@ -189,7 +189,7 @@ The diagrams show only containers. The table lists the front-end modules inside 
 
 ## Notes
 
-- **Integration order (WEB11):** the Web Application must send the pizzas of the plan (`upsertPizzas`, same shape as `snapshot.queue.pizzas` of the planning contract) before the plan (`loadPlan(plan.result)`): the validator rejects pizzas the viewer does not know.
+- **Integration order (WEB11):** the Web Application must send the pizzas of the plan (`upsertPizzas`, same shape as `snapshot.queue.pizzas` of the planning contract) before the plan (`loadPlan(plan.result)`): the validator rejects pizzas the viewer does not know. `usePlanPlayback` (`plan/use-plan-playback.js`) does it, once the scene is ready.
 - **Kitchen data required:** the active kitchen configuration must have `operationalResources` with an `elementId` for every employee and oven (BCK13); otherwise the standalone plan is infeasible and the AI plan is blocked.
 - **Transient notifications (VIS12):** the three-second readiness overlay must be timed with the simulation clock, not with `setTimeout`, to stay in playback time.
 - **Branch belts are not animated:** only the slats and rollers of the main belt move.

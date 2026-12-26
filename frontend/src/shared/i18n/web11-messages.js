@@ -1,4 +1,4 @@
-/** Texts of the preparation plan tab of the AI page (WEB11). */
+/** Texts of the preparation plan tab of the AI page and of the plan in the 3D viewer (WEB11). */
 export const web11Messages = {
   en: {
     ai: {
@@ -133,6 +133,65 @@ export const web11Messages = {
             SUPERSEDED: 'Superseded',
           },
         },
+      },
+    },
+    viewerPlan: {
+      select: 'Preparation plan',
+      none: 'No plan',
+      restart: 'Play from the start',
+      open: 'View this plan in the 3D kitchen',
+      simulation: 'Simulation',
+      preview:
+        'Playback of the plan calculated by the AI. It does not start or record any preparation.',
+      outdated: 'This plan does not describe the kitchen as it is now:',
+      notFound: 'This plan does not exist.',
+      refreshFailed:
+        'It was not possible to check whether this plan is still up to date. It may have changed. Trying again shortly.',
+      kitchenUnavailable:
+        'The kitchen configuration of this plan could not be loaded, so it cannot be played. Generate a new plan.',
+      moreProblems_one: '(and {{count}} more problem)',
+      moreProblems_other: '(and {{count}} more problems)',
+      notes: {
+        superseded: 'It was replaced by another plan.',
+        expired: 'Its time to be confirmed ended.',
+        kitchenNotActive:
+          'Its kitchen configuration is no longer the active one.',
+        rulesChanged: 'The preparation time rules changed.',
+        availabilityChanged: 'The availability of employees or ovens changed.',
+      },
+      problems: {
+        NOT_A_PLAN: 'The plan has no activities.',
+        UNSUPPORTED_VERSION:
+          'This version of the plan is not supported by the viewer.',
+        NOT_OK_STATUS: 'The calculation of the plan did not finish correctly.',
+        UNSUPPORTED_TIME_UNIT:
+          'The plan uses a time unit that is not supported.',
+        INVALID_PLAN_ORIGIN: 'The plan has no valid start time.',
+        INFEASIBLE: 'The plan is not feasible, so it cannot be played.',
+        VERSION_MISMATCH:
+          'The kitchen resources changed since this plan was calculated. Generate a new plan.',
+        INVALID_ACTIVITY: 'The plan has an incomplete activity.',
+        DUPLICATE_PIZZA: 'Pizza {{pizzaId}} is planned twice.',
+        UNKNOWN_PIZZA: 'The data of pizza {{pizzaId}} is missing.',
+        DISPATCH_MISMATCH:
+          'The sequence of the plan does not match its pizzas.',
+        INVALID_INTERVAL: 'Pizza {{pizzaId}} has invalid times.',
+        BEFORE_RELEASE:
+          'Pizza {{pizzaId}} starts before its order was accepted.',
+        COOKING_BEFORE_ASSEMBLY:
+          'Pizza {{pizzaId}} cooks before it is assembled.',
+        UNKNOWN_RESOURCE:
+          'The plan uses a resource this kitchen does not have ({{resourceId}}).',
+        WRONG_RESOURCE_TYPE:
+          'The plan uses {{resourceId}} for the wrong kind of work.',
+        INVALID_SLOT:
+          'Pizza {{pizzaId}} uses a slot that {{resourceId}} does not have.',
+        RESOURCE_CONFLICT:
+          '{{resourceId}} is used by two pizzas at the same time.',
+        UNMAPPED_RESOURCE: '{{resourceId}} has no object in the 3D kitchen.',
+        MISSING_LINE_PART:
+          'This kitchen has no complete assembly line (dispenser, platform and conveyor).',
+        NO_ROBOTIC_ARM: 'The assembly line has no robotic arm.',
       },
     },
     kitchenConfig: {
@@ -273,6 +332,64 @@ export const web11Messages = {
             SUPERSEDED: 'Substituído',
           },
         },
+      },
+    },
+    viewerPlan: {
+      select: 'Plano de preparação',
+      none: 'Sem plano',
+      restart: 'Reproduzir do início',
+      open: 'Ver este plano na cozinha 3D',
+      simulation: 'Simulação',
+      preview:
+        'Reprodução do plano calculado pela IA. Não inicia nem regista nenhuma preparação.',
+      outdated: 'Este plano não descreve a cozinha tal como está agora:',
+      notFound: 'Este plano não existe.',
+      refreshFailed:
+        'Não foi possível verificar se este plano continua atualizado. Pode ter mudado. Nova tentativa dentro de momentos.',
+      kitchenUnavailable:
+        'Não foi possível carregar a configuração de cozinha deste plano, por isso não pode ser reproduzido. Gere um plano novo.',
+      moreProblems_one: '(e mais {{count}} problema)',
+      moreProblems_other: '(e mais {{count}} problemas)',
+      notes: {
+        superseded: 'Foi substituído por outro plano.',
+        expired: 'O prazo para o confirmar terminou.',
+        kitchenNotActive: 'A sua configuração de cozinha já não é a ativa.',
+        rulesChanged: 'As regras de tempos de preparação mudaram.',
+        availabilityChanged:
+          'A disponibilidade de funcionários ou fornos mudou.',
+      },
+      problems: {
+        NOT_A_PLAN: 'O plano não tem atividades.',
+        UNSUPPORTED_VERSION: 'O visualizador não suporta esta versão do plano.',
+        NOT_OK_STATUS: 'O cálculo do plano não terminou corretamente.',
+        UNSUPPORTED_TIME_UNIT:
+          'O plano usa uma unidade de tempo não suportada.',
+        INVALID_PLAN_ORIGIN: 'O plano não tem uma hora de início válida.',
+        INFEASIBLE: 'O plano não é viável, por isso não pode ser reproduzido.',
+        VERSION_MISMATCH:
+          'Os recursos da cozinha mudaram desde que este plano foi calculado. Gere um plano novo.',
+        INVALID_ACTIVITY: 'O plano tem uma atividade incompleta.',
+        DUPLICATE_PIZZA: 'A pizza {{pizzaId}} está planeada duas vezes.',
+        UNKNOWN_PIZZA: 'Faltam os dados da pizza {{pizzaId}}.',
+        DISPATCH_MISMATCH:
+          'A sequência do plano não corresponde às suas pizzas.',
+        INVALID_INTERVAL: 'A pizza {{pizzaId}} tem tempos inválidos.',
+        BEFORE_RELEASE:
+          'A pizza {{pizzaId}} começa antes de a encomenda ser aceite.',
+        COOKING_BEFORE_ASSEMBLY:
+          'A pizza {{pizzaId}} vai ao forno antes de estar montada.',
+        UNKNOWN_RESOURCE:
+          'O plano usa um recurso que esta cozinha não tem ({{resourceId}}).',
+        WRONG_RESOURCE_TYPE:
+          'O plano usa {{resourceId}} para o tipo de trabalho errado.',
+        INVALID_SLOT:
+          'A pizza {{pizzaId}} usa um lugar que {{resourceId}} não tem.',
+        RESOURCE_CONFLICT:
+          '{{resourceId}} é usado por duas pizzas ao mesmo tempo.',
+        UNMAPPED_RESOURCE: '{{resourceId}} não tem um objeto na cozinha 3D.',
+        MISSING_LINE_PART:
+          'Esta cozinha não tem uma linha de montagem completa (dispensador, plataforma e passadeira).',
+        NO_ROBOTIC_ARM: 'A linha de montagem não tem nenhum braço robótico.',
       },
     },
     kitchenConfig: {

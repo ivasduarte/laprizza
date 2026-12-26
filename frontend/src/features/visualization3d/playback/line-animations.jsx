@@ -101,6 +101,9 @@ export default function LineAnimations({ playback, line }) {
       makeLabel: (text, colour) => canvasLabel(text, colour, CanvasTexture),
     });
 
+    // Everything listens now: a plan waiting for the scene can start.
+    playback.attachScene();
+
     return () => {
       detachMarkers();
       detachOvens();

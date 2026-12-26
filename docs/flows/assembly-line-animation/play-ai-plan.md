@@ -15,6 +15,10 @@
 
 The Web Application (WEB11) has a selected plan, in the versioned planning contract 1.1 shared with the back end and the AI (`ai-scheduling/fixtures/schedule-example.json`). It first sends the pizzas of the plan with `upsertPizzas`: the registry keeps one pizza per work item id (repeated feed updates update it, never create a second one) with its group, size, BOM components and arrival metadata, and rejects invalid items with a reason. It then calls `loadPlan(plan.result)`.
 
+The plan is chosen on `/visualization3d?plan=<id>` (selector of the page, or the link of the generated plan on the AI page), which requires `plans:read`; no plan is ever loaded by itself. The page reads `GET /preparation-plans/:id`, loads the kitchen configuration the plan was calculated with and passes `input.snapshot.queue.pizzas` and `result` on unchanged (`plan/plan-model.js`). It waits for `whenSceneReady`, because the 3D models load after the page. Each plan gets a new viewer, so its clock and pizzas never mix with those of another plan. The page reads the plan and its kitchen configuration again every 15 seconds; a new status does not restart the playback. If a read fails, the plan stays on screen with a warning that it may be out of date.
+
+A plan that can be played but no longer describes the kitchen is shown with the reasons: superseded, expired proposal, kitchen configuration no longer active, preparation rules changed or resource availability changed. Changed resources (`resourceConfigVersion`) block it, also while it is playing: the viewer loads the kitchen again and rejects the plan.
+
 The viewer checks the plan (`validatePlan`) against the operational resources and the kitchen/resource configuration version it was created with, and checks the scene mapping. Every problem is reported; any problem stops the playback and the viewer shows **Blocked** with the first reason. A valid plan is played from its first activity that is not completed, never before the plan origin (or from the current instant when it replaces the plan being played): the clock is moved there, the scheduler is created from the plan and `PLAN_LOADED` lets every animation build its tweens at the planned instants. The badge shows "AI plan · `<snapshotId>`".
 
 ## Diagram
@@ -30,6 +34,8 @@ sequenceDiagram
 
     Note over spa: Pizzas and selected plan obtained from the back end (WEB10, WEB11)
     activate spa
+    spa->>viz: whenSceneReady(listener)
+    viz-->>spa: Animations attached (or the kitchen cannot be mapped)
     spa->>viz: upsertPizzas(snapshot.queue.pizzas)
     activate viz
     viz->>viz: Registry: add or update by work item id, keep arrival metadata

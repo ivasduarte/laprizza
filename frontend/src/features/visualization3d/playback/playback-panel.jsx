@@ -27,6 +27,13 @@ export default function PlaybackPanel({ playback }) {
     : standalone
       ? key('standalone')
       : t('kitchenConfig.viewer.playback.aiPlan', { id: state.planId ?? '-' });
+  const [problem, ...otherProblems] = state.problems;
+  const reason = problem
+    ? t(`viewerPlan.problems.${problem.code}`, {
+        ...problem,
+        defaultValue: problem.message,
+      })
+    : state.reason;
 
   const addPizza = () => {
     playback.upsertPizzas([createSimulatedPizza(nextPizza.current)]);
@@ -46,6 +53,14 @@ export default function PlaybackPanel({ playback }) {
         >
           {modeLabel}
         </span>
+        {!standalone && state.simulation && (
+          <span
+            className="viewer-badge viewer-badge-simulation"
+            data-testid="playback-simulation"
+          >
+            {t('viewerPlan.simulation')}
+          </span>
+        )}
         <span
           className={`viewer-badge viewer-status-${state.status}`}
           role="status"
@@ -58,9 +73,15 @@ export default function PlaybackPanel({ playback }) {
         </span>
       </div>
 
-      {state.reason && (
+      {reason && (
         <p className="viewer-playback-reason" role="alert">
-          {state.reason}
+          {reason}
+          {otherProblems.length > 0 && (
+            <>
+              {' '}
+              {t('viewerPlan.moreProblems', { count: otherProblems.length })}
+            </>
+          )}
         </p>
       )}
 

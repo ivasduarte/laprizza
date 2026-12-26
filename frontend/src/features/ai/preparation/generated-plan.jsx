@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { useCan } from '../../../shared/auth/use-can.js';
 import { dash, useFormat } from '../shared/ai-format.js';
 import LeftOutOrders from './left-out-orders.jsx';
 import { kitchenChanged, splitWarnings } from './preparation-model.js';
@@ -10,6 +12,7 @@ import { kitchenChanged, splitWarnings } from './preparation-model.js';
 export default function GeneratedPlan({ plan, kitchen }) {
   const { t } = useTranslation();
   const f = useFormat();
+  const canView3d = useCan('kitchen:read');
   const { leftOut, others } = splitWarnings(plan.result?.diagnostics?.warnings);
   const versions = plan.inputVersions ?? {};
   const parameters = Object.entries(plan.algorithm?.parameters ?? {});
@@ -82,6 +85,13 @@ export default function GeneratedPlan({ plan, kitchen }) {
           <dd>{f.at(plan.validUntil)}</dd>
         </div>
       </dl>
+      {canView3d && (
+        <p>
+          <Link to={`/visualization3d?plan=${encodeURIComponent(plan.id)}`}>
+            {t('viewerPlan.open')}
+          </Link>
+        </p>
+      )}
       <LeftOutOrders orders={leftOut} />
       {others.length > 0 && (
         <div className="message message-warning">

@@ -6,6 +6,12 @@ import Loading from '../../shared/ui/feedback/loading.jsx';
 import { summarizeLayout } from '../visualization3d/layout-summary.js';
 import ErrorBoundary from '../../shared/ui/feedback/error-boundary.js';
 import { useKitchenPlayback } from '../visualization3d/playback/use-kitchen-playback.js';
+import { usePlanPlayback } from '../visualization3d/plan/use-plan-playback.js';
+import {
+  kitchenOf,
+  resourcesChanged,
+} from '../visualization3d/plan/plan-model.js';
+import PlanNotes from '../visualization3d/plan/plan-notes.jsx';
 
 /**
  * Integration point of the 3D Visualization module (VIS01-VIS07).
@@ -21,8 +27,17 @@ import { useKitchenPlayback } from '../visualization3d/playback/use-kitchen-play
  *
  * With `withPlayback` (3D Visualization page), the assembly-line playback of VIS08 is
  * created for the loaded kitchen and disposed when the viewer unmounts.
+ *
+ * With a `plan` (WEB11.5) it loads the configuration that plan was calculated with, instead of the
+ * active one, and plays the plan. The parent changes the key to show another plan, and passes in
+ * `latestKitchen` that configuration as last read. If its resources change, the kitchen is loaded
+ * again and the viewer blocks the plan.
  */
-export default function KitchenViewer({ withPlayback = false }) {
+export default function KitchenViewer({
+  withPlayback = false,
+  plan = null,
+  latestKitchen = null,
+}) {
   const { t } = useTranslation();
   const {
     activeConfig,
@@ -31,16 +46,27 @@ export default function KitchenViewer({ withPlayback = false }) {
     loading,
     error,
     loadActive,
+    loadById,
   } = useKitchenConfiguration();
   const playback = useKitchenPlayback(
     withPlayback ? activeConfig : null,
     assemblyLine
   );
+  // While loading, the kitchen may still be without its assembly line.
+  usePlanPlayback(loading ? null : playback, plan);
 
+  const configurationId = kitchenOf(plan);
   useEffect(() => {
     // The error is already exposed through the hook state.
-    loadActive().catch(() => {});
-  }, [loadActive]);
+    (configurationId ? loadById(configurationId) : loadActive()).catch(
+      () => {}
+    );
+  }, [loadActive, loadById, configurationId]);
+
+  const mustReload = resourcesChanged(activeConfig, latestKitchen);
+  useEffect(() => {
+    if (mustReload) loadById(configurationId).catch(() => {});
+  }, [mustReload, loadById, configurationId]);
 
   if (loading) return <Loading />;
 
@@ -49,10 +75,12 @@ export default function KitchenViewer({ withPlayback = false }) {
   if (error || !activeConfig) {
     return (
       <p className="message message-error" role="alert">
-        {t(
-          'kitchenConfig.viewer.empty',
-          'No active kitchen configuration to display.'
-        )}
+        {configurationId
+          ? t('viewerPlan.kitchenUnavailable')
+          : t(
+              'kitchenConfig.viewer.empty',
+              'No active kitchen configuration to display.'
+            )}
       </p>
     );
   }
@@ -81,7 +109,10 @@ export default function KitchenViewer({ withPlayback = false }) {
         )}
       </p>
 
-      <ul className="viewer-meta" aria-label={t('kitchenConfig.viewer.meta.title')}>
+      <ul
+        className="viewer-meta"
+        aria-label={t('kitchenConfig.viewer.meta.title')}
+      >
         {summary.dimensions && (
           <li>
             {t('kitchenConfig.viewer.meta.dimensions', summary.dimensions)}
@@ -107,6 +138,10 @@ export default function KitchenViewer({ withPlayback = false }) {
           </li>
         )}
       </ul>
+
+      {plan && (
+        <PlanNotes plan={plan} kitchen={latestKitchen ?? activeConfig} />
+      )}
 
       {assemblyLineError && (
         <p

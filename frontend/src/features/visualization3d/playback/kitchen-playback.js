@@ -44,6 +44,7 @@ export function createKitchenPlayback({
   });
 
   const events = createViewerEvents();
+  const sceneListeners = new Set();
   // Internal hook for the animations: called after the tweens of each frame.
   const frameListeners = new Set();
   const afterTweens = () => {
@@ -57,12 +58,15 @@ export function createKitchenPlayback({
     mode: null,
     status: ViewerStatus.IDLE,
     reason: null,
+    problems: [],
     plan: null,
     scheduler: null,
+    sceneReady: false,
     disposed: false,
   };
 
-  const setStatus = (status, reason = null) => {
+  const setStatus = (status, reason = null, problems = []) => {
+    state.problems = problems;
     if (state.status === status && state.reason === reason) return;
     state.status = status;
     state.reason = reason;
@@ -90,7 +94,11 @@ export function createKitchenPlayback({
   const play = (plan, from) => {
     if (!mapping.ok) {
       stopPlayback();
-      setStatus(ViewerStatus.BLOCKED, mapping.problems[0].message);
+      setStatus(
+        ViewerStatus.BLOCKED,
+        mapping.problems[0].message,
+        mapping.problems
+      );
       return { ok: false, problems: mapping.problems };
     }
     const outcome = validatePlan(plan, {
@@ -103,7 +111,11 @@ export function createKitchenPlayback({
     });
     if (!outcome.ok) {
       stopPlayback();
-      setStatus(ViewerStatus.BLOCKED, outcome.problems[0].message);
+      setStatus(
+        ViewerStatus.BLOCKED,
+        outcome.problems[0].message,
+        outcome.problems
+      );
       return outcome;
     }
     const start = from ?? firstUnfinishedInstant(plan);
@@ -205,6 +217,40 @@ export function createKitchenPlayback({
       return events.on(listener);
     },
 
+    /**
+     * Called by the scene when its animations are attached (the 3D models load
+     * after the page). A plan already loaded is announced again, so animations
+     * attached late show it at the current instant.
+     */
+    attachScene() {
+      if (state.disposed) return;
+      state.sceneReady = true;
+      if (state.plan) {
+        events.emit({
+          type: ViewerEventType.PLAN_LOADED,
+          simTime: clock.simTime,
+          plan: state.plan,
+        });
+        afterTweens();
+      }
+      for (const listener of [...sceneListeners]) listener();
+      sceneListeners.clear();
+    },
+
+    /**
+     * Calls `listener` once, when a plan can be shown: now if the scene is
+     * attached, or if it never will be because the kitchen cannot be mapped.
+     */
+    whenSceneReady(listener) {
+      if (state.disposed) return () => {};
+      if (state.sceneReady || !mapping.ok) {
+        listener();
+        return () => {};
+      }
+      sceneListeners.add(listener);
+      return () => sceneListeners.delete(listener);
+    },
+
     get disposed() {
       return state.disposed;
     },
@@ -214,6 +260,7 @@ export function createKitchenPlayback({
         mode: state.mode,
         status: state.status,
         reason: state.reason,
+        problems: state.problems,
         simTime: clock.simTime,
         speed: clock.speed,
         planId: state.plan?.versions?.snapshotId ?? null,
@@ -264,6 +311,7 @@ export function createKitchenPlayback({
       stopPlayback();
       events.clear();
       frameListeners.clear();
+      sceneListeners.clear();
       registry.clear();
     },
   };
