@@ -112,8 +112,57 @@ export const web11Messages = {
             '{{resourceId}} was not used because its availability will change.',
           blocking_interval_not_supported:
             '{{resourceId}} was not used because of a blocking interval.',
+          unavailable_during:
+            '{{resourceId}} is unavailable during part of the plan and was only used outside that time.',
+          activity_overrun:
+            'Pizza {{pizzaId}}: {{activity}} is {{overrunSeconds}} s late, so the plan assumes it ends at the plan origin.',
+          fixed_on_unavailable_resource:
+            'Pizza {{pizzaId}} is being prepared on {{resourceId}}, which is now unavailable. That work was kept.',
           exhaustive_timed_out:
             'The search reached the time limit: this is the best of the {{evaluated}} orders it tried.',
+        },
+        details: {
+          origin: 'Plan origin (0 s)',
+          search: '{{evaluated}} of {{total}} orders tried',
+          objective: 'Objective, by priority',
+          totalWaitingSeconds: 'Total table waiting time',
+          totalReadinessGapSeconds: 'Total gap between first and last pizza',
+          planFinishSeconds: 'Last pizza ready',
+          objectiveHint:
+            'The second value only decides between plans with the same total waiting time.',
+          noDiagnostics: 'No warnings or problems were reported.',
+          blockedTitle: 'The plan is not feasible:',
+          blocked: {
+            no_employee_available: 'no employee is available to assemble it.',
+            no_oven_available: 'no oven is available to cook it.',
+          },
+          tables: 'Tables',
+          tablesHint:
+            'Waiting goes from the submission of the order to its last pizza ready. The gap goes from its first to its last pizza ready.',
+          firstReady: 'First pizza ready',
+          lastReady: 'Last pizza ready',
+          waiting: 'Waiting',
+          gap: 'Gap',
+          completed_one: '{{count}} pizza already ready',
+          completed_other: '{{count}} pizzas already ready',
+          deadline: 'Accepted until',
+          afterHorizon: 'After the horizon',
+          activities_one: 'Activities ({{count}} pizza)',
+          activities_other: 'Activities ({{count}} pizzas)',
+          activitiesHint:
+            'In dispatch order. The offsets count from the plan origin; times that overlap are work done in parallel.',
+          pizza: 'Table / pizza',
+          release: 'Released',
+          assembly: 'Assembly',
+          cooking: 'Cooking',
+          duration: 'Duration',
+          slot: '{{oven}}, slot {{slot}}',
+          state: 'State',
+          states: {
+            planned: 'Planned',
+            in_progress: 'In progress',
+            completed: 'Ready',
+          },
         },
         plan: {
           title: 'Generated plan',
@@ -140,6 +189,7 @@ export const web11Messages = {
       none: 'No plan',
       restart: 'Play from the start',
       open: 'View this plan in the 3D kitchen',
+      details: 'Plan details and metrics',
       simulation: 'Simulation',
       preview:
         'Playback of the plan calculated by the AI. It does not start or record any preparation.',
@@ -311,8 +361,60 @@ export const web11Messages = {
             '{{resourceId}} não foi usado porque a sua disponibilidade vai mudar.',
           blocking_interval_not_supported:
             '{{resourceId}} não foi usado por causa de um intervalo de bloqueio.',
+          unavailable_during:
+            '{{resourceId}} está indisponível durante parte do plano e só foi usado fora desse período.',
+          activity_overrun:
+            'Pizza {{pizzaId}}: {{activity}} com {{overrunSeconds}} s de atraso, por isso o plano assume que termina na origem do plano.',
+          fixed_on_unavailable_resource:
+            'A pizza {{pizzaId}} está a ser preparada em {{resourceId}}, que agora está indisponível. Esse trabalho foi mantido.',
           exhaustive_timed_out:
             'A pesquisa atingiu o limite de tempo: esta é a melhor das {{evaluated}} ordens que experimentou.',
+        },
+        details: {
+          origin: 'Origem do plano (0 s)',
+          search: '{{evaluated}} de {{total}} ordens experimentadas',
+          objective: 'Objetivo, por prioridade',
+          totalWaitingSeconds: 'Espera total das mesas',
+          totalReadinessGapSeconds:
+            'Intervalo total entre a primeira e a última pizza',
+          planFinishSeconds: 'Última pizza pronta',
+          objectiveHint:
+            'O segundo valor só desempata planos com a mesma espera total.',
+          noDiagnostics: 'Não foram indicados avisos nem problemas.',
+          blockedTitle: 'O plano não é viável:',
+          blocked: {
+            no_employee_available:
+              'não há nenhum funcionário disponível para a montar.',
+            no_oven_available:
+              'não há nenhum forno disponível para a cozinhar.',
+          },
+          tables: 'Mesas',
+          tablesHint:
+            'A espera vai da submissão da encomenda até à sua última pizza pronta. O intervalo vai da primeira à última pizza pronta.',
+          firstReady: 'Primeira pizza pronta',
+          lastReady: 'Última pizza pronta',
+          waiting: 'Espera',
+          gap: 'Intervalo',
+          completed_one: '{{count}} pizza já pronta',
+          completed_other: '{{count}} pizzas já prontas',
+          deadline: 'Aceite até',
+          afterHorizon: 'Depois do horizonte',
+          activities_one: 'Atividades ({{count}} pizza)',
+          activities_other: 'Atividades ({{count}} pizzas)',
+          activitiesHint:
+            'Por ordem de saída. Os desvios contam a partir da origem do plano; tempos sobrepostos são trabalho em paralelo.',
+          pizza: 'Mesa / pizza',
+          release: 'Disponível',
+          assembly: 'Montagem',
+          cooking: 'Cozedura',
+          duration: 'Duração',
+          slot: '{{oven}}, lugar {{slot}}',
+          state: 'Estado',
+          states: {
+            planned: 'Planeada',
+            in_progress: 'Em curso',
+            completed: 'Pronta',
+          },
         },
         plan: {
           title: 'Plano gerado',
@@ -339,6 +441,7 @@ export const web11Messages = {
       none: 'Sem plano',
       restart: 'Reproduzir do início',
       open: 'Ver este plano na cozinha 3D',
+      details: 'Detalhes e métricas do plano',
       simulation: 'Simulação',
       preview:
         'Reprodução do plano calculado pela IA. Não inicia nem regista nenhuma preparação.',

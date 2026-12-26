@@ -6,6 +6,7 @@ import { normalizeError } from '../../shared/api/error-normalizer.js';
 import { errorMessage } from '../../shared/api/error-text.js';
 import { useCan } from '../../shared/auth/use-can.js';
 import Loading from '../../shared/ui/feedback/loading.jsx';
+import PlanDetails from '../ai/preparation/plan-details.jsx';
 import KitchenViewer from '../kitchen-configuration/kitchen-viewer.jsx';
 import { PLAN_REFRESH_MS, planKeys, plansApi } from './plan/plan-api.js';
 import { kitchenOf, refreshFailed } from './plan/plan-model.js';
@@ -89,6 +90,13 @@ export default function Visualization3dPage() {
           plan={shown}
           latestKitchen={kitchen.data ?? null}
         />
+      )}
+
+      {shown && (
+        <details className="viewer-plan-details">
+          <summary>{t('viewerPlan.details')}</summary>
+          <PlanDetails plan={shown} />
+        </details>
       )}
     </div>
   );

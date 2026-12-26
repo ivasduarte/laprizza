@@ -538,3 +538,8 @@
   min-width: 0;
   max-width: 100%;
 }
+
+/* WEB11.4: details of the plan, below the viewer; never squeezed by it */
+.viewer-plan-details {
+  flex: none;
+}

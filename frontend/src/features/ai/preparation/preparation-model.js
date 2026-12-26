@@ -256,14 +256,6 @@ export function currentOverrides(overrides = [], now = Date.now()) {
   );
 }
 
-/** Orders the back end left out of a plan, and the other warnings of its diagnostics. */
-export function splitWarnings(warnings = []) {
-  return {
-    leftOut: warnings.filter(({ code }) => code === 'order_left_out'),
-    others: warnings.filter(({ code }) => code !== 'order_left_out'),
-  };
-}
-
 /** True when the kitchen shown before generating is not the one the plan was calculated with. */
 export function kitchenChanged(plan, kitchen) {
   if (!plan?.inputVersions || !kitchen) return false;

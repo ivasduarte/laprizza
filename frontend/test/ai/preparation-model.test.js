@@ -9,7 +9,6 @@ import {
   initialValues,
   kitchenChanged,
   queueGroups,
-  splitWarnings,
   toGenerationRequest,
   validateGeneration,
 } from '../../src/features/ai/preparation/preparation-model.js';
@@ -232,18 +231,6 @@ describe('planning inputs (WEB11)', () => {
       next,
       change,
     ]);
-  });
-
-  it('separates the orders left out from the other warnings', () => {
-    const { leftOut, others } = splitWarnings([
-      { code: 'queue_truncated', maxOrders: 200 },
-      { code: 'order_left_out', groupId: 'g1' },
-    ]);
-    assert.equal(leftOut.length, 1);
-    assert.deepEqual(
-      others.map(({ code }) => code),
-      ['queue_truncated']
-    );
   });
 
   it('notices that the kitchen shown is not the one of the plan', () => {

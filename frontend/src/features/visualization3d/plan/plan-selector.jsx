@@ -29,7 +29,7 @@ export default function PlanSelector({ planId, onSelect, onRestart }) {
       t(`ai.prep.algorithms.${plan.algorithm?.name}`, {
         defaultValue: plan.algorithm?.name,
       }),
-      !plan.feasible && t('ai.p.notFeasible'),
+      !plan.feasible && t('ai.run.notFeasible'),
     ]
       .filter(Boolean)
       .join(' · ');

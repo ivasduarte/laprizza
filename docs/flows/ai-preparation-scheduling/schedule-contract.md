@@ -189,7 +189,10 @@ Exhaustive search, complete:
 |---|---|---|---|
 | `available_from` | AI service | `resourceId`, `seconds` | The resource becomes available after the origin |
 | `capacity_reduced` | AI service | `resourceId`, `slots` | An override lowered the slots of an oven |
-| `unavailable`, `future_change_not_supported`, `blocking_interval_not_supported` | AI service | `resourceId` | The resource is left out of the plan |
+| `unavailable` | AI service | `resourceId` | The resource is left out of the plan |
+| `unavailable_during` | AI service (AI08) | `resourceId`, `periods[]` (`startOffset`, `endOffset` or `null`) | The resource is only used outside those periods |
+| `activity_overrun` | AI service (AI08) | `pizzaId`, `activity`, `overrunSeconds` | Work in progress should have ended before the origin; it is assumed to end at the origin |
+| `fixed_on_unavailable_resource` | AI service (AI08) | `pizzaId`, `resourceId` | Work in progress is kept on a resource that is now unavailable |
 | `exhaustive_timed_out` | AI service | `evaluated`, `theoreticalPermutations` | The search stopped at the time limit; the plan is the best sequence evaluated, not the best of all |
 | `queue_truncated` | Back end | `maxOrders` | More than 200 orders were pending; the oldest were planned |
 | `order_left_out` | Back end | `groupId`, `orderId`, `deliveryMarker`, `pizzaIds`, `reason` (`work_already_started` \| `component_without_preparation_role` \| `size_without_timing_rule`), `componentTypes` (second reason), `sizes` (`{ id, name }`, third reason) | The order was not planned |
