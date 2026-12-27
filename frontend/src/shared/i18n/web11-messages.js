@@ -190,6 +190,7 @@ export const web11Messages = {
       restart: 'Play from the start',
       open: 'View this plan in the 3D kitchen',
       details: 'Plan details and metrics',
+      clock: 'Planned time: {{time}}',
       simulation: 'Simulation',
       preview:
         'Playback of the plan calculated by the AI. It does not start or record any preparation.',
@@ -442,6 +443,7 @@ export const web11Messages = {
       restart: 'Reproduzir do início',
       open: 'Ver este plano na cozinha 3D',
       details: 'Detalhes e métricas do plano',
+      clock: 'Hora no plano: {{time}}',
       simulation: 'Simulação',
       preview:
         'Reprodução do plano calculado pela IA. Não inicia nem regista nenhuma preparação.',

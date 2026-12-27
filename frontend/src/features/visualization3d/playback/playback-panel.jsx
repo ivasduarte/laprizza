@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ViewerMode, ViewerStatus } from './kitchen-viewer-api.js';
 import { SPEED_PRESETS } from './simulation-clock.js';
 import { createSimulatedPizza, formatSimTime } from './simulated-pizzas.js';
+import { timeAt } from '../../ai/preparation/plan-details-model.js';
 import { usePlaybackState } from './use-playback-state.js';
 import PlaybackTimeline from './playback-timeline.jsx';
 
@@ -12,7 +13,7 @@ import PlaybackTimeline from './playback-timeline.jsx';
  * presentation speed factor.
  */
 export default function PlaybackPanel({ playback }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const state = usePlaybackState(playback);
   const nextPizza = useRef(1);
   const [showTimeline, setShowTimeline] = useState(true);
@@ -34,6 +35,9 @@ export default function PlaybackPanel({ playback }) {
         defaultValue: problem.message,
       })
     : state.reason;
+
+  // The same instant as in the details of the plan: its origin plus the simulated time.
+  const planTime = standalone ? null : timeAt(playback.plan, state.simTime);
 
   const addPizza = () => {
     playback.upsertPizzas([createSimulatedPizza(nextPizza.current)]);
@@ -71,6 +75,16 @@ export default function PlaybackPanel({ playback }) {
         <span className="viewer-playback-time" data-testid="playback-time">
           t = {formatSimTime(state.simTime)}
         </span>
+        {planTime && (
+          <span className="viewer-playback-time" data-testid="playback-clock">
+            {t('viewerPlan.clock', {
+              time: new Intl.DateTimeFormat(
+                i18n.resolvedLanguage ?? i18n.language,
+                { timeStyle: 'medium' }
+              ).format(planTime),
+            })}
+          </span>
+        )}
       </div>
 
       {reason && (
