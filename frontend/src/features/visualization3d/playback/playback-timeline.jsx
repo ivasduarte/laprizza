@@ -66,7 +66,7 @@ export default function PlaybackTimeline({ playback, simTime }) {
                   }}
                   title={`${bar.pizzaId}: ${formatSimTime(bar.start)} - ${formatSimTime(bar.end)}`}
                 >
-                  {bar.label}
+                  {bar.special ? t('viewerPlan.special.short') : bar.label}
                 </span>
               );
             })}

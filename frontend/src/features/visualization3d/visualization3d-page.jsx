@@ -11,14 +11,19 @@ import KitchenViewer from '../kitchen-configuration/kitchen-viewer.jsx';
 import { PLAN_REFRESH_MS, planKeys, plansApi } from './plan/plan-api.js';
 import { kitchenOf, refreshFailed } from './plan/plan-model.js';
 import PlanSelector from './plan/plan-selector.jsx';
+import SpecialPizzaForm from './plan/special-pizza-form.jsx';
+import { useSpecialPizza } from './plan/use-special-pizza.js';
 
 /**
  * Animated kitchen (VIS08) with the preparation plan of `?plan=<id>` (WEB11.5), so a plan can be
- * linked and reloaded. Without one the viewer shows the active kitchen and no plan.
+ * linked and reloaded. Without one the viewer shows the active kitchen and no plan. A special pizza
+ * simulation (WEB11.7) takes the place of the plan until it is left; it is never stored.
  */
 export default function Visualization3dPage() {
   const { t } = useTranslation();
   const canReadPlans = useCan('plans:read');
+  const canSimulate = useCan('plans:generate');
+  const simulation = useSpecialPizza();
   const [searchParams, setSearchParams] = useSearchParams();
   const planId = canReadPlans ? searchParams.get('plan') : null;
   const [run, setRun] = useState(0);
@@ -29,7 +34,8 @@ export default function Visualization3dPage() {
     enabled: Boolean(planId),
     refetchInterval: PLAN_REFRESH_MS,
   });
-  const shown = planId ? (plan.data ?? null) : null;
+  const selected = planId ? (plan.data ?? null) : null;
+  const shown = simulation.plan ?? selected;
 
   // The plan and its kitchen are read again while the page is open, so it never goes stale unseen.
   const kitchenId = kitchenOf(shown);
@@ -54,12 +60,17 @@ export default function Visualization3dPage() {
       {canReadPlans && (
         <PlanSelector
           planId={planId}
-          onSelect={(id) => setSearchParams(id ? { plan: id } : {})}
+          onSelect={(id) => {
+            simulation.clear();
+            setSearchParams(id ? { plan: id } : {});
+          }}
           onRestart={() => setRun((count) => count + 1)}
         />
       )}
 
-      {planId && plan.isPending && <Loading />}
+      {canSimulate && <SpecialPizzaForm simulation={simulation} />}
+
+      {planId && !shown && plan.isPending && <Loading />}
       {planId && plan.error && !shown && (
         <div className="message message-error" role="alert">
           {plan.error.status === 404 || plan.error.status === 400
@@ -76,7 +87,9 @@ export default function Visualization3dPage() {
       )}
 
       {shown &&
-        (refreshFailed(plan) || kitchen.isError || refreshFailed(kitchen)) && (
+        ((!simulation.plan && refreshFailed(plan)) ||
+          kitchen.isError ||
+          refreshFailed(kitchen)) && (
           <div className="message message-warning" role="alert">
             {t('viewerPlan.refreshFailed')}
           </div>
@@ -85,7 +98,7 @@ export default function Visualization3dPage() {
       {/* A new viewer for each plan: its clock, pizzas and kitchen never mix with another plan. */}
       {(!planId || shown) && (
         <KitchenViewer
-          key={`${planId ?? 'none'}-${run}`}
+          key={`${simulation.plan?.specialPizza?.pizzaId ?? planId ?? 'none'}-${run}`}
           withPlayback
           plan={shown}
           latestKitchen={kitchen.data ?? null}

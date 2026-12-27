@@ -157,6 +157,19 @@ function Instant({ result, offset }) {
   );
 }
 
+/** Delivery marker of an order, or what the work is when it has none. */
+function OrderLabel({ row }) {
+  const { t } = useTranslation();
+  if (row.special) {
+    return (
+      <span className="ai-tag ai-tag-warn">
+        {t('ai.prep.details.specialPizza')}
+      </span>
+    );
+  }
+  return row.deliveryMarker ?? t('orders.nonTable');
+}
+
 function PlanTables({ plan }) {
   const { t } = useTranslation();
   const id = useId();
@@ -181,7 +194,7 @@ function PlanTables({ plan }) {
             {tableRows(plan).map((table) => (
               <tr key={table.groupId}>
                 <th scope="row">
-                  {table.deliveryMarker ?? t('orders.nonTable')}
+                  <OrderLabel row={table} />
                   <br />
                   <code>{table.orderId ?? table.groupId}</code>
                   {table.completedPizzas > 0 && (
@@ -275,7 +288,7 @@ function PlanActivities({ plan }) {
               <tr key={row.pizzaId}>
                 <td>{dash(row.position)}</td>
                 <th scope="row">
-                  {row.deliveryMarker ?? t('orders.nonTable')}
+                  <OrderLabel row={row} />
                   <br />
                   <code>{row.pizzaId}</code>
                 </th>

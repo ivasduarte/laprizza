@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKitchenConfiguration } from './use-kitchen-configuration.js';
 import KitchenScene from '../visualization3d/kitchen-scene.jsx';
@@ -56,12 +56,13 @@ export default function KitchenViewer({
   usePlanPlayback(loading ? null : playback, plan);
 
   const configurationId = kitchenOf(plan);
-  useEffect(() => {
+  const loadKitchen = useCallback(() => {
     // The error is already exposed through the hook state.
     (configurationId ? loadById(configurationId) : loadActive()).catch(
       () => {}
     );
   }, [loadActive, loadById, configurationId]);
+  useEffect(() => loadKitchen(), [loadKitchen]);
 
   const mustReload = resourcesChanged(activeConfig, latestKitchen);
   useEffect(() => {
@@ -80,7 +81,12 @@ export default function KitchenViewer({
           : t(
               'kitchenConfig.viewer.empty',
               'No active kitchen configuration to display.'
-            )}
+            )}{' '}
+        {configurationId && (
+          <button type="button" className="secondary" onClick={loadKitchen}>
+            {t('feedback.retry')}
+          </button>
+        )}
       </p>
     );
   }

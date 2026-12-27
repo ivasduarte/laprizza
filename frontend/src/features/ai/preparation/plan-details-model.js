@@ -25,6 +25,10 @@ export const objectiveRows = (result) =>
 
 const queueOf = (plan) => plan?.queue ?? plan?.input?.snapshot?.queue;
 
+/** Work of the simulated special pizza (WEB11.7), which belongs to no order. */
+const isSpecial = (plan, { groupId }) =>
+  Boolean(groupId) && plan?.specialPizza?.groupId === groupId;
+
 /** One row per order group, never merged by delivery marker, in the order they were submitted. */
 export function tableRows(plan) {
   const result = plan?.result;
@@ -35,6 +39,7 @@ export function tableRows(plan) {
     .map((table) => ({
       ...table,
       orderId: groups.get(table.groupId)?.orderId ?? null,
+      special: isSpecial(plan, table),
     }))
     .sort((a, b) => a.confirmedOffset - b.confirmedOffset);
 }
@@ -53,6 +58,7 @@ export function activityRows(plan) {
       ...activity,
       position: position.get(activity.pizzaId) ?? null,
       deliveryMarker: markers.get(activity.groupId) ?? null,
+      special: isSpecial(plan, activity),
     }))
     .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));
 }

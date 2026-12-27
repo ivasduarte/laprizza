@@ -1,9 +1,11 @@
 import { api } from '../../../shared/api/index.js';
+import { generationTimeoutMs } from '../../ai/preparation/preparation-model.js';
 
 export const planKeys = Object.freeze({
   list: ['preparation-plans', 'list'],
   plan: (id) => ['preparation-plans', 'plan', id],
   kitchen: (id) => ['preparation-plans', 'kitchen', id],
+  menu: ['preparation-plans', 'special-pizza-menu'],
 });
 
 /** How often the page checks that the plan on screen, and its kitchen, are still current. */
@@ -22,4 +24,14 @@ export const plansApi = {
       `/kitchen-configurations/${encodeURIComponent(id)}`,
       silent(signal)
     ),
+  /** Pizzas and sizes that can be ordered now: the same ones that can be simulated. */
+  menu: (signal) => api.get('/orders/menu', silent(signal)),
+  /** Plan with one more, synthetic, pizza (AI08). Nothing is stored: no order, plan or stock. */
+  simulate: (body, signal) =>
+    api.post('/preparation-plans/special-pizza-simulations', body, {
+      ...silent(signal),
+      timeoutMs: generationTimeoutMs({
+        algorithm: { parameters: body.algorithm?.parameters ?? {} },
+      }),
+    }),
 };

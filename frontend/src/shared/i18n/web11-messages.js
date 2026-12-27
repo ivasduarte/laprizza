@@ -122,6 +122,7 @@ export const web11Messages = {
             'The search reached the time limit: this is the best of the {{evaluated}} orders it tried.',
         },
         details: {
+          specialPizza: 'Special pizza',
           origin: 'Plan origin (0 s)',
           search: '{{evaluated}} of {{total}} orders tried',
           objective: 'Objective, by priority',
@@ -191,6 +192,34 @@ export const web11Messages = {
       open: 'View this plan in the 3D kitchen',
       details: 'Plan details and metrics',
       clock: 'Planned time: {{time}}',
+      special: {
+        title: 'Special pizza (simulation)',
+        hint: 'Simulates one more pizza in the kitchen. It creates no order, saves no plan and uses no stock.',
+        choose: 'Choose...',
+        submit: 'Simulate special pizza',
+        running: 'Calculating...',
+        active: 'Simulation:',
+        placement:
+          'the special pizza is number {{position}} of {{total}} to be prepared and cooks for {{seconds}} s in {{oven}}, slot {{slot}}.',
+        notPlaced: 'the special pizza could not be placed in this plan.',
+        leave: 'Leave the simulation',
+        short: 'Special',
+        errors: {
+          notPlannable: 'This pizza has components without preparation times',
+          sizeWithoutRule:
+            'The kitchen has no preparation times for this size.',
+          invalidData:
+            'The planning data is incomplete or invalid, so the pizza could not be simulated.',
+          noKitchen:
+            'There is no active kitchen configuration. Activate one first.',
+          unavailable:
+            'The planning service did not answer. Nothing was created: you can try again.',
+          invalidInput: 'This pizza is not available in this size.',
+          forbidden: 'You do not have permission to simulate pizzas.',
+          unauthenticated: 'Your session ended. Log in again.',
+          unknown: 'It was not possible to simulate the pizza.',
+        },
+      },
       simulation: 'Simulation',
       preview:
         'Playback of the plan calculated by the AI. It does not start or record any preparation.',
@@ -199,7 +228,7 @@ export const web11Messages = {
       refreshFailed:
         'It was not possible to check whether this plan is still up to date. It may have changed. Trying again shortly.',
       kitchenUnavailable:
-        'The kitchen configuration of this plan could not be loaded, so it cannot be played. Generate a new plan.',
+        'The kitchen configuration of this plan could not be loaded, so it cannot be played.',
       moreProblems_one: '(and {{count}} more problem)',
       moreProblems_other: '(and {{count}} more problems)',
       notes: {
@@ -372,6 +401,7 @@ export const web11Messages = {
             'A pesquisa atingiu o limite de tempo: esta é a melhor das {{evaluated}} ordens que experimentou.',
         },
         details: {
+          specialPizza: 'Pizza especial',
           origin: 'Origem do plano (0 s)',
           search: '{{evaluated}} de {{total}} ordens experimentadas',
           objective: 'Objetivo, por prioridade',
@@ -444,6 +474,34 @@ export const web11Messages = {
       open: 'Ver este plano na cozinha 3D',
       details: 'Detalhes e métricas do plano',
       clock: 'Hora no plano: {{time}}',
+      special: {
+        title: 'Pizza especial (simulação)',
+        hint: 'Simula mais uma pizza na cozinha. Não cria nenhuma encomenda, não guarda nenhum plano e não gasta stock.',
+        choose: 'Escolher...',
+        submit: 'Simular pizza especial',
+        running: 'A calcular...',
+        active: 'Simulação:',
+        placement:
+          'a pizza especial é a número {{position}} de {{total}} a ser preparada e coze {{seconds}} s em {{oven}}, lugar {{slot}}.',
+        notPlaced: 'não foi possível colocar a pizza especial neste plano.',
+        leave: 'Sair da simulação',
+        short: 'Especial',
+        errors: {
+          notPlannable: 'Esta pizza tem componentes sem tempos de preparação',
+          sizeWithoutRule:
+            'A cozinha não tem tempos de preparação para este tamanho.',
+          invalidData:
+            'Os dados do planeamento estão incompletos ou são inválidos, por isso não foi possível simular a pizza.',
+          noKitchen:
+            'Não há nenhuma configuração de cozinha ativa. Ative uma primeiro.',
+          unavailable:
+            'O serviço de planeamento não respondeu. Nada foi criado: pode tentar de novo.',
+          invalidInput: 'Esta pizza não está disponível neste tamanho.',
+          forbidden: 'Não tem permissão para simular pizzas.',
+          unauthenticated: 'A sua sessão terminou. Inicie sessão novamente.',
+          unknown: 'Não foi possível simular a pizza.',
+        },
+      },
       simulation: 'Simulação',
       preview:
         'Reprodução do plano calculado pela IA. Não inicia nem regista nenhuma preparação.',
@@ -452,7 +510,7 @@ export const web11Messages = {
       refreshFailed:
         'Não foi possível verificar se este plano continua atualizado. Pode ter mudado. Nova tentativa dentro de momentos.',
       kitchenUnavailable:
-        'Não foi possível carregar a configuração de cozinha deste plano, por isso não pode ser reproduzido. Gere um plano novo.',
+        'Não foi possível carregar a configuração de cozinha deste plano, por isso não pode ser reproduzido.',
       moreProblems_one: '(e mais {{count}} problema)',
       moreProblems_other: '(e mais {{count}} problemas)',
       notes: {

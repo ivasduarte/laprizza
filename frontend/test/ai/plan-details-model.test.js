@@ -81,7 +81,11 @@ describe('plan details: metrics (WEB11)', () => {
     );
     rows.forEach((row, index) => {
       const { orderId } = row;
-      assert.deepEqual(row, { ...plan.result.tables[index], orderId });
+      assert.deepEqual(row, {
+        ...plan.result.tables[index],
+        orderId,
+        special: false,
+      });
     });
   });
 
@@ -103,8 +107,8 @@ describe('plan details: metrics (WEB11)', () => {
       rows.map(({ position }) => position),
       [1, 2, 3, 4, 5]
     );
-    for (const { position, deliveryMarker, ...activity } of rows) {
-      assert.ok(position && deliveryMarker);
+    for (const { position, deliveryMarker, special, ...activity } of rows) {
+      assert.ok(position && deliveryMarker && !special);
       assert.ok(
         plan.result.activities.some(
           (sent) => JSON.stringify(sent) === JSON.stringify(activity)
