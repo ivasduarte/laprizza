@@ -37,7 +37,10 @@ import type {
   PostOrders201,
   PostOrdersBody,
   PostOrdersQuote200,
-  PostOrdersQuoteBody
+  PostOrdersQuoteBody,
+  PostPizzaQueueWorkItemIdStart200,
+  PostPizzaQueueWorkItemIdStart201,
+  PostPizzaQueueWorkItemIdStartBody
 } from '../../model';
 
 import { axiosInstance } from '../../orval-mutator.js';
@@ -666,3 +669,72 @@ export function useGetPizzaQueue<TData = Awaited<ReturnType<typeof getPizzaQueue
 
 
 
+/**
+ * Records the execution (Active plan version, server time, user and assembly employee), moves the pizza to IN_PROGRESS and its order to IN_PREPARATION, and deducts the stock of the pizza once. Another employee, another order or a start outside the time tolerance is a departure from the plan and needs a reason. This is the only operation that starts a pizza: reading the queue or a plan never does.
+ * @summary Start the preparation of one pizza (EMPLOYEE, MANAGER)
+ */
+export const postPizzaQueueWorkItemIdStart = (
+    workItemId: string,
+    postPizzaQueueWorkItemIdStartBody: PostPizzaQueueWorkItemIdStartBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<PostPizzaQueueWorkItemIdStart200 | PostPizzaQueueWorkItemIdStart201>(
+      {url: `/pizza-queue/${workItemId}/start`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postPizzaQueueWorkItemIdStartBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostPizzaQueueWorkItemIdStartMutationKey = () => ['postPizzaQueueWorkItemIdStart'] as const;
+
+export const getPostPizzaQueueWorkItemIdStartMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdStart>>, TError,PostPizzaQueueWorkItemIdStartMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdStart>>, TError,PostPizzaQueueWorkItemIdStartMutationVariables, TContext> => {
+
+const mutationKey = getPostPizzaQueueWorkItemIdStartMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdStart>>, PostPizzaQueueWorkItemIdStartMutationVariables> = (props) => {
+          const {workItemId,data} = props ?? {};
+
+          return  postPizzaQueueWorkItemIdStart(workItemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostPizzaQueueWorkItemIdStartMutationResult = NonNullable<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdStart>>>
+    export type PostPizzaQueueWorkItemIdStartMutationBody = PostPizzaQueueWorkItemIdStartBody
+    export type PostPizzaQueueWorkItemIdStartMutationError = Error
+    export type PostPizzaQueueWorkItemIdStartMutationVariables = {workItemId: string;data: PostPizzaQueueWorkItemIdStartBody}
+
+    /**
+ * @summary Start the preparation of one pizza (EMPLOYEE, MANAGER)
+ */
+export const usePostPizzaQueueWorkItemIdStart = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdStart>>, TError,PostPizzaQueueWorkItemIdStartMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postPizzaQueueWorkItemIdStart>>,
+        TError,
+        PostPizzaQueueWorkItemIdStartMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostPizzaQueueWorkItemIdStartMutationOptions(options), queryClient);
+    }

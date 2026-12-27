@@ -6,6 +6,7 @@ import { requirePermission } from '../middleware/authorization.middleware.js';
 import { Permission } from '../../domain/auth/permissions.domain.js';
 import { createPlanningService } from '../../application/planning/planning.service.js';
 import { createSchedulePlanningService } from '../../application/planning/schedule-planning.service.js';
+import { createListExecutions } from '../../application/preparation-execution/execution-port.js';
 import { createPizzaQueueService } from '../../application/orders/pizza-queue.service.js';
 import {
   getSnapshot,
@@ -107,6 +108,7 @@ export function createDefaultSchedulePlanningService(deps = {}) {
       (async () =>
         toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration())),
     aiServiceClient: aiServiceClientFrom(deps),
+    listExecutions: createListExecutions({ orderRepository: deps.orderRepository }),
   });
 }
 

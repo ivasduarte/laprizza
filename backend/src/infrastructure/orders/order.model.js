@@ -1,4 +1,8 @@
 import mongoose from 'mongoose';
+import {
+  Departure,
+  MAX_DEPARTURE_REASON_LENGTH,
+} from '../../domain/preparation-execution/preparation-execution.domain.js';
 
 const { Schema } = mongoose;
 
@@ -33,6 +37,30 @@ const orderItemSchema = new Schema(
   { _id: false },
 );
 
+/**
+ * BCK16: the start of a pizza preparation (ADR-0064), written together with IN_PROGRESS.
+ * `startedBy` is the authenticated user; `employeeId` is the kitchen resource.
+ */
+const executionSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    planVersion: { type: Number, required: true },
+    startedAt: { type: Date, required: true },
+    startedBy: { type: String, required: true },
+    employeeId: { type: String, required: true },
+    departures: { type: [{ type: String, enum: Object.values(Departure) }], default: [] },
+    reason: { type: String, maxlength: MAX_DEPARTURE_REASON_LENGTH, default: null },
+    // Idempotency-Key of the start, so a retry finds its result; the user is `startedBy`.
+    request: {
+      type: new Schema(
+        { key: { type: String, required: true }, requestHash: { type: String, required: true } },
+        { _id: false },
+      ),
+    },
+  },
+  { _id: false },
+);
+
 /** One pizza of the preparation queue (BCK12). BCK16-18 change its status in place. */
 const workItemSchema = new Schema(
   {
@@ -43,6 +71,8 @@ const workItemSchema = new Schema(
     enqueuedAt: { type: Date, required: true },
     status: { type: String, enum: ['QUEUED', 'IN_PROGRESS', 'COMPLETED'], required: true },
     stockDeducted: { type: Boolean, default: false },
+    // Absent until the pizza starts, as in the orders created before BCK16.
+    execution: { type: executionSchema },
   },
   { _id: false },
 );
@@ -89,5 +119,6 @@ orderSchema.index({ 'owner.userId': 1, confirmedAt: -1 });
 orderSchema.index({ status: 1, confirmedAt: -1 });
 orderSchema.index({ 'deliveryMarker.code': 1, confirmedAt: -1 });
 orderSchema.index({ 'workItems.status': 1, 'workItems.acceptanceSeq': 1 });
+orderSchema.index({ 'workItems.id': 1 });
 
 export default mongoose.model('Order', orderSchema);

@@ -267,13 +267,12 @@ const scheduleWarning = {
       enum: [
         'work_already_started',
         'component_without_preparation_role',
-        'size_without_timing_rule',
+        'size_without_preparation_rule',
       ],
     },
     componentTypes: { type: 'array', items: { type: 'string' } },
     sizes: {
       type: 'array',
-      description: 'Sizes without a timing rule (size_without_timing_rule).',
       items: {
         type: 'object',
         properties: { id: { type: 'string' }, name: { type: 'string' } },
@@ -613,9 +612,10 @@ export const planningPaths = {
       description:
         'AI07: schedules the assembly (one assembly employee) and the cooking (one oven slot) of every pending pizza, ' +
         'first minimising the total table waiting time and then the total readiness gap. ' +
-        'The back end reads the orders with QUEUED pizzas (at most 200, oldest first) and the active kitchen configuration ' +
+        'The back end reads the orders with QUEUED or IN_PROGRESS pizzas (at most 200, oldest first) and the active kitchen configuration ' +
         '(resources, availability overrides and the latest timing-rule version), and calls the Prolog AI service with its service key. ' +
-        'Orders with work already started, or with a component type without preparation role, are left out and reported as order_left_out warnings. ' +
+        'Started pizzas are fixed work, with their real employee and start time. ' +
+        'Orders with a started pizza without execution data, with a component type without preparation role, or with a size without a timing rule in the active kitchen, are left out and reported as order_left_out warnings. ' +
         'A proposal only: nothing is saved, and no order, execution, stock or queue entry changes. ' +
         'Times are integer seconds from planOrigin. Contract: docs/flows/ai-preparation-scheduling/schedule-contract.md.',
       tags: ['AI Planning'],

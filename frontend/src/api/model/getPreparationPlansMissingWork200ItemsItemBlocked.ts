@@ -14,6 +14,5 @@ import type { GetPreparationPlansMissingWork200ItemsItemBlockedSizesItem } from 
 export type GetPreparationPlansMissingWork200ItemsItemBlocked = {
   reason?: GetPreparationPlansMissingWork200ItemsItemBlockedReason;
   componentTypes?: string[];
-  /** Sizes without a timing rule (size_without_timing_rule). */
   sizes?: GetPreparationPlansMissingWork200ItemsItemBlockedSizesItem[];
 } | null;

@@ -1,233 +1,204 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
-  DepartureType,
-  ExecutionErrorCode,
-  ExecutionStartError,
-  MAX_REASON_LENGTH,
-  startExecution,
+  createExecution,
+  Departure,
+  ExecutionErrorCode as Code,
+  MAX_DEPARTURE_REASON_LENGTH,
+  orderStatusAfterStart,
 } from '../../src/domain/preparation-execution/preparation-execution.domain.js';
-import { DomainError } from '../../src/domain/domain-error.js';
 
 const ORIGIN = new Date('2026-12-26T12:00:00.000Z');
-const after = (seconds) => new Date(ORIGIN.getTime() + seconds * 1000);
-const TOLERANCE = 60;
-
-const activity = (pizzaId, employeeId, startOffset) => ({
+const later = (seconds) => new Date(ORIGIN.getTime() + seconds * 1000);
+const employee = (id) => ({ id, type: 'ASSEMBLY_EMPLOYEE', capacity: 1 });
+const assembly = (pizzaId, employeeId, startOffset) => ({
   pizzaId,
   assembly: { employeeId, startOffset, endOffset: startOffset + 55 },
-  cooking: {
-    ovenId: 'oven-1',
-    slot: 1,
-    startOffset: startOffset + 55,
-    endOffset: startOffset + 135,
-  },
 });
 
-// emp-1 prepares p1 and then p2; emp-2 prepares p3 in parallel.
-const ACTIVITIES = [
-  activity('p1', 'emp-1', 0),
-  activity('p2', 'emp-1', 55),
-  activity('p3', 'emp-2', 10),
-];
-
-const mockPlan = (overrides = {}) => ({
-  id: 'plan-1',
-  status: 'ACTIVE',
-  planVersion: 7,
-  planOrigin: ORIGIN,
-  input: { snapshot: { queue: { pizzas: ACTIVITIES.map((a) => ({ id: a.pizzaId })) } } },
-  result: { activities: ACTIVITIES },
-  ...overrides,
-});
-
-const mockKitchen = (overrides = []) => ({
-  operationalResources: [
-    { id: 'emp-1', type: 'ASSEMBLY_EMPLOYEE', capacity: 1, availability: true },
-    { id: 'emp-2', type: 'ASSEMBLY_EMPLOYEE', capacity: 1, availability: true },
-    { id: 'oven-1', type: 'OVEN', capacity: 4, availability: true },
-  ],
-  resourceAvailabilityOverrides: overrides,
-});
-
-const state = (id, status = 'QUEUED', orderStatus = 'CONFIRMED') => ({ id, status, orderStatus });
-
-const start = (input = {}) =>
-  startExecution({
-    id: 'exec-1',
-    workItem: state('p1'),
-    workItemStates: [state('p1'), state('p2'), state('p3')],
-    activePlan: mockPlan(),
-    kitchen: mockKitchen(),
-    employeeId: 'emp-1',
-    responsibleUserId: 'user-1',
-    startedAt: ORIGIN,
-    startToleranceSeconds: TOLERANCE,
-    ...input,
-  });
-
-const refusal = (code, details) => (err) => {
-  assert.ok(err instanceof ExecutionStartError);
-  assert.ok(err instanceof DomainError);
-  assert.equal(err.code, code);
-  if (details !== undefined) assert.deepEqual(err.details, details);
-  return true;
-};
-
-test('BCK16 domain: a start that follows the plan needs no reason', () => {
-  assert.deepEqual(start(), {
+function input(overrides = {}) {
+  const kitchen = {
+    id: 'kitchen-1',
+    resourceConfigVersion: 3,
+    operationalResources: [
+      employee('emp-1'),
+      employee('emp-2'),
+      { id: 'oven-1', type: 'OVEN', capacity: 4 },
+    ],
+    resourceAvailabilityOverrides: [],
+  };
+  return {
     id: 'exec-1',
     workItemId: 'p1',
-    planVersion: 7,
-    startedAt: ORIGIN,
-    responsibleUserId: 'user-1',
+    order: { status: 'CONFIRMED', workItems: [{ id: 'p1', status: 'QUEUED' }] },
+    activePlan: {
+      planVersion: 7,
+      planOrigin: ORIGIN,
+      input: {
+        snapshot: {
+          kitchenConfiguration: kitchen,
+          queue: { pizzas: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }] },
+        },
+      },
+      result: {
+        activities: [
+          assembly('p1', 'emp-1', 0),
+          assembly('p2', 'emp-2', 0),
+          assembly('p3', 'emp-1', 60),
+        ],
+      },
+    },
+    kitchen,
+    queuedPizzaIds: new Set(['p1', 'p2', 'p3']),
     employeeId: 'emp-1',
-    departures: [],
-    reason: null,
+    startedBy: 'user-1',
+    startedAt: ORIGIN,
+    toleranceSeconds: 30,
+    ...overrides,
+  };
+}
+
+/** Input for starting p3 (second pizza of emp-1) while p1 is still waiting. */
+const secondInLine = (overrides) =>
+  input({
+    workItemId: 'p3',
+    order: { status: 'IN_PREPARATION', workItems: [{ id: 'p3', status: 'QUEUED' }] },
+    startedAt: later(60),
+    ...overrides,
   });
-});
 
-test('BCK16 domain: only a queued pizza can start', () => {
-  for (const status of ['IN_PROGRESS', 'COMPLETED', 'UNKNOWN']) {
-    assert.throws(
-      () => start({ workItem: state('p1', status, 'IN_PREPARATION') }),
-      refusal(ExecutionErrorCode.PIZZA_NOT_QUEUED, { workItemId: 'p1', status }),
-    );
+const refusedWith = (value, code) => assert.throws(() => createExecution(value), { code });
+
+describe('BCK16 preparation execution', () => {
+  it('records a start that follows the plan, without reason', () => {
+    assert.deepEqual(createExecution(input({ reason: 'ignored' })), {
+      id: 'exec-1',
+      workItemId: 'p1',
+      planVersion: 7,
+      startedAt: ORIGIN,
+      startedBy: 'user-1',
+      employeeId: 'emp-1',
+      departures: [],
+      reason: null,
+    });
+  });
+
+  it('refuses a pizza that does not exist in the order', () => {
+    refusedWith(input({ workItemId: 'x' }), Code.PIZZA_NOT_FOUND);
+  });
+
+  for (const status of ['READY', 'SERVED', 'CANCELLED']) {
+    it(`refuses a ${status} order`, () => {
+      const order = { status, workItems: [{ id: 'p1', status: 'QUEUED' }] };
+      refusedWith(input({ order }), Code.ORDER_NOT_STARTABLE);
+    });
   }
-});
 
-test('BCK16 domain: the order must be confirmed or in preparation', () => {
-  assert.equal(start({ workItem: state('p1', 'QUEUED', 'IN_PREPARATION') }).workItemId, 'p1');
-  for (const orderStatus of ['READY', 'SERVED', 'CANCELLED']) {
-    assert.throws(
-      () => start({ workItem: state('p1', 'QUEUED', orderStatus) }),
-      refusal(ExecutionErrorCode.ORDER_NOT_STARTABLE, { workItemId: 'p1', orderStatus }),
-    );
+  for (const status of ['IN_PROGRESS', 'COMPLETED']) {
+    it(`refuses a ${status} pizza`, () => {
+      const order = { status: 'IN_PREPARATION', workItems: [{ id: 'p1', status }] };
+      refusedWith(input({ order }), Code.PIZZA_NOT_QUEUED);
+    });
   }
-});
 
-test('BCK16 domain: without an active plan the start is refused', () => {
-  for (const activePlan of [
-    null,
-    mockPlan({ status: 'SAVED' }),
-    mockPlan({ status: 'SUPERSEDED' }),
-  ]) {
-    assert.throws(() => start({ activePlan }), refusal(ExecutionErrorCode.NO_ACTIVE_PLAN));
-  }
-});
+  it('refuses without an Active plan', () => {
+    refusedWith(input({ activePlan: null }), Code.NO_ACTIVE_PLAN);
+  });
 
-test('BCK16 domain: a pizza outside the active plan, or without a planned assembly, is refused', () => {
-  const details = (workItemId) => ({ workItemId, planVersion: 7 });
-  assert.throws(
-    () => start({ workItem: state('p9') }),
-    refusal(ExecutionErrorCode.PIZZA_NOT_IN_ACTIVE_PLAN, details('p9')),
-  );
-  assert.throws(
-    () => start({ activePlan: mockPlan({ result: { activities: [] } }) }),
-    refusal(ExecutionErrorCode.PIZZA_NOT_IN_ACTIVE_PLAN, details('p1')),
-  );
-});
+  it('refuses a pizza outside the Active plan', () => {
+    const order = { status: 'CONFIRMED', workItems: [{ id: 'p9', status: 'QUEUED' }] };
+    refusedWith(input({ workItemId: 'p9', order }), Code.PIZZA_NOT_IN_ACTIVE_PLAN);
+  });
 
-test('BCK16 domain: the employee must be an assembly employee of the kitchen', () => {
-  for (const employeeId of ['emp-9', 'oven-1', undefined]) {
-    assert.throws(
-      () => start({ employeeId }),
-      refusal(ExecutionErrorCode.EMPLOYEE_NOT_FOUND, { employeeId }),
-    );
-  }
-  assert.throws(() => start({ kitchen: {} }), refusal(ExecutionErrorCode.EMPLOYEE_NOT_FOUND));
-});
+  it('refuses another kitchen or resource configuration version', () => {
+    const { kitchen } = input();
+    for (const change of [{ id: 'kitchen-2' }, { resourceConfigVersion: 4 }]) {
+      refusedWith(
+        input({ kitchen: { ...kitchen, ...change } }),
+        Code.KITCHEN_CONFIGURATION_MISMATCH,
+      );
+    }
+  });
 
-test('BCK16 domain: the employee must be available at the start time', () => {
-  const kitchen = mockKitchen([
-    { resourceId: 'emp-1', available: false, startAt: after(-60), endAt: after(20) },
-  ]);
-  assert.throws(
-    () => start({ kitchen }),
-    refusal(ExecutionErrorCode.EMPLOYEE_UNAVAILABLE, { employeeId: 'emp-1' }),
-  );
-  assert.equal(start({ kitchen, startedAt: after(20) }).employeeId, 'emp-1');
-});
+  it('refuses an unknown employee or a resource that is not an employee', () => {
+    refusedWith(input({ employeeId: 'nobody' }), Code.EMPLOYEE_NOT_FOUND);
+    refusedWith(input({ employeeId: 'oven-1' }), Code.EMPLOYEE_NOT_FOUND);
+  });
 
-test('BCK16 domain: another employee is a departure', () => {
-  assert.deepEqual(start({ employeeId: 'emp-2', reason: 'Swap' }).departures, [
-    { type: DepartureType.EMPLOYEE, plannedEmployeeId: 'emp-1', actualEmployeeId: 'emp-2' },
-  ]);
-});
+  it('refuses an employee blocked at the start time', () => {
+    const value = input();
+    value.kitchen.resourceAvailabilityOverrides.push({
+      resourceId: 'emp-1',
+      available: false,
+      startAt: later(-60),
+      endAt: later(60),
+    });
+    refusedWith(value, Code.EMPLOYEE_UNAVAILABLE);
+  });
 
-test('BCK16 domain: starting before an earlier waiting pizza of the same employee is a departure', () => {
-  const p2 = { workItem: state('p2'), startedAt: after(55), reason: 'Urgent table' };
+  it('flags a different employee', () => {
+    const execution = createExecution(input({ employeeId: 'emp-2', reason: 'Break' }));
+    assert.deepEqual(execution.departures, [Departure.DIFFERENT_EMPLOYEE]);
+  });
 
-  assert.deepEqual(start(p2).departures, [
-    { type: DepartureType.ORDER, skippedWorkItemIds: ['p1'] },
-  ]);
-});
+  it('flags a different order within the planned employee', () => {
+    const execution = createExecution(secondInLine({ reason: 'Table in a hurry' }));
+    assert.deepEqual(execution.departures, [Departure.DIFFERENT_ORDER]);
+  });
 
-test('BCK16 domain: started, cancelled and other employees pizzas do not change the order', () => {
-  const p2 = { workItem: state('p2'), startedAt: after(55) };
-  // p3 is planned before p2 and still waits, but for emp-2.
-  for (const p1 of [
-    state('p1', 'IN_PROGRESS', 'IN_PREPARATION'),
-    state('p1', 'COMPLETED', 'READY'),
-    state('p1', 'QUEUED', 'CANCELLED'),
-  ]) {
-    const { departures } = start({ ...p2, workItemStates: [p1, state('p2'), state('p3')] });
-    assert.deepEqual(departures, []);
-  }
-});
+  it('does not flag the order when the earlier pizza has already started', () => {
+    const execution = createExecution(secondInLine({ queuedPizzaIds: new Set(['p2', 'p3']) }));
+    assert.deepEqual(execution.departures, []);
+  });
 
-test('BCK16 domain: the start time departs from the plan only beyond the tolerance', () => {
-  assert.deepEqual(start({ startedAt: after(TOLERANCE) }).departures, []);
-  assert.deepEqual(start({ startedAt: after(-TOLERANCE) }).departures, []);
+  it('accepts the tolerance limits and flags beyond them', () => {
+    for (const seconds of [-30, 30]) {
+      assert.deepEqual(createExecution(input({ startedAt: later(seconds) })).departures, []);
+    }
+    for (const seconds of [-31, 31]) {
+      const execution = createExecution(input({ startedAt: later(seconds), reason: 'Late' }));
+      assert.deepEqual(execution.departures, [Departure.OUTSIDE_TIME_TOLERANCE]);
+    }
+  });
 
-  for (const seconds of [TOLERANCE + 1, -TOLERANCE - 1]) {
-    assert.deepEqual(start({ startedAt: after(seconds), reason: 'Rush' }).departures, [
-      {
-        type: DepartureType.START_TIME,
-        plannedStartAt: ORIGIN,
-        actualStartAt: after(seconds),
-        differenceSeconds: seconds,
-      },
-    ]);
-  }
-  assert.equal(
-    start({ startedAt: after(1), startToleranceSeconds: 0, reason: 'Rush' }).departures.length,
-    1,
-  );
-});
+  it('requires a reason and lists the departures', () => {
+    for (const reason of [undefined, '   ', 42]) {
+      assert.throws(() => createExecution(input({ employeeId: 'emp-2', reason })), {
+        code: Code.DEPARTURE_REASON_REQUIRED,
+        departures: [Departure.DIFFERENT_EMPLOYEE],
+      });
+    }
+  });
 
-test('BCK16 domain: a departure without a reason is refused and lists every departure', () => {
-  for (const reason of [undefined, null, '', '   ']) {
-    assert.throws(
-      () => start({ workItem: state('p2'), employeeId: 'emp-2', startedAt: after(300), reason }),
-      (err) => {
-        assert.equal(err.code, ExecutionErrorCode.DEPARTURE_REASON_REQUIRED);
-        assert.deepEqual(
-          err.details.departures.map((d) => d.type),
-          [DepartureType.EMPLOYEE, DepartureType.ORDER, DepartureType.START_TIME],
-        );
-        return true;
-      },
-    );
-  }
-});
+  it('limits the reason length after trimming', () => {
+    const max = 'a'.repeat(MAX_DEPARTURE_REASON_LENGTH);
+    const execution = createExecution(input({ employeeId: 'emp-2', reason: ` ${max} ` }));
+    assert.equal(execution.reason, max);
+    refusedWith(input({ employeeId: 'emp-2', reason: `${max}a` }), Code.DEPARTURE_REASON_TOO_LONG);
+  });
 
-test('BCK16 domain: the reason is trimmed and limited to 500 characters', () => {
-  const longest = 'a'.repeat(MAX_REASON_LENGTH);
-  assert.equal(MAX_REASON_LENGTH, 500);
-  assert.equal(start({ employeeId: 'emp-2', reason: `  ${longest} ` }).reason, longest);
-  assert.equal(start({ reason: ' On time ' }).reason, 'On time');
-  assert.throws(
-    () => start({ employeeId: 'emp-2', reason: `${longest}a` }),
-    refusal(ExecutionErrorCode.REASON_TOO_LONG, { maxLength: 500 }),
-  );
-});
+  it('fails on wiring mistakes', () => {
+    for (const bad of [{ id: '' }, { startedBy: '' }, { startedAt: 'now' }, { toleranceSeconds: undefined }]) {
+      assert.throws(() => createExecution(input(bad)), Error);
+    }
+  });
 
-test('BCK16 domain: server data (id, user, time, tolerance) is required', () => {
-  assert.throws(() => start({ id: '' }), /needs an id/);
-  assert.throws(() => start({ responsibleUserId: null }), /responsible user/);
-  assert.throws(() => start({ startedAt: new Date('invalid') }), /valid date/);
-  for (const startToleranceSeconds of [undefined, -1, NaN]) {
-    assert.throws(() => start({ startToleranceSeconds }), /startToleranceSeconds/);
-  }
+  it('puts a startable order in preparation, whatever its other pizzas are doing', () => {
+    for (const other of ['QUEUED', 'IN_PROGRESS', 'COMPLETED']) {
+      const order = {
+        status: 'CONFIRMED',
+        workItems: [
+          { id: 'p1', status: 'QUEUED' },
+          { id: 'p2', status: other },
+        ],
+      };
+      assert.equal(orderStatusAfterStart(order, 'p1'), 'IN_PREPARATION');
+      assert.equal(order.workItems[0].status, 'QUEUED');
+    }
+  });
+
+  it('never moves a cancelled order', () => {
+    const order = { status: 'CANCELLED', workItems: [{ id: 'p1', status: 'QUEUED' }] };
+    assert.equal(orderStatusAfterStart(order, 'p1'), 'CANCELLED');
+  });
 });

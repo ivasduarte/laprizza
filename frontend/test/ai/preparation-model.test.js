@@ -105,7 +105,7 @@ describe('failed generation (WEB11)', () => {
   const stateOf = (...args) => classifyGenerationError(apiError(...args)).state;
 
   it('explains when there is nothing to plan, with the orders left out', () => {
-    const leftOut = [{ groupId: 'g1', reason: 'size_without_timing_rule' }];
+    const leftOut = [{ groupId: 'g1', reason: 'size_without_preparation_rule' }];
     const failure = classifyGenerationError(
       apiError(409, 'NO_PLANNABLE_PIZZAS', { leftOut, warnings: [] })
     );
@@ -209,7 +209,7 @@ describe('planning inputs (WEB11)', () => {
 
   it('shows why an order cannot be planned, and which ones the active plan has', () => {
     const blocked = {
-      reason: 'size_without_timing_rule',
+      reason: 'size_without_preparation_rule',
       sizes: [{ id: 's', name: 'Família' }],
     };
     const [first, second] = queueGroups(rows, [

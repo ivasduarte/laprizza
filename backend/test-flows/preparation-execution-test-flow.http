@@ -1,0 +1,347 @@
+@baseUrl = http://localhost:3000/api/v2
+@devPassword = LaPrizzaDev_013DI!
+
+# BCK16 - Iniciar a preparação de uma pizza (POST /pizza-queue/{workItemId}/start)
+# - Só staff autenticado inicia; ler a fila, a encomenda ou o plano nunca inicia uma pizza;
+# - Só uma pizza QUEUED do plano Active pode iniciar;
+# - Um desvio ao plano (outro funcionário, outra ordem, fora da tolerância) exige motivo;
+# - Uma repetição com a mesma Idempotency-Key devolve a mesma execução; o stock desce uma só vez.
+#
+# Pré-requisitos:
+# - servidor com `npm run dev:flows`; migração `npm run migrate:up`;
+# - seed AI01 (`npm run seed:ai01-demo`) e contas de desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword);
+# - cozinha ativa com pelo menos 2 funcionários disponíveis e regras para o tamanho M: a que fica ativa depois de
+#   plan-amendments-test-flow.http, que corre antes deste (só com kitchen-resources-and-preparation-test-flow.http,
+#   o assembler-2 fica de baixa e o passo 3.1 falha);
+# - serviço Prolog (ai-scheduling) a correr e AI_SERVICE_KEY igual nos dois lados.
+#
+# Repetir numa base de dados partilhada:
+# - cria sempre dados novos (1 encomenda sem marcador) e as verificações só olham para essa encomenda;
+# - o stock fica igual: o passo 1.6 acrescenta antes o que a pizza vai gastar (só bate certo sem outros movimentos ao mesmo tempo);
+# - NÃO é neutro: substitui o plano Active por um novo com todas as pizzas pendentes, e a pizza fica IN_PROGRESS
+#   até à BCK17/BCK18 (entra nos planos seguintes como trabalho fixo). Combinar com a equipa antes de correr;
+# - o planeamento lê no máximo as 200 encomendas por acabar mais antigas: com mais, a nova fica fora do plano e 3.1 falha.
+
+@margherita = de01b000000000000000000b
+@sizeM = de01a0000000000000000002
+
+### ==========================================
+### 1: AUTENTICAÇÃO E DADOS DE APOIO
+### ==========================================
+
+### 1.1 Login do Manager (conta manager@laprizza.pt do seed)
+# @name loginManager
+{{
+  const { randomUUID } = require('crypto');
+  exports.orderKey = randomUUID();
+  exports.generateKey = randomUUID();
+  exports.saveKey = randomUUID();
+  exports.activateKey = randomUUID();
+  exports.startKey = randomUUID();
+  exports.otherKey = randomUUID();
+}}
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "manager@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@managerToken = {{loginManager.accessToken}}
+
+### 1.2 Login do Employee (conta employee@laprizza.pt do seed)
+# @name loginEmployee
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "employee@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@employeeToken = {{loginEmployee.accessToken}}
+@employeeUserId = {{loginEmployee.user.id}}
+
+### 1.3 Login do Customer (conta customer@laprizza.pt do seed)
+# @name loginCustomer
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@customerToken = {{loginCustomer.accessToken}}
+
+### 1.4 Customer submete 1 Margherita M fora da mesa (201 Created)
+# @name newOrder
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{orderKey}}
+
+{
+  "delivery": { "type": "NON_TABLE" },
+  "items": [{ "kind": "PREDEFINED", "pizzaProductId": "{{margherita}}", "sizeId": "{{sizeM}}", "quantity": 1 }]
+}
+?? status == 201
+?? js response.parsedBody.order.pizzas.length == 1
+?? js response.parsedBody.order.items[0].components.some((c) => c.stockUnits > 0) == true
+
+### Variáveis
+@orderId = {{newOrder.order.id}}
+@pizzaId = {{newOrder.order.pizzas[0].id}}
+
+### 1.5 Stock antes do início (200 OK)
+# @name stockBefore
+GET {{baseUrl}}/stock
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
+### 1.6 Repor já o que a pizza vai gastar (200 OK): nunca falta stock e, no fim, fica igual ao inicial
+# @name stockReady
+{{
+  for (const { id, stockUnits } of newOrder.order.items[0].components.filter((c) => c.stockUnits > 0)) {
+    const res = await fetch(`${baseUrl}/stock/${id}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${managerToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operation: 'increase', amount: stockUnits }),
+    });
+    if (!res.ok) throw new Error(`Stock of ${id} not increased: ${res.status}`);
+  }
+}}
+GET {{baseUrl}}/stock
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js response.parsedBody.reduce((sum, s) => sum + s.quantity, 0) > stockBefore.reduce((sum, s) => sum + s.quantity, 0) == true
+
+### ==========================================
+### 2: INÍCIOS RECUSADOS (nada muda)
+### ==========================================
+
+### 2.1 Guest não inicia (401)
+POST {{baseUrl}}/pizza-queue/{{pizzaId}}/start
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{ "employeeId": "assembler-1" }
+?? status == 401
+
+### 2.2 Customer não inicia (403)
+POST {{baseUrl}}/pizza-queue/{{pizzaId}}/start
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{ "employeeId": "assembler-1" }
+?? status == 403
+
+### 2.3 Sem Idempotency-Key (400 IDEMPOTENCY_KEY_REQUIRED)
+POST {{baseUrl}}/pizza-queue/{{pizzaId}}/start
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+
+{ "employeeId": "assembler-1" }
+?? status == 400
+?? js response.parsedBody.error.code == IDEMPOTENCY_KEY_REQUIRED
+
+### 2.4 A hora de início não vem do cliente (400 VALIDATION_ERROR)
+POST {{baseUrl}}/pizza-queue/{{pizzaId}}/start
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{ "employeeId": "assembler-1", "startedAt": "2026-01-01T12:00:00.000Z" }
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+
+### 2.5 Pizza inexistente (404 PIZZA_NOT_FOUND)
+POST {{baseUrl}}/pizza-queue/507f1f77bcf86cd799439011-1-1/start
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{ "employeeId": "assembler-1" }
+?? status == 404
+?? js response.parsedBody.error.code == PIZZA_NOT_FOUND
+
+### 2.6 Pizza que ainda não está num plano Active (409)
+POST {{baseUrl}}/pizza-queue/{{pizzaId}}/start
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{ "employeeId": "assembler-1" }
+?? status == 409
+?? js ['NO_ACTIVE_PLAN', 'PIZZA_NOT_IN_ACTIVE_PLAN'].includes(response.parsedBody.error.code) == true
+
+### ==========================================
+### 3: PLANO ACTIVE COM A PIZZA (não inicia nada)
+### ==========================================
+
+### 3.1 Manager gera um plano (201 Created, com a pizza nova)
+# @name plan
+POST {{baseUrl}}/preparation-plans
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{generateKey}}
+
+{ "algorithm": { "name": "baseline" } }
+?? status == 201
+?? js response.parsedBody.result.activities.some((a) => a.pizzaId === pizzaId) == true
+{{
+  // Outro funcionário disponível que não o planeado: o início é sempre um desvio.
+  const { result, input } = response.parsedBody;
+  const activity = result.activities.find((a) => a.pizzaId === pizzaId);
+  if (!activity) throw new Error('The new pizza is not in the plan (more than 200 unfinished orders?)');
+  const { operationalResources, resourceAvailabilityOverrides = [] } = input.snapshot.kitchenConfiguration;
+  const other = operationalResources.find(
+    (r) =>
+      r.type === 'ASSEMBLY_EMPLOYEE' &&
+      r.availability !== false &&
+      r.id !== activity.assembly.employeeId &&
+      !resourceAvailabilityOverrides.some((o) => o.resourceId === r.id),
+  );
+  if (!other) throw new Error('The active kitchen needs 2 available assembly employees');
+  exports.employeeId = other.id;
+}}
+
+### Variáveis
+@planId = {{plan.id}}
+
+### 3.2 Plano Active atual (200 OK; lista vazia quando não há)
+# @name activeBefore
+GET {{baseUrl}}/preparation-plans?status=ACTIVE
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
+### Variáveis
+@activePlanJson = {{JSON.stringify(activeBefore.find((p) => p.active)?.id ?? null)}}
+
+### 3.3 Manager guarda o plano (200 OK)
+POST {{baseUrl}}/preparation-plans/{{planId}}/save
+Authorization: Bearer {{managerToken}}
+Idempotency-Key: {{saveKey}}
+?? status == 200
+
+### 3.4 Manager ativa o plano (200 OK)
+# @name activePlan
+POST {{baseUrl}}/preparation-plans/{{planId}}/activate
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{activateKey}}
+
+{ "expectedActivePlanId": {{activePlanJson}}, "reason": "BCK16 test flow" }
+?? status == 200
+?? js response.parsedBody.status == ACTIVE
+
+### 3.5 Employee consulta o plano (200 OK)
+GET {{baseUrl}}/preparation-plans/{{planId}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+
+### 3.6 Employee consulta a fila (200 OK)
+GET {{baseUrl}}/pizza-queue?status=QUEUED,IN_PROGRESS
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+
+### 3.7 Ativar e consultar não iniciou a pizza (200 OK, QUEUED)
+GET {{baseUrl}}/orders/{{orderId}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js response.parsedBody.status == CONFIRMED
+?? js response.parsedBody.pizzas[0].status == QUEUED
+
+### 3.8 Nenhuma recusa nem consulta gastou stock (200 OK)
+GET {{baseUrl}}/stock
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js JSON.stringify(response.parsedBody.map((s) => [String(s.productId), s.quantity]).sort()) === JSON.stringify(stockReady.map((s) => [String(s.productId), s.quantity]).sort()) == true
+
+### ==========================================
+### 4: INÍCIO COM DESVIO AO PLANO
+### ==========================================
+
+### 4.1 Outro funcionário sem motivo (422, lista os desvios)
+POST {{baseUrl}}/pizza-queue/{{pizzaId}}/start
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{startKey}}
+
+{ "employeeId": "{{employeeId}}" }
+?? status == 422
+?? js response.parsedBody.error.code == DEPARTURE_REASON_REQUIRED
+?? js response.parsedBody.error.details.departures.includes('DIFFERENT_EMPLOYEE') == true
+
+### 4.2 Com motivo (201 Created, execução completa)
+# @name execution
+POST {{baseUrl}}/pizza-queue/{{pizzaId}}/start
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{startKey}}
+
+{ "employeeId": "{{employeeId}}", "reason": "BCK16 test flow" }
+?? status == 201
+?? js response.parsedBody.workItemId === pizzaId == true
+?? js response.parsedBody.planVersion === activePlan.planVersion == true
+?? js response.parsedBody.startedBy === employeeUserId == true
+?? js response.parsedBody.employeeId === employeeId == true
+?? js response.parsedBody.departures.includes('DIFFERENT_EMPLOYEE') == true
+?? js response.parsedBody.reason === 'BCK16 test flow' == true
+?? js Number.isNaN(Date.parse(response.parsedBody.startedAt)) == false
+
+### 4.3 Repetição do mesmo pedido (200 OK, a mesma execução)
+POST {{baseUrl}}/pizza-queue/{{pizzaId}}/start
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{startKey}}
+
+{ "employeeId": "{{employeeId}}", "reason": "BCK16 test flow" }
+?? status == 200
+?? js response.parsedBody.id === execution.id == true
+?? js response.parsedBody.startedAt === execution.startedAt == true
+
+### 4.4 A mesma chave com outro motivo (409 IDEMPOTENCY_KEY_REUSED)
+POST {{baseUrl}}/pizza-queue/{{pizzaId}}/start
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{startKey}}
+
+{ "employeeId": "{{employeeId}}", "reason": "Another reason" }
+?? status == 409
+?? js response.parsedBody.error.code == IDEMPOTENCY_KEY_REUSED
+
+### 4.5 Segundo início da mesma pizza (409 PIZZA_NOT_QUEUED)
+POST {{baseUrl}}/pizza-queue/{{pizzaId}}/start
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{ "employeeId": "{{employeeId}}", "reason": "BCK16 test flow" }
+?? status == 409
+?? js response.parsedBody.error.code == PIZZA_NOT_QUEUED
+
+### ==========================================
+### 5: ESTADO DEPOIS DO INÍCIO
+### ==========================================
+
+### 5.1 Pizza IN_PROGRESS e encomenda IN_PREPARATION (200 OK)
+GET {{baseUrl}}/orders/{{orderId}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js response.parsedBody.status == IN_PREPARATION
+?? js response.parsedBody.pizzas[0].status == IN_PROGRESS
+
+### 5.2 O stock desceu uma só vez, apesar da repetição (200 OK, igual ao inicial do passo 1.5)
+GET {{baseUrl}}/stock
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js JSON.stringify(response.parsedBody.map((s) => [String(s.productId), s.quantity]).sort()) === JSON.stringify(stockBefore.map((s) => [String(s.productId), s.quantity]).sort()) == true

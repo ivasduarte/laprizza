@@ -18,6 +18,7 @@ flowchart LR
     uc4(["UC4 - List Own Orders"])
     uc5(["UC5 - List Orders (internal)"])
     uc6(["UC6 - Consult Pizza Preparation Feed"])
+    uc7(["UC7 - Start a Pizza Preparation (BCK16)"])
 
     guest --> uc1
     guest --> uc2
@@ -29,6 +30,7 @@ flowchart LR
     staff --> uc3
     staff --> uc5
     staff --> uc6
+    staff --> uc7
 
     uc2 -.->|"Includes"| uc1
 
@@ -46,10 +48,11 @@ flowchart LR
 | [UC4 - List Own Orders](./consult-orders.md#uc4---list-own-orders)             | `GET /orders/mine`                                | Every authenticated user                                                    | 200 OK                         | `consult-orders.md`         |
 | [UC5 - List Orders (internal)](./consult-orders.md#uc5---list-orders-internal) | `GET /orders?status&marker`                       | EMPLOYEE, MANAGER (`orders:read`)                                           | 200 OK                         | `consult-orders.md`         |
 | [UC6 - Consult Pizza Preparation Feed](./pizza-preparation-feed.md)            | `GET /pizza-queue?status`                         | EMPLOYEE, MANAGER (`orders:queue:read`)                                     | 200 OK                         | `pizza-preparation-feed.md` |
+| [UC7 - Start a Pizza Preparation](./start-preparation.md) | `POST /pizza-queue/{workItemId}/start` + `Idempotency-Key` | EMPLOYEE, MANAGER (`preparations:start`) | 201 Created, 200 OK on a retry | `start-preparation.md` |
 
 ## Order and Pizza States
 
-Only the transition to `CONFIRMED` and the `QUEUED` work items are produced by BCK12. The other transitions are documented here (`ORDER_TRANSITIONS`, `WORK_ITEM_TRANSITIONS` in `order.domain.js`) and implemented by BCK16-18. `deriveOrderStatus` computes the preparation state from the work items: one ready pizza never makes a multi-pizza order ready.
+Only the transition to `CONFIRMED` and the `QUEUED` work items are produced by BCK12. `ORDER_TRANSITIONS` and `WORK_ITEM_TRANSITIONS` (`order.domain.js`) list every permitted transition: BCK16 implements the start; the completion belongs to BCK18, which is not implemented yet. `deriveOrderStatus` computes the preparation state from the work items (for the start of a pizza, through `orderStatusAfterStart`): one ready pizza never makes a multi-pizza order ready.
 
 ```mermaid
 stateDiagram-v2
@@ -83,6 +86,10 @@ stateDiagram-v2
 | Quotes and drafts never create an order, reserve a marker, enqueue a pizza or touch stock.                                                                                                                                           | `OrderService.quote`                                                       |
 | Stock is not changed by BCK12. It is deducted once per pizza at `QUEUED -> IN_PROGRESS` (BCK16), protected by `stockDeducted`. Planning and animation never deduct stock.                                                            | `ORDER_TRANSITIONS` documentation                                          |
 
+### Execution Start (BCK16)
+
+`POST /pizza-queue/{workItemId}/start` is the only operation that starts a pizza. BCK16 records the start of the assembly, BCK17 the progress and BCK18 the completion. Sequence, states, rules, errors and tests are in [UC7 - Start a Pizza Preparation](./start-preparation.md).
+
 ## Identifiers
 
 | Identifier          | Format                                      | Notes                                                                                                      |
@@ -109,9 +116,9 @@ stateDiagram-v2
 
 | Layer          | Files                                                                                                                                                                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Domain         | `src/domain/orders/order.domain.js`, `delivery-marker.domain.js`, `order-errors.js`                                                                                                                                                  |
-| Application    | `src/application/orders/order.service.js`, `pizza-queue.service.js`, `order.dto.js`                                                                                                                                                  |
+| Domain         | `src/domain/orders/order.domain.js`, `delivery-marker.domain.js`, `order-errors.js`, `src/domain/preparation-execution/preparation-execution.domain.js`                                                                                                                                                  |
+| Application    | `src/application/orders/order.service.js`, `pizza-queue.service.js`, `order.dto.js`, `src/application/preparation-execution/preparation-execution.service.js`                                                                                                                                                  |
 | Infrastructure | `src/infrastructure/orders/order.model.js`, `order.repository.js`, `delivery-marker.model.js`, `delivery-marker.repository.js`, `counter.model.js`, `counter.repository.js`, `order-catalogue.repository.js`, `guest-order-token.js` |
-| API            | `src/api/orders/orders.routes.js`, `orders.controller.js`, `orders.openapi.js`                                                                                                                                                       |
-| Migration      | `migrations/bck12-orders.js` (indexes, markers M01..M99, `pizzaQueue` counter)                                                                                                                                                       |
-| Tests          | `test/domain/order.domain.test.js`, `test/domain/delivery-marker.domain.test.js`, `test/application/order.service.test.js`, `test/api/api.orders.test.js`, `test-flows/orders-test-flow.http`                                        |
+| API            | `src/api/orders/orders.routes.js`, `orders.controller.js`, `orders.openapi.js`, `src/api/preparation-executions/preparation-executions.routes.js`, `preparation-executions.controller.js`, `preparation-executions.openapi.js`                                                                                                                                                       |
+| Migration      | `migrations/bck12-orders.js` (indexes, markers M01..M99, `pizzaQueue` counter), `migrations/bck16-preparation-executions.js` (index on `workItems.id`)                                                                                                                                                       |
+| Tests          | `test/domain/order.domain.test.js`, `test/domain/delivery-marker.domain.test.js`, `test/application/order.service.test.js`, `test/application/preparation-execution.service.test.js`, `test-integration/infrastructure/preparation-execution.integration.test.js`, `test/api/api.orders.test.js`, `test/api/api.preparation-executions.test.js`, `test-integration/infrastructure/preparation-execution-api.integration.test.js`, `test/infrastructure/order.repository.test.js`, `test-integration/infrastructure/order.repository.integration.test.js`, `test-flows/orders-test-flow.http`, `test-flows/preparation-execution-test-flow.http`                                        |

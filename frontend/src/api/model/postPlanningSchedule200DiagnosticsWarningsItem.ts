@@ -24,7 +24,6 @@ export type PostPlanningSchedule200DiagnosticsWarningsItem = {
   pizzaIds?: string[];
   reason?: PostPlanningSchedule200DiagnosticsWarningsItemReason;
   componentTypes?: string[];
-  /** Sizes without a timing rule (size_without_timing_rule). */
   sizes?: PostPlanningSchedule200DiagnosticsWarningsItemSizesItem[];
   [key: string]: unknown;
  };

@@ -593,10 +593,16 @@ op_blocked(op(_, _, _, AS, _, _, _, CS, _), Activity) :-
 check_schedule(instance(Groups, Pizzas, Employees, Ovens), Schedule, Problems) :-
     fixed_ops(Groups, FixedOps),
     append(FixedOps, Schedule, All),
+    partition(real_assembly(Pizzas, FixedOps), All, RealOps, PlannedOps),
     phrase(( coverage(Pizzas, Schedule),
              foldl_dcg(op_rules(Groups, Pizzas, Employees, Ovens), Schedule),
-             no_overlap(employee, All),
+             no_employee_overlap(RealOps, PlannedOps),
              no_overlap(slot, All) ), Problems).
+
+% real_assembly(+Pizzas, +FixedOps, +Op): the assembly of Op has already started or ended.
+real_assembly(_, FixedOps, Op) :- memberchk(Op, FixedOps), !.
+real_assembly(Pizzas, _, op(P, _, _, _, _, _, _, _, _)) :-
+    memberchk(pizza(P, _, _, assembled(_, _, _), _), Pizzas).
 
 coverage(Pizzas, Schedule) -->
     { maplist([pizza(P, _, _, _, _), P]>>true, Pizzas, Expected0), msort(Expected0, Expected),
@@ -651,6 +657,18 @@ no_overlap(Kind, Schedule) -->
       findall(overlap(Kind, R, P1, P2),
               ( member(R-Is, ByRes), msort(Is, Ordered),
                 nextto(_-E1-P1, S2-_-P2, Ordered), S2 < E1 ),
+              Overlaps) },
+    Overlaps.
+
+% Planned assemblies overlap neither each other nor real work. Two real assemblies of the same
+% employee may overlap: a pizza started before the previous one was recorded as finished is a
+% fact, not a planning error, and must not stop the planning of every other pizza.
+no_employee_overlap(RealOps, PlannedOps) -->
+    no_overlap(employee, PlannedOps),
+    { findall(overlap(employee, E, P1, P2),
+              ( member(Real, RealOps), interval(employee, Real, E, S1, E1, P1),
+                member(Planned, PlannedOps), interval(employee, Planned, E, S2, E2, P2),
+                S1 < E2, S2 < E1 ),
               Overlaps) },
     Overlaps.
 

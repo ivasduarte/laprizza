@@ -292,20 +292,18 @@ export function toPlanningSize(doc) {
 }
 
 /**
- * Deactivating a product does not deactivate its predefined pizza. Such a pizza cannot be sold,
- * so it is left out of the snapshot and reported: one leftover never blocks every calculation.
- * An order or a forecast that uses it is still refused by the AI service (unknown pizza).
- * @returns {{available: object[], issues: {code: string, pizzaId: string}[]}}
+ * Leaves out the pizzas whose product is not in the active catalogue. They cannot be ordered
+ * (resolvePizza in order.domain.js) and one of them would make the whole snapshot invalid.
  */
-export function splitAvailablePizzas(pizzas, productsById) {
-  const available = [];
+export function splitPizzasByProduct(pizzas, productsById) {
+  const known = [];
   const issues = [];
   for (const pizza of pizzas) {
     const pizzaId = String(pizza.productId);
-    if (productsById.has(pizzaId)) available.push(pizza);
-    else issues.push({ code: 'PIZZA_PRODUCT_UNAVAILABLE', pizzaId });
+    if (productsById.has(pizzaId)) known.push(pizza);
+    else issues.push({ code: 'UNKNOWN_PIZZA_PRODUCT', pizzaId });
   }
-  return { available, issues };
+  return { known, issues };
 }
 
 export function buildBom(pizzas, productsById, { reportUnmeasured = false } = {}) {
@@ -362,9 +360,9 @@ export function buildSnapshot(
 ) {
   const productsById = new Map(products.map((p) => [String(p._id), p]));
   const componentTypesById = new Map(componentTypes.map((t) => [String(t._id ?? t.id), t]));
-  const { available, issues: pizzaIssues } = splitAvailablePizzas(pizzas, productsById);
-  const { bom, issues } = buildBom(available, productsById);
-  issues.push(...pizzaIssues);
+  const { known: knownPizzas, issues } = splitPizzasByProduct(pizzas, productsById);
+  const { bom, issues: bomIssues } = buildBom(knownPizzas, productsById);
+  issues.push(...bomIssues);
 
   const stockEntries = [];
   for (const s of stock) {
@@ -491,9 +489,11 @@ export function buildScenarioSnapshot(
 ) {
   const productsById = new Map(products.map((p) => [String(p._id), p]));
   const componentTypesById = new Map(componentTypes.map((t) => [String(t._id ?? t.id), t]));
-  const { available, issues: pizzaIssues } = splitAvailablePizzas(pizzas, productsById);
-  const { bom, issues } = buildBom(available, productsById, { reportUnmeasured: true });
-  issues.push(...pizzaIssues);
+  const { known: knownPizzas, issues } = splitPizzasByProduct(pizzas, productsById);
+  const { bom, issues: bomIssues } = buildBom(knownPizzas, productsById, {
+    reportUnmeasured: true,
+  });
+  issues.push(...bomIssues);
   const retrievedAt = now.toISOString();
 
   const mappedKitchen = toSnapshotKitchenConfiguration(kitchenConfiguration, {
@@ -506,7 +506,7 @@ export function buildScenarioSnapshot(
     sizes: sizes.map(toPlanningSize).sort(cmp('id')),
     bom: bom.sort(cmp('pizzaId', 'sizeId', 'componentId')),
     aggregates: buildAggregates(products),
-    pizzas: buildPizzas(available),
+    pizzas: buildPizzas(knownPizzas),
   };
   const stockEntries =
     stockMode === 'live'

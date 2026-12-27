@@ -29,7 +29,13 @@ const row = (workItemId, seq, { group = 'g1', status = 'QUEUED', role = 'TOPPING
   },
 });
 
-function setup({ rows, activePlanId = ACTIVE, plannedIds = [], kitchen = null }) {
+function setup({
+  rows,
+  activePlanId = ACTIVE,
+  plannedIds = [],
+  listExecutions,
+  loadKitchenConfiguration,
+}) {
   const pizzaQueueService = {
     listPendingOrders: mock.fn(async () => ({ items: rows, truncated: false, maxOrders: 200 })),
   };
@@ -47,9 +53,10 @@ function setup({ rows, activePlanId = ACTIVE, plannedIds = [], kitchen = null })
   const controlRepository = { findControl: mock.fn(async () => ({ activePlanId })) };
   return createMissingWorkService({
     pizzaQueueService,
-    loadKitchenConfiguration: async () => kitchen,
     planRepository,
     controlRepository,
+    listExecutions,
+    loadKitchenConfiguration,
     clock: { now: () => NOW },
   });
 }
@@ -123,20 +130,22 @@ test('BCK15 missing work: orders with started work or unknown components are not
   assert.equal(result.plannableCount, 1);
 });
 
-test('WEB11 missing work: a size without timing rule in the active kitchen is not plannable', async () => {
+test('BCK15 missing work: a size without a timing rule in the active kitchen is not plannable', async () => {
   const service = setup({
     rows: [row('p1', 1)],
     activePlanId: null,
-    kitchen: { activeRuleVersion: { version: 1, sizeRules: [{ pizzaSizeId: 'size-s' }] } },
+    loadKitchenConfiguration: async () => ({
+      activeRuleVersion: { version: 1, sizeRules: [{ pizzaSizeId: 'size-s' }] },
+    }),
   });
 
-  const { items, plannableCount } = await service.getMissingWork();
+  const [item] = (await service.getMissingWork()).items;
 
-  assert.deepEqual(items[0].blocked, {
-    reason: 'size_without_timing_rule',
+  assert.equal(item.plannable, false);
+  assert.deepEqual(item.blocked, {
+    reason: 'size_without_preparation_rule',
     sizes: [{ id: 'size-m', name: 'M' }],
   });
-  assert.equal(plannableCount, 0);
 });
 
 test('BCK15 missing work: nothing is missing when the Active plan allocates every queued pizza', async () => {
@@ -146,4 +155,17 @@ test('BCK15 missing work: nothing is missing when the Active plan allocates ever
 
   assert.deepEqual(result.items, []);
   assert.equal(result.count, 0);
+});
+
+test('BCK16: a queued pizza is plannable when the started pizza of its order has an execution', async () => {
+  const listExecutions = mock.fn(async () => new Map([['p1', { assembly: {}, cooking: null }]]));
+  const rows = [row('p1', 1, { status: 'IN_PROGRESS' }), row('p2', 2)];
+
+  const { items } = await setup({ rows, listExecutions }).getMissingWork();
+
+  assert.deepEqual(
+    items.map((item) => [item.workItemId, item.plannable]),
+    [['p2', true]],
+  );
+  assert.deepEqual(listExecutions.mock.calls[0].arguments, [['p1']]);
 });

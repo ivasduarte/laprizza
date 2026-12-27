@@ -317,13 +317,12 @@ const missingWork = {
                 enum: [
                   'work_already_started',
                   'component_without_preparation_role',
-                  'size_without_timing_rule',
+                  'size_without_preparation_rule',
                 ],
               },
               componentTypes: { type: 'array', items: { type: 'string' } },
               sizes: {
                 type: 'array',
-                description: 'Sizes without a timing rule (size_without_timing_rule).',
                 items: {
                   type: 'object',
                   properties: { id: { type: 'string' }, name: { type: 'string' } },
@@ -403,7 +402,7 @@ export const planAmendmentsPaths = {
       tags: TAGS,
       summary: 'Preview a plan amendment or a regeneration (MANAGER)',
       description:
-        'Calculates a revised plan (PROPOSED) for the selected horizon with the availability changes applied as if recorded, and stores the old/new values (plan, tables, objective and resource states) and the plans that confirming would supersede. Without changes it is a regeneration. Nothing changes in the kitchen, the orders or the Active plan until the amendment is confirmed. The changes only act on unstarted activities: orders with work already started are left out of the revision (never moved or restarted), and in-progress work on a changed resource is reported in warnings.',
+        'Calculates a revised plan (PROPOSED) for the selected horizon with the availability changes applied as if recorded, and stores the old/new values (plan, tables, objective and resource states) and the plans that confirming would supersede. Without changes it is a regeneration. Nothing changes in the kitchen, the orders or the Active plan until the amendment is confirmed. The changes only act on unstarted activities: work already started is kept as fixed work (never moved or restarted), or its order is left out when it has no execution data, and in-progress work on a changed resource is reported in warnings.',
       security: [{ BearerAuth: [] }],
       parameters: [idempotencyKey],
       requestBody: {

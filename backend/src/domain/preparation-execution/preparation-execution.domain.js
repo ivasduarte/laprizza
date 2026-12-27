@@ -1,258 +1,223 @@
 import { DomainError } from '../domain-error.js';
 import { OperationalResourceType } from '../kitchen-configuration/kitchen-configuration.domain.js';
-import { OrderStatus, WORK_ITEM_TRANSITIONS, WorkItemStatus } from '../orders/order.domain.js';
 import {
-  activityWindows,
-  pizzaIdsOf,
-  resourceStateAt,
-} from '../plan-amendment/plan-amendment.domain.js';
-import { PlanStatus } from '../preparation-plan/preparation-plan.domain.js';
+  deriveOrderStatus,
+  OrderStatus,
+  WORK_ITEM_TRANSITIONS,
+  WorkItemStatus,
+} from '../orders/order.domain.js';
+import { pizzaIdsOf, resourceStateAt } from '../plan-amendment/plan-amendment.domain.js';
 
-/** One code per refusal of a start (BCK16). */
+export const MAX_DEPARTURE_REASON_LENGTH = 500;
+
+/** Team decision: no project document sets it. Longer deviations are departures from the plan. */
+export const DEFAULT_START_TOLERANCE_MINUTES = 2;
+
+export const Departure = Object.freeze({
+    DIFFERENT_EMPLOYEE: 'DIFFERENT_EMPLOYEE',
+    DIFFERENT_ORDER: 'DIFFERENT_ORDER',
+    OUTSIDE_TIME_TOLERANCE: 'OUTSIDE_TIME_TOLERANCE',
+});
+
 export const ExecutionErrorCode = Object.freeze({
-  PIZZA_NOT_QUEUED: 'PIZZA_NOT_QUEUED',
-  ORDER_NOT_STARTABLE: 'ORDER_NOT_STARTABLE',
-  NO_ACTIVE_PLAN: 'NO_ACTIVE_PLAN',
-  PIZZA_NOT_IN_ACTIVE_PLAN: 'PIZZA_NOT_IN_ACTIVE_PLAN',
-  EMPLOYEE_NOT_FOUND: 'EMPLOYEE_NOT_FOUND',
-  EMPLOYEE_UNAVAILABLE: 'EMPLOYEE_UNAVAILABLE',
-  DEPARTURE_REASON_REQUIRED: 'DEPARTURE_REASON_REQUIRED',
-  REASON_TOO_LONG: 'REASON_TOO_LONG',
+    PIZZA_NOT_FOUND: 'PIZZA_NOT_FOUND',
+    ORDER_NOT_STARTABLE: 'ORDER_NOT_STARTABLE',
+    PIZZA_NOT_QUEUED: 'PIZZA_NOT_QUEUED',
+    NO_ACTIVE_PLAN: 'NO_ACTIVE_PLAN',
+    PIZZA_NOT_IN_ACTIVE_PLAN: 'PIZZA_NOT_IN_ACTIVE_PLAN',
+    KITCHEN_CONFIGURATION_MISMATCH: 'KITCHEN_CONFIGURATION_MISMATCH',
+    EMPLOYEE_NOT_FOUND: 'EMPLOYEE_NOT_FOUND',
+    EMPLOYEE_UNAVAILABLE: 'EMPLOYEE_UNAVAILABLE',
+    DEPARTURE_REASON_REQUIRED: 'DEPARTURE_REASON_REQUIRED',
+    DEPARTURE_REASON_TOO_LONG: 'DEPARTURE_REASON_TOO_LONG',
 });
 
-/** How a start can differ from the Active plan. */
-export const DepartureType = Object.freeze({
-  EMPLOYEE: 'EMPLOYEE',
-  ORDER: 'ORDER',
-  START_TIME: 'START_TIME',
-});
+export const STARTABLE_ORDER_STATUSES = Object.freeze([OrderStatus.CONFIRMED, OrderStatus.IN_PREPARATION]);
 
-export const MAX_REASON_LENGTH = 500;
+const executionError = (message, code) => new DomainError(message, code);
 
-/** Order states in which a waiting pizza can start. */
-const STARTABLE_ORDER_STATUSES = Object.freeze([OrderStatus.CONFIRMED, OrderStatus.IN_PREPARATION]);
-
-/** A refused start. `details` holds the data that explains the refusal. */
-export class ExecutionStartError extends DomainError {
-  constructor(message, code, details = null) {
-    super(message, code);
-    this.name = 'ExecutionStartError';
-    this.details = details;
-  }
+function assertPizzaIsStartable(order, workItemId) {
+    const workItem = order?.workItems?.find((item) => item.id === workItemId);
+    if(!workItem) throw executionError('Pizza not found in order', ExecutionErrorCode.PIZZA_NOT_FOUND);
+    if(!STARTABLE_ORDER_STATUSES.includes(order.status)) throw executionError(`A ${order.status} order cannot start preparation.`, ExecutionErrorCode.ORDER_NOT_STARTABLE);
+    if (!WORK_ITEM_TRANSITIONS[workItem.status]?.includes(WorkItemStatus.IN_PROGRESS)) throw executionError('Only a waiting pizza can be started.', ExecutionErrorCode.PIZZA_NOT_QUEUED);
 }
 
-const refuse = (message, code, details) => new ExecutionStartError(message, code, details);
-
-const isValidDate = (value) => value instanceof Date && !Number.isNaN(value.getTime());
-const isNonBlankString = (value) => typeof value === 'string' && value.trim().length > 0;
-
-const assemblyWindowsOf = (plan) =>
-  activityWindows(plan).filter((window) => window.stage === 'assembly');
-
-function assertPizzaCanStart({ id, status, orderStatus }) {
-  if (!WORK_ITEM_TRANSITIONS[status]?.includes(WorkItemStatus.IN_PROGRESS)) {
-    throw refuse('Only a queued pizza can start.', ExecutionErrorCode.PIZZA_NOT_QUEUED, {
-      workItemId: id,
-      status,
-    });
+function plannedAssemblyOf(activePlan, workItemId) {
+  if (!activePlan) {
+    throw executionError('There is no Active plan.', ExecutionErrorCode.NO_ACTIVE_PLAN);
   }
-  if (!STARTABLE_ORDER_STATUSES.includes(orderStatus)) {
-    throw refuse(
-      'The state of the order does not allow its pizzas to start.',
-      ExecutionErrorCode.ORDER_NOT_STARTABLE,
-      { workItemId: id, orderStatus },
-    );
-  }
-}
-
-/** The planned assembly of the pizza in the Active plan. */
-function plannedAssemblyOf(workItemId, activePlan) {
-  if (activePlan?.status !== PlanStatus.ACTIVE) {
-    throw refuse('There is no active preparation plan.', ExecutionErrorCode.NO_ACTIVE_PLAN);
-  }
-  const planned = pizzaIdsOf(activePlan).includes(workItemId)
-    ? assemblyWindowsOf(activePlan).find((window) => window.pizzaId === workItemId)
-    : undefined;
-  if (!planned) {
-    throw refuse(
-      'The pizza is not in the active preparation plan.',
+  const activity = pizzaIdsOf(activePlan).includes(workItemId)
+    ? activePlan.result?.activities?.find((candidate) => candidate.pizzaId === workItemId)
+    : null;
+  if (!activity?.assembly) {
+    throw executionError(
+      'The pizza is not part of the Active plan.',
       ExecutionErrorCode.PIZZA_NOT_IN_ACTIVE_PLAN,
-      { workItemId, planVersion: activePlan.planVersion },
     );
   }
-  return planned;
+  return activity.assembly;
 }
 
-function assertEmployeeCanStart(employeeId, { operationalResources, overrides }, startedAt) {
-  const employee = operationalResources.find(
-    ({ id, type }) => id === employeeId && type === OperationalResourceType.ASSEMBLY_EMPLOYEE,
+/** BCK14: execution requires the configuration the plan was calculated with. */
+function assertSameKitchen(activePlan, kitchen) {
+  const planned = activePlan.input?.snapshot?.kitchenConfiguration;
+  if (
+    !planned ||
+    !kitchen ||
+    String(planned.id) !== String(kitchen.id) ||
+    planned.resourceConfigVersion !== kitchen.resourceConfigVersion
+  ) {
+    throw executionError(
+      'The kitchen configuration does not match the Active plan; replan first.',
+      ExecutionErrorCode.KITCHEN_CONFIGURATION_MISMATCH,
+    );
+  }
+}
+
+function assertEmployeeAvailable(kitchen, employeeId, at) {
+  const employee = kitchen.operationalResources?.find(
+    (resource) =>
+      resource.id === employeeId && resource.type === OperationalResourceType.ASSEMBLY_EMPLOYEE,
   );
   if (!employee) {
-    throw refuse(
-      'The employee is not an assembly employee of the kitchen.',
-      ExecutionErrorCode.EMPLOYEE_NOT_FOUND,
-      { employeeId },
-    );
+    throw executionError('Assembly employee not found.', ExecutionErrorCode.EMPLOYEE_NOT_FOUND);
   }
-  if (!resourceStateAt(employee, overrides, startedAt).available) {
-    throw refuse(
-      'The employee is not available at the start time.',
+  if (!resourceStateAt(employee, kitchen.resourceAvailabilityOverrides ?? [], at).available) {
+    throw executionError(
+      'The assembly employee is not available.',
       ExecutionErrorCode.EMPLOYEE_UNAVAILABLE,
-      { employeeId },
     );
   }
 }
 
-/**
- * Departures of a start from the plan:
- * - EMPLOYEE: the pizza is prepared by another employee;
- * - ORDER: pizzas planned earlier for the same planned employee are still waiting. Employees work
- *   in parallel, so the pizzas planned for the others do not count;
- * - START_TIME: the start is earlier or later than planned by more than the tolerance.
- */
-function detectDepartures({
-  planned,
-  activePlan,
-  workItemStates,
-  employeeId,
-  startedAt,
-  startToleranceSeconds,
-}) {
-  const departures = [];
-  if (employeeId !== planned.resourceId) {
-    departures.push({
-      type: DepartureType.EMPLOYEE,
-      plannedEmployeeId: planned.resourceId,
-      actualEmployeeId: employeeId,
-    });
-  }
-
-  const waiting = new Set(
-    workItemStates
-      .filter(
-        (item) =>
-          item.status === WorkItemStatus.QUEUED &&
-          STARTABLE_ORDER_STATUSES.includes(item.orderStatus),
-      )
-      .map((item) => item.id),
+/** True when a waiting pizza of the same planned employee should have been started first. */
+function jumpsTheQueue(activePlan, planned, queuedPizzaIds) {
+  return activePlan.result.activities.some(
+    ({ pizzaId, assembly }) =>
+      assembly?.employeeId === planned.employeeId &&
+      assembly.startOffset < planned.startOffset &&
+      queuedPizzaIds.has(pizzaId),
   );
-  const skipped = assemblyWindowsOf(activePlan)
-    .filter(
-      (window) =>
-        window.resourceId === planned.resourceId &&
-        window.start < planned.start &&
-        waiting.has(window.pizzaId),
-    )
-    .sort((a, b) => a.start - b.start)
-    .map((window) => window.pizzaId);
-  if (skipped.length > 0) {
-    departures.push({ type: DepartureType.ORDER, skippedWorkItemIds: skipped });
-  }
+}
 
-  const differenceSeconds = (startedAt.getTime() - planned.start.getTime()) / 1000;
-  if (Math.abs(differenceSeconds) > startToleranceSeconds) {
-    departures.push({
-      type: DepartureType.START_TIME,
-      plannedStartAt: planned.start,
-      actualStartAt: startedAt,
-      differenceSeconds,
-    });
+function detectDepartures({
+  activePlan,
+  planned,
+  employeeId,
+  queuedPizzaIds,
+  startedAt,
+  toleranceSeconds,
+}) {
+  const plannedStart = new Date(activePlan.planOrigin).getTime() + planned.startOffset * 1000;
+  const departures = [];
+  if (employeeId !== planned.employeeId) departures.push(Departure.DIFFERENT_EMPLOYEE);
+  if (jumpsTheQueue(activePlan, planned, queuedPizzaIds)) {
+    departures.push(Departure.DIFFERENT_ORDER);
+  }
+  if (Math.abs(startedAt.getTime() - plannedStart) > toleranceSeconds * 1000) {
+    departures.push(Departure.OUTSIDE_TIME_TOLERANCE);
   }
   return departures;
 }
 
-/** The trimmed reason, or null. A start that follows the plan may still carry one. */
-function validateReason(reason, departures) {
-  const text = isNonBlankString(reason) ? reason.trim() : null;
-  if (text === null && departures.length > 0) {
-    throw refuse(
-      'A start that departs from the plan needs a reason.',
+/** The reason to store: required with departures, ignored without them. */
+function departureReason(reason, departures) {
+  if (departures.length === 0) return null;
+  const trimmed = typeof reason === 'string' ? reason.trim() : '';
+  if (!trimmed) {
+    const error = executionError(
+      'A reason is required to depart from the plan.',
       ExecutionErrorCode.DEPARTURE_REASON_REQUIRED,
-      { departures },
+    );
+    error.departures = departures;
+    throw error;
+  }
+  if (trimmed.length > MAX_DEPARTURE_REASON_LENGTH) {
+    throw executionError(
+      `The reason can have at most ${MAX_DEPARTURE_REASON_LENGTH} characters.`,
+      ExecutionErrorCode.DEPARTURE_REASON_TOO_LONG,
     );
   }
-  if (text !== null && text.length > MAX_REASON_LENGTH) {
-    throw refuse(
-      `The reason can have at most ${MAX_REASON_LENGTH} characters.`,
-      ExecutionErrorCode.REASON_TOO_LONG,
-      { maxLength: MAX_REASON_LENGTH },
-    );
-  }
-  return text;
+  return trimmed;
 }
 
 /**
- * Starts the preparation of one pizza (BCK16): checks that it can start, compares the start with
- * the Active plan and builds the execution record. Nothing is stored or changed here.
- *
- * `responsibleUserId` is the account that starts the pizza and `employeeId` the kitchen resource
- * that prepares it: there is no link between the two.
- *
- * @param {{
- *   id: string,
- *   workItem: {id: string, status: string, orderStatus: string},
- *   workItemStates: {id: string, status: string, orderStatus: string}[],
- *   activePlan: object|null,
- *   kitchen: {operationalResources?: object[], resourceAvailabilityOverrides?: object[]},
- *   employeeId: string,
- *   responsibleUserId: string,
- *   startedAt: Date,
- *   startToleranceSeconds: number,
- *   reason?: string|null,
- * }} input - workItemStates: current states of the pizzas of the plan. startToleranceSeconds: no
- *   default, because the team has not decided the value yet; a difference equal to it is accepted.
- * @returns {{id: string, workItemId: string, planVersion: number, startedAt: Date,
- *   responsibleUserId: string, employeeId: string, departures: object[], reason: string|null}}
- * @throws {ExecutionStartError}
+ * Order status once the given pizza is IN_PROGRESS. For a startable order it is always
+ * IN_PREPARATION, whatever the other pizzas are doing, so an order read before a concurrent
+ * start of another pizza still gives the right status.
  */
-export function startExecution({
+export function orderStatusAfterStart(order, workItemId) {
+  return deriveOrderStatus({
+    status: order.status,
+    workItems: order.workItems.map((item) =>
+      item.id === workItemId ? { ...item, status: WorkItemStatus.IN_PROGRESS } : item,
+    ),
+  });
+}
+
+/**
+ * BCK16: the record of a pizza preparation start. Pure: it changes neither the order nor the
+ * stock. `startedBy` (authenticated user) and `employeeId` (kitchen resource) are independent.
+ *
+ * @param {object} input
+ * @param {string} input.id - Unique execution id.
+ * @param {string} input.workItemId
+ * @param {{status: string, workItems: {id: string, status: string}[]}} input.order
+ * @param {object|null} input.activePlan - Plan pointed at by the control document.
+ * @param {object} input.kitchen - Active kitchen configuration.
+ * @param {Set<string>} input.queuedPizzaIds - Pizzas still waiting, across all orders.
+ * @param {string} input.employeeId - Assembly employee who actually prepares the pizza.
+ * @param {string} input.startedBy
+ * @param {Date} input.startedAt - Server clock.
+ * @param {number} input.toleranceSeconds - Accepted deviation from the planned start.
+ * @param {string} [input.reason]
+ * @throws {DomainError} with a code of ExecutionErrorCode.
+ */
+export function createExecution({
   id,
-  workItem,
-  workItemStates,
+  workItemId,
+  order,
   activePlan,
   kitchen,
+  queuedPizzaIds,
   employeeId,
-  responsibleUserId,
+  startedBy,
   startedAt,
-  startToleranceSeconds,
-  reason = null,
+  toleranceSeconds,
+  reason,
 }) {
-  if (!isNonBlankString(id)) throw new Error('An execution needs an id.');
-  if (!isNonBlankString(responsibleUserId)) {
-    throw new Error('An execution needs its responsible user.');
+  // Wiring mistakes, not business refusals: fail loudly instead of hiding a departure.
+  if (!id || !startedBy) throw new Error('An execution needs its id and responsible user.');
+  if (!(startedAt instanceof Date) || Number.isNaN(startedAt.getTime())) {
+    throw new Error('startedAt must be a valid date.');
   }
-  if (!isValidDate(startedAt)) throw new Error('startedAt must be a valid date.');
-  if (!Number.isFinite(startToleranceSeconds) || startToleranceSeconds < 0) {
-    throw new Error('startToleranceSeconds must be a number of seconds, zero or more.');
+  if (!Number.isFinite(toleranceSeconds) || toleranceSeconds < 0) {
+    throw new Error('toleranceSeconds must be zero or a positive number.');
   }
 
-  assertPizzaCanStart(workItem);
-  const planned = plannedAssemblyOf(workItem.id, activePlan);
-  assertEmployeeCanStart(
-    employeeId,
-    {
-      operationalResources: kitchen.operationalResources ?? [],
-      overrides: kitchen.resourceAvailabilityOverrides ?? [],
-    },
-    startedAt,
-  );
+  assertPizzaIsStartable(order, workItemId);
+  const planned = plannedAssemblyOf(activePlan, workItemId);
+  assertSameKitchen(activePlan, kitchen);
+  assertEmployeeAvailable(kitchen, employeeId, startedAt);
 
   const departures = detectDepartures({
-    planned,
     activePlan,
-    workItemStates,
+    planned,
     employeeId,
+    queuedPizzaIds,
     startedAt,
-    startToleranceSeconds,
+    toleranceSeconds,
   });
-  return {
-    id,
-    workItemId: workItem.id,
+
+  return Object.freeze({
+    id: String(id),
+    workItemId,
     planVersion: activePlan.planVersion,
-    startedAt,
-    responsibleUserId,
+    startedAt: new Date(startedAt),
+    startedBy: String(startedBy),
     employeeId,
-    departures,
-    reason: validateReason(reason, departures),
-  };
+    departures: Object.freeze(departures),
+    reason: departureReason(reason, departures),
+  });
 }

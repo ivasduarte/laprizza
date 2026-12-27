@@ -391,3 +391,23 @@ test('BCK15 domain: pizza and order ids come from the plan input queue', () => {
   assert.deepEqual(orderIdsOf(p), ['o1']);
   assert.deepEqual(pizzaIdsOf(null), []);
 });
+
+test('BCK15 domain: started work is matched by its real employee, start and stage (BCK16)', () => {
+  const active = plan('a', [activity('p1')]);
+  const execution = {
+    assembly: { employeeId: 'emp-2', startedAt: later(300), endedAt: null },
+    cooking: null,
+  };
+  const reported = (resourceId) =>
+    findStartedWorkOnChangedResources(
+      [{ resourceId, startAt: later(310), endAt: later(900) }],
+      active,
+      new Map([['p1', 'IN_PROGRESS']]),
+      new Map([['p1', execution]]),
+      new Date(later(305)),
+    ).map((entry) => [entry.stage, entry.resourceId, entry.plannedStartAt]);
+
+  assert.deepEqual(reported('emp-2'), [['assembly', 'emp-2', ORIGIN]]);
+  assert.deepEqual(reported('emp-1'), []); // planned, but not the one working
+  assert.deepEqual(reported('oven-1'), []); // the cooking has not started
+});

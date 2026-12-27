@@ -5,6 +5,7 @@ import {
   validateStockChange,
   nextStockQuantity,
   MAX_STOCK_QUANTITY,
+  stockNeedsOf,
 } from '../../src/domain/stock/stock.domain.js';
 import { DomainError } from '../../src/domain/domain-error.js';
 
@@ -66,4 +67,19 @@ test('WEB04: nextStockQuantity refuses invalid amounts, negatives and astronomic
   );
   assert.equal(code(() => nextStockQuantity(MAX_STOCK_QUANTITY, 1, 'increase')), 'STOCK_ABOVE_MAXIMUM');
   assert.equal(nextStockQuantity(0, MAX_STOCK_QUANTITY, 'set'), MAX_STOCK_QUANTITY);
+});
+
+test('BCK16: stockNeedsOf skips components without stock control and sorts by product', () => {
+  assert.deepEqual(
+    stockNeedsOf([
+      { id: 'b', stockUnits: 1 },
+      { id: 'free', stockUnits: null },
+      { id: 'a', stockUnits: 2 },
+    ]),
+    [
+      { productId: 'a', units: 2 },
+      { productId: 'b', units: 1 },
+    ],
+  );
+  assert.throws(() => stockNeedsOf([{ id: 'a', stockUnits: 0 }]), DomainError);
 });

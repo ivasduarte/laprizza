@@ -524,20 +524,18 @@ test('BCK15 service: an expired or infeasible revision cannot be confirmed', asy
   assert.equal(ctx.kitchenRepository.appendAvailabilityOverrides.mock.callCount(), 0);
 });
 
-test('BCK15 service: in-progress work never blocks the confirmation; BCK14 checks the revision', async () => {
+test('BCK15 service: a pizza started since the preview refuses the confirmation and changes nothing', async () => {
   const statuses = { p1: 'QUEUED', p2: 'QUEUED' };
   const ctx = setup({ statuses });
   const { amendment } = await create(ctx.service, {
     availabilityChanges: [change({ resourceId: 'oven-1', startAt: later(-60), endAt: later(60) })],
   });
 
-  statuses.p1 = 'IN_PROGRESS'; // started after the preview: reported by BCK14 if it is planned
+  statuses.p1 = 'IN_PROGRESS';
 
-  const confirmed = await confirm(ctx.service, amendment.id);
-
-  assert.equal(confirmed.status, 'CONFIRMED');
-  assert.equal(ctx.kitchenRepository.appendAvailabilityOverrides.mock.callCount(), 1);
-  assert.equal(ctx.preparationPlanService.activatePlan.mock.callCount(), 1);
+  await rejects(confirm(ctx.service, amendment.id), 409, 'AMENDMENT_STALE');
+  assert.equal(ctx.kitchenRepository.appendAvailabilityOverrides.mock.callCount(), 0);
+  assert.equal(ctx.preparationPlanService.savePlan.mock.callCount(), 0);
 });
 
 test('BCK15 service: a kitchen changed since the preview makes the amendment stale', async () => {

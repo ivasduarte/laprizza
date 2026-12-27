@@ -97,6 +97,7 @@ async function setupTestServer() {
     findByProductId: mock.fn(async () => null),
     create: mock.fn(async (data) => ({ _id: STOCK_ID, ...data })),
     updateQuantity: mock.fn(async (_productId, quantity) => storedStock(quantity)),
+    changeQuantity: mock.fn(async (_productId, delta) => storedStock((delta > 0 ? 0 : 15) + delta)),
   };
 
   const server = createApp(loadConfig({ NODE_ENV: 'test', JWT_SECRET: 'test' }), {
@@ -224,7 +225,7 @@ test('API GET and PATCH /stock/:productId Joi validations and Business Rules', a
     ).status,
     400,
   );
-  assert.equal(stockRepo.updateQuantity.mock.callCount(), 0); // invalid bodies never reach the repository
+  assert.equal(stockRepo.changeQuantity.mock.callCount(), 0); // invalid bodies never reach the repository
 
   const patchInc = await request(port, 'PATCH', `/stock/${prodWithStockId}`, {
     token: adminToken,
@@ -232,7 +233,7 @@ test('API GET and PATCH /stock/:productId Joi validations and Business Rules', a
   });
   assert.equal(patchInc.status, 200);
   assert.equal((await patchInc.json()).quantity, 15);
-  assert.deepEqual(stockRepo.updateQuantity.mock.calls[0].arguments, [prodWithStockId, 15]);
+  assert.deepEqual(stockRepo.changeQuantity.mock.calls[0].arguments.slice(0, 2), [prodWithStockId, 15]);
 
   // Step: the stock now has 15 units.
   stockRepo.findByProductId.mock.mockImplementation(async () => storedStock(15));
@@ -243,7 +244,7 @@ test('API GET and PATCH /stock/:productId Joi validations and Business Rules', a
   });
   assert.equal(patchDec.status, 200);
   assert.equal((await patchDec.json()).quantity, 10);
-  assert.deepEqual(stockRepo.updateQuantity.mock.calls[1].arguments, [prodWithStockId, 10]);
+  assert.deepEqual(stockRepo.changeQuantity.mock.calls[1].arguments.slice(0, 2), [prodWithStockId, -5]);
 
   // Step: the stock now has 10 units.
   stockRepo.findByProductId.mock.mockImplementation(async () => storedStock(10));
@@ -253,7 +254,7 @@ test('API GET and PATCH /stock/:productId Joi validations and Business Rules', a
     body: { amount: 20, operation: 'decrease' },
   });
   assert.equal(patchNeg.status, 400);
-  assert.equal(stockRepo.updateQuantity.mock.callCount(), 2);
+  assert.equal(stockRepo.changeQuantity.mock.callCount(), 2);
 });
 
 /**

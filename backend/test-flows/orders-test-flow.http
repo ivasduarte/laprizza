@@ -14,7 +14,7 @@
 # - seed AI01 (`npm run seed:ai01-demo`) e contas de desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword).
 # - Os marcadores só são libertados pela BCK18. O flow escolhe um marcador livre (M10..M99, passo 1.1); em dev, se faltarem
 #   marcadores livres: mongosh -> db.deliveryMarkers.updateMany({}, { $set: { active: null } })
-# - O feed devolve no máximo 500 pizzas e, até à BCK16-18, nenhuma sai da fila: depois de muitas execuções o passo 6.4
+# - O feed devolve no máximo 500 pizzas e, até à BCK18, só as pizzas iniciadas (BCK16) saem da fila: depois de muitas execuções o passo 6.4
 #   deixa de bater certo (limpar em dev: db.orders.deleteMany({}))
 
 @margherita = de01b000000000000000000b

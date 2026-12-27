@@ -1,10 +1,15 @@
 import mongoose from 'mongoose';
 import Order from './order.model.js';
 import { OrderStatus, WorkItemStatus } from '../../domain/orders/order.domain.js';
+import {
+  orderStatusAfterStart,
+  STARTABLE_ORDER_STATUSES,
+} from '../../domain/preparation-execution/preparation-execution.domain.js';
 
 const MAX_LISTED = 100;
 const MAX_QUEUE = 500;
 export const MAX_PENDING_ORDERS = 200;
+const UNFINISHED_STATUSES = [WorkItemStatus.QUEUED, WorkItemStatus.IN_PROGRESS];
 
 /** One queue row: the work item with its order references and its item snapshot. */
 const WORK_ITEM_ROW = {
@@ -78,7 +83,9 @@ export async function listWorkItems({ statuses }) {
 }
 
 /**
- * Every work item, of any status, of the orders that still have a QUEUED pizza (AI07 planning).
+ * Every work item, of any status, of the orders that still have a QUEUED or IN_PROGRESS pizza
+ * (AI07 planning). BCK16: an order whose last pizzas are in progress still counts, because they
+ * occupy resources and a new plan must include them.
  * The limit counts orders, not rows: an order is never cut in half, and the completed history of
  * other orders never takes the place of pending work. Oldest pending order first (smallest
  * acceptance sequence); `truncated` says that more pending orders exist than were returned.
@@ -87,7 +94,7 @@ export async function listWorkItems({ statuses }) {
  */
 export async function listWorkItemsOfPendingOrders({ maxOrders = MAX_PENDING_ORDERS } = {}) {
   const pending = await Order.aggregate([
-    { $match: { 'workItems.status': WorkItemStatus.QUEUED } },
+    { $match: { 'workItems.status': { $in: UNFINISHED_STATUSES } } },
     { $project: { firstSeq: { $min: '$workItems.acceptanceSeq' } } },
     { $sort: { firstSeq: 1, _id: 1 } },
     { $limit: maxOrders + 1 },
@@ -142,5 +149,71 @@ export async function listWorkItemStates(orderIds) {
   ).lean();
   return orders.flatMap((order) =>
     order.workItems.map(({ id, status }) => ({ id, status, orderStatus: order.status })),
+  );
+}
+
+/**
+ * BCK16: stores the execution, the IN_PROGRESS pizza and the order status in one conditional
+ * write (ADR-0064). The filter repeats the rules that a concurrent request can invalidate, so
+ * only one of several simultaneous starts of the same pizza matches. The stock must already be
+ * deducted: `stockDeducted` is set in the same write.
+ * @param {{order: object, execution: object, request?: {key: string, requestHash: string}|null}}
+ *   start - The order as read, the record of createExecution and its Idempotency-Key.
+ * @returns {Promise<object|null>} The updated order, or null when nothing was written because
+ *   the pizza is no longer QUEUED or the order can no longer start.
+ */
+export async function startWorkItem({ order, execution, request = null }, { model = Order } = {}) {
+  const { workItemId, ...record } = execution;
+  return model
+    .findOneAndUpdate(
+      {
+        _id: order._id,
+        status: { $in: STARTABLE_ORDER_STATUSES },
+        workItems: {
+          $elemMatch: {
+            id: workItemId,
+            status: WorkItemStatus.QUEUED,
+            stockDeducted: { $ne: true },
+          },
+        },
+      },
+      {
+        $set: {
+          status: orderStatusAfterStart(order, workItemId),
+          'workItems.$.status': WorkItemStatus.IN_PROGRESS,
+          'workItems.$.stockDeducted': true,
+          'workItems.$.execution': request ? { ...record, request } : record,
+        },
+      },
+      { returnDocument: 'after' },
+    )
+    .lean();
+}
+
+/** BCK16: the order that contains the given pizza, or null. */
+export async function findByWorkItemId(workItemId, { model = Order } = {}) {
+  return model.findOne({ 'workItems.id': String(workItemId) }).lean();
+}
+
+/**
+ * BCK16: the executions of the given pizzas. Pizzas that have not started, or that started
+ * without a record, are left out.
+ * @param {string[]} workItemIds
+ * @returns {Promise<Map<string, object>>} Execution by pizza id.
+ */
+export async function findExecutionsByWorkItemIds(workItemIds, { model = Order } = {}) {
+  if (workItemIds.length === 0) return new Map();
+  const orders = await model
+    .find({ 'workItems.id': { $in: workItemIds } }, { 'workItems.id': 1, 'workItems.execution': 1 })
+    .lean();
+  const wanted = new Set(workItemIds);
+  return new Map(
+    orders
+      .flatMap((order) => order.workItems)
+      .filter(({ id, execution }) => wanted.has(id) && execution)
+      .map(({ id, execution: { request: _request, ...record } }) => [
+        id,
+        { ...record, workItemId: id },
+      ]),
   );
 }

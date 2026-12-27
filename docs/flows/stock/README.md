@@ -19,6 +19,27 @@ Process View (SAD), Level 3, documented as C4 dynamic diagrams of the **Back-end
 - Adjusting the stock increases or decreases the quantity by the given amount, or sets the counted quantity (`set`, WEB04). A result below 0 or above 100 000 units is rejected (400); the SPA asks for confirmation of movements of 1000 units or more.
 - All operations are open to Manager and Employee.
 
+## Stock of a started pizza (BCK16)
+
+`deductPizzaStock(components)` and `restorePizzaStock(components)` (`stock.service.js`) work on the components recorded in the order. `startExecution` ([Start a Pizza Preparation](../customer-orders/start-preparation.md)) calls them.
+
+```mermaid
+flowchart TD
+    A["stockNeedsOf: components with stockUnits, sorted by product"] --> B["Next product: changeQuantity(-units)<br/>only if quantity >= units"]
+    B -->|Deducted, more products| B
+    B -->|All deducted| C["Done"]
+    B -->|Short or no stock record| D["Restore the products already deducted"]
+    D --> E["409 STOCK_INSUFFICIENT<br/>details: productId, requiredUnits"]
+    B -->|Database error| F["Restore the products already deducted"]
+    F --> G["The same error"]
+```
+
+- `stockUnits: null` means that the component is not stock controlled: it needs no stock and never refuses a pizza. A stock-controlled product without a stock record counts as 0.
+- `changeQuantity` (`stock.repository.js`) is one conditional `$inc` per product, so simultaneous deductions are all counted and the quantity is never negative.
+- The products are separate documents and there are no transactions ([ADR-0059](../../adr/0059-order-consistency-without-multi-document-transactions.md)): "all or nothing" comes from the restore. A crash between the two leaves units deducted, and a pizza may be refused because of units that another refused pizza is about to restore.
+- If a restore fails, an `AggregateError` names the products and units to correct by hand.
+- `restorePizzaStock` does not remember what was deducted: it must be called at most once per deduction.
+
 ## Notation key
 
 | Notation | Meaning |

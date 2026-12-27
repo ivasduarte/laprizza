@@ -5,8 +5,8 @@ import {
   createSchedulePlanningService,
   noExecutionData,
   simulatedRows,
+  sizesWithRule,
   splitPlannable,
-  timedSizeIdsOf,
   toSchedulingQueue,
 } from '../../src/application/planning/schedule-planning.service.js';
 import { AppError } from '../../src/application/app-error.js';
@@ -281,29 +281,22 @@ describe('orders that cannot be planned yet (AI07)', () => {
     });
   });
 
-  it('leaves out an order with a size without timing rule, not the whole queue (WEB11)', async () => {
-    const kitchen = {
-      ...KITCHEN,
-      activeRuleVersion: { version: 2, sizeRules: [{ pizzaSizeId: 's-m' }] },
-    };
-    const family = inGroup('g1', 'o1', 'o1-0-1');
-    family.item = { ...family.item, size: { id: 's-f', name: 'Family' } };
-    const rows = [inGroup('g1', 'o1', 'o1-0-0'), family, inGroup('g2', 'o2', 'o2-0-0')];
-    const { service, aiServiceClient } = build({ rows, kitchen });
+  it('leaves out an order with a size without a timing rule, not the whole queue', async () => {
+    const other = inGroup('g1', 'o1', 'o1-0-0');
+    other.item = { ...other.item, size: { id: 's-menu', name: 'Pequena' } };
+    const kitchen = { ...KITCHEN, activeRuleVersion: { version: 2, sizeRules: [{ pizzaSizeId: 's-m' }] } };
+    const { service, aiServiceClient } = build({ rows: [other, inGroup('g2', 'o2', 'o2-0-0')], kitchen });
     const result = await service.proposePlan({ algorithm: { name: 'baseline', parameters: {} } });
-    assert.deepEqual(
-      aiServiceClient.calculate.mock.calls[0].arguments[2].queue.pizzas.map((p) => p.id),
-      ['o2-0-0'],
-    );
+    assert.deepEqual(aiServiceClient.calculate.mock.calls[0].arguments[2].queue.pizzas.map((p) => p.id), ['o2-0-0']);
     assert.deepEqual(result.diagnostics.warnings, [
       {
         code: 'order_left_out',
         groupId: 'g1',
         orderId: 'o1',
         deliveryMarker: 'M07',
-        pizzaIds: ['o1-0-0', 'o1-0-1'],
-        reason: LeftOutReason.SIZE_WITHOUT_TIMING_RULE,
-        sizes: [{ id: 's-f', name: 'Family' }],
+        pizzaIds: ['o1-0-0'],
+        reason: LeftOutReason.SIZE_WITHOUT_PREPARATION_RULE,
+        sizes: [{ id: 's-menu', name: 'Pequena' }],
       },
     ]);
   });
@@ -325,9 +318,10 @@ describe('orders that cannot be planned yet (AI07)', () => {
     );
   });
 
-  it('timedSizeIdsOf: null when the kitchen has no timing rule (the AI service reports it)', () => {
-    assert.equal(timedSizeIdsOf(null), null);
-    assert.equal(timedSizeIdsOf(KITCHEN), null);
+  it('does not check the sizes of a kitchen without size rules: the AI service reports the kitchen', () => {
+    assert.equal(sizesWithRule(KITCHEN), null);
+    assert.equal(sizesWithRule(null), null);
+    assert.equal(splitPlannable([row()], new Map(), null).leftOut.length, 0);
   });
 
   it('a started order wins over an unresolved component (one reason per order)', async () => {
@@ -438,7 +432,7 @@ describe('calculatePlan with a previous plan (AI08, contract 1.1)', () => {
   });
 });
 
-describe('started work with its execution (AI08, contract 1.1, 2.3 and 2.4)', () => {
+describe('started work with its execution (AI08, contract 1.1, 2.1)', () => {
   const ASSEMBLY = { employeeId: 'emp-1', startedAt: '2026-12-10T10:01:00.000Z', endedAt: null };
   const started = (id, status, groupId = 'g1') =>
     row({ workItemId: id, status, group: { kind: 'ORDER', id: groupId } });

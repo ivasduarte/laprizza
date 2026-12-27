@@ -383,3 +383,59 @@ describe('kitchen playback: clock, tweens and disposal (VIS08)', () => {
     assert.deepEqual(received, []);
   });
 });
+
+describe('kitchen playback never starts a real preparation (BCK16)', () => {
+  it('plays and replays a plan, or simulates pizzas, without any request', (t) => {
+    const fetchMock = t.mock.method(globalThis, 'fetch', () => {
+      throw new Error('The playback must not call the API');
+    });
+    const { viewer, events } = setup();
+    const started = () =>
+      events.filter((e) => e.type === E.ASSEMBLY_STARTED).length;
+    viewer.upsertPizzas(feed());
+    viewer.setSpeed(20);
+    viewer.loadPlan(aiPlan());
+    playToEnd(viewer);
+    assert.equal(started(), 3);
+    viewer.dispose();
+
+    const replay = setup();
+    replay.viewer.upsertPizzas(feed());
+    replay.viewer.setSpeed(20);
+    replay.viewer.loadPlan(aiPlan());
+    playToEnd(replay.viewer);
+    assert.equal(
+      replay.events.filter((e) => e.type === E.ASSEMBLY_STARTED).length,
+      3
+    );
+
+    replay.viewer.startStandalone();
+    playToEnd(replay.viewer);
+    assert.equal(fetchMock.mock.callCount(), 0);
+  });
+
+  it('no module of the 3D page can call the start operation', () => {
+    const START_CALL = /PizzaQueueWorkItemIdStart|\/pizza-queue\/[^'"`]*\/start/;
+    const seen = new Set();
+    const visit = (url) => {
+      if (seen.has(url.href)) return;
+      seen.add(url.href);
+      const source = readFileSync(url, 'utf8');
+      assert.doesNotMatch(source, START_CALL, url.pathname);
+      const imports = source.matchAll(
+        /(?:from|import)\s*\(?\s*['"](\.[^'"]+\.jsx?)['"]/g
+      );
+      for (const [, path] of imports) visit(new URL(path, url));
+    };
+    visit(
+      new URL(
+        '../../src/features/visualization3d/visualization3d-page.jsx',
+        import.meta.url
+      )
+    );
+    assert.ok(
+      [...seen].some((href) => href.endsWith('/kitchen-playback.js')),
+      'the playback is part of the page'
+    );
+  });
+});

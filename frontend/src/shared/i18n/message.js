@@ -390,10 +390,46 @@ const baseMessages = {
         executionPending:
           'Execution records of each pizza (start, progress and completion) will be shown here when preparation execution is available.',
       },
+      start: {
+        action: 'Preparation',
+        open: 'Start',
+        openFor: 'Start pizza no. {{sequence}}: {{pizza}}',
+        outsidePlan: 'Not in the active plan',
+        title: 'Start pizza',
+        employee: 'Employee who prepares the pizza',
+        chooseEmployee: 'Choose an employee',
+        planned: '{{employee}} (planned)',
+        noEmployees: 'The active kitchen has no assembly employees.',
+        departures: 'This start departs from the active plan:',
+        departure: {
+          DIFFERENT_EMPLOYEE: 'The employee is not the planned one.',
+          DIFFERENT_ORDER: 'Another pizza should have been started first.',
+          OUTSIDE_TIME_TOLERANCE: 'The time is too far from the planned start.',
+        },
+        reason: 'Reason',
+        confirm: 'Start pizza',
+        started: 'Pizza started.',
+        errors: {
+          PIZZA_NOT_FOUND: 'This pizza no longer exists.',
+          ORDER_NOT_STARTABLE: 'The order of this pizza can no longer start.',
+          PIZZA_NOT_QUEUED: 'This pizza has already been started.',
+          NO_ACTIVE_PLAN:
+            'There is no active plan. Ask a manager to activate one.',
+          PIZZA_NOT_IN_ACTIVE_PLAN:
+            'This pizza is not in the active plan. Ask a manager for a new plan.',
+          KITCHEN_CONFIGURATION_MISMATCH:
+            'The kitchen has changed since the active plan. Ask a manager for a new plan.',
+          EMPLOYEE_NOT_FOUND: 'This employee is not in the active kitchen.',
+          EMPLOYEE_UNAVAILABLE: 'This employee is not available now.',
+          STOCK_INSUFFICIENT: 'There is not enough stock for this pizza.',
+          IDEMPOTENCY_KEY_REUSED:
+            'This start was already recorded with other data. Check the queue.',
+        },
+      },
       queue: {
         title: 'Pizza queue',
         operational:
-          'Confirmed pizzas by arrival order. This list is read-only: the AI plan decides the preparation order.',
+          'Confirmed pizzas by arrival order. The AI plan decides the preparation order, and reading this list never starts a pizza.',
         refreshed: 'Updated automatically. Last update: {{time}}',
         empty: 'There are no pizzas in these states.',
         sequence: 'Arrival #',
@@ -1114,10 +1150,47 @@ const baseMessages = {
         executionPending:
           'Os registos de execução de cada pizza (início, progresso e conclusão) vão aparecer aqui quando a execução da preparação estiver disponível.',
       },
+      start: {
+        action: 'Preparação',
+        open: 'Iniciar',
+        openFor: 'Iniciar a pizza n.º {{sequence}}: {{pizza}}',
+        outsidePlan: 'Fora do plano ativo',
+        title: 'Iniciar pizza',
+        employee: 'Funcionário que prepara a pizza',
+        chooseEmployee: 'Escolha um funcionário',
+        planned: '{{employee}} (previsto)',
+        noEmployees: 'A cozinha ativa não tem funcionários de montagem.',
+        departures: 'Este início desvia-se do plano ativo:',
+        departure: {
+          DIFFERENT_EMPLOYEE: 'O funcionário não é o previsto.',
+          DIFFERENT_ORDER: 'Outra pizza devia ter sido iniciada primeiro.',
+          OUTSIDE_TIME_TOLERANCE:
+            'A hora está demasiado longe do início previsto.',
+        },
+        reason: 'Motivo',
+        confirm: 'Iniciar pizza',
+        started: 'Pizza iniciada.',
+        errors: {
+          PIZZA_NOT_FOUND: 'Esta pizza já não existe.',
+          ORDER_NOT_STARTABLE: 'A encomenda desta pizza já não pode iniciar.',
+          PIZZA_NOT_QUEUED: 'Esta pizza já foi iniciada.',
+          NO_ACTIVE_PLAN:
+            'Não há plano ativo. Peça a um gestor para ativar um.',
+          PIZZA_NOT_IN_ACTIVE_PLAN:
+            'Esta pizza não está no plano ativo. Peça um novo plano a um gestor.',
+          KITCHEN_CONFIGURATION_MISMATCH:
+            'A cozinha mudou desde o plano ativo. Peça um novo plano a um gestor.',
+          EMPLOYEE_NOT_FOUND: 'Este funcionário não está na cozinha ativa.',
+          EMPLOYEE_UNAVAILABLE: 'Este funcionário não está disponível agora.',
+          STOCK_INSUFFICIENT: 'Não há stock suficiente para esta pizza.',
+          IDEMPOTENCY_KEY_REUSED:
+            'Este início já foi registado com outros dados. Consulte a fila.',
+        },
+      },
       queue: {
         title: 'Fila de pizzas',
         operational:
-          'Pizzas confirmadas por ordem de chegada. Esta lista é só de leitura: o plano da IA decide a ordem de preparação.',
+          'Pizzas confirmadas por ordem de chegada. O plano da IA decide a ordem de preparação, e consultar esta lista nunca inicia uma pizza.',
         refreshed: 'Atualizada automaticamente. Última atualização: {{time}}',
         empty: 'Não há pizzas nestes estados.',
         sequence: 'Chegada n.º',

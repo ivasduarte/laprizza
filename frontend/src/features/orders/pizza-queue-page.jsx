@@ -1,12 +1,21 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useGetPizzaQueue } from '../../api/generated/orders/orders';
+import {
+  useGetPreparationPlans,
+  useGetPreparationPlansId,
+} from '../../api/generated/preparation-plans/preparation-plans';
+import { invalidateResource } from '../../shared/api/invalidate.js';
 import { useCan } from '../../shared/auth/use-can.js';
+import { feedbackStore } from '../../shared/feedback/feedback-store.js';
 import QueryState from '../../shared/ui/entity/query-state.jsx';
 import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 import { formatDateTime } from './order-format.js';
 import OperationalBanner from './operational-banner.jsx';
+import StartPizzaDialog from './start-pizza-dialog.jsx';
+import { plannedEmployees } from './start-pizza.js';
 import {
   QUEUE_REFRESH_MS,
   QUEUE_STATUSES,
@@ -16,18 +25,56 @@ import '../../shared/ui/entity/entity.css';
 
 /**
  * WEB08: the authoritative pizza preparation feed (BCK12), one row per pizza by acceptance
- * sequence (arrival). The AI plan decides the processing order. Read-only; no customer data.
+ * sequence (arrival). The AI plan decides the processing order. No customer data.
+ * BCK16: staff start a waiting pizza of the Active plan here; reading the queue never does.
  */
 export default function PizzaQueuePage() {
   const { t, i18n } = useTranslation();
   const mt = useMenuText();
   const canReadOrders = useCan('orders:read');
+  const canStart = useCan('preparations:start');
+  const queryClient = useQueryClient();
+  const titleRef = useRef(null);
+  const [starting, setStarting] = useState(null);
   const [statuses, setStatuses] = useState(['QUEUED', 'IN_PROGRESS']);
   const queue = useGetPizzaQueue(
     { status: queueStatusParam(statuses) },
     { query: { refetchInterval: QUEUE_REFRESH_MS } }
   );
   const rows = queue.data ?? [];
+
+  const activePlans = useGetPreparationPlans(
+    { status: 'ACTIVE' },
+    { query: { enabled: canStart, refetchInterval: QUEUE_REFRESH_MS } }
+  );
+  const activePlanId = activePlans.data?.find((plan) => plan.active)?.id;
+  const activePlan = useGetPreparationPlansId(activePlanId ?? '', {
+    query: { enabled: canStart && Boolean(activePlanId) },
+  });
+  const planned = plannedEmployees(activePlan.data);
+  // Without the plan (loading or failed) the action stays available: the API decides.
+  const outsidePlan = (row) =>
+    activePlans.isSuccess &&
+    (!activePlanId || (activePlan.isSuccess && !planned.has(row.workItemId)));
+
+  const refresh = () =>
+    invalidateResource(
+      queryClient,
+      '/pizza-queue',
+      '/orders',
+      '/stock',
+      '/preparation-plans'
+    );
+
+  function onStarted() {
+    refresh();
+    feedbackStore.notify({
+      type: 'success',
+      messageKey: 'orders.start.started',
+    });
+    // The button that opened the dialog is about to disappear.
+    titleRef.current?.focus({ preventScroll: true });
+  }
 
   const toggle = (status, checked) =>
     setStatuses((previous) =>
@@ -39,7 +86,9 @@ export default function PizzaQueuePage() {
   return (
     <div className="entity-page">
       <header className="entity-header">
-        <h1>{t('orders.queue.title')}</h1>
+        <h1 ref={titleRef} tabIndex={-1}>
+          {t('orders.queue.title')}
+        </h1>
         {canReadOrders && <Link to="/orders">{t('nav.orders')}</Link>}
       </header>
       <OperationalBanner textKey="orders.queue.operational" />
@@ -81,6 +130,7 @@ export default function PizzaQueuePage() {
                 <th scope="col">{t('orders.pizza')}</th>
                 <th scope="col">{t('orders.queue.enqueuedAt')}</th>
                 <th scope="col">{t('orders.status')}</th>
+                {canStart && <th scope="col">{t('orders.start.action')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -128,12 +178,47 @@ export default function PizzaQueuePage() {
                       defaultValue: row.status,
                     })}
                   </td>
+                  {canStart && (
+                    <td>
+                      {row.status !== 'QUEUED' ? (
+                        '—'
+                      ) : outsidePlan(row) ? (
+                        <span className="entity-hint">
+                          {t('orders.start.outsidePlan')}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="small"
+                          aria-haspopup="dialog"
+                          aria-label={t('orders.start.openFor', {
+                            sequence: row.acceptanceSeq,
+                            pizza: mt(row.item?.pizza?.name),
+                          })}
+                          onClick={() => setStarting(row)}
+                        >
+                          {t('orders.start.open')}
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </QueryState>
+
+      {starting && (
+        <StartPizzaDialog
+          key={starting.workItemId}
+          row={starting}
+          plannedEmployeeId={planned.get(starting.workItemId)}
+          onStarted={onStarted}
+          onRefused={refresh}
+          onClose={() => setStarting(null)}
+        />
+      )}
     </div>
   );
 }

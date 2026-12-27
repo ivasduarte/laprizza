@@ -206,6 +206,7 @@ test('login returns tokens and creates a session storing only the refresh token 
       'orders:read',
       'orders:read:own',
       'plans:read',
+      'preparations:start',
       'products:read',
       'resources:read',
       'stock:read',

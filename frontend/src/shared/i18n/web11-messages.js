@@ -96,7 +96,7 @@ export const web11Messages = {
           work_already_started: 'Part of the order has already started',
           component_without_preparation_role:
             'It has components without preparation times',
-          size_without_timing_rule:
+          size_without_preparation_rule:
             'The kitchen has no preparation times for the size',
         },
         warnings: {
@@ -346,7 +346,7 @@ export const web11Messages = {
           work_already_started: 'Parte da encomenda já foi iniciada',
           component_without_preparation_role:
             'Tem componentes sem tempos de preparação',
-          size_without_timing_rule:
+          size_without_preparation_rule:
             'A cozinha não tem tempos de preparação para o tamanho',
         },
         warnings: {

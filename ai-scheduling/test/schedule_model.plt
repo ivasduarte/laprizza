@@ -553,6 +553,19 @@ test(checker_rejects_changes_to_fixed_work) :-
     assertion(memberchk(fixed_assembly_changed(p1), Problems)),
     assertion(memberchk(overlap(slot, o1/1, p0, p1), Problems)).
 
+% One employee with two pizzas started and none recorded as finished: a fact, not an error.
+test(real_assemblies_of_one_employee_may_overlap) :-
+    I = instance([group(g, -200)],
+                 [pizza(p1, g, 0, assembled(e1, -40, 100), 80),
+                  pizza(p2, g, 0, assembled(e1, -10, 45), 60), pizza(p3, g, 0, 30, 60)],
+                 [employee(e1, 0)], [oven(o1, 3, 0)]),
+    Real1 = op(p1, g, e1, -40, 100, o1, 1, 100, 180),
+    Real2 = op(p2, g, e1, -10, 45, o1, 2, 45, 105),
+    check_schedule(I, [Real1, Real2, op(p3, g, e1, 100, 130, o1, 3, 130, 190)], Ok),
+    assertion(Ok == []),
+    check_schedule(I, [Real1, Real2, op(p3, g, e1, 60, 90, o1, 3, 90, 150)], Bad),
+    assertion(Bad == [overlap(employee, e1, p1, p3)]).
+
 test(checker_rejects_cooking_in_the_past) :-
     I = instance([group(g, -200)], [pizza(p1, g, 0, assembled(e1, -100, -40), 80)],
                  [employee(e1, 0)], [oven(o1, 1, 0)]),
