@@ -251,6 +251,34 @@ test('buildBom keeps a component without stock control that defines a consumptio
   assert.ok(issues.some((i) => i.componentId === 'basil' && i.sizeId === 'm'));
 });
 
+test('a pizza whose product is not active is left out of both snapshots and reported', () => {
+  const orphan = {
+    productId: 'gone',
+    sizeIds: ['s'],
+    defaultConfiguration: { componentIds: ['dough', 'gone-too'] },
+  };
+  const live = seed();
+  live.pizzas.unshift(orphan);
+  const scenario = scenarioData();
+  scenario.pizzas.unshift(orphan);
+
+  const plain = buildSnapshot(live);
+  const simulated = buildScenarioSnapshot({ ...scenario, scenario: SCENARIO }, 'scenario', NOW());
+
+  assert.deepEqual(
+    simulated.pizzas.map((p) => p.id),
+    ['pz'],
+  );
+  for (const snap of [plain, simulated]) {
+    assert.ok(snap.bom.length > 0);
+    assert.ok(snap.bom.every((b) => b.pizzaId === 'pz'));
+    assert.deepEqual(
+      snap.issues.filter((i) => i.pizzaId === 'gone'),
+      [{ code: 'UNKNOWN_PIZZA_PRODUCT', pizzaId: 'gone' }],
+    );
+  }
+});
+
 test('buildAggregates maps the classification and the items of each aggregate', () => {
   assert.deepEqual(buildAggregates(scenarioData().products), [
     { id: 'dough', classification: 'production', items: [{ componentId: 'flour', quantity: 2 }] },

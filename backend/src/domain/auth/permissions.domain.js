@@ -6,6 +6,7 @@ export const Permission = Object.freeze({
   ORDERS_READ_OWN: 'orders:read:own',
   ORDERS_READ: 'orders:read',
   ORDERS_QUEUE_READ: 'orders:queue:read',
+  PREPARATIONS_START: 'preparations:start',
   CUSTOMERS_READ_OWN: 'customers:read:own',
   CUSTOMERS_WRITE_OWN: 'customers:write:own',
   CUSTOMERS_READ: 'customers:read',
@@ -79,6 +80,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
   [Roles.EMPLOYEE]: Object.freeze([
     P.ORDERS_READ,
     P.ORDERS_QUEUE_READ,
+    P.PREPARATIONS_START,
     P.PLANS_READ,
     P.PRODUCTS_READ,
     P.STOCK_READ,
@@ -89,6 +91,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
   [Roles.MANAGER]: Object.freeze([
     P.ORDERS_READ,
     P.ORDERS_QUEUE_READ,
+    P.PREPARATIONS_START,
     P.CUSTOMERS_READ,
     P.CUSTOMERS_WRITE,
     P.PRODUCTS_READ,

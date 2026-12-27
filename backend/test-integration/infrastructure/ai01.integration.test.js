@@ -182,9 +182,9 @@ test('scenario repository: finds active scenarios by code and the code is unique
 // ---------------------------------------------------------------------------------------------
 
 const countDemo = async () => ({
-  sizes: await PizzaSize.countDocuments({ name: /^\[Demo\] / }),
-  categories: await ProductCategory.countDocuments({ name: /^\[Demo\] / }),
-  products: await Products.countDocuments({ name: /^\[Demo\] / }),
+  sizes: await PizzaSize.countDocuments({}),
+  categories: await ProductCategory.countDocuments({}),
+  products: await Products.countDocuments({}),
   pizzas: await PredefinedPizza.countDocuments({}),
   stock: await Stock.countDocuments({}),
   scenarios: await AiScenario.countDocuments({}),
@@ -223,13 +223,16 @@ test('seed: writes the demo data and is idempotent', { timeout: 60_000 }, async 
 });
 
 test('seed: never overwrites a real product that already uses a seed name', async () => {
-  const real = await createProduct('Dough');
+  const { name } = SEED.products.find((p) => p._id === 'de01b0000000000000000001');
+  const real = await createProduct(name);
 
   await assert.rejects(runSeed('--confirm'), (err) => err.code === 1);
-  assert.equal((await Products.findById(real._id)).name, 'Dough');
-  assert.equal(await Products.countDocuments({ _id: DEMO_IDS }), 0);
+  assert.equal((await Products.findById(real._id)).name, name);
+  const demoIds = SEED.products.map((p) => p._id);
+  assert.equal(await Products.countDocuments({ _id: { $in: demoIds } }), 0);
   assert.equal(await AiScenario.countDocuments({}), 0);
 });
+
 
 // ---------------------------------------------------------------------------------------------
 // Snapshot of a BOM scenario, from the seed, against the fixture used by the Prolog tests

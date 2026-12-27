@@ -4,8 +4,11 @@ import { AppError } from '../../src/application/app-error.js';
 import {
   getStockByProductId,
   adjustStock,
+  deductPizzaStock,
   listStock,
+  restorePizzaStock,
 } from '../../src/application/stock/stock.service.js';
+import { MAX_STOCK_QUANTITY } from '../../src/domain/stock/stock.domain.js';
 
 const PRODUCT_WITH_STOCK_ID = 'e0e0e0000000000000000001';
 const PRODUCT_NO_STOCK_ID = 'e0e0e0000000000000000002';
@@ -78,10 +81,10 @@ test('adjustStock correctly increases and decreases stock, preventing negative v
     stockRepository: {
       findByProductId: mock.fn(async () => null),
       create: mock.fn(async (data) => ({ _id: STOCK_ID, ...data })),
-      updateQuantity: mock.fn(async (productId, quantity) => ({
+      changeQuantity: mock.fn(async (productId, delta) => ({
         _id: STOCK_ID,
         productId,
-        quantity,
+        quantity: (delta > 0 ? 0 : 10) + delta,
       })),
     },
   };
@@ -90,9 +93,10 @@ test('adjustStock correctly increases and decreases stock, preventing negative v
   const increased = await adjustStock(PRODUCT_WITH_STOCK_ID, 10, 'increase', repos);
   assert.equal(increased.quantity, 10);
   assert.equal(repos.stockRepository.create.mock.callCount(), 1);
-  assert.deepEqual(repos.stockRepository.updateQuantity.mock.calls[0].arguments, [
+  assert.deepEqual(repos.stockRepository.changeQuantity.mock.calls[0].arguments, [
     PRODUCT_WITH_STOCK_ID,
     10,
+    { max: MAX_STOCK_QUANTITY },
   ]);
 
   // 2nd step: stock at 10 -> decreased to 6.
@@ -103,7 +107,7 @@ test('adjustStock correctly increases and decreases stock, preventing negative v
   }));
   const decreased = await adjustStock(PRODUCT_WITH_STOCK_ID, 4, 'decrease', repos);
   assert.equal(decreased.quantity, 6);
-  assert.equal(repos.stockRepository.updateQuantity.mock.calls[1].arguments[1], 6);
+  assert.equal(repos.stockRepository.changeQuantity.mock.calls[1].arguments[1], -4);
 
   // 3rd step: stock at 6 -> decreasing 10 would go negative and must not be persisted.
   repos.stockRepository.findByProductId.mock.mockImplementation(async () => ({
@@ -116,7 +120,7 @@ test('adjustStock correctly increases and decreases stock, preventing negative v
     (err) =>
       err instanceof AppError && err.status === 400 && err.message.includes('negative quantity'),
   );
-  assert.equal(repos.stockRepository.updateQuantity.mock.callCount(), 2);
+  assert.equal(repos.stockRepository.changeQuantity.mock.callCount(), 2);
 
   const current = await getStockByProductId(PRODUCT_WITH_STOCK_ID, repos);
   assert.equal(current.quantity, 6);
@@ -134,6 +138,7 @@ test('adjustStock rejects invalid operations and non-stock controlled products',
       })),
       create: mock.fn(),
       updateQuantity: mock.fn(),
+      changeQuantity: mock.fn(),
     },
   };
 
@@ -148,6 +153,7 @@ test('adjustStock rejects invalid operations and non-stock controlled products',
       err instanceof AppError && err.status === 400 && err.message.includes('Invalid operation'),
   );
   assert.equal(repos.stockRepository.updateQuantity.mock.callCount(), 0);
+  assert.equal(repos.stockRepository.changeQuantity.mock.callCount(), 0);
 });
 
 /**
@@ -222,4 +228,96 @@ test('adjustStock sets the counted quantity and refuses astronomical values', as
     (err) => err instanceof AppError && err.status === 400 && err.code === 'STOCK_ABOVE_MAXIMUM',
   );
   assert.equal(repos.stockRepository.updateQuantity.mock.callCount(), 1);
+});
+
+test('BCK16: a movement refused by a concurrent deduction is checked with the current stock', async () => {
+  const quantities = [10, 8, 1];
+  const repos = {
+    productsRepository: createProductsRepository(),
+    stockRepository: {
+      findByProductId: mock.fn(async () => ({
+        _id: STOCK_ID,
+        productId: PRODUCT_WITH_STOCK_ID,
+        quantity: quantities.shift(),
+      })),
+      changeQuantity: mock.fn(async () => null),
+    },
+  };
+
+  await assert.rejects(adjustStock(PRODUCT_WITH_STOCK_ID, 5, 'decrease', repos), {
+    status: 400,
+    code: 'STOCK_NEGATIVE',
+  });
+  assert.equal(repos.stockRepository.changeQuantity.mock.callCount(), 2);
+});
+
+/** In-memory stock with the contract of changeQuantity; `failOn(productId, delta)` may throw. */
+function fakeStock(initial, failOn = () => {}) {
+  const stock = { ...initial };
+  return {
+    stock,
+    stockRepository: {
+      changeQuantity: mock.fn(async (productId, delta) => {
+        failOn(productId, delta);
+        if (!(productId in stock) || stock[productId] + delta < 0) return null;
+        stock[productId] += delta;
+        return { productId, quantity: stock[productId] };
+      }),
+    },
+  };
+}
+
+const PIZZA = [
+  { id: 'c', stockUnits: 1 },
+  { id: 'a', stockUnits: 2 },
+  { id: 'free', stockUnits: null },
+  { id: 'b', stockUnits: 3 },
+];
+
+test('BCK16: deducting a pizza takes the units of each stock-controlled component', async () => {
+  const fake = fakeStock({ a: 2, b: 5, c: 9 });
+  await deductPizzaStock(PIZZA, fake);
+  assert.deepEqual(fake.stock, { a: 0, b: 2, c: 8 });
+  await restorePizzaStock(PIZZA, fake);
+  assert.deepEqual(fake.stock, { a: 2, b: 5, c: 9 });
+});
+
+test('BCK16: a short component, or one without stock record, leaves no component deducted', async () => {
+  for (const initial of [
+    { a: 9, b: 2, c: 9 },
+    { a: 9, c: 9 },
+  ]) {
+    const fake = fakeStock(initial);
+    await assert.rejects(deductPizzaStock(PIZZA, fake), {
+      status: 409,
+      code: 'STOCK_INSUFFICIENT',
+      details: { productId: 'b', requiredUnits: 3 },
+    });
+    assert.deepEqual(fake.stock, initial);
+  }
+});
+
+test('BCK16: a pizza without stock-controlled components changes no stock', async () => {
+  const fake = fakeStock({});
+  await deductPizzaStock([{ id: 'free', stockUnits: null }], fake);
+  assert.equal(fake.stockRepository.changeQuantity.mock.callCount(), 0);
+});
+
+test('BCK16: a database error during the deduction restores what was deducted', async () => {
+  const fake = fakeStock({ a: 9, b: 9, c: 9 }, (id) => {
+    if (id === 'c') throw new Error('Database offline');
+  });
+  await assert.rejects(deductPizzaStock(PIZZA, fake), /offline/);
+  assert.deepEqual(fake.stock, { a: 9, b: 9, c: 9 });
+});
+
+test('BCK16: a failed restore names the product and still restores the others', async () => {
+  const fake = fakeStock({ a: 0, b: 0, c: 0 }, (id, delta) => {
+    if (id === 'a' && delta > 0) throw new Error('Database offline');
+  });
+  await assert.rejects(
+    restorePizzaStock(PIZZA, fake),
+    (err) => err instanceof AggregateError && err.message.includes('"productId":"a"'),
+  );
+  assert.deepEqual(fake.stock, { a: 0, b: 3, c: 1 });
 });

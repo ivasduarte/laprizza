@@ -88,6 +88,7 @@ classDiagram
 
 | Code | Meaning |
 |---|---|
+| `UNKNOWN_PIZZA_PRODUCT` | An active predefined pizza has a product that is not active: the pizza is left out of `pizzas` and `bom`, so it does not invalidate the snapshot |
 | `UNKNOWN_COMPONENT` | A pizza configuration references a product that is not active |
 | `MISSING_OR_INVALID_STOCK_UNITS` | A stock-controlled component has no integer `stockUnitsConsumed` ≥ 0 for the size |
 | `UNMEASURED_NON_STOCK_COMPONENT` | A component without stock control defines no positive consumption |

@@ -91,7 +91,15 @@ test('returns every pizza of a pending order, including the started ones', async
   assert.equal(truncated, false);
 });
 
-test('leaves out orders with nothing queued, however many there are', async () => {
+test('includes an order whose last pizzas are in progress (BCK16)', async () => {
+  await createOrder('running', ['COMPLETED', 'IN_PROGRESS']);
+
+  const { rows } = await orderRepository.listWorkItemsOfPendingOrders();
+
+  assert.deepEqual(workItemIds(rows), ['running-0-0', 'running-0-1']);
+});
+
+test('leaves out orders with everything completed, however many there are', async () => {
   for (let i = 0; i < 5; i += 1) await createOrder(`done${i}`, ['COMPLETED', 'COMPLETED']);
   await createOrder('pending', ['QUEUED']);
 
@@ -181,4 +189,95 @@ test('lists the orders with queued pizzas, with the state of all their pizzas (B
       })),
     },
   ]);
+});
+
+const executionOf = (workItemId, id) =>
+  Object.freeze({
+    id,
+    workItemId,
+    planVersion: 7,
+    startedAt: new Date('2026-12-26T12:00:00Z'),
+    startedBy: 'user-1',
+    employeeId: 'emp-2',
+    departures: Object.freeze(['DIFFERENT_EMPLOYEE']),
+    reason: 'Break',
+  });
+
+test('of simultaneous starts of the same pizza, exactly one is stored (BCK16)', async () => {
+  const order = (await createOrder('a', ['QUEUED', 'QUEUED'])).toObject();
+  const ids = Array.from({ length: 10 }, (_, i) => `exec-${i}`);
+
+  const results = await Promise.all(
+    ids.map((id) => orderRepository.startWorkItem({ order, execution: executionOf('a-0-0', id) })),
+  );
+
+  const winners = ids.filter((_, i) => results[i] !== null);
+  assert.equal(winners.length, 1);
+  const stored = await orderRepository.findById(order._id);
+  assert.equal(stored.status, 'IN_PREPARATION');
+  assert.deepEqual(
+    stored.workItems.map((w) => [w.status, w.execution?.id]),
+    [
+      ['IN_PROGRESS', winners[0]],
+      ['QUEUED', undefined],
+    ],
+  );
+  assert.deepEqual(
+    await orderRepository.findExecutionsByWorkItemIds(['a-0-0', 'a-0-1']),
+    new Map([['a-0-0', { ...executionOf('a-0-0', winners[0]) }]]),
+  );
+});
+
+test('two pizzas of the same order can start at the same time (BCK16)', async () => {
+  const order = (await createOrder('a', ['QUEUED', 'QUEUED'])).toObject();
+
+  const results = await Promise.all(
+    ['a-0-0', 'a-0-1'].map((id) =>
+      orderRepository.startWorkItem({ order, execution: executionOf(id, `exec-${id}`) }),
+    ),
+  );
+
+  assert.ok(results.every(Boolean));
+  const stored = await orderRepository.findById(order._id);
+  assert.equal(stored.status, 'IN_PREPARATION');
+  assert.deepEqual(
+    stored.workItems.map((w) => [w.status, w.execution.id]),
+    [
+      ['IN_PROGRESS', 'exec-a-0-0'],
+      ['IN_PROGRESS', 'exec-a-0-1'],
+    ],
+  );
+});
+
+test('a refused start changes nothing (BCK16)', async () => {
+  const started = (await createOrder('started', ['IN_PROGRESS', 'QUEUED'])).toObject();
+  const cancelled = (await createOrder('cancelled', ['QUEUED'])).toObject();
+  await Order.updateOne({ _id: cancelled._id }, { status: 'CANCELLED' });
+
+  for (const [order, pizzaId] of [
+    [started, 'started-0-0'],
+    [started, 'unknown'],
+    [cancelled, 'cancelled-0-0'], // read before the cancellation
+  ]) {
+    const before = await orderRepository.findById(order._id);
+    const execution = executionOf(pizzaId, 'exec-1');
+    assert.equal(await orderRepository.startWorkItem({ order, execution }), null);
+    assert.deepEqual(await orderRepository.findById(order._id), before);
+  }
+});
+
+test('an order created before BCK16 can be read and started', async () => {
+  const { _id } = await createOrder('old', ['QUEUED']);
+  const raw = await Order.collection.findOne({ _id });
+  assert.equal('execution' in raw.workItems[0], false);
+
+  const order = await orderRepository.findById(_id);
+  assert.deepEqual(await orderRepository.findExecutionsByWorkItemIds(['old-0-0']), new Map());
+  const execution = executionOf('old-0-0', 'exec-1');
+  assert.ok(await orderRepository.startWorkItem({ order, execution }));
+});
+
+test('the pizza id is indexed (BCK16)', async () => {
+  const indexes = await Order.collection.indexes();
+  assert.ok(indexes.some(({ name }) => name === 'workItems.id_1'));
 });

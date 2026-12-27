@@ -7,6 +7,7 @@ import {
 } from './api-versions.js';
 import { planningPaths } from './planning/planning.openapi.js';
 import { ordersPaths } from './orders/orders.openapi.js';
+import { preparationExecutionsPaths } from './preparation-executions/preparation-executions.openapi.js';
 import { preparationPlansPaths } from './preparation-plans/preparation-plans.openapi.js';
 import { planAmendmentsPaths } from './plan-amendments/plan-amendments.openapi.js';
 import { externalAuthPaths } from './auth/external-auth.openapi.js';
@@ -1815,6 +1816,7 @@ const baseSpec = {
     },
     ...planningPaths,
     ...ordersPaths,
+    ...preparationExecutionsPaths,
     ...preparationPlansPaths,
     ...planAmendmentsPaths,
     '/kitchen-configurations': {

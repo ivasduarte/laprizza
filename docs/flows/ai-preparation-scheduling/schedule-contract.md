@@ -91,9 +91,25 @@ classDiagram
         groupId : string
         acceptanceSeq : integer >= 0, unique
         releaseAt : ISO-8601
-        status : QUEUED
+        status : QUEUED, IN_PROGRESS or COMPLETED
+        execution : Execution, when started
         sizeId : string
         components : Component[]
+    }
+    class Execution {
+        assembly : AssemblyExecution [required]
+        cooking : CookingExecution or null
+    }
+    class AssemblyExecution {
+        employeeId : string
+        startedAt : ISO-8601
+        endedAt : ISO-8601 or null
+    }
+    class CookingExecution {
+        ovenId : string
+        slot : integer >= 1
+        startedAt : ISO-8601
+        endedAt : ISO-8601 or null
     }
     class Component {
         id : string
@@ -111,6 +127,9 @@ classDiagram
     Queue *-- "1..*" Pizza
     Group *-- "0..1" MarkerAssignment
     Pizza *-- "1..*" Component
+    Pizza *-- "0..1" Execution
+    Execution *-- AssemblyExecution
+    Execution *-- "0..1" CookingExecution
 ```
 
 - `kitchenConfiguration` is the BCK13 projection of the active configuration (`toSnapshotKitchenConfiguration`), the same as in `GET /ai-data/snapshot` ([BCK13 UC8](../kitchen-configuration/expose-kitchen-inputs-to-ai.md)). Resources of other types are ignored.
@@ -119,6 +138,31 @@ classDiagram
 - `stockUnits` of the `DOUGH` component is the number of dough units of the pizza size; the other quantities are not used.
 - `releaseAt` is the time the pizza was enqueued (`enqueuedAt`), `confirmedAt` the client submission recorded with the order.
 - `deliveryType` and `markerAssignment` come from the order (BCK12): the marker stays assigned while `releasedAt` is `null` and is released only when the whole order is complete (BCK18). `null` for a non-table order. They are labels for the consumers of the plan (WEB11, viewer): the AI service never uses them, so they never change the schedule (`marker_assignment_is_not_planning_data`).
+
+### 2.1 Execution of a started pizza
+
+`execution` is required when `status` is `IN_PROGRESS` or `COMPLETED` (422 `missing_execution` otherwise). Its real resource and times are fixed work: the plan never moves or restarts them.
+
+| `execution` | Meaning for the plan |
+|---|---|
+| `assembly.endedAt: null`, `cooking: null` | Assembly in progress: fixed employee and start, cooking planned |
+| `assembly.endedAt` set, `cooking: null` | Assembly done, cooking planned |
+| `cooking` set | Nothing left to plan for this pizza |
+
+- An activity in progress ends at the later of `startedAt` + calculated duration and the plan origin. When the duration has already passed, the warning `activity_overrun` reports `overrunSeconds`.
+- A start before `planOrigin` gives a negative offset, rounded down to the second.
+- Two started pizzas of the same employee may overlap (BCK16 records only the start, so the first one is still open when the second starts). They stay as they are; planned work never overlaps either of them.
+- The back end builds it with `createListExecutions` (`src/application/preparation-execution/execution-port.js`) from the executions of BCK16, which record only the start of the assembly: today it always sends the first row of the table. The responsible user, the departures and the reason are never sent.
+
+```json
+{
+  "status": "IN_PROGRESS",
+  "execution": {
+    "assembly": { "employeeId": "emp-2", "startedAt": "2026-12-10T10:09:22.600Z", "endedAt": null },
+    "cooking": null
+  }
+}
+```
 
 ## 3. Result
 
@@ -180,7 +224,7 @@ Exhaustive search, complete:
 | `unavailable`, `future_change_not_supported`, `blocking_interval_not_supported` | AI service | `resourceId` | The resource is left out of the plan |
 | `exhaustive_timed_out` | AI service | `evaluated`, `theoreticalPermutations` | The search stopped at the time limit; the plan is the best sequence evaluated, not the best of all |
 | `queue_truncated` | Back end | `maxOrders` | More than 200 orders were pending; the oldest were planned |
-| `order_left_out` | Back end | `groupId`, `orderId`, `deliveryMarker`, `pizzaIds`, `reason` (`work_already_started` \| `component_without_preparation_role`), `componentTypes` (second reason) | The order was not planned |
+| `order_left_out` | Back end | `groupId`, `orderId`, `deliveryMarker`, `pizzaIds`, `reason` (`work_already_started` \| `component_without_preparation_role` \| `size_without_preparation_rule`), `componentTypes` (second reason), `sizes` with `id` and `name` (third reason) | The order was not planned |
 
 ## 4. Errors
 
@@ -229,7 +273,7 @@ Exhaustive search, complete:
 | Rule | Back end | AI Scheduling Module |
 |---|---|---|
 | Algorithm and parameters | `scheduleRequestSchema` | `algorithm_parameters/3` |
-| Complete orders only, roles resolved | `splitPlannable` | `recipe_from_components/2` (rejects `null`) |
+| Complete orders only, roles resolved, sizes with a timing rule | `splitPlannable` | `recipe_from_components/2` (rejects `null`) |
 | Versions present | `toSnapshotKitchenConfiguration` | `versions_problems/4` |
 | Times, durations, availability | - | `instance_from_request/3` |
 | Feasibility of the schedule | - | `check_schedule/3` |
@@ -251,4 +295,4 @@ Exhaustive search, complete:
 | Algorithm and parameters, feasibility diagnostics | `result.algorithm`, `result.diagnostics` |
 | Per-table and total objective values | `result.tables[]`, `result.objective` |
 
-Not in contract 1.1: account or guest references (planning does not need them, so they are never sent) and fixed execution data (an order with work already started is left out, section 3; keeping started and completed work fixed is AI08).
+Not in contract 1.1: account or guest references (planning does not need them, so they are never sent) and the responsible user, departures and reason of an execution (section 2.1).

@@ -66,3 +66,17 @@ export function nextStockQuantity(current, amount, operation) {
   }
   return next;
 }
+
+/**
+ * BCK16: the stock one pizza consumes, from the components recorded in its order. A component
+ * with `stockUnits: null` is not stock controlled, so it needs nothing. Sorted by product, so
+ * that simultaneous starts compete for the products in the same order.
+ * @param {{id: string, stockUnits: number|null}[]} components
+ * @returns {{productId: string, units: number}[]}
+ */
+export function stockNeedsOf(components) {
+  return components
+    .filter(({ stockUnits }) => stockUnits !== null && stockUnits !== undefined)
+    .map(({ id, stockUnits }) => ({ productId: id, units: validateStockChange(stockUnits) }))
+    .sort((a, b) => (a.productId < b.productId ? -1 : 1));
+}

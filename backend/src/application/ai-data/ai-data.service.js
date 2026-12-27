@@ -291,6 +291,21 @@ export function toPlanningSize(doc) {
   return { id: String(doc._id), name: doc.name };
 }
 
+/**
+ * Leaves out the pizzas whose product is not in the active catalogue. They cannot be ordered
+ * (resolvePizza in order.domain.js) and one of them would make the whole snapshot invalid.
+ */
+export function splitPizzasByProduct(pizzas, productsById) {
+  const known = [];
+  const issues = [];
+  for (const pizza of pizzas) {
+    const pizzaId = String(pizza.productId);
+    if (productsById.has(pizzaId)) known.push(pizza);
+    else issues.push({ code: 'UNKNOWN_PIZZA_PRODUCT', pizzaId });
+  }
+  return { known, issues };
+}
+
 export function buildBom(pizzas, productsById, { reportUnmeasured = false } = {}) {
   const bom = [];
   const issues = [];
@@ -345,7 +360,9 @@ export function buildSnapshot(
 ) {
   const productsById = new Map(products.map((p) => [String(p._id), p]));
   const componentTypesById = new Map(componentTypes.map((t) => [String(t._id ?? t.id), t]));
-  const { bom, issues } = buildBom(pizzas, productsById);
+  const { known: knownPizzas, issues } = splitPizzasByProduct(pizzas, productsById);
+  const { bom, issues: bomIssues } = buildBom(knownPizzas, productsById);
+  issues.push(...bomIssues);
 
   const stockEntries = [];
   for (const s of stock) {
@@ -472,7 +489,11 @@ export function buildScenarioSnapshot(
 ) {
   const productsById = new Map(products.map((p) => [String(p._id), p]));
   const componentTypesById = new Map(componentTypes.map((t) => [String(t._id ?? t.id), t]));
-  const { bom, issues } = buildBom(pizzas, productsById, { reportUnmeasured: true });
+  const { known: knownPizzas, issues } = splitPizzasByProduct(pizzas, productsById);
+  const { bom, issues: bomIssues } = buildBom(knownPizzas, productsById, {
+    reportUnmeasured: true,
+  });
+  issues.push(...bomIssues);
   const retrievedAt = now.toISOString();
 
   const mappedKitchen = toSnapshotKitchenConfiguration(kitchenConfiguration, {
@@ -485,7 +506,7 @@ export function buildScenarioSnapshot(
     sizes: sizes.map(toPlanningSize).sort(cmp('id')),
     bom: bom.sort(cmp('pizzaId', 'sizeId', 'componentId')),
     aggregates: buildAggregates(products),
-    pizzas: buildPizzas(pizzas),
+    pizzas: buildPizzas(knownPizzas),
   };
   const stockEntries =
     stockMode === 'live'

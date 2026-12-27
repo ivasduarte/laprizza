@@ -289,6 +289,20 @@ test(planned_work_never_overlaps_fixed_work) :-
     assertion(\+ ( A2.cooking.ovenId == 'oven-1', A2.cooking.slot == 1,
                    A2.cooking.startOffset < 50 )).
 
+test(two_started_pizzas_of_one_employee_do_not_stop_the_planning) :-
+    later_body(B0), at("10:01:00", S1), at("10:01:20", S2),
+    execution("ord-0001-0-0", "IN_PROGRESS",
+              _{ assembly: _{ employeeId: "emp-1", startedAt: S1, endedAt: null }, cooking: null },
+              B0, B1),
+    execution("ord-0001-1-0", "IN_PROGRESS",
+              _{ assembly: _{ employeeId: "emp-1", startedAt: S2, endedAt: null }, cooking: null },
+              B1, B),
+    plan_schedule(B, R),
+    activity_of(R, 'ord-0001-0-0', A1), activity_of(R, 'ord-0001-1-0', A2),
+    assertion(A1.assembly.employeeId == 'emp-1'),
+    assertion(A2.assembly.employeeId == 'emp-1'),
+    assertion(A2.assembly.startOffset < A1.assembly.endOffset).
+
 test(waiting_counts_from_the_original_confirmation) :-
     with_started_work(B), plan_schedule(B, R),
     member(T, R.tables), T.groupId == 'grp-t01', !,

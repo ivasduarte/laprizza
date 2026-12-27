@@ -278,9 +278,24 @@ Authorization: Bearer {{customerToken}}
 
 ?? status == 403
 
+### 6.4b Login do Manager (200 OK)
+# A conta inicial admin@laprizza.pt também pode ter o role CUSTOMER, por isso não serve para os 403.
+# @name loginManagerOnly
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "manager@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+
+?? status == 200
+
+@managerToken = {{loginManagerOnly.accessToken}}
+
 ### 6.5 GET /me como Manager (403 Forbidden - o Manager não é cliente)
 GET {{baseUrl}}/customers/me
-Authorization: Bearer {{adminToken}}
+Authorization: Bearer {{managerToken}}
 
 ?? status == 403
 
@@ -290,7 +305,7 @@ Authorization: Bearer {{customerToken}}
 Content-Type: application/json
 
 {
-  "phoneNumber": "96{{ 1000000 9999999}}"
+  "phoneNumber": "96{{$randomInt 1000000 9999999}}"
 }
 
 ?? status == 200
@@ -321,7 +336,7 @@ Content-Type: application/json
 
 ### 6.9 PATCH /me como Manager (403 Forbidden)
 PATCH {{baseUrl}}/customers/me
-Authorization: Bearer {{adminToken}}
+Authorization: Bearer {{managerToken}}
 Content-Type: application/json
 
 {

@@ -80,6 +80,7 @@ export const AUTHORIZATION_MATRIX = Object.freeze([
   // Internal order views and the pizza preparation feed: staff only (no Guests).
   ['GET', '/orders', STAFF],
   ['GET', '/pizza-queue', STAFF],
+  ['POST', '/pizza-queue/:workItemId/start', STAFF],
 
   // BCK14: staff consult the preparation plans; only the Manager generates, saves and
   // activates them.

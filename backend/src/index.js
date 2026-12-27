@@ -50,6 +50,7 @@ import sharedResourcesRouterFactory from './api/shared-resources/shared-resource
 import planningRouterFactory, {
   createDefaultSchedulePlanningService,
 } from './api/planning/planning.routes.js';
+import preparationExecutionsRouterFactory from './api/preparation-executions/preparation-executions.routes.js';
 import ordersRouterFactory, { pizzaQueueRouterFactory } from './api/orders/orders.routes.js';
 import preparationPlansRouterFactory from './api/preparation-plans/preparation-plans.routes.js';
 import planAmendmentsRouterFactory from './api/plan-amendments/plan-amendments.routes.js';
@@ -57,6 +58,8 @@ import { createMissingWorkService } from './application/plan-amendment/missing-w
 import { createPlanAmendmentService } from './application/plan-amendment/plan-amendment.service.js';
 import { createPizzaQueueService } from './application/orders/pizza-queue.service.js';
 import * as defaultPizzaComponentTypeRepository from './infrastructure/pizza-component-type/pizza-component-type.repository.js';
+import { createPreparationExecutionService } from './application/preparation-execution/preparation-execution.service.js';
+import { createListExecutions } from './application/preparation-execution/execution-port.js';
 import { createActivationChecks } from './application/preparation-plan/activation-checks.js';
 import { createPlanningAlertNotifier } from './application/preparation-plan/planning-alert-notifier.service.js';
 import { createPlanningAlertService } from './application/preparation-plan/planning-alert.service.js';
@@ -69,6 +72,7 @@ import {
   DEFAULT_ALERT_MAX_WAIT_SECONDS,
   DEFAULT_ALERT_MIN_ORDERS,
 } from './domain/preparation-plan/planning-alert.domain.js';
+import { DEFAULT_START_TOLERANCE_MINUTES } from './domain/preparation-execution/preparation-execution.domain.js';
 import { GenerationMode } from './domain/preparation-plan/preparation-plan.domain.js';
 import { createEmailService } from './infrastructure/email/email.service.js';
 import * as defaultOrderRepository from './infrastructure/orders/order.repository.js';
@@ -83,6 +87,15 @@ const toList = (value) =>
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+
+/** Minutes to seconds. An invalid value stops the start-up instead of using the default. */
+function startToleranceSeconds(value) {
+  const minutes = value?.trim() ? Number(value) : DEFAULT_START_TOLERANCE_MINUTES;
+  if (!Number.isFinite(minutes) || minutes < 0) {
+    throw new Error('Fatal: PREPARATION_START_TOLERANCE_MINUTES must be zero or a positive number.');
+  }
+  return minutes * 60;
+}
 
 function parseTrustProxy(value) {
   if (value === undefined || value === '' || value === 'false') return false;
@@ -153,6 +166,10 @@ export function loadConfig(env = process.env) {
       url: env.AI_SERVICE_URL ?? 'http://127.0.0.1:5000',
       apiKey: env.AI_SERVICE_KEY || undefined,
       timeoutMs: toInt(env.AI_SERVICE_TIMEOUT_SECONDS, 15) * 1000,
+    },
+    preparations: {
+      // BCK16: accepted deviation from the planned start.
+      startToleranceSeconds: startToleranceSeconds(env.PREPARATION_START_TOLERANCE_MINUTES),
     },
     planningAlert: {
       minOrders: DEFAULT_ALERT_MIN_ORDERS,
@@ -400,9 +417,27 @@ export function createApp(config = loadConfig(), repos = {}) {
       pizzaComponentTypeRepository: scheduleDeps.pizzaComponentTypeRepository,
     });
   const aiDataRepository = repos.aiDataRepository ?? createDefaultAiDataRepository();
+  // BCK16: planning, activation and missing work see the pizzas that have already started.
+  const listExecutions = createListExecutions({ orderRepository: repos.orderRepository });
+  const loadKitchenConfiguration = async () =>
+    toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration());
+  api.use(
+    '/pizza-queue',
+    preparationExecutionsRouterFactory({
+      preparationExecutionService:
+        repos.preparationExecutionService ??
+        createPreparationExecutionService({
+          loadKitchenConfiguration,
+          startToleranceSeconds: config.preparations.startToleranceSeconds,
+          orderRepository: repos.orderRepository,
+          planRepository: repos.preparationPlanRepository,
+          controlRepository: repos.activePlanControlRepository,
+        }),
+    }),
+  );
   const activationChecks = createActivationChecks({
-    loadKitchenConfiguration: async () =>
-      toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration()),
+    listExecutions,
+    loadKitchenConfiguration,
     orderRepository: repos.orderRepository ?? defaultOrderRepository,
   });
   const planningAlertService =
@@ -456,6 +491,8 @@ export function createApp(config = loadConfig(), repos = {}) {
       missingWorkService:
         repos.missingWorkService ??
         createMissingWorkService({
+          listExecutions,
+          loadKitchenConfiguration,
           pizzaQueueService: createPizzaQueueService({
             orderRepository: repos.orderRepository ?? defaultOrderRepository,
             pizzaComponentTypeRepository:

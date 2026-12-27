@@ -30,84 +30,86 @@ This document shows who uses the LaPrizza information system and which business 
       - [Flow Mapping](#flow-mapping-10)
     - [BCK12: Customer Orders and Pizza Preparation Queue](#bck12-customer-orders-and-pizza-preparation-queue)
       - [Flow Mapping](#flow-mapping-11)
+    - [BCK16: Pizza Preparation Start](#bck16-pizza-preparation-start)
+      - [Flow Mapping](#flow-mapping-12)
     - [WEB01: SPA Setup and Integration](#web01-spa-setup-and-integration)
       - [Use Case Descriptions](#use-case-descriptions)
-      - [Flow Mapping](#flow-mapping-12)
+      - [Flow Mapping](#flow-mapping-13)
     - [WEB02: Consistent Layout and Navigation](#web02-consistent-layout-and-navigation)
       - [Use Case Descriptions](#use-case-descriptions-1)
-      - [Flow Mapping](#flow-mapping-13)
+      - [Flow Mapping](#flow-mapping-14)
     - [WEB03: Role-Based Navigation](#web03-role-based-navigation)
       - [Use Case Descriptions](#use-case-descriptions-2)
-      - [Flow Mapping](#flow-mapping-14)
+      - [Flow Mapping](#flow-mapping-15)
     - [WEB04: User Feedback and Validation](#web04-user-feedback-and-validation)
       - [Use Case Descriptions](#use-case-descriptions-3)
-      - [Flow Mapping](#flow-mapping-15)
+      - [Flow Mapping](#flow-mapping-16)
     - [WEB06: Kitchen Configuration and 3D Integration](#web06-kitchen-configuration-and-3d-integration)
       - [Use Case Descriptions](#use-case-descriptions-4)
-      - [Flow Mapping](#flow-mapping-16)
+      - [Flow Mapping](#flow-mapping-17)
     - [WEB07: Artificial Intelligence Configuration and Execution](#web07-artificial-intelligence-configuration-and-execution)
       - [Use Case Descriptions](#use-case-descriptions-5)
-      - [Flow Mapping](#flow-mapping-17)
+      - [Flow Mapping](#flow-mapping-18)
     - [AA01: Local Authentication](#aa01-local-authentication)
       - [Use Case Descriptions](#use-case-descriptions-6)
-      - [Flow Mapping](#flow-mapping-18)
+      - [Flow Mapping](#flow-mapping-19)
     - [AA02: External Identity Provider Integration](#aa02-external-identity-provider-integration)
       - [Use Case Descriptions](#use-case-descriptions-7)
-      - [Flow Mapping](#flow-mapping-19)
+      - [Flow Mapping](#flow-mapping-20)
     - [AA03: Internal Role Resolution](#aa03-internal-role-resolution)
       - [Use Case Descriptions](#use-case-descriptions-8)
-      - [Flow Mapping](#flow-mapping-20)
+      - [Flow Mapping](#flow-mapping-21)
     - [AA04: Secure Session Handling](#aa04-secure-session-handling)
       - [Use Case Descriptions](#use-case-descriptions-9)
-      - [Flow Mapping](#flow-mapping-21)
+      - [Flow Mapping](#flow-mapping-22)
     - [AA05: Authorization Enforcement](#aa05-authorization-enforcement)
       - [Use Case Descriptions](#use-case-descriptions-10)
-      - [Flow Mapping](#flow-mapping-22)
+      - [Flow Mapping](#flow-mapping-23)
     - [AA06: Role Assignment and Activation Invitation](#aa06-role-assignment-and-activation-invitation)
       - [Use Case Descriptions](#use-case-descriptions-11)
-      - [Flow Mapping](#flow-mapping-23)
+      - [Flow Mapping](#flow-mapping-24)
     - [AA07: Secure Account Activation](#aa07-secure-account-activation)
       - [Use Case Descriptions](#use-case-descriptions-12)
-      - [Flow Mapping](#flow-mapping-24)
+      - [Flow Mapping](#flow-mapping-25)
     - [VIS01: 3D Module Integration](#vis01-3d-module-integration)
       - [Use Case Descriptions](#use-case-descriptions-13)
-      - [Flow Mapping](#flow-mapping-25)
+      - [Flow Mapping](#flow-mapping-26)
     - [VIS02: Kitchen Layout and Equipment](#vis02-kitchen-layout-and-equipment)
       - [Use Case Descriptions](#use-case-descriptions-14)
-      - [Flow Mapping](#flow-mapping-26)
+      - [Flow Mapping](#flow-mapping-27)
     - [VIS03: Automated Pizza Assembly Line Representation](#vis03-automated-pizza-assembly-line-representation)
       - [Use Case Descriptions](#use-case-descriptions-15)
-      - [Flow Mapping](#flow-mapping-27)
+      - [Flow Mapping](#flow-mapping-28)
     - [VIS04: Textures and Materials](#vis04-textures-and-materials)
       - [Use Case Descriptions](#use-case-descriptions-16)
-      - [Flow Mapping](#flow-mapping-28)
+      - [Flow Mapping](#flow-mapping-29)
     - [VIS05: Scene Lighting](#vis05-scene-lighting)
       - [Use Case Descriptions](#use-case-descriptions-17)
-      - [Flow Mapping](#flow-mapping-29)
+      - [Flow Mapping](#flow-mapping-30)
     - [VIS06: Interactive Light Controls](#vis06-interactive-light-controls)
       - [Use Case Descriptions](#use-case-descriptions-18)
-      - [Flow Mapping](#flow-mapping-30)
+      - [Flow Mapping](#flow-mapping-31)
     - [VIS07: Perspective Camera Interaction](#vis07-perspective-camera-interaction)
       - [Use Case Descriptions](#use-case-descriptions-19)
-      - [Flow Mapping](#flow-mapping-31)
+      - [Flow Mapping](#flow-mapping-32)
     - [VIS08: AI-Directed Pizza Assembly-Line Animation](#vis08-ai-directed-pizza-assembly-line-animation)
       - [Use Case Descriptions](#use-case-descriptions-20)
-      - [Flow Mapping](#flow-mapping-32)
+      - [Flow Mapping](#flow-mapping-33)
     - [AI01: Prolog Bill of Materials and Stock Requirements](#ai01-prolog-bill-of-materials-and-stock-requirements)
       - [Use Case Descriptions](#use-case-descriptions-21)
-      - [Flow Mapping](#flow-mapping-33)
+      - [Flow Mapping](#flow-mapping-34)
     - [AI02: Prolog Requirements Planning and Supplier Selection](#ai02-prolog-requirements-planning-and-supplier-selection)
       - [Use Case Descriptions](#use-case-descriptions-22)
-      - [Flow Mapping](#flow-mapping-34)
+      - [Flow Mapping](#flow-mapping-35)
     - [AI05: Artificial Intelligence Service Access](#ai05-artificial-intelligence-service-access)
       - [Use Case Descriptions](#use-case-descriptions-23)
-      - [Flow Mapping](#flow-mapping-35)
+      - [Flow Mapping](#flow-mapping-36)
     - [AI06: Back-End Data and Prolog Knowledge Base](#ai06-back-end-data-and-prolog-knowledge-base)
       - [Use Case Descriptions](#use-case-descriptions-24)
-      - [Flow Mapping](#flow-mapping-36)
+      - [Flow Mapping](#flow-mapping-37)
     - [AI07: Prolog Scheduling of Pizza Assembly and Cooking](#ai07-prolog-scheduling-of-pizza-assembly-and-cooking)
       - [Use Case Descriptions](#use-case-descriptions-25)
-      - [Flow Mapping](#flow-mapping-37)
+      - [Flow Mapping](#flow-mapping-38)
 
 ## Actors
 
@@ -116,7 +118,7 @@ This document shows who uses the LaPrizza information system and which business 
 | **System User**                | Any registered entity capable of authenticating into the system. Acts as the base role.                                                                                                                                                                                                               |
 | **Administrator**              | Website role that manages user accounts, their roles and their activation invitations (AA06). Grants no restaurant management: a person who also manages the restaurant needs the Manager role too.                                                                                                   |
 | **LaPrizza Manager**           | Back-office user who manages customers, products, categories, allergens, pizza configurations, stock, kitchen configurations, forecasts, supplier scenarios and planning. User administration is not part of this role (AA06).                                                                        |
-| **Employee**                   | Restaurant staff member with read-only operational access: the catalogue, products and pizza configurations, and the stock of active products (AA05).                                                                                                                                                 |
+| **Employee**                   | Restaurant staff member. Consults the catalogue, products and pizza configurations, the stock of active products (AA05), the orders and the pizza queue (BCK12), and starts the preparation of a pizza (BCK16).                                                                                                                                                 |
 | **Customer**                   | External client interacting with the system to consult the catalog and their own customer data.                                                                                                                                                                                                       |
 | **Guest**                      | Person without a session. Has only the Guest permissions: browse the public catalogue (with the allergens of each product) and use the authentication entry points (AA05).                                                                                                                            |
 | **3D Visualization Module**    | Secondary (system) actor. The embedded 3D viewer that consumes the active kitchen configuration to render the kitchen, and renders its lighting.                                                                                                                                                      |
@@ -318,6 +320,28 @@ flowchart LR
 | **BCK12**  | UC4: List Own Orders                | Customer                   | [List Own Orders](../flows/customer-orders/consult-orders.md#uc4---list-own-orders)  |
 | **BCK12**  | UC5: List Orders (internal)         | Restaurant Staff / Manager | [List Orders](../flows/customer-orders/consult-orders.md#uc5---list-orders-internal) |
 | **BCK12**  | UC6: Consult Pizza Preparation Feed | Restaurant Staff / Manager | [Pizza Preparation Feed](../flows/customer-orders/pizza-preparation-feed.md)         |
+
+### BCK16: Pizza Preparation Start
+
+The Restaurant Staff or the Manager records that a kitchen employee has started a waiting pizza of the Active plan. The start keeps the plan version, the time, the responsible user and the actual employee, deducts the stock of the pizza once and puts it `IN_PROGRESS`. A start that departs from the plan (another employee, another order of work or a time outside the tolerance) needs a reason. Consulting the queue or a plan, or playing the 3D viewer, never starts a pizza. The progress (BCK17) and the completion (BCK18) are not part of this story.
+
+```mermaid
+flowchart LR
+    Staff([Restaurant Staff / Manager])
+
+    subgraph BCK16 [BCK16: Pizza Preparation Start]
+        direction TB
+        UC1([UC1: Start a Pizza Preparation])
+    end
+
+    Staff --> UC1
+```
+
+#### Flow Mapping
+
+| User Story | Use Case | Primary Actor | Flow Document (SAD) |
+| :--------- | :------- | :------------ | :------------------ |
+| **BCK16** | UC1: Start a Pizza Preparation | Restaurant Staff / Manager | [Start a Pizza Preparation](../flows/customer-orders/start-preparation.md) (UC7 of the customer orders flows) |
 
 ### WEB01: SPA Setup and Integration
 

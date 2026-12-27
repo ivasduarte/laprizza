@@ -2,7 +2,11 @@ import { WorkItemStatus } from '../../domain/orders/order.domain.js';
 import { pizzaIdsOf } from '../../domain/plan-amendment/plan-amendment.domain.js';
 import * as defaultControlRepository from '../../infrastructure/preparation-plan/active-plan-control.repository.js';
 import * as defaultPlanRepository from '../../infrastructure/preparation-plan/preparation-plan.repository.js';
-import { splitPlannable } from '../planning/schedule-planning.service.js';
+import {
+  noExecutionData,
+  sizesWithRule,
+  splitPlannable,
+} from '../planning/schedule-planning.service.js';
 
 export const MissingReason = Object.freeze({
   NO_ACTIVE_PLAN: 'NO_ACTIVE_PLAN',
@@ -14,29 +18,40 @@ const iso = (value) => (value ? new Date(value).toISOString() : null);
 /**
  * Pending pizza work without an Active plan (BCK15): every QUEUED pizza that the Active plan does
  * not allocate. Read-only. Each item says whether a new plan can include it now or why not
- * (the BCK14 reasons: work of the order already started, component without preparation role).
+ * (the BCK14 reasons: work of the order started without execution data, component without
+ * preparation role, size without a timing rule in the active kitchen).
  *
- * @param {{pizzaQueueService: {listPendingOrders: Function}}} deps
+ * @param {{pizzaQueueService: {listPendingOrders: Function}, listExecutions?: Function,
+ *   loadKitchenConfiguration?: () => Promise<object|null>}} deps -
+ *   listExecutions: the AI08 execution port.
  */
 export function createMissingWorkService({
   pizzaQueueService,
   planRepository = defaultPlanRepository,
   controlRepository = defaultControlRepository,
+  listExecutions = noExecutionData,
+  loadKitchenConfiguration = async () => null,
   clock = { now: () => new Date() },
 }) {
   async function getMissingWork() {
-    const [{ items, truncated, maxOrders }, { activePlanId }] = await Promise.all([
+    const [{ items, truncated, maxOrders }, { activePlanId }, kitchen] = await Promise.all([
       pizzaQueueService.listPendingOrders(),
       controlRepository.findControl(),
+      loadKitchenConfiguration(),
     ]);
     const activePlan = activePlanId ? await planRepository.findPlanById(activePlanId) : null;
     const planned = new Set(pizzaIdsOf(activePlan));
+    const startedIds = items
+      .filter((row) => row.status !== WorkItemStatus.QUEUED)
+      .map((row) => row.workItemId);
+    const executions = startedIds.length > 0 ? await listExecutions(startedIds) : new Map();
     const blocked = new Map(
-      splitPlannable(items).leftOut.map((entry) => [
+      splitPlannable(items, executions, sizesWithRule(kitchen)).leftOut.map((entry) => [
         entry.groupId,
         {
           reason: entry.reason,
           ...(entry.componentTypes ? { componentTypes: entry.componentTypes } : {}),
+          ...(entry.sizes ? { sizes: entry.sizes } : {}),
         },
       ]),
     );

@@ -88,12 +88,12 @@ const overlaps = (window, activity) =>
 /**
  * In-progress work on a resource whose availability changes while that work is planned on it.
  * The change is a fact and is always recorded, but it only acts on unstarted activities: the
- * revision never moves or restarts work in progress (BCK14 leaves those orders out). These
+ * revision never moves or restarts work in progress (it enters the plan as fixed work). These
  * activities are reported so the Manager decides on the spot. Completed work is history and
  * is never replanned, so it is not reported.
  *
- * Without execution events (BCK16/17) the started stage is unknown, so both activities of an
- * IN_PROGRESS pizza count.
+ * The status does not say which stage has started (the end of the assembly is BCK17), so both
+ * activities of an IN_PROGRESS pizza count.
  *
  * @param {object[]} changes - Availability changes (BCK13 override entries).
  * @param {object|null} activePlan - The Active plan (with planOrigin and result).

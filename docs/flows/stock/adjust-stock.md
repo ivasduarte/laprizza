@@ -22,6 +22,8 @@ A Manager or Employee changes the stock of a stock-controlled product in one of 
 
 The stock record is created on first use. The result must stay between 0 and `MAX_STOCK_QUANTITY` (100 000 units, `stock.domain.js`); outside that range the change is refused (`STOCK_NEGATIVE`, `STOCK_ABOVE_MAXIMUM`). The rule lives in the domain function `nextStockQuantity`.
 
+`increase` and `decrease` are written with an atomic conditional increment (`changeQuantity`), so a deduction made by a pizza start at the same time is not lost (BCK16). If the stock changed so much that the movement no longer fits, it is checked again with the current quantity. `set` replaces the quantity.
+
 In the SPA (`stock-adjust-form.jsx`, `stock-rules.js`), every movement of 1000 units or more (`UNUSUAL_CHANGE_UNITS`) is shown back to the user (from → to) for confirmation before it is sent; a stock out below that is confirmed as before.
 
 ## Diagram
@@ -83,7 +85,11 @@ sequenceDiagram
       alt Invalid amount, below 0 or above MAX_STOCK_QUANTITY
         service-->>controller: AppError(400, STOCK_INVALID_AMOUNT | STOCK_NEGATIVE | STOCK_ABOVE_MAXIMUM)
       else Success
-        service->>repo: updateQuantity(productId, newQuantity)
+        alt operation is set
+          service->>repo: updateQuantity(productId, newQuantity)
+        else increase or decrease
+          service->>repo: changeQuantity(productId, delta, { max })
+        end
         activate repo
         repo-->>service: Updated Stock Entity
         deactivate repo

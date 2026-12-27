@@ -117,3 +117,16 @@ test('loadConfig alerts from 5 waiting orders or 3 minutes by default', () => {
     maxWaitSeconds: 180,
   });
 });
+
+test('BCK16: the start tolerance is 2 minutes by default and an invalid value is refused', () => {
+  const tolerance = (value) =>
+    loadConfig({ JWT_SECRET: 'x', PREPARATION_START_TOLERANCE_MINUTES: value }).preparations
+      .startToleranceSeconds;
+  assert.equal(tolerance(undefined), 120);
+  assert.equal(tolerance(''), 120);
+  assert.equal(tolerance('0'), 0);
+  assert.equal(tolerance('1.5'), 90);
+  for (const invalid of ['-1', 'five']) {
+    assert.throws(() => tolerance(invalid), /PREPARATION_START_TOLERANCE_MINUTES/);
+  }
+});

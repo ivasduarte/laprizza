@@ -179,7 +179,8 @@ Authorization: Bearer {{adminToken}}
 ?? status == 404
 
 ### 4.5 GET Por Nome parcial não faz match (404 Not Found)
-GET {{baseUrl}}/allergens/name/Gluten
+# Usa parte do nome criado neste flow: "Gluten" pode existir na base de dados (seed do menu).
+GET {{baseUrl}}/allergens/name/{{createdName.slice(0, -1)}}
 Authorization: Bearer {{adminToken}}
 ?? status == 404
 
