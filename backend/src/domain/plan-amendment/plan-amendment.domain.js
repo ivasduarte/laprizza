@@ -86,24 +86,53 @@ const overlaps = (window, activity) =>
   activity.end > window.start && (window.end === null || activity.start < window.end);
 
 /**
- * In-progress work on a resource whose availability changes while that work is planned on it.
+ * The planned activity with its real resource and times, or nothing when it is not running.
+ * It ends at the real start + planned duration, or now when that has already passed.
+ */
+function runningActivity(planned, execution, now) {
+  const activity = { ...planned, plannedStart: planned.start, plannedEnd: planned.end };
+  if (!execution) return [activity];
+  const actual = execution[planned.stage];
+  if (!actual || actual.endedAt) return [];
+  const start = new Date(actual.startedAt);
+  const expectedEnd = start.getTime() + (planned.end - planned.start);
+  return [
+    {
+      ...activity,
+      resourceId: planned.stage === 'assembly' ? actual.employeeId : actual.ovenId,
+      start,
+      end: new Date(Math.max(expectedEnd, now.getTime())),
+    },
+  ];
+}
+
+/**
+ * In-progress work on a resource whose availability changes while that work uses it.
  * The change is a fact and is always recorded, but it only acts on unstarted activities: the
  * revision never moves or restarts work in progress (it enters the plan as fixed work). These
  * activities are reported so the Manager decides on the spot. Completed work is history and
  * is never replanned, so it is not reported.
  *
- * The status does not say which stage has started (the end of the assembly is BCK17), so both
- * activities of an IN_PROGRESS pizza count.
+ * The execution gives the real resource and start of each stage (BCK16); a stage it does not
+ * record has not started. Without an execution, both planned activities of the pizza count.
  *
  * @param {object[]} changes - Availability changes (BCK13 override entries).
  * @param {object|null} activePlan - The Active plan (with planOrigin and result).
  * @param {Map<string, string>} statusById - Current status of each work item.
+ * @param {Map<string, object>} executions - Executions of the started pizzas (AI08 port).
+ * @param {Date} now
  * @returns {object[]} One entry per change and in-progress activity; empty when none.
  */
-export function findStartedWorkOnChangedResources(changes, activePlan, statusById) {
-  const inProgress = activityWindows(activePlan).filter(
-    (activity) => statusById.get(activity.pizzaId) === WorkItemStatus.IN_PROGRESS,
-  );
+export function findStartedWorkOnChangedResources(
+  changes,
+  activePlan,
+  statusById,
+  executions = new Map(),
+  now = new Date(),
+) {
+  const inProgress = activityWindows(activePlan)
+    .filter((activity) => statusById.get(activity.pizzaId) === WorkItemStatus.IN_PROGRESS)
+    .flatMap((planned) => runningActivity(planned, executions.get(planned.pizzaId), now));
   return changes.flatMap((change, changeIndex) => {
     const window = changeWindow(change);
     return inProgress
@@ -114,8 +143,8 @@ export function findStartedWorkOnChangedResources(changes, activePlan, statusByI
         resourceId: activity.resourceId,
         pizzaId: activity.pizzaId,
         stage: activity.stage,
-        plannedStartAt: activity.start.toISOString(),
-        plannedEndAt: activity.end.toISOString(),
+        plannedStartAt: activity.plannedStart.toISOString(),
+        plannedEndAt: activity.plannedEnd.toISOString(),
       }));
   });
 }

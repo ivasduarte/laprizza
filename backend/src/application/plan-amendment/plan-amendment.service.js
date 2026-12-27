@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { AppError } from '../app-error.js';
 import { DomainError } from '../../domain/domain-error.js';
 import { collectSingleAvailabilityOverrideViolations } from '../../domain/kitchen-configuration/kitchen-configuration.domain.js';
-import { OrderStatus } from '../../domain/orders/order.domain.js';
+import { OrderStatus, WorkItemStatus } from '../../domain/orders/order.domain.js';
 import {
   AmendmentErrorCode,
   AmendmentStatus,
@@ -36,6 +36,7 @@ import {
   isDuplicateRequestKey,
 } from '../../infrastructure/preparation-plan/preparation-plan.repository.js';
 import { hashCommand } from '../orders/order.service.js';
+import { noExecutionData } from '../planning/schedule-planning.service.js';
 import {
   PlanApiErrorCode,
   assertSameRequest,
@@ -159,7 +160,7 @@ const statusMap = (states) =>
  *  3. stores the revision as PROPOSED with the old/new values and the plans it would supersede;
  *  4. on explicit confirmation records the changes in the kitchen configuration and saves and
  *     activates the revision through the BCK14 lifecycle (its version checks included).
- * Completed and in-progress work is never replanned (BCK14 leaves those orders out).
+ * Completed and in-progress work is never replanned: it enters the revision as fixed work.
  *
  * @param {{
  *   generateRevision: (params: {kitchenDocument: object, algorithm: object,
@@ -167,12 +168,14 @@ const statusMap = (states) =>
  *     request: {key: string, requestHash: string}}) => Promise<object>,
  *   preparationPlanService: {savePlan: Function, activatePlan: Function},
  *   loadKitchenDocument: () => Promise<object|null>,
+ *   listExecutions?: (workItemIds: string[]) => Promise<Map<string, object>>,
  * }} deps
  */
 export function createPlanAmendmentService({
   generateRevision,
   preparationPlanService,
   loadKitchenDocument,
+  listExecutions = noExecutionData,
   planRepository = defaultPlanRepository,
   controlRepository = defaultControlRepository,
   amendmentRepository = defaultAmendmentRepository,
@@ -277,7 +280,17 @@ export function createPlanAmendmentService({
 
     const activePlan = activePlanId ? await planRepository.findPlanById(activePlanId) : null;
     const statusById = await workItemStatuses([activePlan]);
-    const startedWork = findStartedWorkOnChangedResources(entries, activePlan, statusById);
+    const startedIds = [...statusById]
+      .filter(([, status]) => status === WorkItemStatus.IN_PROGRESS)
+      .map(([pizzaId]) => pizzaId);
+    const executions = startedIds.length > 0 ? await listExecutions(startedIds) : new Map();
+    const startedWork = findStartedWorkOnChangedResources(
+      entries,
+      activePlan,
+      statusById,
+      executions,
+      now,
+    );
 
     const revision = await generateRevision({
       kitchenDocument: withAvailabilityChanges(kitchenDocument, entries),
@@ -424,10 +437,26 @@ export function createPlanAmendmentService({
   }
 
   /**
-   * Checks made before anything is recorded, so a refused confirmation changes nothing. Work
-   * that started after the preview is caught by the BCK14 activation checks (pizzas no longer
-   * waiting), so the revision never takes it over.
+   * Refuses a revision whose waiting pizzas started after the preview, before the changes are
+   * recorded. A start made after this check is still caught by the BCK14 activation checks.
    */
+  async function assertStillWaiting(revision) {
+    const statusById = await workItemStatuses([revision]);
+    const started = (revision.input?.snapshot?.queue?.pizzas ?? [])
+      .filter(({ status }) => (status ?? WorkItemStatus.QUEUED) === WorkItemStatus.QUEUED)
+      .map(({ id }) => id)
+      .filter((id) => statusById.has(id) && statusById.get(id) !== WorkItemStatus.QUEUED);
+    if (started.length > 0) {
+      throw new AppError(
+        'Some pizzas started since the amendment was calculated; create a new amendment.',
+        409,
+        { reason: 'pizzas_not_waiting', pizzaIds: started },
+        AmendmentErrorCode.AMENDMENT_STALE,
+      );
+    }
+  }
+
+  /** Checks of the revision made before anything is recorded. */
   function precheck(amendment, revision, alreadyActivated) {
     if (!revision) {
       throw new AppError(
@@ -504,7 +533,10 @@ export function createPlanAmendmentService({
     const revision = await planRepository.findPlanById(amendment.revisionPlanId);
     precheck(amendment, revision, alreadyActivated);
 
-    if (!alreadyActivated) await recordChanges(amendment);
+    if (!alreadyActivated) {
+      if (!amendment.changesRecordedAt) await assertStillWaiting(revision);
+      await recordChanges(amendment);
+    }
     try {
       if (revision.status === PlanStatus.PROPOSED) {
         await preparationPlanService.savePlan({

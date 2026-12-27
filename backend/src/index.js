@@ -92,7 +92,9 @@ const toList = (value) =>
 function startToleranceSeconds(value) {
   const minutes = value?.trim() ? Number(value) : DEFAULT_START_TOLERANCE_MINUTES;
   if (!Number.isFinite(minutes) || minutes < 0) {
-    throw new Error('Fatal: PREPARATION_START_TOLERANCE_MINUTES must be zero or a positive number.');
+    throw new Error(
+      'Fatal: PREPARATION_START_TOLERANCE_MINUTES must be zero or a positive number.',
+    );
   }
   return minutes * 60;
 }
@@ -448,7 +450,7 @@ export function createApp(config = loadConfig(), repos = {}) {
       planRepository: repos.preparationPlanRepository,
       ...config.planningAlert,
     });
-    // Started only by the server (see the end of this file), never by the tests.
+  // Started only by the server (see the end of this file), never by the tests.
   app.locals.planningAlertNotifier = createPlanningAlertNotifier({
     planningAlertService,
     listManagerEmails: repos.listManagerEmails ?? listActiveManagerEmails,
@@ -518,6 +520,7 @@ export function createApp(config = loadConfig(), repos = {}) {
             }).generatePlan({ generationMode: GenerationMode.MANUAL, ...params }),
           preparationPlanService,
           loadKitchenDocument: () => aiDataRepository.getActiveKitchenConfiguration(),
+          listExecutions,
           planRepository: repos.preparationPlanRepository,
           controlRepository: repos.activePlanControlRepository,
           amendmentRepository: repos.planAmendmentRepository,
