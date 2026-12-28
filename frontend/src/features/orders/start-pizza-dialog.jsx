@@ -45,12 +45,15 @@ export default function StartPizzaDialog({
   const [employeeId, setEmployeeId] = useState(plannedEmployeeId);
   const [departures, setDepartures] = useState([]);
   const [reason, setReason] = useState('');
+  const [openAssemblyId, setOpenAssemblyId] = useState('');
   const { errors, setErrors, clearField } = useFieldErrors(formRef);
   const { submit, submitting, error, clearError } = useSubmit();
   const kitchen = useGetKitchenConfigurationsActive();
   const employees = assemblyEmployeeIds(kitchen.data);
   const askReason = departures.length > 0;
-  const errorKey = startErrorKey(error);
+  const errorKey = startErrorKey(
+    openAssemblyId ? { code: 'EMPLOYEE_BUSY' } : error
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -67,6 +70,7 @@ export default function StartPizzaDialog({
   function changeEmployee(event) {
     setEmployeeId(event.target.value);
     setDepartures([]); // another employee, other departures
+    setOpenAssemblyId('');
     clearField('employeeId');
     clearError();
   }
@@ -81,6 +85,7 @@ export default function StartPizzaDialog({
       setErrors({ reason: { type: 'any.required' } });
       return;
     }
+    setOpenAssemblyId('');
     const result = await submit(() =>
       requestStart(postPizzaQueueWorkItemIdStart, {
         workItemId: row.workItemId,
@@ -93,6 +98,9 @@ export default function StartPizzaDialog({
     if (result.ok && result.value.execution) {
       close(); // first: it gives the focus back to the page
       onStarted();
+    } else if (result.ok && result.value.openAssemblyId) {
+      setOpenAssemblyId(result.value.openAssemblyId);
+      onRefused();
     } else if (result.ok) {
       setDepartures(result.value.departures);
     } else if (['conflict', 'notFound'].includes(result.error?.kind)) {
@@ -132,7 +140,7 @@ export default function StartPizzaDialog({
           >
             {errorKey ? (
               <p className="message message-error" role="alert">
-                {t(errorKey)}
+                {t(errorKey, { workItemId: openAssemblyId })}
               </p>
             ) : (
               <FormErrors error={error} />

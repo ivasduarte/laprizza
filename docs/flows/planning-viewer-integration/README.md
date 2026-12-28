@@ -112,6 +112,7 @@ sequenceDiagram
 ## Notes
 
 - **Not in WEB11:** saving, activating and comparing plans (WEB09), session recovery (WEB10), ingredient buttons (VIS09) and the tracking of the special pizza in the scene (VIS10).
+- **Operational mode (BCK17):** the chosen plan, its warnings, its details and the special pizza belong to the demonstration mode. The operational mode only plays the Active plan, in its own playback, and choosing another plan returns to the demonstration mode.
 - **Speed:** the speed factor only changes the presentation ([Control the Playback](../assembly-line-animation/control-playback.md)).
 - **Tests:**
   - Front end: `test/ai/preparation-model.test.js`, `test/ai/plan-details-model.test.js`, `test/features/visualization3d-plan-model.test.js`, `visualization3d-ai-plan-speed.test.js`, `visualization3d-special-pizza.test.js`, `visualization3d-kitchen-playback.test.js`.

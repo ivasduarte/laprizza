@@ -115,6 +115,12 @@ export async function findPlanById(id, { model = PreparationPlan } = {}) {
   return toPlan(await model.findById(id).lean());
 }
 
+/** BCK17: the saved plan with the given version, whatever its status now, or null. */
+export async function findPlanByVersion(planVersion, { model = PreparationPlan } = {}) {
+  if (!Number.isInteger(planVersion)) return null;
+  return toPlan(await model.findOne({ planVersion }).lean());
+}
+
 export async function findPlanByRequest(operation, key, { model = PreparationPlan } = {}) {
   if (!Object.values(RequestOperation).includes(operation)) {
     throw new Error(`Unknown request operation: ${operation}.`);

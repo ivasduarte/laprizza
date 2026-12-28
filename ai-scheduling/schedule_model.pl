@@ -596,8 +596,8 @@ check_schedule(instance(Groups, Pizzas, Employees, Ovens), Schedule, Problems) :
     partition(real_assembly(Pizzas, FixedOps), All, RealOps, PlannedOps),
     phrase(( coverage(Pizzas, Schedule),
              foldl_dcg(op_rules(Groups, Pizzas, Employees, Ovens), Schedule),
-             no_employee_overlap(RealOps, PlannedOps),
-             no_overlap(slot, All) ), Problems).
+             no_resource_overlap(employee, RealOps, PlannedOps),
+             no_resource_overlap(slot, FixedOps, Schedule) ), Problems).
 
 % real_assembly(+Pizzas, +FixedOps, +Op): the assembly of Op has already started or ended.
 real_assembly(_, FixedOps, Op) :- memberchk(Op, FixedOps), !.
@@ -660,14 +660,17 @@ no_overlap(Kind, Schedule) -->
               Overlaps) },
     Overlaps.
 
-% Planned assemblies overlap neither each other nor real work. Two real assemblies of the same
-% employee may overlap: a pizza started before the previous one was recorded as finished is a
-% fact, not a planning error, and must not stop the planning of every other pizza.
-no_employee_overlap(RealOps, PlannedOps) -->
-    no_overlap(employee, PlannedOps),
-    { findall(overlap(employee, E, P1, P2),
-              ( member(Real, RealOps), interval(employee, Real, E, S1, E1, P1),
-                member(Planned, PlannedOps), interval(employee, Planned, E, S2, E2, P2),
+% no_resource_overlap(+Kind, +RealOps, +PlannedOps): planned activities overlap neither each other
+% nor real work. Two real activities on the same resource may overlap: they are facts, not planning
+% errors, and must not stop the planning of every other pizza. For example:
+%   - employee: a pizza started before the previous one was recorded as finished;
+%   - slot: two cookings one after the other in the same second, because real times are rounded
+%     outwards to whole seconds.
+no_resource_overlap(Kind, RealOps, PlannedOps) -->
+    no_overlap(Kind, PlannedOps),
+    { findall(overlap(Kind, R, P1, P2),
+              ( member(Real, RealOps), interval(Kind, Real, R, S1, E1, P1),
+                member(Planned, PlannedOps), interval(Kind, Planned, R, S2, E2, P2),
                 S1 < E2, S2 < E1 ),
               Overlaps) },
     Overlaps.

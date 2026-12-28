@@ -85,25 +85,35 @@ export function activityWindows(plan) {
 const overlaps = (window, activity) =>
   activity.end > window.start && (window.end === null || activity.start < window.end);
 
+/** The activity of a started pizza that is open now, on its real resource, or null. */
+function openActivityOf({ assembly, cooking }) {
+  if (cooking) {
+    return cooking.endedAt
+      ? null
+      : { stage: 'cooking', resourceId: cooking.ovenId, startedAt: new Date(cooking.startedAt) };
+  }
+  return assembly.endedAt
+    ? null
+    : {
+        stage: 'assembly',
+        resourceId: assembly.employeeId,
+        startedAt: new Date(assembly.startedAt),
+      };
+}
+
 /**
- * The planned activity with its real resource and times, or nothing when it is not running.
- * It ends at the real start + planned duration, or now when that has already passed.
+ * The planned activity when it is the one in progress, with its real resource and start, and its
+ * planned duration. A late activity is still in progress now, so its end is never in the past.
  */
-function runningActivity(planned, execution, now) {
-  const activity = { ...planned, plannedStart: planned.start, plannedEnd: planned.end };
-  if (!execution) return [activity];
-  const actual = execution[planned.stage];
-  if (!actual || actual.endedAt) return [];
-  const start = new Date(actual.startedAt);
-  const expectedEnd = start.getTime() + (planned.end - planned.start);
-  return [
-    {
-      ...activity,
-      resourceId: planned.stage === 'assembly' ? actual.employeeId : actual.ovenId,
-      start,
-      end: new Date(Math.max(expectedEnd, now.getTime())),
-    },
-  ];
+function inProgressWindow(planned, execution, now) {
+  const open = openActivityOf(execution);
+  if (open?.stage !== planned.stage) return null;
+  const expectedEnd = open.startedAt.getTime() + (planned.end - planned.start);
+  return {
+    resourceId: open.resourceId,
+    start: open.startedAt,
+    end: new Date(Math.max(expectedEnd, now.getTime() + 1)),
+  };
 }
 
 /**
@@ -113,14 +123,16 @@ function runningActivity(planned, execution, now) {
  * activities are reported so the Manager decides on the spot. Completed work is history and
  * is never replanned, so it is not reported.
  *
- * The execution gives the real resource and start of each stage (BCK16); a stage it does not
- * record has not started. Without an execution, both planned activities of the pizza count.
+ * The execution (BCK17) says which activity is open and its real resource: an activity that has
+ * ended, or that has not started, does not count. An IN_PROGRESS pizza without execution data
+ * counts with both activities, as planned.
  *
  * @param {object[]} changes - Availability changes (BCK13 override entries).
  * @param {object|null} activePlan - The Active plan (with planOrigin and result).
  * @param {Map<string, string>} statusById - Current status of each work item.
- * @param {Map<string, object>} executions - Executions of the started pizzas (AI08 port).
- * @param {Date} now
+ * @param {Map<string, object>} [executions] - Executions of the started pizzas, as in the
+ *   scheduling contract 2.1.
+ * @param {Date} [now]
  * @returns {object[]} One entry per change and in-progress activity; empty when none.
  */
 export function findStartedWorkOnChangedResources(
@@ -131,20 +143,24 @@ export function findStartedWorkOnChangedResources(
   now = new Date(),
 ) {
   const inProgress = activityWindows(activePlan)
-    .filter((activity) => statusById.get(activity.pizzaId) === WorkItemStatus.IN_PROGRESS)
-    .flatMap((planned) => runningActivity(planned, executions.get(planned.pizzaId), now));
+    .filter((planned) => statusById.get(planned.pizzaId) === WorkItemStatus.IN_PROGRESS)
+    .map((planned) => {
+      const execution = executions.get(planned.pizzaId);
+      return { planned, actual: execution ? inProgressWindow(planned, execution, now) : planned };
+    })
+    .filter(({ actual }) => actual);
   return changes.flatMap((change, changeIndex) => {
     const window = changeWindow(change);
     return inProgress
-      .filter((activity) => activity.resourceId === change.resourceId && overlaps(window, activity))
-      .map((activity) => ({
+      .filter(({ actual }) => actual.resourceId === change.resourceId && overlaps(window, actual))
+      .map(({ planned, actual }) => ({
         changeIndex,
         changeId: change.id ?? null,
-        resourceId: activity.resourceId,
-        pizzaId: activity.pizzaId,
-        stage: activity.stage,
-        plannedStartAt: activity.plannedStart.toISOString(),
-        plannedEndAt: activity.plannedEnd.toISOString(),
+        resourceId: actual.resourceId,
+        pizzaId: planned.pizzaId,
+        stage: planned.stage,
+        plannedStartAt: planned.start.toISOString(),
+        plannedEndAt: planned.end.toISOString(),
       }));
   });
 }

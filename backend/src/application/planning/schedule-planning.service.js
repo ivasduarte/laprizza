@@ -21,7 +21,7 @@ const toMarkerAssignment = (assignment) =>
  *   listExecutions(workItemIds) -> Map<workItemId, {
  *     assembly: {employeeId, startedAt, endedAt | null},
  *     cooking: {ovenId, slot, startedAt, endedAt | null} | null }>
- * (scheduling contract 1.1, 2.1). `createListExecutions` implements it with the BCK16 starts.
+ * (scheduling contract 1.1, 2.1). `createListExecutions` implements it.
  * This default has no data: the orders with started work are left out.
  */
 export const noExecutionData = async () => new Map();

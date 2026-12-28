@@ -59,7 +59,7 @@ The use cases are described in the [Use Case Views](../../analysis/use-case-view
 | `stock:read:inactive`, `stock:write` | - | - | - | ✅ | - |
 | `kitchen:read`, `kitchen:write` | - | - | - | ✅ | - |
 | `forecasts:read`, `forecasts:write`, `suppliers:read`, `suppliers:import`, `planning:execute` | - | - | - | ✅ | - |
-| `preparations:start` | - | - | ✅ | ✅ | - |
+| `preparations:start`, `preparations:progress` | - | - | ✅ | ✅ | - |
 | `resources:read` | - | ✅ | ✅ | ✅ | ✅ |
 | `resources:write` | - | - | - | - | ✅ |
 | `users:read`, `users:create`, `users:manage`, `users:invite`, `roles:assign:*` | - | - | - | - | ✅ |

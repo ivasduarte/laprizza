@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
+import { createActivityProgressService } from '../../src/application/preparation-execution/activity-progress.service.js';
 import { createPreparationExecutionService } from '../../src/application/preparation-execution/preparation-execution.service.js';
 import Order from '../../src/infrastructure/orders/order.model.js';
 import * as orderRepository from '../../src/infrastructure/orders/order.repository.js';
+import AssemblyEmployee from '../../src/infrastructure/preparation-execution/assembly-employee.model.js';
+import * as assemblyEmployeeRepository from '../../src/infrastructure/preparation-execution/assembly-employee.repository.js';
 import Stock from '../../src/infrastructure/stock/stock.model.js';
 import { startMongo, STARTUP_TIMEOUT_MS } from '../support/mongo-container.js';
 
 /**
  * Integration tests (BCK16): simultaneous starts with orders and stock in a real MongoDB. The
- * plan and the kitchen are fixed, because the start only reads them.
+ * plan and the kitchen are fixed, because the start only reads them. The last ones cover the open
+ * assembly of each employee (BCK17).
  */
 const NOW = new Date('2026-12-26T12:00:00Z');
 const DOUGH = '6750a1b2c3d4e5f6a7b8c901';
@@ -31,7 +35,7 @@ const activePlan = {
   result: {
     activities: PIZZAS.map((id) => ({
       pizzaId: id,
-      assembly: { employeeId: `emp-${id}`, startOffset: 0 },
+      assembly: { employeeId: `emp-${id}`, startOffset: 0, endOffset: 55 },
     })),
   },
 };
@@ -40,8 +44,14 @@ const service = createPreparationExecutionService({
   startToleranceSeconds: 60,
   planRepository: { findPlanById: async () => activePlan },
   controlRepository: { findControl: async () => ({ activePlanId: 'plan-1' }) },
-  clock: { now: () => NOW },
+  clock: { now: () => now },
 });
+const progress = createActivityProgressService({
+  loadKitchenConfiguration: async () => kitchen,
+  planRepository: { findPlanByVersion: async () => activePlan },
+  clock: { now: () => now },
+});
+let now = NOW;
 let mongo;
 
 before(
@@ -55,7 +65,8 @@ after(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([Order.deleteMany({}), Stock.deleteMany({})]);
+  now = NOW;
+  await Promise.all([Order.deleteMany({}), Stock.deleteMany({}), AssemblyEmployee.deleteMany({})]);
   await Order.create({
     owner: { type: 'GUEST' },
     submissionKey: 's1',
@@ -156,4 +167,76 @@ test('a start refused for lack of stock changes nothing', async () => {
   await assert.rejects(start('p1', 'k1'), { code: 'STOCK_INSUFFICIENT' });
   assert.deepEqual(await orderRepository.findByWorkItemId('p1'), before);
   assert.equal(await stockLeft(), 1);
+});
+
+/** Every pizza with the employee of p1: for p2 that departs from the plan. */
+const startWithSameEmployee = (workItemId, idempotencyKey) =>
+  service.startExecution({
+    workItemId,
+    employeeId: 'emp-p1',
+    reason: 'Colleague on a break',
+    userId: 'user-1',
+    idempotencyKey,
+  });
+const endAssembly = (workItemId, executionId) =>
+  progress.endAssembly({ workItemId, executionId, userId: 'user-1', idempotencyKey: null });
+const busyWith = (workItemId) => ({
+  code: 'EMPLOYEE_BUSY',
+  details: { employeeId: 'emp-p1', workItemId },
+});
+
+test('BCK17: of simultaneous starts of two pizzas by one employee, exactly one is stored', async () => {
+  await setStock(100);
+  const results = await Promise.allSettled(
+    Array.from({ length: 10 }, (_, i) => startWithSameEmployee(PIZZAS[i % 2], `k${i}`)),
+  );
+
+  const started = results.filter(({ status }) => status === 'fulfilled');
+  assert.equal(started.length, 1);
+  const { workItemId } = started[0].value.execution;
+  for (const { reason } of results.filter((result) => result.reason)) {
+    assert.ok(['EMPLOYEE_BUSY', 'PIZZA_NOT_QUEUED'].includes(reason.code), reason.code);
+    if (reason.code === 'EMPLOYEE_BUSY') assert.equal(reason.details.workItemId, workItemId);
+  }
+  assert.equal(await stockLeft(), 98);
+});
+
+test('BCK17: the employee starts another pizza once the assembly has ended', async () => {
+  await setStock(100);
+  const { execution } = await startWithSameEmployee('p1', 'k1');
+  await assert.rejects(startWithSameEmployee('p2', 'k2'), busyWith('p1'));
+  assert.equal(await stockLeft(), 98);
+
+  now = new Date(NOW.getTime() + 55_000);
+  await endAssembly('p1', execution.id);
+  assert.equal((await startWithSameEmployee('p2', 'k2')).created, true);
+});
+
+test('BCK17: an assembly that was open before this rule blocks its employee until it ends', async () => {
+  await setStock(100);
+  const { execution } = await startWithSameEmployee('p1', 'k1');
+  await AssemblyEmployee.deleteMany({}); // as it was stored before the rule
+  await assert.rejects(startWithSameEmployee('p2', 'k2'), busyWith('p1'));
+
+  now = new Date(NOW.getTime() + 55_000);
+  await endAssembly('p1', execution.id);
+  assert.equal((await startWithSameEmployee('p2', 'k2')).created, true);
+});
+
+test('BCK17: an employee is freed by a refused start and recovered after a lost one', async () => {
+  await setStock(1);
+  await assert.rejects(start('p1', 'k1'), { code: 'STOCK_INSUFFICIENT' });
+  assert.equal(await assemblyEmployeeRepository.findHolder('emp-p1'), null);
+
+  await Stock.updateOne({ productId: DOUGH }, { quantity: 100 });
+  // The process stopped after the reservation: no start was stored.
+  await assemblyEmployeeRepository.reserve('emp-p1', {
+    reservationId: 'lost',
+    executionId: 'lost',
+    workItemId: 'p1',
+    reservedAt: NOW,
+  });
+  await assert.rejects(startWithSameEmployee('p2', 'k2'), busyWith('p1'));
+  now = new Date(NOW.getTime() + 60_001);
+  assert.equal((await startWithSameEmployee('p2', 'k2')).created, true);
 });

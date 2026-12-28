@@ -83,7 +83,10 @@ const simulated = () => {
 };
 
 /** Logs in as a Manager and opens the plan; returns the writes sent to the API afterwards. */
-async function openPlan(page, { resources } = {}) {
+async function openPlan(
+  page,
+  { resources, plans = [plan], permissions = [] } = {}
+) {
   const session = {
     ...SESSIONS.MANAGER,
     user: {
@@ -92,14 +95,16 @@ async function openPlan(page, { resources } = {}) {
         ...SESSIONS.MANAGER.user.permissions,
         'plans:read',
         'plans:generate',
+        ...permissions,
       ],
     },
   };
   const json = (path, body) =>
     page.route(`${API}${path}`, (route) => route.fulfill({ json: body }));
   await json('/auth/refresh', session);
-  await json('/preparation-plans', [plan]);
-  await json(`/preparation-plans/${PLAN_ID}`, plan);
+  await json('/preparation-plans', plans);
+  await json('/preparation-plans?*', plans);
+  for (const one of plans) await json(`/preparation-plans/${one.id}`, one);
   await json(`/kitchen-configurations/${planned.id}`, kitchen(resources));
   await json('/assembly-line-configurations/line-1', {
     id: 'line-1',
@@ -200,6 +205,40 @@ test('special pizza: is played as a marked simulation and left again', async ({
   expect(operational(writes)).toEqual([
     '/preparation-plans/special-pizza-simulations',
   ]);
+});
+
+test('operational mode: shows only the Active plan, never the chosen one', async ({
+  page,
+}) => {
+  const active = {
+    ...plan,
+    id: '6b0000000000000000000002',
+    status: 'ACTIVE',
+    active: true,
+    result: {
+      ...result,
+      versions: { ...result.versions, snapshotId: 'snap-active' },
+    },
+  };
+  const writes = await openPlan(page, {
+    plans: [plan, active],
+    permissions: ['preparations:progress'],
+  });
+  const mode = page.getByTestId('playback-mode');
+  const details = page.getByText('Plan details and metrics');
+  await expect(mode).toContainText(result.versions.snapshotId);
+  await expect(details).toBeVisible();
+
+  await page.getByRole('radio', { name: 'Operational' }).check();
+  await expect(mode).toContainText('snap-active');
+  await expect(status(page)).toHaveText('Running');
+  await expect(details).toHaveCount(0);
+
+  await page.getByRole('radio', { name: 'Demonstration' }).check();
+  await expect(mode).toContainText(result.versions.snapshotId);
+  await expect(status(page)).toHaveText('Running');
+  await expect(details).toBeVisible();
+  expect(operational(writes)).toEqual([]);
 });
 
 test('leaving and returning: the plan starts again, without a second playback', async ({

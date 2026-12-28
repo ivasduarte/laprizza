@@ -12,6 +12,10 @@ import {
   resourcesChanged,
 } from '../visualization3d/plan/plan-model.js';
 import PlanNotes from '../visualization3d/plan/plan-notes.jsx';
+import ModeSwitch from '../visualization3d/operational/mode-switch.jsx';
+import OperationalPanel from '../visualization3d/operational/operational-panel.jsx';
+import { KitchenMode } from '../visualization3d/operational/operational-mode.js';
+import { useOperationalMode } from '../visualization3d/operational/use-operational-mode.js';
 
 /**
  * Integration point of the 3D Visualization module (VIS01-VIS07).
@@ -26,17 +30,20 @@ import PlanNotes from '../visualization3d/plan/plan-notes.jsx';
  * cannot be loaded, the kitchen is still shown with a visible warning, never with another line.
  *
  * With `withPlayback` (3D Visualization page), the assembly-line playback of VIS08 is
- * created for the loaded kitchen and disposed when the viewer unmounts.
+ * created for the loaded kitchen and disposed when the viewer unmounts. Users who can record
+ * progress may also enter the operational mode there (BCK17).
  *
  * With a `plan` (WEB11.5) it loads the configuration that plan was calculated with, instead of the
  * active one, and plays the plan. The parent changes the key to show another plan, and passes in
  * `latestKitchen` that configuration as last read. If its resources change, the kitchen is loaded
- * again and the viewer blocks the plan.
+ * again and the viewer blocks the plan. The plan, its notes and its `planDetails` belong to the
+ * demonstration mode: the operational mode only shows the Active plan.
  */
 export default function KitchenViewer({
   withPlayback = false,
   plan = null,
   latestKitchen = null,
+  planDetails = null,
 }) {
   const { t } = useTranslation();
   const {
@@ -48,12 +55,20 @@ export default function KitchenViewer({
     loadActive,
     loadById,
   } = useKitchenConfiguration();
+  const operational = useOperationalMode({
+    enabled: withPlayback,
+    kitchen: activeConfig,
+    assemblyLine,
+  });
   const playback = useKitchenPlayback(
     withPlayback ? activeConfig : null,
-    assemblyLine
+    assemblyLine,
+    operational.session
   );
+
   // While loading, the kitchen may still be without its assembly line.
-  usePlanPlayback(loading ? null : playback, plan);
+  const isOperational = operational.mode === KitchenMode.OPERATIONAL;
+  usePlanPlayback(loading || isOperational ? null : playback, plan);
 
   const configurationId = kitchenOf(plan);
   const loadKitchen = useCallback(() => {
@@ -92,115 +107,137 @@ export default function KitchenViewer({
   }
 
   return (
-    <div
-      style={{
-        width: '100%',
-        // Fills most of the screen on every device without forcing a 600px canvas on phones.
-        height: 'clamp(22rem, 70dvh, 56rem)',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      <p data-testid="viewer-active-config" style={{ margin: '0 0 0.25rem 0' }}>
-        {t('kitchenConfig.viewer.showing', 'Showing')}:{' '}
-        <strong>{activeConfig.name}</strong>
-        {assemblyLine && (
-          <>
-            {' · '}
-            {t('assemblyLine.viewer.showing', 'Assembly line')}:{' '}
-            <strong data-testid="viewer-assembly-line">
-              {assemblyLine.name}
-            </strong>
-          </>
-        )}
-      </p>
-
-      <ul
-        className="viewer-meta"
-        aria-label={t('kitchenConfig.viewer.meta.title')}
-      >
-        {summary.dimensions && (
-          <li>
-            {t('kitchenConfig.viewer.meta.dimensions', summary.dimensions)}
-          </li>
-        )}
-        <li>
-          {t('kitchenConfig.viewer.meta.elements', {
-            count: summary.elementCount,
-          })}
-        </li>
-        {summary.line && (
-          <li>
-            {t('kitchenConfig.viewer.meta.lineElements', {
-              count: summary.line.elementCount,
-            })}
-          </li>
-        )}
-        {summary.line?.wall && (
-          <li>
-            {t('kitchenConfig.viewer.meta.lineWall', {
-              wall: t(`kitchenConfig.viewer.meta.walls.${summary.line.wall}`),
-            })}
-          </li>
-        )}
-      </ul>
-
-      {plan && (
-        <PlanNotes plan={plan} kitchen={latestKitchen ?? activeConfig} />
+    <>
+      {operational.canOperate && (
+        <ModeSwitch
+          mode={operational.mode}
+          unavailable={operational.unavailable}
+          onChange={operational.setMode}
+        />
       )}
-
-      {assemblyLineError && (
-        <p
-          className="message message-error"
-          role="alert"
-          style={{ margin: '0 0 1rem 0' }}
-        >
-          {t('assemblyLine.viewer.unavailable')} {assemblyLineError}
-        </p>
-      )}
-
-      {/* The 3D mechanism will expand to fill the rest of the available screen */}
       <div
         style={{
-          flex: 1,
-          borderRadius: '14px',
-          overflow: 'hidden',
-          border: '2px solid var(--color-outline)',
+          width: '100%',
+          // Fills most of the screen on every device without forcing a 600px canvas on phones.
+          height: 'clamp(22rem, 70dvh, 56rem)',
+          display: 'flex',
+          flexDirection: 'column',
         }}
       >
-        {/* A 3D or playback error stays inside the viewer, never blanks the SPA */}
-        <ErrorBoundary
-          resetKey={activeConfig.id}
-          fallback={(viewerError, retry) => (
-            <div
-              className="message message-error"
-              role="alert"
-              data-testid="viewer-error"
-              style={{ margin: '1rem' }}
-            >
-              <p style={{ margin: '0 0 0.5rem 0' }}>
-                {t('kitchenConfig.viewer.crashed')}
-              </p>
-              <p style={{ margin: '0 0 0.75rem 0' }}>
-                <code>{viewerError.message}</code>
-              </p>
-              <button
-                type="button"
-                className="button secondary small"
-                onClick={retry}
-              >
-                {t('kitchenConfig.viewer.retry')}
-              </button>
-            </div>
-          )}
+        <p
+          data-testid="viewer-active-config"
+          style={{ margin: '0 0 0.25rem 0' }}
         >
-          <KitchenScene
-            config={activeConfig}
-            assemblyLine={assemblyLine}
-            playback={playback}
-          />
-        </ErrorBoundary>
+          {t('kitchenConfig.viewer.showing', 'Showing')}:{' '}
+          <strong>{activeConfig.name}</strong>
+          {assemblyLine && (
+            <>
+              {' · '}
+              {t('assemblyLine.viewer.showing', 'Assembly line')}:{' '}
+              <strong data-testid="viewer-assembly-line">
+                {assemblyLine.name}
+              </strong>
+            </>
+          )}
+        </p>
+
+        <ul
+          className="viewer-meta"
+          aria-label={t('kitchenConfig.viewer.meta.title')}
+        >
+          {summary.dimensions && (
+            <li>
+              {t('kitchenConfig.viewer.meta.dimensions', summary.dimensions)}
+            </li>
+          )}
+          <li>
+            {t('kitchenConfig.viewer.meta.elements', {
+              count: summary.elementCount,
+            })}
+          </li>
+          {summary.line && (
+            <li>
+              {t('kitchenConfig.viewer.meta.lineElements', {
+                count: summary.line.elementCount,
+              })}
+            </li>
+          )}
+          {summary.line?.wall && (
+            <li>
+              {t('kitchenConfig.viewer.meta.lineWall', {
+                wall: t(`kitchenConfig.viewer.meta.walls.${summary.line.wall}`),
+              })}
+            </li>
+          )}
+        </ul>
+
+        {plan && !isOperational && (
+          <PlanNotes plan={plan} kitchen={latestKitchen ?? activeConfig} />
+        )}
+
+        {assemblyLineError && (
+          <p
+            className="message message-error"
+            role="alert"
+            style={{ margin: '0 0 1rem 0' }}
+          >
+            {t('assemblyLine.viewer.unavailable')} {assemblyLineError}
+          </p>
+        )}
+
+        {/* The 3D mechanism will expand to fill the rest of the available screen */}
+        <div
+          style={{
+            flex: 1,
+            borderRadius: '14px',
+            overflow: 'hidden',
+            border: '2px solid var(--color-outline)',
+          }}
+        >
+          {/* A 3D or playback error stays inside the viewer, never blanks the SPA */}
+          <ErrorBoundary
+            resetKey={activeConfig.id}
+            fallback={(viewerError, retry) => (
+              <div
+                className="message message-error"
+                role="alert"
+                data-testid="viewer-error"
+                style={{ margin: '1rem' }}
+              >
+                <p style={{ margin: '0 0 0.5rem 0' }}>
+                  {t('kitchenConfig.viewer.crashed')}
+                </p>
+                <p style={{ margin: '0 0 0.75rem 0' }}>
+                  <code>{viewerError.message}</code>
+                </p>
+                <button
+                  type="button"
+                  className="button secondary small"
+                  onClick={retry}
+                >
+                  {t('kitchenConfig.viewer.retry')}
+                </button>
+              </div>
+            )}
+          >
+            <KitchenScene
+              config={activeConfig}
+              assemblyLine={assemblyLine}
+              playback={playback}
+              mode={operational.mode}
+              onPlaybackReady={operational.onPlaybackReady}
+            />
+          </ErrorBoundary>
+        </div>
       </div>
-    </div>
+      {!isOperational && planDetails}
+      {isOperational && (
+        <OperationalPanel
+          plan={operational.plan}
+          unavailable={operational.unavailable}
+          playback={playback}
+        />
+      )}
+    </>
   );
 }

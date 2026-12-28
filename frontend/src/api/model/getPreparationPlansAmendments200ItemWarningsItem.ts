@@ -9,7 +9,7 @@ import type { GetPreparationPlansAmendments200ItemWarningsItemActivitiesItem } f
 import type { GetPreparationPlansAmendments200ItemWarningsItemCode } from './getPreparationPlansAmendments200ItemWarningsItemCode';
 
 export type GetPreparationPlansAmendments200ItemWarningsItem = {
-  /** started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot. */
+  /** started_work_on_changed_resource: the open activity of a pizza in progress is on a changed resource (the real one, not the planned one); it is not moved or restarted, the Manager decides on the spot. An activity that has ended, or has not started, does not count. */
   code?: GetPreparationPlansAmendments200ItemWarningsItemCode;
   pizzaIds?: string[];
   /** started_work_on_changed_resource only. */

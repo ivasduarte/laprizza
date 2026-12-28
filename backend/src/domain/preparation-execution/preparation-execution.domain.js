@@ -28,6 +28,7 @@ export const ExecutionErrorCode = Object.freeze({
     KITCHEN_CONFIGURATION_MISMATCH: 'KITCHEN_CONFIGURATION_MISMATCH',
     EMPLOYEE_NOT_FOUND: 'EMPLOYEE_NOT_FOUND',
     EMPLOYEE_UNAVAILABLE: 'EMPLOYEE_UNAVAILABLE',
+    EMPLOYEE_BUSY: 'EMPLOYEE_BUSY',
     DEPARTURE_REASON_REQUIRED: 'DEPARTURE_REASON_REQUIRED',
     DEPARTURE_REASON_TOO_LONG: 'DEPARTURE_REASON_TOO_LONG',
 });
@@ -60,7 +61,7 @@ function plannedAssemblyOf(activePlan, workItemId) {
 }
 
 /** BCK14: execution requires the configuration the plan was calculated with. */
-function assertSameKitchen(activePlan, kitchen) {
+export function assertSameKitchen(activePlan, kitchen) {
   const planned = activePlan.input?.snapshot?.kitchenConfiguration;
   if (
     !planned ||
@@ -89,6 +90,17 @@ function assertEmployeeAvailable(kitchen, employeeId, at) {
       ExecutionErrorCode.EMPLOYEE_UNAVAILABLE,
     );
   }
+}
+
+/** BCK17: one employee assembles one pizza at a time. The refusal says which one is open. */
+function assertEmployeeFree(employeeId, openAssemblyId) {
+  if (!openAssemblyId) return;
+  const error = executionError(
+    'The assembly employee has another open assembly.',
+    ExecutionErrorCode.EMPLOYEE_BUSY,
+  );
+  error.openAssembly = { employeeId, workItemId: openAssemblyId };
+  throw error;
 }
 
 /** True when a waiting pizza of the same planned employee should have been started first. */
@@ -168,6 +180,7 @@ export function orderStatusAfterStart(order, workItemId) {
  * @param {object} input.kitchen - Active kitchen configuration.
  * @param {Set<string>} input.queuedPizzaIds - Pizzas still waiting, across all orders.
  * @param {string} input.employeeId - Assembly employee who actually prepares the pizza.
+ * @param {string|null} [input.openAssemblyId] - Pizza that the employee is still assembling.
  * @param {string} input.startedBy
  * @param {Date} input.startedAt - Server clock.
  * @param {number} input.toleranceSeconds - Accepted deviation from the planned start.
@@ -182,6 +195,7 @@ export function createExecution({
   kitchen,
   queuedPizzaIds,
   employeeId,
+  openAssemblyId = null,
   startedBy,
   startedAt,
   toleranceSeconds,
@@ -200,6 +214,7 @@ export function createExecution({
   const planned = plannedAssemblyOf(activePlan, workItemId);
   assertSameKitchen(activePlan, kitchen);
   assertEmployeeAvailable(kitchen, employeeId, startedAt);
+  assertEmployeeFree(employeeId, openAssemblyId);
 
   const departures = detectDepartures({
     activePlan,

@@ -566,6 +566,16 @@ test(real_assemblies_of_one_employee_may_overlap) :-
     check_schedule(I, [Real1, Real2, op(p3, g, e1, 60, 90, o1, 3, 90, 150)], Bad),
     assertion(Bad == [overlap(employee, e1, p1, p3)]).
 
+% BCK17: real times are rounded outwards, so consecutive cookings of one slot can share a second.
+test(real_cookings_of_one_slot_may_overlap) :-
+    I = instance([group(g, -200, [fixed(p1, e1, -150, -95, o1, 1, -95, -9),
+                                  fixed(p2, e1, -90, -40, o1, 1, -10, 60)])],
+                 [pizza(p3, g, 0, 30, 60)], [employee(e1, 0)], [oven(o1, 1, 0)]),
+    check_schedule(I, [op(p3, g, e1, 0, 30, o1, 1, 60, 120)], Ok),
+    assertion(Ok == []),
+    check_schedule(I, [op(p3, g, e1, 0, 30, o1, 1, 30, 90)], Bad),
+    assertion(Bad == [overlap(slot, o1/1, p2, p3)]).
+
 test(checker_rejects_cooking_in_the_past) :-
     I = instance([group(g, -200)], [pizza(p1, g, 0, assembled(e1, -100, -40), 80)],
                  [employee(e1, 0)], [oven(o1, 1, 0)]),

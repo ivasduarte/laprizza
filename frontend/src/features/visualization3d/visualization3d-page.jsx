@@ -102,14 +102,15 @@ export default function Visualization3dPage() {
           withPlayback
           plan={shown}
           latestKitchen={kitchen.data ?? null}
+          planDetails={
+            shown && (
+              <details className="viewer-plan-details">
+                <summary>{t('viewerPlan.details')}</summary>
+                <PlanDetails plan={shown} />
+              </details>
+            )
+          }
         />
-      )}
-
-      {shown && (
-        <details className="viewer-plan-details">
-          <summary>{t('viewerPlan.details')}</summary>
-          <PlanDetails plan={shown} />
-        </details>
       )}
     </div>
   );

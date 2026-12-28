@@ -137,6 +137,51 @@ test('BCK15 domain: in-progress work that ends exactly when the change starts is
   assert.deepEqual(entries, []);
 });
 
+test('BCK17 domain: only the open activity counts, on its real resource and time', () => {
+  const active = plan('a', [activity('p1')]);
+  const inProgress = new Map([['p1', 'IN_PROGRESS']]);
+  const now = new Date(later(100));
+  const changes = ['emp-1', 'emp-2', 'oven-1', 'oven-2'].map((resourceId) => ({
+    resourceId,
+    effectiveAt: later(100),
+  }));
+  const reported = (assemblyEnd, cooking, options = {}) =>
+    findStartedWorkOnChangedResources(
+      options.changes ?? changes,
+      active,
+      inProgress,
+      new Map([
+        [
+          'p1',
+          {
+            assembly: { employeeId: 'emp-2', startedAt: later(20), endedAt: assemblyEnd },
+            cooking: cooking && { ovenId: 'oven-2', slot: 1, endedAt: null, ...cooking },
+          },
+        ],
+      ]),
+      now,
+    );
+  const found = (...args) => reported(...args).map((e) => [e.stage, e.resourceId]);
+
+  // Planned to end at 75 s, but still open at 100 s.
+  assert.deepEqual(found(null, null), [['assembly', 'emp-2']]);
+  assert.deepEqual(found(later(80), null), []);
+  assert.deepEqual(found(later(80), { startedAt: later(90) }), [['cooking', 'oven-2']]);
+  assert.deepEqual(found(later(80), { startedAt: later(85), endedAt: later(99) }), []);
+
+  // The cooking started at 90 s and lasts 80 s, so it is expected to end at 170 s.
+  const [entry] = reported(later(80), { startedAt: later(90) });
+  assert.deepEqual([entry.plannedStartAt, entry.plannedEndAt], [later(55), later(135)]);
+  for (const [seconds, count] of [
+    [169, 1],
+    [170, 0],
+  ]) {
+    const change = { resourceId: 'oven-2', effectiveAt: later(seconds) };
+    const entries = reported(later(80), { startedAt: later(90) }, { changes: [change] });
+    assert.equal(entries.length, count);
+  }
+});
+
 test('BCK15 domain: the resource state reads base values, overrides in force and intervals', () => {
   const oven = { id: 'oven-1', type: 'OVEN', capacity: 4 };
   const overrides = [

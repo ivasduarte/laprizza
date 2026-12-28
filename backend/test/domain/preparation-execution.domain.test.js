@@ -136,6 +136,13 @@ describe('BCK16 preparation execution', () => {
     refusedWith(value, Code.EMPLOYEE_UNAVAILABLE);
   });
 
+  it('refuses an employee with an open assembly, whatever the departures (BCK17)', () => {
+    assert.throws(() => createExecution(input({ employeeId: 'emp-2', openAssemblyId: 'p9' })), {
+      code: Code.EMPLOYEE_BUSY,
+      openAssembly: { employeeId: 'emp-2', workItemId: 'p9' },
+    });
+  });
+
   it('flags a different employee', () => {
     const execution = createExecution(input({ employeeId: 'emp-2', reason: 'Break' }));
     assert.deepEqual(execution.departures, [Departure.DIFFERENT_EMPLOYEE]);

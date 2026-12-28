@@ -55,6 +55,18 @@ detail_fields(Reply, Fields) :-
     findall(F, ( member(D, Ds), get_dict(field, D, F) ), Fields0),
     msort(Fields0, Fields).
 
+% discarded(+Body, +Length, -Rest): what is left of Body + "NEXT" after the server discards the body.
+discarded(Body, Length, Rest) :-
+    string_concat(Body, "NEXT", Data),
+    tmp_file_stream(File, Out, [encoding(utf8)]),
+    call_cleanup(write(Out, Data), close(Out)),
+    setup_call_cleanup(
+        open(File, read, In, [type(binary)]),
+        ( ai_server:discard_body([ method(post), content_type('application/json'),
+                                   content_length(Length), input(In) ]),
+          read_string(In, _, Rest) ),
+        ( close(In), delete_file(File) )).
+
 :- begin_tests(service_routes, [setup(start_ai), cleanup(stop_ai)]).
 
 test(bom_with_the_snapshot_in_the_body) :-
@@ -91,6 +103,14 @@ test(user_token_is_not_a_service_identity) :-
                             request_header('Authorization' = 'Bearer manager.token')]),
         read_string(In, _, _), close(In)),
     Status == 401.
+
+test(unused_body_is_read_up_to_its_length, Rest == "NEXT") :-
+    % \u00E9 has two bytes: the length counts bytes, not characters.
+    discarded("{\"a\":\"\u00E9\"}", 10, Rest).
+
+test(body_over_the_limit_is_not_read, Rest == "body") :-
+    discarded("body", 1 000 001, Rest0),
+    string_concat(Rest, "NEXT", Rest0).
 
 test(missing_request_and_snapshot_are_400) :-
     service_key(K),

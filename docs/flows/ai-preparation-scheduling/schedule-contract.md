@@ -151,8 +151,12 @@ classDiagram
 
 - An activity in progress ends at the later of `startedAt` + calculated duration and the plan origin. When the duration has already passed, the warning `activity_overrun` reports `overrunSeconds`.
 - A start before `planOrigin` gives a negative offset, rounded down to the second.
-- Two started pizzas of the same employee may overlap (BCK16 records only the start, so the first one is still open when the second starts). They stay as they are; planned work never overlaps either of them.
-- The back end builds it with `createListExecutions` (`src/application/preparation-execution/execution-port.js`) from the executions of BCK16, which record only the start of the assembly: today it always sends the first row of the table. The responsible user, the departures and the reason are never sent.
+- Real activities on the same resource may overlap. They stay as they are; planned work never overlaps any of them. Two cases:
+  - Employee: only pizzas started before the back end kept one open assembly per employee (ADR-0067).
+  - Oven slot: one cooking ends and the next one starts in the same second, because real times are rounded outwards to whole seconds.
+- A pizza whose cooking has ended is never planned again, although it stays `IN_PROGRESS` until BCK18.
+- The slot of a cooking is not compared with the capacity of the oven, because the kitchen may have changed since. An open cooking in a slot that is not usable now gives the warning `fixed_on_unavailable_resource`, as an open activity on an unavailable resource does.
+- The back end builds it with `createListExecutions` (`src/application/preparation-execution/execution-port.js`) from the stored executions: the start of the assembly (BCK16), its end and the cooking (BCK17). The users, the departures, the reason and the differences from the plan are never sent.
 
 ```json
 {
@@ -229,8 +233,8 @@ Exhaustive search, complete:
 | `capacity_reduced` | AI service | `resourceId`, `slots` | An override lowered the slots of an oven |
 | `unavailable` | AI service | `resourceId` | The resource is left out of the plan |
 | `unavailable_during` | AI service (AI08) | `resourceId`, `periods[]` (`startOffset`, `endOffset` or `null`) | The resource is only used outside those periods |
-| `activity_overrun` | AI service (AI08) | `pizzaId`, `activity`, `overrunSeconds` | Work in progress should have ended before the origin; it is assumed to end at the origin |
-| `fixed_on_unavailable_resource` | AI service (AI08) | `pizzaId`, `resourceId` | Work in progress is kept on a resource that is now unavailable |
+| `activity_overrun` | AI service | `pizzaId`, `activity`, `overrunSeconds` | An open activity has already taken longer than calculated (section 2.1) |
+| `fixed_on_unavailable_resource` | AI service | `pizzaId`, `resourceId` | An open activity uses a resource or slot that is not available now (section 2.1) |
 | `exhaustive_timed_out` | AI service | `evaluated`, `theoreticalPermutations` | The search stopped at the time limit; the plan is the best sequence evaluated, not the best of all |
 | `queue_truncated` | Back end | `maxOrders` | More than 200 orders were pending; the oldest were planned |
 | `order_left_out` | Back end | `groupId`, `orderId`, `deliveryMarker`, `pizzaIds`, `reason` (`work_already_started` \| `component_without_preparation_role` \| `size_without_preparation_rule`), `componentTypes` (second reason), `sizes` with `id` and `name` (third reason) | The order was not planned |

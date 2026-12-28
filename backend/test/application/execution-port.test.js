@@ -112,3 +112,68 @@ test('BCK16: a pizza started after the calculation makes the plan stale', async 
     details: { reason: 'pizzas_not_waiting', pizzaIds: ['p2'] },
   });
 });
+
+/** As stored by BCK17, with the data that must stay in the back end. */
+const ended = (endedAt) => ({
+  endedAt: new Date(endedAt),
+  endedBy: 'user-2',
+  planVersion: 7,
+  differences: { endDelaySeconds: 5 },
+});
+const ASSEMBLY = ended('2026-12-26T12:01:00.250Z');
+const COOKING = {
+  ovenId: 'oven-1',
+  slot: 2,
+  startedAt: new Date('2026-12-26T12:01:10Z'),
+  startedBy: 'user-2',
+  planVersion: 7,
+  differences: { startDelaySeconds: 5 },
+};
+
+test('BCK17: the real progress is sent, without users or differences', async () => {
+  const { state, calculate, generate } = setup();
+  const assembly = { ...EXPECTED.assembly, endedAt: '2026-12-26T12:01:00.250Z' };
+  const cooking = {
+    ovenId: 'oven-1',
+    slot: 2,
+    startedAt: '2026-12-26T12:01:10.000Z',
+    endedAt: null,
+  };
+  const cases = [
+    [{ assembly: ASSEMBLY }, { assembly, cooking: null }],
+    [
+      { assembly: ASSEMBLY, cooking: COOKING },
+      { assembly, cooking },
+    ],
+    [
+      { assembly: ASSEMBLY, cooking: { ...COOKING, ...ended('2026-12-26T12:02:30Z') } },
+      { assembly, cooking: { ...cooking, endedAt: '2026-12-26T12:02:30.000Z' } },
+    ],
+  ];
+  for (const [progress, expected] of cases) {
+    state.executions.set('p1', record(progress));
+    await generate();
+    const [, , snapshot] = calculate.mock.calls.at(-1).arguments;
+    assert.deepEqual(snapshot.queue.pizzas[0].execution, expected);
+    assert.doesNotMatch(JSON.stringify(snapshot), /user-|differences|DelaySeconds/);
+  }
+});
+
+test('BCK17: progress recorded after the calculation makes the plan stale', async () => {
+  const { state, checks, generate } = setup();
+  const steps = [
+    { assembly: ASSEMBLY },
+    { assembly: ASSEMBLY, cooking: COOKING },
+    { assembly: ASSEMBLY, cooking: { ...COOKING, ...ended('2026-12-26T12:02:30Z') } },
+  ];
+  for (const progress of steps) {
+    const plan = await generate();
+    await checks({ plan, activePlan: null });
+    state.executions.set('p1', record(progress));
+    await assert.rejects(checks({ plan, activePlan: null }), {
+      status: 409,
+      code: 'STALE_PLAN',
+      details: { reason: 'execution_changed', pizzaIds: ['p1'] },
+    });
+  }
+});

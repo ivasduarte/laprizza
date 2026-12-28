@@ -415,7 +415,8 @@ describe('kitchen playback never starts a real preparation (BCK16)', () => {
   });
 
   it('no module of the 3D page can call the start operation', () => {
-    const START_CALL = /PizzaQueueWorkItemIdStart|\/pizza-queue\/[^'"`]*\/start/;
+    const START_CALL =
+      /PizzaQueueWorkItemIdStart|\/pizza-queue\/[^'"`]*\/start/;
     const seen = new Set();
     const visit = (url) => {
       if (seen.has(url.href)) return;

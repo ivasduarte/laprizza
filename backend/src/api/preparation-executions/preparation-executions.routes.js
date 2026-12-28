@@ -16,6 +16,16 @@ const startSchema = Joi.object({
   reason: Joi.string().trim().allow('', null).max(MAX_DEPARTURE_REASON_LENGTH),
 });
 
+const executionId = Joi.string()
+  .pattern(/^[0-9a-f]{24}$/)
+  .required();
+const activityEndSchema = Joi.object({ executionId });
+const cookingStartSchema = Joi.object({
+  executionId,
+  ovenId: Joi.string().trim().min(1).max(100).required(),
+  slot: Joi.number().integer().min(1).required(),
+});
+
 function validateWorkItemId(req, _res, next) {
   if (workItemIdSchema.validate(req.params.workItemId).error) {
     return next(new AppError('Invalid ID format', 400));
@@ -39,31 +49,63 @@ function requireIdempotencyKey(req, _res, next) {
   next();
 }
 
-/** Unknown fields are refused: the start time, the user and the plan version are never accepted. */
-function validateStart(req, _res, next) {
-  const { error, value } = startSchema.validate(req.body ?? {}, { abortEarly: false });
+/** Unknown fields are refused: the times, the user and the plan version are never accepted. */
+const validateBody = (schema) => (req, _res, next) => {
+  const { error, value } = schema.validate(req.body ?? {}, { abortEarly: false });
   if (error) {
     return next(new AppError('Validation failed.', 400, joiDetails(error), 'VALIDATION_ERROR'));
   }
-  req.executionStart = value;
+  req.command = value;
   next();
-}
+};
 
 /**
- * BCK16: the only operation that starts a pizza (mounted at /pizza-queue). Reading the queue, a
- * plan or the 3D viewer never starts one.
+ * Preparation of one pizza (mounted at /pizza-queue): its start (BCK16) and the progress of its
+ * activities (BCK17). Only these POST operations record something; reading the queue, a plan, an
+ * execution or the 3D viewer never does.
  *
- * @param {{preparationExecutionService: {startExecution: Function}}} deps
+ * @param {{
+ *   preparationExecutionService: {startExecution: Function},
+ *   activityProgressService: {endAssembly: Function, startCooking: Function,
+ *     endCooking: Function, findExecution: Function},
+ * }} deps
  */
-export default function preparationExecutionsRouterFactory({ preparationExecutionService }) {
+export default function preparationExecutionsRouterFactory({
+  preparationExecutionService,
+  activityProgressService,
+}) {
   const router = Router();
   router.post(
     '/:workItemId/start',
     requirePermission(Permission.PREPARATIONS_START),
     validateWorkItemId,
     requireIdempotencyKey,
-    validateStart,
+    validateBody(startSchema),
     (req, res, next) => controller.start(req, res, next, preparationExecutionService),
+  );
+  router.get(
+    '/:workItemId/execution',
+    requirePermission(Permission.ORDERS_QUEUE_READ),
+    validateWorkItemId,
+    (req, res, next) => controller.findExecution(req, res, next, activityProgressService),
+  );
+  const progressEvent = (path, schema, recordEvent) =>
+    router.post(
+      path,
+      requirePermission(Permission.PREPARATIONS_PROGRESS),
+      validateWorkItemId,
+      requireIdempotencyKey,
+      validateBody(schema),
+      controller.progressHandler(recordEvent),
+    );
+  progressEvent('/:workItemId/assembly/end', activityEndSchema, (input) =>
+    activityProgressService.endAssembly(input),
+  );
+  progressEvent('/:workItemId/cooking/start', cookingStartSchema, (input) =>
+    activityProgressService.startCooking(input),
+  );
+  progressEvent('/:workItemId/cooking/end', activityEndSchema, (input) =>
+    activityProgressService.endCooking(input),
   );
   return router;
 }

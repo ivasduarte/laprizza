@@ -14,6 +14,11 @@ import QueryState from '../../shared/ui/entity/query-state.jsx';
 import { useMenuText } from '../../shared/i18n/use-menu-text.js';
 import { formatDateTime } from './order-format.js';
 import OperationalBanner from './operational-banner.jsx';
+import ConfirmTransitionDialog from './progress/confirm-transition-dialog.jsx';
+import PizzaProgressAction from './progress/pizza-progress-action.jsx';
+import PizzaProgressState from './progress/pizza-progress-state.jsx';
+import { plannedCooking } from './progress/pizza-progress.js';
+import { usePizzaProgress } from './progress/use-pizza-progress.js';
 import StartPizzaDialog from './start-pizza-dialog.jsx';
 import { plannedEmployees } from './start-pizza.js';
 import {
@@ -22,40 +27,48 @@ import {
   queueStatusParam,
 } from './order-views.js';
 import '../../shared/ui/entity/entity.css';
+import './pizza-queue.css';
 
 /**
  * WEB08: the authoritative pizza preparation feed (BCK12), one row per pizza by acceptance
  * sequence (arrival). The AI plan decides the processing order. No customer data.
  * BCK16: staff start a waiting pizza of the Active plan here; reading the queue never does.
+ * BCK17: and record the progress of the started ones, one step at a time.
  */
 export default function PizzaQueuePage() {
   const { t, i18n } = useTranslation();
   const mt = useMenuText();
   const canReadOrders = useCan('orders:read');
   const canStart = useCan('preparations:start');
+  const canProgress = useCan('preparations:progress');
+  const canAct = canStart || canProgress;
   const queryClient = useQueryClient();
   const titleRef = useRef(null);
   const [starting, setStarting] = useState(null);
+  const [confirming, setConfirming] = useState(null);
   const [statuses, setStatuses] = useState(['QUEUED', 'IN_PROGRESS']);
   const queue = useGetPizzaQueue(
     { status: queueStatusParam(statuses) },
     { query: { refetchInterval: QUEUE_REFRESH_MS } }
   );
   const rows = queue.data ?? [];
+  const progress = usePizzaProgress(rows, { enabled: canProgress });
 
   const activePlans = useGetPreparationPlans(
     { status: 'ACTIVE' },
-    { query: { enabled: canStart, refetchInterval: QUEUE_REFRESH_MS } }
+    { query: { enabled: canAct, refetchInterval: QUEUE_REFRESH_MS } }
   );
   const activePlanId = activePlans.data?.find((plan) => plan.active)?.id;
   const activePlan = useGetPreparationPlansId(activePlanId ?? '', {
-    query: { enabled: canStart && Boolean(activePlanId) },
+    query: { enabled: canAct && Boolean(activePlanId) },
   });
   const planned = plannedEmployees(activePlan.data);
-  // Without the plan (loading or failed) the action stays available: the API decides.
-  const outsidePlan = (row) =>
-    activePlans.isSuccess &&
-    (!activePlanId || (activePlan.isSuccess && !planned.has(row.workItemId)));
+  // Without the plan (loading or failed) the actions stay available: the API decides.
+  const planKnown =
+    activePlans.isSuccess && (!activePlanId || activePlan.isSuccess);
+  const startOutsidePlan = (row) => planKnown && !planned.has(row.workItemId);
+  const cookingOutsidePlan = (row) =>
+    planKnown && !plannedCooking(activePlan.data, row.workItemId);
 
   const refresh = () =>
     invalidateResource(
@@ -66,14 +79,54 @@ export default function PizzaQueuePage() {
       '/preparation-plans'
     );
 
+  /** The button that opened the dialog is about to change or disappear. */
+  const focusTitle = () => titleRef.current?.focus({ preventScroll: true });
+
   function onStarted() {
     refresh();
     feedbackStore.notify({
       type: 'success',
       messageKey: 'orders.start.started',
     });
-    // The button that opened the dialog is about to disappear.
-    titleRef.current?.focus({ preventScroll: true });
+    focusTitle();
+  }
+
+  function onRecorded(...event) {
+    progress.onRecorded(...event);
+    focusTitle();
+  }
+
+  const startAction = (row) =>
+    startOutsidePlan(row) ? (
+      <span className="entity-hint">{t('orders.start.outsidePlan')}</span>
+    ) : (
+      <button
+        type="button"
+        className="small"
+        aria-haspopup="dialog"
+        aria-label={t('orders.start.openFor', {
+          sequence: row.acceptanceSeq,
+          pizza: mt(row.item?.pizza?.name),
+        })}
+        onClick={() => setStarting(row)}
+      >
+        {t('orders.start.open')}
+      </button>
+    );
+
+  /** The next step of a pizza, when the user may record it. */
+  function actionOf(row) {
+    if (row.status === 'QUEUED' && canStart) return startAction(row);
+    if (row.status !== 'IN_PROGRESS' || !canProgress) return '—';
+    return (
+      <PizzaProgressAction
+        row={row}
+        execution={progress.executions.get(row.workItemId)}
+        outsidePlan={cookingOutsidePlan(row)}
+        disabled={queue.isError || progress.failed.has(row.workItemId)}
+        onOpen={setConfirming}
+      />
+    );
   }
 
   const toggle = (status, checked) =>
@@ -119,7 +172,7 @@ export default function PizzaQueuePage() {
         isEmpty={rows.length === 0}
         emptyText={t('orders.queue.empty')}
       >
-        <div className="entity-table-scroll">
+        <div className="entity-table-scroll pizza-queue">
           <table>
             <thead>
               <tr>
@@ -130,7 +183,7 @@ export default function PizzaQueuePage() {
                 <th scope="col">{t('orders.pizza')}</th>
                 <th scope="col">{t('orders.queue.enqueuedAt')}</th>
                 <th scope="col">{t('orders.status')}</th>
-                {canStart && <th scope="col">{t('orders.start.action')}</th>}
+                {canAct && <th scope="col">{t('orders.start.action')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -177,31 +230,17 @@ export default function PizzaQueuePage() {
                     {t(`orders.pizzaStatus.${row.status}`, {
                       defaultValue: row.status,
                     })}
+                    {canProgress && row.status === 'IN_PROGRESS' && (
+                      <div>
+                        <PizzaProgressState
+                          execution={progress.executions.get(row.workItemId)}
+                          failed={progress.failed.has(row.workItemId)}
+                          plan={activePlan.data}
+                        />
+                      </div>
+                    )}
                   </td>
-                  {canStart && (
-                    <td>
-                      {row.status !== 'QUEUED' ? (
-                        '—'
-                      ) : outsidePlan(row) ? (
-                        <span className="entity-hint">
-                          {t('orders.start.outsidePlan')}
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="small"
-                          aria-haspopup="dialog"
-                          aria-label={t('orders.start.openFor', {
-                            sequence: row.acceptanceSeq,
-                            pizza: mt(row.item?.pizza?.name),
-                          })}
-                          onClick={() => setStarting(row)}
-                        >
-                          {t('orders.start.open')}
-                        </button>
-                      )}
-                    </td>
-                  )}
+                  {canAct && <td>{actionOf(row)}</td>}
                 </tr>
               ))}
             </tbody>
@@ -217,6 +256,17 @@ export default function PizzaQueuePage() {
           onStarted={onStarted}
           onRefused={refresh}
           onClose={() => setStarting(null)}
+        />
+      )}
+      {confirming && (
+        <ConfirmTransitionDialog
+          key={`${confirming.execution.id}:${confirming.transition}`}
+          {...confirming}
+          planned={plannedCooking(activePlan.data, confirming.row.workItemId)}
+          keyOf={progress.keyOf}
+          onRecorded={onRecorded}
+          onFailed={progress.readAgain}
+          onClose={() => setConfirming(null)}
         />
       )}
     </div>

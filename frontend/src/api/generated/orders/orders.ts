@@ -33,11 +33,15 @@ import type {
   GetOrdersParams,
   GetPizzaQueue200Item,
   GetPizzaQueueParams,
+  PizzaExecutionProgress,
   PostOrders200,
   PostOrders201,
   PostOrdersBody,
   PostOrdersQuote200,
   PostOrdersQuoteBody,
+  PostPizzaQueueWorkItemIdAssemblyEndBody,
+  PostPizzaQueueWorkItemIdCookingEndBody,
+  PostPizzaQueueWorkItemIdCookingStartBody,
   PostPizzaQueueWorkItemIdStart200,
   PostPizzaQueueWorkItemIdStart201,
   PostPizzaQueueWorkItemIdStartBody
@@ -670,7 +674,7 @@ export function useGetPizzaQueue<TData = Awaited<ReturnType<typeof getPizzaQueue
 
 
 /**
- * Records the execution (Active plan version, server time, user and assembly employee), moves the pizza to IN_PROGRESS and its order to IN_PREPARATION, and deducts the stock of the pizza once. Another employee, another order or a start outside the time tolerance is a departure from the plan and needs a reason. This is the only operation that starts a pizza: reading the queue or a plan never does.
+ * Records the execution (Active plan version, server time, user and assembly employee), moves the pizza to IN_PROGRESS and its order to IN_PREPARATION, and deducts the stock of the pizza once. Another employee, another order or a start outside the time tolerance is a departure from the plan and needs a reason. An employee with an open assembly cannot start another pizza until its end is recorded. This is the only operation that starts a pizza: reading the queue or a plan never does.
  * @summary Start the preparation of one pizza (EMPLOYEE, MANAGER)
  */
 export const postPizzaQueueWorkItemIdStart = (
@@ -737,4 +741,304 @@ export const usePostPizzaQueueWorkItemIdStart = <TError = Error,
         TContext
       > => {
       return useMutation(getPostPizzaQueueWorkItemIdStartMutationOptions(options), queryClient);
+    }
+    /**
+ * State of the assembly and of the cooking, so that a client can resume after a refresh. It records nothing.
+ * @summary Current execution of one started pizza (EMPLOYEE, MANAGER)
+ */
+export const getPizzaQueueWorkItemIdExecution = (
+    workItemId: string,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<PizzaExecutionProgress>(
+      {url: `/pizza-queue/${workItemId}/execution`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetPizzaQueueWorkItemIdExecutionQueryKey = (workItemId: string,) => {
+    return [
+    `/pizza-queue/${workItemId}/execution`
+    ] as const;
+    }
+
+
+export const getGetPizzaQueueWorkItemIdExecutionQueryOptions = <TData = Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>, TError = Error>(workItemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPizzaQueueWorkItemIdExecutionQueryKey(workItemId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>> = ({ signal }) => getPizzaQueueWorkItemIdExecution(workItemId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: workItemId !== null && workItemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPizzaQueueWorkItemIdExecutionQueryResult = NonNullable<Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>>
+export type GetPizzaQueueWorkItemIdExecutionQueryError = Error
+
+
+export function useGetPizzaQueueWorkItemIdExecution<TData = Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>, TError = Error>(
+ workItemId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>,
+          TError,
+          Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPizzaQueueWorkItemIdExecution<TData = Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>, TError = Error>(
+ workItemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>,
+          TError,
+          Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPizzaQueueWorkItemIdExecution<TData = Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>, TError = Error>(
+ workItemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Current execution of one started pizza (EMPLOYEE, MANAGER)
+ */
+
+export function useGetPizzaQueueWorkItemIdExecution<TData = Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>, TError = Error>(
+ workItemId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPizzaQueueWorkItemIdExecution>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPizzaQueueWorkItemIdExecutionQueryOptions(workItemId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * The employee is free from this moment. The end is compared with the plan under which the pizza started. The time comes from the server clock and the user from the session. The pizza status, the order, the stock and the saved plan are not changed.
+ * @summary End the assembly of one pizza (EMPLOYEE, MANAGER)
+ */
+export const postPizzaQueueWorkItemIdAssemblyEnd = (
+    workItemId: string,
+    postPizzaQueueWorkItemIdAssemblyEndBody: PostPizzaQueueWorkItemIdAssemblyEndBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<PizzaExecutionProgress>(
+      {url: `/pizza-queue/${workItemId}/assembly/end`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postPizzaQueueWorkItemIdAssemblyEndBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostPizzaQueueWorkItemIdAssemblyEndMutationKey = () => ['postPizzaQueueWorkItemIdAssemblyEnd'] as const;
+
+export const getPostPizzaQueueWorkItemIdAssemblyEndMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdAssemblyEnd>>, TError,PostPizzaQueueWorkItemIdAssemblyEndMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdAssemblyEnd>>, TError,PostPizzaQueueWorkItemIdAssemblyEndMutationVariables, TContext> => {
+
+const mutationKey = getPostPizzaQueueWorkItemIdAssemblyEndMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdAssemblyEnd>>, PostPizzaQueueWorkItemIdAssemblyEndMutationVariables> = (props) => {
+          const {workItemId,data} = props ?? {};
+
+          return  postPizzaQueueWorkItemIdAssemblyEnd(workItemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostPizzaQueueWorkItemIdAssemblyEndMutationResult = NonNullable<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdAssemblyEnd>>>
+    export type PostPizzaQueueWorkItemIdAssemblyEndMutationBody = PostPizzaQueueWorkItemIdAssemblyEndBody
+    export type PostPizzaQueueWorkItemIdAssemblyEndMutationError = Error
+    export type PostPizzaQueueWorkItemIdAssemblyEndMutationVariables = {workItemId: string;data: PostPizzaQueueWorkItemIdAssemblyEndBody}
+
+    /**
+ * @summary End the assembly of one pizza (EMPLOYEE, MANAGER)
+ */
+export const usePostPizzaQueueWorkItemIdAssemblyEnd = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdAssemblyEnd>>, TError,PostPizzaQueueWorkItemIdAssemblyEndMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postPizzaQueueWorkItemIdAssemblyEnd>>,
+        TError,
+        PostPizzaQueueWorkItemIdAssemblyEndMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostPizzaQueueWorkItemIdAssemblyEndMutationOptions(options), queryClient);
+    }
+    /**
+ * The slot is reserved for this pizza until its cooking ends. Another oven or slot than the planned one is accepted and recorded as a difference from the Active plan. The time comes from the server clock and the user from the session. The pizza status, the order, the stock and the saved plan are not changed.
+ * @summary Start the cooking of one pizza in an oven slot (EMPLOYEE, MANAGER)
+ */
+export const postPizzaQueueWorkItemIdCookingStart = (
+    workItemId: string,
+    postPizzaQueueWorkItemIdCookingStartBody: PostPizzaQueueWorkItemIdCookingStartBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<PizzaExecutionProgress>(
+      {url: `/pizza-queue/${workItemId}/cooking/start`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postPizzaQueueWorkItemIdCookingStartBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostPizzaQueueWorkItemIdCookingStartMutationKey = () => ['postPizzaQueueWorkItemIdCookingStart'] as const;
+
+export const getPostPizzaQueueWorkItemIdCookingStartMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingStart>>, TError,PostPizzaQueueWorkItemIdCookingStartMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingStart>>, TError,PostPizzaQueueWorkItemIdCookingStartMutationVariables, TContext> => {
+
+const mutationKey = getPostPizzaQueueWorkItemIdCookingStartMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingStart>>, PostPizzaQueueWorkItemIdCookingStartMutationVariables> = (props) => {
+          const {workItemId,data} = props ?? {};
+
+          return  postPizzaQueueWorkItemIdCookingStart(workItemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostPizzaQueueWorkItemIdCookingStartMutationResult = NonNullable<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingStart>>>
+    export type PostPizzaQueueWorkItemIdCookingStartMutationBody = PostPizzaQueueWorkItemIdCookingStartBody
+    export type PostPizzaQueueWorkItemIdCookingStartMutationError = Error
+    export type PostPizzaQueueWorkItemIdCookingStartMutationVariables = {workItemId: string;data: PostPizzaQueueWorkItemIdCookingStartBody}
+
+    /**
+ * @summary Start the cooking of one pizza in an oven slot (EMPLOYEE, MANAGER)
+ */
+export const usePostPizzaQueueWorkItemIdCookingStart = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingStart>>, TError,PostPizzaQueueWorkItemIdCookingStartMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingStart>>,
+        TError,
+        PostPizzaQueueWorkItemIdCookingStartMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostPizzaQueueWorkItemIdCookingStartMutationOptions(options), queryClient);
+    }
+    /**
+ * Frees the oven slot. The pizza stays IN_PROGRESS: ending the cooking does not complete it. The time comes from the server clock and the user from the session. The pizza status, the order, the stock and the saved plan are not changed.
+ * @summary End the cooking of one pizza (EMPLOYEE, MANAGER)
+ */
+export const postPizzaQueueWorkItemIdCookingEnd = (
+    workItemId: string,
+    postPizzaQueueWorkItemIdCookingEndBody: PostPizzaQueueWorkItemIdCookingEndBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<PizzaExecutionProgress>(
+      {url: `/pizza-queue/${workItemId}/cooking/end`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postPizzaQueueWorkItemIdCookingEndBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostPizzaQueueWorkItemIdCookingEndMutationKey = () => ['postPizzaQueueWorkItemIdCookingEnd'] as const;
+
+export const getPostPizzaQueueWorkItemIdCookingEndMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingEnd>>, TError,PostPizzaQueueWorkItemIdCookingEndMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingEnd>>, TError,PostPizzaQueueWorkItemIdCookingEndMutationVariables, TContext> => {
+
+const mutationKey = getPostPizzaQueueWorkItemIdCookingEndMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingEnd>>, PostPizzaQueueWorkItemIdCookingEndMutationVariables> = (props) => {
+          const {workItemId,data} = props ?? {};
+
+          return  postPizzaQueueWorkItemIdCookingEnd(workItemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostPizzaQueueWorkItemIdCookingEndMutationResult = NonNullable<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingEnd>>>
+    export type PostPizzaQueueWorkItemIdCookingEndMutationBody = PostPizzaQueueWorkItemIdCookingEndBody
+    export type PostPizzaQueueWorkItemIdCookingEndMutationError = Error
+    export type PostPizzaQueueWorkItemIdCookingEndMutationVariables = {workItemId: string;data: PostPizzaQueueWorkItemIdCookingEndBody}
+
+    /**
+ * @summary End the cooking of one pizza (EMPLOYEE, MANAGER)
+ */
+export const usePostPizzaQueueWorkItemIdCookingEnd = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingEnd>>, TError,PostPizzaQueueWorkItemIdCookingEndMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postPizzaQueueWorkItemIdCookingEnd>>,
+        TError,
+        PostPizzaQueueWorkItemIdCookingEndMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostPizzaQueueWorkItemIdCookingEndMutationOptions(options), queryClient);
     }

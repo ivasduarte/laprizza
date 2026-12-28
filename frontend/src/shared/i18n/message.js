@@ -10,6 +10,8 @@ import { opsMessages } from './ops-messages.js';
 import { quizMessages } from './quiz-messages.js';
 import { vis08Messages } from './vis08-messages.js';
 import { web11Messages } from './web11-messages.js';
+import { operationalModeMessages } from './operational-mode-messages.js';
+import { pizzaProgressMessages } from './pizza-progress-messages.js';
 
 const baseMessages = {
   en: {
@@ -421,6 +423,8 @@ const baseMessages = {
             'The kitchen has changed since the active plan. Ask a manager for a new plan.',
           EMPLOYEE_NOT_FOUND: 'This employee is not in the active kitchen.',
           EMPLOYEE_UNAVAILABLE: 'This employee is not available now.',
+          EMPLOYEE_BUSY:
+            'This employee is still assembling a pizza. Finish that assembly first: {{workItemId}}',
           STOCK_INSUFFICIENT: 'There is not enough stock for this pizza.',
           IDEMPOTENCY_KEY_REUSED:
             'This start was already recorded with other data. Check the queue.',
@@ -1182,6 +1186,8 @@ const baseMessages = {
             'A cozinha mudou desde o plano ativo. Peça um novo plano a um gestor.',
           EMPLOYEE_NOT_FOUND: 'Este funcionário não está na cozinha ativa.',
           EMPLOYEE_UNAVAILABLE: 'Este funcionário não está disponível agora.',
+          EMPLOYEE_BUSY:
+            'Este funcionário ainda está a montar uma pizza. Termine primeiro essa montagem: {{workItemId}}',
           STOCK_INSUFFICIENT: 'Não há stock suficiente para esta pizza.',
           IDEMPOTENCY_KEY_REUSED:
             'Este início já foi registado com outros dados. Consulte a fila.',
@@ -1544,6 +1550,8 @@ export const messages = Object.fromEntries(
       quizMessages,
       vis08Messages,
       web11Messages,
+      operationalModeMessages,
+      pizzaProgressMessages,
     ].reduce(
       (merged, extra) => mergeMessages(merged, extra[language] ?? {}),
       dictionary

@@ -22,6 +22,7 @@
 :- use_module(library(http/thread_httpd)).
 :- use_module(library(http/http_dispatch)).
 :- use_module(library(http/http_json)).
+:- use_module(library(http/http_client), [http_read_data/3]).
 :- use_module(library(socket)).
 :- use_module(library(lists)).
 :- use_module(library(apply)).
@@ -207,7 +208,8 @@ handle_route(service_schedule, Request, Status, Body) :-
         schedule_label(Input, Label),
         nb_setval(ai_request_label, Label),
         schedule_response(Input, Status, Body)
-    ;   Status = 401,
+    ;   discard_body(Request),
+        Status = 401,
         error_body(401, "SERVICE_UNAUTHORIZED", "Service authentication required.", Body)
     ).
 
@@ -215,7 +217,8 @@ handle_route(service_schedule, Request, Status, Body) :-
 authenticated(Calc, Request, Status, Body) :-
     (   bearer_token(Request, Token)
     ->  plan_request(Calc, Request, Token, Status, Body)
-    ;   Status = 401,
+    ;   discard_body(Request),
+        Status = 401,
         error_body(401, "TOKEN_MISSING", "Authentication required.", Body)
     ).
 
@@ -247,7 +250,8 @@ plan_request(Calc, Request, Token, Status, Body) :-
 service_authenticated(Calc, Request, Status, Body) :-
     (   service_key_ok(Request)
     ->  service_plan_request(Calc, Request, Status, Body)
-    ;   Status = 401,
+    ;   discard_body(Request),
+        Status = 401,
         error_body(401, "SERVICE_UNAUTHORIZED", "Service authentication required.", Body)
     ).
 
@@ -370,6 +374,24 @@ read_body(Request, Input) :-
     ->  Input = Input0
     ;   Input = invalid_body
     ).
+
+%! discard_body(+Request) is det.
+%  Reads and ignores the body of a request answered without using it. Closing the connection with
+%  unread data may reset it (seen on macOS) before the client reads the answer.
+%  A body over the limit, or without Content-Length, is not read.
+discard_body(Request) :-
+    (   memberchk(content_length(Length), Request),
+        max_discarded_bytes(Max),
+        Length =< Max
+    ->  catch(setup_call_cleanup(
+                  open_null_stream(Null),
+                  http_read_data(Request, _, [to(stream(Null))]),
+                  close(Null)),
+              _, true)
+    ;   true
+    ).
+
+max_discarded_bytes(1 000 000).
 
 %! validate_input(+Input, -Details, -Params) is det.
 %  Details in the format of the back end (joiDetails): [{field, type, message}].

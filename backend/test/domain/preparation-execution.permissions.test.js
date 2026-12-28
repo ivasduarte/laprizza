@@ -30,3 +30,30 @@ describe('BCK16 permission to start a preparation', () => {
     );
   });
 });
+
+const canRecordProgress = (roles) =>
+  hasPermission(permissionsFor(roles), Permission.PREPARATIONS_PROGRESS);
+
+describe('BCK17 permission to record progress', () => {
+  const allowed = [Roles.EMPLOYEE, Roles.MANAGER];
+
+  it('is granted to the roles that can start a pizza', () => {
+    for (const role of allowed) assert.equal(canRecordProgress([role]), true, role);
+  });
+
+  it('is refused to every other role and to Guests', () => {
+    for (const role of Object.values(Roles).filter((r) => !allowed.includes(r))) {
+      assert.equal(canRecordProgress([role]), false, role);
+    }
+    assert.equal(canRecordProgress([]), false);
+  });
+
+  it('is not implied by reading the queue or a plan, nor by starting a pizza', () => {
+    const others = [
+      Permission.ORDERS_QUEUE_READ,
+      Permission.PLANS_READ,
+      Permission.PREPARATIONS_START,
+    ];
+    assert.equal(hasPermission(others, Permission.PREPARATIONS_PROGRESS), false);
+  });
+});

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { KitchenMode } from '../operational/operational-mode.js';
 import { ViewerMode, ViewerStatus } from './kitchen-viewer-api.js';
 import { SPEED_PRESETS } from './simulation-clock.js';
 import { createSimulatedPizza, formatSimTime } from './simulated-pizzas.js';
@@ -10,9 +11,13 @@ import PlaybackTimeline from './playback-timeline.jsx';
 /**
  * Playback controls of the animated kitchen (VIS08): mode and status always
  * visible, standalone simulation start, simulated pizzas, pause and the
- * presentation speed factor.
+ * presentation speed factor. The mode of the page (BCK17) is always visible,
+ * and nothing is simulated in operational mode.
  */
-export default function PlaybackPanel({ playback }) {
+export default function PlaybackPanel({
+  playback,
+  mode = KitchenMode.DEMONSTRATION,
+}) {
   const { t, i18n } = useTranslation();
   const state = usePlaybackState(playback);
   const nextPizza = useRef(1);
@@ -20,6 +25,7 @@ export default function PlaybackPanel({ playback }) {
   if (!state) return null;
 
   const key = (name) => t(`kitchenConfig.viewer.playback.${name}`);
+  const operational = mode === KitchenMode.OPERATIONAL;
   const standalone = state.mode === ViewerMode.STANDALONE;
   const canPause = state.status === ViewerStatus.RUNNING;
   const canResume = state.status === ViewerStatus.PAUSED;
@@ -51,6 +57,12 @@ export default function PlaybackPanel({ playback }) {
       data-testid="viewer-playback"
     >
       <div className="viewer-playback-row">
+        <span
+          className={`viewer-badge viewer-badge-${operational ? 'operational' : 'simulation'}`}
+          data-testid="viewer-kitchen-mode"
+        >
+          {t(`kitchenConfig.viewer.operational.mode.${mode}`)}
+        </span>
         <span
           className={`viewer-badge viewer-badge-${standalone ? 'simulation' : state.mode ? 'plan' : 'idle'}`}
           data-testid="playback-mode"
@@ -101,21 +113,25 @@ export default function PlaybackPanel({ playback }) {
 
       <div className="viewer-playback-row">
         <div className="viewer-group">
-          <button
-            type="button"
-            className="viewer-tool"
-            onClick={() => playback.startStandalone()}
-          >
-            {key('startStandalone')}
-          </button>
-          <button
-            type="button"
-            className="viewer-tool"
-            onClick={addPizza}
-            disabled={!standalone}
-          >
-            {key('addPizza')}
-          </button>
+          {!operational && (
+            <>
+              <button
+                type="button"
+                className="viewer-tool"
+                onClick={() => playback.startStandalone()}
+              >
+                {key('startStandalone')}
+              </button>
+              <button
+                type="button"
+                className="viewer-tool"
+                onClick={addPizza}
+                disabled={!standalone}
+              >
+                {key('addPizza')}
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="viewer-tool"

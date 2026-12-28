@@ -21,6 +21,7 @@ import {
   createPlan,
   findPlanById,
   findPlanByRequest,
+  findPlanByVersion,
   isDuplicateRequestKey,
   listPlans,
   markActive,
@@ -266,6 +267,8 @@ test('a plan is superseded only from the expected state and never becomes Active
   assert.equal(superseded.status, 'SUPERSEDED');
   assert.equal(superseded.replacedByPlanId, replacement.id);
   assert.equal(superseded.planVersion, 1);
+  assert.deepEqual(await findPlanByVersion(1), superseded);
+  assert.equal(await findPlanByVersion(2), null);
   assert.equal(await markActive({ planId: replaced.id, activatedBy: MANAGER, at: ORIGIN }), null);
 });
 

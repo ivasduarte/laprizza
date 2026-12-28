@@ -15,14 +15,19 @@ import { lineAnchors } from './line-geometry.js';
  * Animations of the assembly line (VIS08), mounted inside the line group so
  * every pizza actor uses line-local coordinates. Detached and disposed when
  * the playback or the line changes, or the scene unmounts.
+ *
+ * `onReady(playback)` runs once the animations listen to the playback: a plan
+ * loaded before that would not be animated.
  */
-export default function LineAnimations({ playback, line }) {
+export default function LineAnimations({ playback, line, onReady }) {
   const groupRef = useRef(null);
 
   useEffect(() => {
     const group = groupRef.current;
     const lineGroup = group?.parent;
-    if (!group || !lineGroup || playback.disposed || !playback.mapping.ok) {
+    if (!group || !lineGroup || playback.disposed) return undefined;
+    if (!playback.mapping.ok) {
+      onReady?.(playback); // loading a plan reports why it cannot be played
       return undefined;
     }
 
@@ -103,6 +108,7 @@ export default function LineAnimations({ playback, line }) {
 
     // Everything listens now: a plan waiting for the scene can start.
     playback.attachScene();
+    onReady?.(playback);
 
     return () => {
       detachMarkers();
@@ -112,7 +118,7 @@ export default function LineAnimations({ playback, line }) {
       detachBelt();
       actors.dispose();
     };
-  }, [playback, line]);
+  }, [playback, line, onReady]);
 
   return <group ref={groupRef} name="pizza-actors" />;
 }

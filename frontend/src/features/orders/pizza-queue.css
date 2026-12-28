@@ -1,0 +1,4 @@
+/* The ids wrap, so that the state and the next step of a pizza fit on the page. */
+.pizza-queue code {
+  overflow-wrap: anywhere;
+}

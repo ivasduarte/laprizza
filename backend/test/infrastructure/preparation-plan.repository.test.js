@@ -7,6 +7,7 @@ import {
   createPlan,
   findPlanById,
   findPlanByRequest,
+  findPlanByVersion,
   isDuplicateRequestKey,
   listPlans,
   markActive,
@@ -427,4 +428,21 @@ test('BCK14: an incomplete request is rejected before the database is used', asy
   );
   assert.equal(model.exists.mock.callCount(), 0);
   assert.equal(model.findOneAndUpdate.mock.callCount(), 0);
+});
+
+test('BCK17: a plan is found by its version, also after it was superseded', async () => {
+  const model = {
+    findOne: mock.fn(() => ({
+      lean: async () => ({ _id: PLAN, status: 'SUPERSEDED', planVersion: 7 }),
+    })),
+  };
+  const plan = await findPlanByVersion(7, { model });
+  assert.deepEqual([plan.id, plan.status, plan.planVersion], [PLAN, 'SUPERSEDED', 7]);
+  assert.deepEqual(model.findOne.mock.calls[0].arguments, [{ planVersion: 7 }]);
+
+  // A plan that was never saved has a null version: it must not be found by it.
+  for (const version of [null, undefined, '7']) {
+    assert.equal(await findPlanByVersion(version, { model }), null);
+  }
+  assert.equal(model.findOne.mock.callCount(), 1);
 });
