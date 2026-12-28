@@ -19,7 +19,9 @@
 # - cria sempre dados novos (1 encomenda sem marcador) e as verificações só olham para essa encomenda;
 # - o stock fica igual: o passo 1.6 acrescenta antes o que a pizza vai gastar (só bate certo sem outros movimentos ao mesmo tempo);
 # - NÃO é neutro: substitui o plano Active por um novo com todas as pizzas pendentes, e a pizza fica IN_PROGRESS
-#   até à BCK17/BCK18 (entra nos planos seguintes como trabalho fixo). Combinar com a equipa antes de correr;
+#   até à BCK18 (entra nos planos seguintes como trabalho fixo). Combinar com a equipa antes de correr;
+# - um funcionário só tem uma montagem em aberto (BCK17): o passo 3.9 termina as que o funcionário usado tenha
+#   e o passo 5.3 termina a desta pizza, para que o fluxo se possa repetir;
 # - o planeamento lê no máximo as 200 encomendas por acabar mais antigas: com mais, a nova fica fora do plano e 3.1 falha.
 
 @margherita = de01b000000000000000000b
@@ -266,6 +268,26 @@ Authorization: Bearer {{managerToken}}
 ?? status == 200
 ?? js JSON.stringify(response.parsedBody.map((s) => [String(s.productId), s.quantity]).sort()) === JSON.stringify(stockReady.map((s) => [String(s.productId), s.quantity]).sort()) == true
 
+### 3.9 Terminar as montagens que o funcionário tenha em aberto de execuções anteriores (200 OK)
+{{
+  const headers = { Authorization: `Bearer ${employeeToken}`, 'Content-Type': 'application/json' };
+  const read = async (path) => (await fetch(`${baseUrl}${path}`, { headers })).json();
+  for (const { workItemId } of await read('/pizza-queue?status=IN_PROGRESS')) {
+    const { id, activities } = await read(`/pizza-queue/${workItemId}/execution`);
+    const assembly = activities?.find((a) => a.stage === 'ASSEMBLY');
+    if (assembly?.status !== 'IN_PROGRESS' || assembly.resource.employeeId !== employeeId) continue;
+    const res = await fetch(`${baseUrl}/pizza-queue/${workItemId}/assembly/end`, {
+      method: 'POST',
+      headers: { ...headers, 'Idempotency-Key': require('crypto').randomUUID() },
+      body: JSON.stringify({ executionId: id }),
+    });
+    if (!res.ok) throw new Error(`Assembly of ${workItemId} not ended: ${res.status}`);
+  }
+}}
+GET {{baseUrl}}/pizza-queue?status=IN_PROGRESS
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+
 ### ==========================================
 ### 4: INÍCIO COM DESVIO AO PLANO
 ### ==========================================
@@ -345,3 +367,13 @@ GET {{baseUrl}}/stock
 Authorization: Bearer {{managerToken}}
 ?? status == 200
 ?? js JSON.stringify(response.parsedBody.map((s) => [String(s.productId), s.quantity]).sort()) === JSON.stringify(stockBefore.map((s) => [String(s.productId), s.quantity]).sort()) == true
+
+### 5.3 Employee termina a montagem: o funcionário fica livre (200 OK)
+POST {{baseUrl}}/pizza-queue/{{pizzaId}}/assembly/end
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+Idempotency-Key: {{otherKey}}
+
+{ "executionId": "{{execution.id}}" }
+?? status == 200
+?? js response.parsedBody.activities.map((a) => a.status).join() == COMPLETED,PLANNED

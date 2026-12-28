@@ -57,6 +57,7 @@ function setup(overrides = {}) {
       listOrdersWithQueuedPizzas: mock.fn(async () => [
         { pizzas: [{ id: 'p1', status: 'QUEUED' }] },
       ]),
+      findOpenAssemblyId: mock.fn(async () => null),
       startWorkItem: mock.fn(async ({ execution, request }) => {
         if (state.order.workItems[0].status !== 'QUEUED') return null;
         state.order = startedOrder(execution, request);
@@ -67,6 +68,11 @@ function setup(overrides = {}) {
     controlRepository: { findControl: mock.fn(async () => ({ activePlanId: 'plan-1' })) },
     deductPizzaStock: mock.fn(async () => {}),
     restorePizzaStock: mock.fn(async () => {}),
+    assemblyEmployeeService: {
+      reserve: mock.fn(async () => ({ reservationId: 'r1' })),
+      cancel: mock.fn(async () => {}),
+    },
+    wait: mock.fn(async () => {}),
     clock: { now: () => NOW },
     logger: { error: mock.fn() },
     ...overrides,
@@ -76,6 +82,7 @@ function setup(overrides = {}) {
 const calls = (fn) => fn.mock.callCount();
 
 function assertNothingChanged({ deps }) {
+  assert.equal(calls(deps.assemblyEmployeeService.reserve), 0);
   assert.equal(calls(deps.deductPizzaStock), 0);
   assert.equal(calls(deps.orderRepository.startWorkItem), 0);
 }
@@ -270,6 +277,130 @@ describe('BCK16 start execution service', () => {
     await assert.rejects(service.startExecution(command), /Connection lost/);
     assert.equal(calls(deps.restorePizzaStock), 0);
     assert.match(deps.logger.error.mock.calls[0].arguments[0], /p1.*"dough","stockUnits":2/s);
+  });
+});
+
+const busyWith = (workItemId) =>
+  new AppError('Busy.', 409, { employeeId: 'emp-1', workItemId }, 'EMPLOYEE_BUSY');
+
+describe('BCK17 one open assembly per employee', () => {
+  it('reserves the employee before the stock and keeps them after the start', async () => {
+    const { deps, service } = setup();
+    deps.deductPizzaStock.mock.mockImplementation(async () => {
+      assert.equal(calls(deps.assemblyEmployeeService.reserve), 1);
+    });
+    await service.startExecution(command);
+    assert.deepEqual(deps.orderRepository.findOpenAssemblyId.mock.calls[0].arguments, ['emp-1']);
+    assert.deepEqual(deps.assemblyEmployeeService.reserve.mock.calls[0].arguments, [
+      'emp-1',
+      { executionId: 'exec-1', workItemId: 'p1' },
+    ]);
+    assert.equal(calls(deps.assemblyEmployeeService.cancel), 0);
+  });
+
+  it('refuses an employee with an open assembly before asking for a reason', async () => {
+    const context = setup();
+    context.deps.orderRepository.findOpenAssemblyId.mock.mockImplementation(async () => 'p9');
+    await assert.rejects(context.service.startExecution({ ...command, employeeId: 'emp-2' }), {
+      status: 409,
+      code: 'EMPLOYEE_BUSY',
+      details: { employeeId: 'emp-2', workItemId: 'p9' },
+    });
+    assertNothingChanged(context);
+  });
+
+  it('refuses when a simultaneous start of another pizza got the employee', async () => {
+    const { deps, service } = setup();
+    const busy = busyWith('p9');
+    deps.assemblyEmployeeService.reserve.mock.mockImplementation(async () => {
+      throw busy;
+    });
+    await assert.rejects(service.startExecution(command), busy);
+    assert.equal(calls(deps.wait), 0);
+    assert.equal(calls(deps.deductPizzaStock), 0);
+  });
+
+  it('answers a simultaneous retry with the start that got the employee', async () => {
+    const request = await hashOf(command);
+    const winner = startedOrder({ id: 'winner', startedBy: 'user-1' }, request);
+
+    const waiting = setup();
+    waiting.deps.assemblyEmployeeService.reserve.mock.mockImplementation(async () => {
+      throw busyWith('p1');
+    });
+    waiting.deps.wait.mock.mockImplementation(async () => {
+      if (calls(waiting.deps.wait) === 2) waiting.state.order = winner;
+    });
+    const late = setup();
+    late.deps.orderRepository.findOpenAssemblyId.mock.mockImplementation(async () => {
+      late.state.order = winner;
+      return 'p1';
+    });
+
+    for (const { deps, service } of [waiting, late]) {
+      const result = await service.startExecution(command);
+      assert.deepEqual([result.created, result.execution.id], [false, 'winner']);
+      assert.equal(calls(deps.deductPizzaStock), 0);
+    }
+  });
+
+  it('starts the pizza when the simultaneous request that held the employee failed', async () => {
+    const { deps, service } = setup();
+    deps.assemblyEmployeeService.reserve.mock.mockImplementation(async () => {
+      if (calls(deps.wait) === 0) throw busyWith('p1');
+      return { reservationId: 'r2' };
+    });
+    assert.equal((await service.startExecution(command)).created, true);
+  });
+
+  it('gives up when the simultaneous request of the same pizza does not end', async () => {
+    const { deps, service } = setup();
+    deps.assemblyEmployeeService.reserve.mock.mockImplementation(async () => {
+      throw busyWith('p1');
+    });
+    await assert.rejects(service.startExecution(command), { code: 'EMPLOYEE_BUSY' });
+    assert.equal(calls(deps.wait), 10);
+  });
+
+  it('frees the employee whenever the start is not stored', async () => {
+    const failures = {
+      'no stock': (deps) =>
+        deps.deductPizzaStock.mock.mockImplementation(async () => {
+          throw new AppError('Short.', 409, null, 'STOCK_INSUFFICIENT');
+        }),
+      'stock unavailable': (deps) =>
+        deps.deductPizzaStock.mock.mockImplementation(async () => {
+          throw new Error('Database offline');
+        }),
+      'another request was first': (deps) =>
+        deps.orderRepository.startWorkItem.mock.mockImplementation(async () => null),
+      'write not applied': (deps) =>
+        deps.orderRepository.startWorkItem.mock.mockImplementation(async () => {
+          throw new Error('Database offline');
+        }),
+    };
+    for (const [name, fail] of Object.entries(failures)) {
+      const { deps, service } = setup();
+      fail(deps);
+      await assert.rejects(service.startExecution(command), undefined, name);
+      assert.deepEqual(
+        deps.assemblyEmployeeService.cancel.mock.calls.map((call) => call.arguments),
+        [['emp-1', { reservationId: 'r1' }]],
+        name,
+      );
+    }
+  });
+
+  it('keeps the employee reserved when it cannot tell whether the start was stored', async () => {
+    const { deps, service } = setup();
+    deps.orderRepository.startWorkItem.mock.mockImplementation(async () => {
+      deps.orderRepository.findByWorkItemId.mock.mockImplementation(async () => {
+        throw new Error('Still offline');
+      });
+      throw new Error('Connection lost');
+    });
+    await assert.rejects(service.startExecution(command), /Connection lost/);
+    assert.equal(calls(deps.assemblyEmployeeService.cancel), 0);
   });
 });
 

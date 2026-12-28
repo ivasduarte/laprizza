@@ -60,6 +60,25 @@ describe('Start a pizza from the queue (BCK16)', () => {
     assert.equal(post.mock.calls[1].arguments[1].reason, 'Sick leave');
   });
 
+  it('returns the pizza that the employee is still assembling (BCK17)', async () => {
+    const busy = (details) =>
+      mock.fn(async () => {
+        throw new ApiError('Busy', {
+          status: 409,
+          code: 'EMPLOYEE_BUSY',
+          details,
+        });
+      });
+
+    assert.deepEqual(
+      await requestStart(busy({ workItemId: 'open-pizza' }), input),
+      { openAssemblyId: 'open-pizza' }
+    );
+    await assert.rejects(requestStart(busy(null), input), {
+      code: 'EMPLOYEE_BUSY',
+    });
+  });
+
   it('throws every other refusal', async () => {
     const refusal = new ApiError('Started', {
       status: 409,

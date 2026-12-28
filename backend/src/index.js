@@ -60,6 +60,7 @@ import { createPizzaQueueService } from './application/orders/pizza-queue.servic
 import * as defaultPizzaComponentTypeRepository from './infrastructure/pizza-component-type/pizza-component-type.repository.js';
 import { createPreparationExecutionService } from './application/preparation-execution/preparation-execution.service.js';
 import { createListExecutions } from './application/preparation-execution/execution-port.js';
+import { createActivityProgressService } from './application/preparation-execution/activity-progress.service.js';
 import { createActivationChecks } from './application/preparation-plan/activation-checks.js';
 import { createPlanningAlertNotifier } from './application/preparation-plan/planning-alert-notifier.service.js';
 import { createPlanningAlertService } from './application/preparation-plan/planning-alert.service.js';
@@ -419,7 +420,7 @@ export function createApp(config = loadConfig(), repos = {}) {
       pizzaComponentTypeRepository: scheduleDeps.pizzaComponentTypeRepository,
     });
   const aiDataRepository = repos.aiDataRepository ?? createDefaultAiDataRepository();
-  // BCK16: planning, activation and missing work see the pizzas that have already started.
+  // Planning, activation, amendments and missing work see the real progress of started pizzas.
   const listExecutions = createListExecutions({ orderRepository: repos.orderRepository });
   const loadKitchenConfiguration = async () =>
     toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration());
@@ -431,6 +432,14 @@ export function createApp(config = loadConfig(), repos = {}) {
         createPreparationExecutionService({
           loadKitchenConfiguration,
           startToleranceSeconds: config.preparations.startToleranceSeconds,
+          orderRepository: repos.orderRepository,
+          planRepository: repos.preparationPlanRepository,
+          controlRepository: repos.activePlanControlRepository,
+        }),
+      activityProgressService:
+        repos.activityProgressService ??
+        createActivityProgressService({
+          loadKitchenConfiguration,
           orderRepository: repos.orderRepository,
           planRepository: repos.preparationPlanRepository,
           controlRepository: repos.activePlanControlRepository,

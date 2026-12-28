@@ -382,7 +382,7 @@ From the Prolog top level, the same calculation with an explicit reference date:
 | `test/bom.plt` | 33 | The four demo scenarios, BOM rules, validation, warnings |
 | `test/requirements.plt` | 30 | Net needs, supplier selection, limits, late offers, validation |
 | `test/service.plt` | 11 | Push routes and service key |
-| `test/server.plt` | 31 | Pull routes, validation, errors (run on its own: `swipl -q -g "(run_tests -> halt(0) ; halt(1))" test/server.plt`; not in `run-tests.sh`) |
+| `test/server.plt` | 31 | Pull routes, validation, errors |
 | Back end | - | `ai-data.service.test.js`, `api.ai-data.test.js`, `ai-service.client.test.js`, `planning.service.test.js`, `planning-errors.test.js`, `api.authorization-matrix.test.js` |
 | Flows | - | `bom-demo-test-flow.http`, `planning-test-flow.http`, `ai-data-test-flow.http` (stock unchanged before and after) |
 

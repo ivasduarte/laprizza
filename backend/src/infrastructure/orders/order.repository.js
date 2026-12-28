@@ -190,14 +190,137 @@ export async function startWorkItem({ order, execution, request = null }, { mode
     .lean();
 }
 
+/**
+ * BCK17: stores one progress event in one conditional write (ADR-0065). It changes only the
+ * execution: never the pizza status, the order status nor the stock.
+ * @param {{workItemId: string, executionId: string}} target
+ * @param {object} expected - State the execution must still have, by path inside it.
+ * @param {object} changes - New values, by path inside the execution.
+ * @returns {Promise<object|null>} The updated order, or null when nothing was written because
+ *   the execution is another one or is no longer in the expected state.
+ */
+async function writeProgress({ workItemId, executionId }, expected, changes, model) {
+  const inExecution = (prefix, values) =>
+    Object.fromEntries(
+      Object.entries(values).map(([path, value]) => [`${prefix}execution.${path}`, value]),
+    );
+  return model
+    .findOneAndUpdate(
+      {
+        workItems: {
+          $elemMatch: {
+            id: workItemId,
+            status: WorkItemStatus.IN_PROGRESS,
+            ...inExecution('', { id: executionId, ...expected }),
+          },
+        },
+      },
+      { $set: inExecution('workItems.$.', changes) },
+      { returnDocument: 'after' },
+    )
+    .lean();
+}
+
+/**
+ * BCK17: stores the end of the assembly, if it is still open.
+ * @param {{workItemId: string, executionId: string, record: object,
+ *   request?: {key: string, requestHash: string}|null}} event - `record` of endAssembly.
+ * @returns {Promise<object|null>} See writeProgress.
+ */
+export async function storeAssemblyEnd(
+  { record, request = null, ...target },
+  { model = Order } = {},
+) {
+  return writeProgress(
+    target,
+    { 'assembly.endedAt': null },
+    { assembly: request ? { ...record, endRequest: request } : record },
+    model,
+  );
+}
+
+/**
+ * BCK17: stores the start of the cooking, if the assembly has ended and no cooking exists.
+ * @param {object} event - As in storeAssemblyEnd, with the `record` of startCooking.
+ * @returns {Promise<object|null>} See writeProgress.
+ */
+export async function storeCookingStart(
+  { record, request = null, ...target },
+  { model = Order } = {},
+) {
+  return writeProgress(
+    target,
+    { 'assembly.endedAt': { $ne: null }, cooking: null },
+    { cooking: request ? { ...record, startRequest: request } : record },
+    model,
+  );
+}
+
+/**
+ * BCK17: stores the end of the cooking, if it is open. Only the end is written, so the start
+ * and its Idempotency-Key stay as they were stored.
+ * @param {object} event - As in storeAssemblyEnd, with the `record` of endCooking.
+ * @returns {Promise<object|null>} See writeProgress.
+ */
+export async function storeCookingEnd(
+  { record, request = null, ...target },
+  { model = Order } = {},
+) {
+  const { endedAt, endedBy, differences } = record;
+  return writeProgress(
+    target,
+    { 'cooking.startedAt': { $ne: null }, 'cooking.endedAt': null },
+    {
+      'cooking.endedAt': endedAt,
+      'cooking.endedBy': endedBy,
+      'cooking.differences': differences,
+      ...(request ? { 'cooking.endRequest': request } : {}),
+    },
+    model,
+  );
+}
+
+const withoutEventRequests = ({ startRequest: _start, endRequest: _end, ...record }) => record;
+
+/** The stored execution without its Idempotency-Keys. */
+const withoutRequests = ({ request: _request, assembly, cooking, ...record }) => ({
+  ...record,
+  ...(assembly ? { assembly: withoutEventRequests(assembly) } : {}),
+  ...(cooking ? { cooking: withoutEventRequests(cooking) } : {}),
+});
+
 /** BCK16: the order that contains the given pizza, or null. */
 export async function findByWorkItemId(workItemId, { model = Order } = {}) {
   return model.findOne({ 'workItems.id': String(workItemId) }).lean();
 }
 
 /**
- * BCK16: the executions of the given pizzas. Pizzas that have not started, or that started
- * without a record, are left out.
+ * BCK17: the pizza that the employee is still assembling, or null. The orders are the truth: they
+ * also have the assemblies started before the employees were reserved (ADR-0067).
+ * @param {string} employeeId
+ * @returns {Promise<string|null>} Pizza id.
+ */
+export async function findOpenAssemblyId(employeeId, { model = Order } = {}) {
+  const order = await model
+    .findOne(
+      {
+        workItems: {
+          $elemMatch: {
+            status: WorkItemStatus.IN_PROGRESS,
+            'execution.employeeId': String(employeeId),
+            'execution.assembly.endedAt': null,
+          },
+        },
+      },
+      { 'workItems.$': 1 },
+    )
+    .lean();
+  return order?.workItems[0].id ?? null;
+}
+
+/**
+ * BCK16: the executions of the given pizzas, with the progress recorded so far (BCK17). Pizzas
+ * that have not started, or that started without a record, are left out.
  * @param {string[]} workItemIds
  * @returns {Promise<Map<string, object>>} Execution by pizza id.
  */
@@ -211,9 +334,6 @@ export async function findExecutionsByWorkItemIds(workItemIds, { model = Order }
     orders
       .flatMap((order) => order.workItems)
       .filter(({ id, execution }) => wanted.has(id) && execution)
-      .map(({ id, execution: { request: _request, ...record } }) => [
-        id,
-        { ...record, workItemId: id },
-      ]),
+      .map(({ id, execution }) => [id, { ...withoutRequests(execution), workItemId: id }]),
   );
 }

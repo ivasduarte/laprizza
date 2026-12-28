@@ -55,7 +55,7 @@ const change = (fields = {}) => ({
 });
 
 /** In-memory repositories and BCK14 services with the behaviour the amendment relies on. */
-function setup({ activePlanId = ACTIVE, statuses = {}, appendFails = false } = {}) {
+function setup({ activePlanId = ACTIVE, statuses = {}, appendFails = false, listExecutions } = {}) {
   const plans = new Map();
   plans.set(
     ACTIVE,
@@ -215,6 +215,7 @@ function setup({ activePlanId = ACTIVE, statuses = {}, appendFails = false } = {
     amendmentRepository,
     kitchenRepository,
     orderRepository,
+    listExecutions,
     invalidateCache,
     clock: { now: () => NOW },
     newOverrideId: () => `avail-new-${++overrideId}`,
@@ -384,6 +385,25 @@ test('BCK15 service: a change on a resource with work in progress is accepted an
   assert.deepEqual(
     warning.activities.map((a) => [a.pizzaId, a.stage, a.resourceId, a.changeId]),
     [['p1', 'cooking', 'oven-1', 'avail-new-1']],
+  );
+});
+
+test('BCK17 service: an oven change reports the pizza that is really in that oven', async () => {
+  const assembly = { employeeId: 'emp-1', startedAt: later(-90), endedAt: later(-40) };
+  const cooking = { ovenId: 'oven-2', slot: 1, startedAt: later(-30), endedAt: null };
+  const listExecutions = mock.fn(async () => new Map([['p1', { assembly, cooking }]]));
+  const ctx = setup({ statuses: { p1: 'IN_PROGRESS', p2: 'QUEUED' }, listExecutions });
+
+  const { amendment } = await create(ctx.service, {
+    availabilityChanges: ['oven-1', 'oven-2'].map((resourceId) =>
+      change({ resourceId, startAt: later(0), endAt: later(60) }),
+    ),
+  });
+
+  assert.deepEqual(listExecutions.mock.calls[0].arguments, [['p1']]);
+  assert.deepEqual(
+    amendment.warnings[0].activities.map((a) => [a.pizzaId, a.stage, a.resourceId]),
+    [['p1', 'cooking', 'oven-2']],
   );
 });
 

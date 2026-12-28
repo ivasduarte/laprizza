@@ -47,6 +47,32 @@ The use cases are described in the Use Case Views: [VIS08](../../analysis/use-ca
 | [VIS08 UC4 - Follow Employees and Oven Slots](./follow-employees-and-oven-slots.md) | A plan is playing; "Timeline" button                                | `/visualization3d` | Employee labels over the crusts, slot indicators over the ovens, timeline with a cursor                  | `follow-employees-and-oven-slots.md` |
 | [VIS08 UC5 - Control the Playback](./control-playback.md)                           | Speed buttons (1×, 2×, 5×, 10×, 20×), "Pause"/"Resume"              | `/visualization3d` | Playback accelerated or paused at the same simulated instant                                             | `control-playback.md`                |
 
+## Viewer modes
+
+The page `/visualization3d` has two modes (BCK17). It always opens in demonstration; users with `preparations:progress` can choose the operational mode (`mode-switch.jsx`, `use-operational-mode.js`).
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    state "Demonstration" as demonstration
+    state "Operational" as operational
+    [*] --> demonstration
+    demonstration --> operational : chosen by the user
+    operational --> demonstration : chosen by the user, or permission lost
+```
+
+| Mode | Plays | Records |
+| ---- | ----- | ------- |
+| Demonstration | The standalone simulation, or a plan given to the viewer | Nothing |
+| Operational | The Active plan, loaded when the mode starts and when another plan becomes active | Only the transitions that the user confirms in the operational panel ([UC8 - Record the Progress of a Pizza](../customer-orders/record-progress.md)) |
+
+- The operational mode needs an Active plan made for the kitchen on screen and a kitchen with an assembly line (`unavailability`).
+- A transition can be confirmed only while the Active plan is on screen at 1× and not paused (`reportingBlock`). A plan that finished playing does not block it, because the real work may be late.
+- The simulation buttons are not shown in the operational mode, and simulated pizzas never appear in its panel. Each mode has its own playback.
+- The events of the viewer are never sent to the back end: the animation does not prove that a pizza was made.
+- Leaving or reloading the page returns to demonstration.
+- Tests: `operational-mode.test.js` and `e2e/bck17-operational-mode.spec.js`.
+
 ## Playback modes
 
 | Mode                  | Started by                                     | Plan                                                                                                       | Badge                                               |
@@ -120,7 +146,7 @@ Every value is a share of the AI duration of the activity, so the animation fits
 - **No silent fallback:** a missing, invalid or incompatible plan (wrong version, unknown pizza or resource, missing 3D element) leaves the viewer blocked with the reason; the standalone mode is started only by its button and is always identified by its badge.
 - **Shared simulation clock:** one clock (`simulation-clock.js`) drives every tween; tweens start at the planned instants in simulated milliseconds and are updated with `simTimeMs`. Each tick is capped at 0.1 s of real time, so a hidden tab resumes where it stopped instead of jumping over activities.
 - **Acceleration changes only the presentation:** the speed factor (1× to 20× in the panel, up to 60× in the clock) scales every activity consistently and keeps the current instant; the plan, its units and its values are not changed and no operational event is generated.
-- **Replanning:** loading a plan while another one plays keeps the current instant; a fresh plan starts at its first activity that is not completed, so completed work is not replayed. Every tween is rebuilt from the new plan, so the scene shows each object where the new plan puts it.
+- **Replanning:** loading a plan while another one plays keeps the current instant; a fresh plan starts at its first activity that is not completed, so completed work is not replayed. Work started before the plan origin keeps its real, negative offsets (contract 1.1): the playback joins it at the origin, already in progress, and the timeline cuts its bar there. A planned activity before the origin is rejected. Every tween is rebuilt from the new plan, so the scene shows each object where the new plan puts it.
 - **Stop:** the playback reaches `finished` only after the last planned cooking ends (no scheduled pending or in-flight work).
 - **One crust per spot:** crusts never share the platform or the belt entry, and a crust never moves through another one (see the queue table).
 - **Employees without human models:** the employee assembling a pizza is a label over its crust and a row of the timeline, in the same colour.
@@ -128,7 +154,7 @@ Every value is a share of the AI duration of the activity, so the animation fits
 - **Clean-up:** leaving the route disposes the playback (`useKitchenPlayback`): animation tweens, frame and event listeners, pizza actors, slot indicators, labels and their textures are released. A disposed playback accepts subscriptions without emitting (React `StrictMode` remounts children before parents) and rejects commands.
 - **Errors stay in the viewer:** a rendering error of the 3D scene is caught by an error boundary around `KitchenScene`, which shows the error and a "Reload the viewer" button; the rest of the SPA keeps working.
 - **Access:** the playback runs in the viewer of `/visualization3d`, which requires the `kitchen:read` permission (Manager, Employee). The Kitchen Configuration page shows the viewer without playback.
-- **No persistence and no endpoint:** the playback lives in memory; pizzas, plans and operational data come from the Web Application, and simulated pizzas never leave the browser.
+- **No persistence and no endpoint:** the playback lives in memory and records nothing (the operational panel, outside the playback, does: see [Viewer modes](#viewer-modes)); pizzas, plans and operational data come from the Web Application, and simulated pizzas never leave the browser.
 
 ## Related ADRs
 

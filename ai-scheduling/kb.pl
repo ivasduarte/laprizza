@@ -422,7 +422,7 @@ sources_items(M) -->
     ;   []
     ).
 
-source_kinds(_, []) --> [].
+source_kinds(_, []) --> !, [].
 source_kinds(Sources, [Kind|Kinds]) -->
     { format(string(Path), "meta.sources.~w", [Kind]) },
     (   { get_dict(Kind, Sources, Info), Info \== null }

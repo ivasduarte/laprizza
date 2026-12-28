@@ -281,3 +281,156 @@ test('the pizza id is indexed (BCK16)', async () => {
   const indexes = await Order.collection.indexes();
   assert.ok(indexes.some(({ name }) => name === 'workItems.id_1'));
 });
+
+const differences = {
+  startDelaySeconds: 0,
+  endDelaySeconds: 5,
+  plannedDurationSeconds: 55,
+  actualDurationSeconds: 60,
+  resources: ['DIFFERENT_EMPLOYEE'],
+};
+const assemblyRecord = (endedBy = 'user-2') => ({
+  endedAt: new Date('2026-12-26T12:01:00Z'),
+  endedBy,
+  planVersion: 7,
+  differences,
+});
+const cookingRecord = (startedBy = 'user-2') => ({
+  ovenId: 'oven-1',
+  slot: 2,
+  startedAt: new Date('2026-12-26T12:02:00Z'),
+  startedBy,
+  endedAt: null,
+  endedBy: null,
+  planVersion: 8,
+  differences: {
+    ...differences,
+    endDelaySeconds: null,
+    actualDurationSeconds: null,
+    resources: ['DIFFERENT_SLOT'],
+  },
+});
+const cookingEnd = (endedBy = 'user-3') => ({
+  ...cookingRecord(),
+  endedAt: new Date('2026-12-26T12:04:00Z'),
+  endedBy,
+  differences: { ...differences, resources: ['DIFFERENT_SLOT'] },
+});
+
+/** An order with a second waiting pizza and the first one started as BCK16 stores it. */
+async function createStartedOrder(key) {
+  const order = (await createOrder(key, ['QUEUED', 'QUEUED'])).toObject();
+  const pizzaId = `${key}-0-0`;
+  await orderRepository.startWorkItem({ order, execution: executionOf(pizzaId, `exec-${key}`) });
+  return { orderId: order._id, target: { workItemId: pizzaId, executionId: `exec-${key}` } };
+}
+
+const requestOf = (key) => ({ key, requestHash: `hash-${key}` });
+const readExecution = async ({ workItemId }) =>
+  (await orderRepository.findExecutionsByWorkItemIds([workItemId])).get(workItemId);
+
+test('a pizza started by BCK16 goes through every progress event (BCK17)', async () => {
+  const { orderId, target } = await createStartedOrder('a');
+  const before = await orderRepository.findById(orderId);
+
+  const events = [
+    [orderRepository.storeAssemblyEnd, assemblyRecord(), 'k1'],
+    [orderRepository.storeCookingStart, cookingRecord(), 'k2'],
+    [orderRepository.storeCookingEnd, cookingEnd(), 'k3'],
+  ];
+  for (const [store, record, key] of events) {
+    assert.ok(await store({ ...target, record, request: requestOf(key) }));
+  }
+
+  assert.deepEqual(await readExecution(target), {
+    ...executionOf(target.workItemId, target.executionId),
+    assembly: assemblyRecord(),
+    cooking: cookingEnd(),
+  });
+
+  const stored = await orderRepository.findById(orderId);
+  const { execution } = stored.workItems[0];
+  assert.deepEqual(
+    [execution.assembly.endRequest, execution.cooking.startRequest, execution.cooking.endRequest],
+    ['k1', 'k2', 'k3'].map(requestOf),
+  );
+  // Only the execution changed: not the pizza, its stock flag, the other pizza nor the order.
+  const withoutProgress = (order) => ({
+    ...order,
+    updatedAt: null,
+    workItems: order.workItems.map((item) => ({ ...item, execution: item.execution?.id })),
+  });
+  assert.deepEqual(withoutProgress(stored), withoutProgress(before));
+});
+
+test('of simultaneous events for the same transition, exactly one is stored (BCK17)', async () => {
+  const { target } = await createStartedOrder('a');
+  const users = Array.from({ length: 10 }, (_, i) => `user-${i}`);
+  const race = async (store, recordOf) => {
+    const results = await Promise.all(
+      users.map((user) => store({ ...target, record: recordOf(user) })),
+    );
+    const winners = users.filter((_, i) => results[i] !== null);
+    assert.equal(winners.length, 1);
+    return winners[0];
+  };
+
+  const assemblyWinner = await race(orderRepository.storeAssemblyEnd, assemblyRecord);
+  const startWinner = await race(orderRepository.storeCookingStart, cookingRecord);
+  const endWinner = await race(orderRepository.storeCookingEnd, cookingEnd);
+
+  const { assembly, cooking } = await readExecution(target);
+  assert.deepEqual(
+    [assembly.endedBy, cooking.startedBy, cooking.endedBy],
+    [assemblyWinner, startWinner, endWinner],
+  );
+});
+
+test('an event out of order, repeated or of another execution changes nothing (BCK17)', async () => {
+  const { orderId, target } = await createStartedOrder('a');
+  const refused = async (store, record, overrides = {}) => {
+    const before = await orderRepository.findById(orderId);
+    assert.equal(await store({ ...target, record, ...overrides }), null);
+    assert.deepEqual(await orderRepository.findById(orderId), before);
+  };
+  const { storeAssemblyEnd, storeCookingStart, storeCookingEnd } = orderRepository;
+
+  // Assembly open.
+  await refused(storeCookingStart, cookingRecord());
+  await refused(storeCookingEnd, cookingEnd());
+  await refused(storeAssemblyEnd, assemblyRecord(), { executionId: 'exec-other' });
+  await refused(storeAssemblyEnd, assemblyRecord(), { workItemId: 'a-0-1' }); // still waiting
+  // Assembly ended.
+  assert.ok(await storeAssemblyEnd({ ...target, record: assemblyRecord() }));
+  await refused(storeAssemblyEnd, assemblyRecord('late'));
+  await refused(storeCookingEnd, cookingEnd());
+  // Cooking open, then ended.
+  assert.ok(await storeCookingStart({ ...target, record: cookingRecord() }));
+  await refused(storeCookingStart, cookingRecord('late'));
+  assert.ok(await storeCookingEnd({ ...target, record: cookingEnd() }));
+  await refused(storeCookingEnd, cookingEnd('late'));
+  await refused(storeCookingStart, cookingRecord('late'));
+});
+
+test('two pizzas of the same order progress at the same time (BCK17)', async () => {
+  const { orderId, target } = await createStartedOrder('a');
+  const order = await orderRepository.findById(orderId);
+  await orderRepository.startWorkItem({ order, execution: executionOf('a-0-1', 'exec-2') });
+  const targets = [target, { workItemId: 'a-0-1', executionId: 'exec-2' }];
+
+  const results = await Promise.all(
+    targets.map((t, i) =>
+      orderRepository.storeAssemblyEnd({ ...t, record: assemblyRecord(`user-${i}`) }),
+    ),
+  );
+
+  assert.ok(results.every(Boolean));
+  const executions = await Promise.all(targets.map(readExecution));
+  assert.deepEqual(
+    executions.map(({ id, assembly }) => [id, assembly.endedBy]),
+    [
+      ['exec-a', 'user-0'],
+      ['exec-2', 'user-1'],
+    ],
+  );
+});

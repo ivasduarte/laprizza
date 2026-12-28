@@ -6,6 +6,10 @@ import Loading from '../../shared/ui/feedback/loading.jsx';
 import { summarizeLayout } from '../visualization3d/layout-summary.js';
 import ErrorBoundary from '../../shared/ui/feedback/error-boundary.js';
 import { useKitchenPlayback } from '../visualization3d/playback/use-kitchen-playback.js';
+import ModeSwitch from '../visualization3d/operational/mode-switch.jsx';
+import OperationalPanel from '../visualization3d/operational/operational-panel.jsx';
+import { KitchenMode } from '../visualization3d/operational/operational-mode.js';
+import { useOperationalMode } from '../visualization3d/operational/use-operational-mode.js';
 
 /**
  * Integration point of the 3D Visualization module (VIS01-VIS07).
@@ -20,7 +24,8 @@ import { useKitchenPlayback } from '../visualization3d/playback/use-kitchen-play
  * cannot be loaded, the kitchen is still shown with a visible warning, never with another line.
  *
  * With `withPlayback` (3D Visualization page), the assembly-line playback of VIS08 is
- * created for the loaded kitchen and disposed when the viewer unmounts.
+ * created for the loaded kitchen and disposed when the viewer unmounts. Users who can record
+ * progress may also enter the operational mode there (BCK17).
  */
 export default function KitchenViewer({ withPlayback = false }) {
   const { t } = useTranslation();
@@ -32,9 +37,15 @@ export default function KitchenViewer({ withPlayback = false }) {
     error,
     loadActive,
   } = useKitchenConfiguration();
+  const operational = useOperationalMode({
+    enabled: withPlayback,
+    kitchen: activeConfig,
+    assemblyLine,
+  });
   const playback = useKitchenPlayback(
     withPlayback ? activeConfig : null,
-    assemblyLine
+    assemblyLine,
+    operational.session
   );
 
   useEffect(() => {
@@ -58,108 +69,132 @@ export default function KitchenViewer({ withPlayback = false }) {
   }
 
   return (
-    <div
-      style={{
-        width: '100%',
-        // Fills most of the screen on every device without forcing a 600px canvas on phones.
-        height: 'clamp(22rem, 70dvh, 56rem)',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      <p data-testid="viewer-active-config" style={{ margin: '0 0 0.25rem 0' }}>
-        {t('kitchenConfig.viewer.showing', 'Showing')}:{' '}
-        <strong>{activeConfig.name}</strong>
-        {assemblyLine && (
-          <>
-            {' · '}
-            {t('assemblyLine.viewer.showing', 'Assembly line')}:{' '}
-            <strong data-testid="viewer-assembly-line">
-              {assemblyLine.name}
-            </strong>
-          </>
-        )}
-      </p>
-
-      <ul className="viewer-meta" aria-label={t('kitchenConfig.viewer.meta.title')}>
-        {summary.dimensions && (
-          <li>
-            {t('kitchenConfig.viewer.meta.dimensions', summary.dimensions)}
-          </li>
-        )}
-        <li>
-          {t('kitchenConfig.viewer.meta.elements', {
-            count: summary.elementCount,
-          })}
-        </li>
-        {summary.line && (
-          <li>
-            {t('kitchenConfig.viewer.meta.lineElements', {
-              count: summary.line.elementCount,
-            })}
-          </li>
-        )}
-        {summary.line?.wall && (
-          <li>
-            {t('kitchenConfig.viewer.meta.lineWall', {
-              wall: t(`kitchenConfig.viewer.meta.walls.${summary.line.wall}`),
-            })}
-          </li>
-        )}
-      </ul>
-
-      {assemblyLineError && (
-        <p
-          className="message message-error"
-          role="alert"
-          style={{ margin: '0 0 1rem 0' }}
-        >
-          {t('assemblyLine.viewer.unavailable')} {assemblyLineError}
-        </p>
+    <>
+      {operational.canOperate && (
+        <ModeSwitch
+          mode={operational.mode}
+          unavailable={operational.unavailable}
+          onChange={operational.setMode}
+        />
       )}
-
-      {/* The 3D mechanism will expand to fill the rest of the available screen */}
       <div
         style={{
-          flex: 1,
-          borderRadius: '14px',
-          overflow: 'hidden',
-          border: '2px solid var(--color-outline)',
+          width: '100%',
+          // Fills most of the screen on every device without forcing a 600px canvas on phones.
+          height: 'clamp(22rem, 70dvh, 56rem)',
+          display: 'flex',
+          flexDirection: 'column',
         }}
       >
-        {/* A 3D or playback error stays inside the viewer, never blanks the SPA */}
-        <ErrorBoundary
-          resetKey={activeConfig.id}
-          fallback={(viewerError, retry) => (
-            <div
-              className="message message-error"
-              role="alert"
-              data-testid="viewer-error"
-              style={{ margin: '1rem' }}
-            >
-              <p style={{ margin: '0 0 0.5rem 0' }}>
-                {t('kitchenConfig.viewer.crashed')}
-              </p>
-              <p style={{ margin: '0 0 0.75rem 0' }}>
-                <code>{viewerError.message}</code>
-              </p>
-              <button
-                type="button"
-                className="button secondary small"
-                onClick={retry}
-              >
-                {t('kitchenConfig.viewer.retry')}
-              </button>
-            </div>
-          )}
+        <p
+          data-testid="viewer-active-config"
+          style={{ margin: '0 0 0.25rem 0' }}
         >
-          <KitchenScene
-            config={activeConfig}
-            assemblyLine={assemblyLine}
-            playback={playback}
-          />
-        </ErrorBoundary>
+          {t('kitchenConfig.viewer.showing', 'Showing')}:{' '}
+          <strong>{activeConfig.name}</strong>
+          {assemblyLine && (
+            <>
+              {' · '}
+              {t('assemblyLine.viewer.showing', 'Assembly line')}:{' '}
+              <strong data-testid="viewer-assembly-line">
+                {assemblyLine.name}
+              </strong>
+            </>
+          )}
+        </p>
+
+        <ul
+          className="viewer-meta"
+          aria-label={t('kitchenConfig.viewer.meta.title')}
+        >
+          {summary.dimensions && (
+            <li>
+              {t('kitchenConfig.viewer.meta.dimensions', summary.dimensions)}
+            </li>
+          )}
+          <li>
+            {t('kitchenConfig.viewer.meta.elements', {
+              count: summary.elementCount,
+            })}
+          </li>
+          {summary.line && (
+            <li>
+              {t('kitchenConfig.viewer.meta.lineElements', {
+                count: summary.line.elementCount,
+              })}
+            </li>
+          )}
+          {summary.line?.wall && (
+            <li>
+              {t('kitchenConfig.viewer.meta.lineWall', {
+                wall: t(`kitchenConfig.viewer.meta.walls.${summary.line.wall}`),
+              })}
+            </li>
+          )}
+        </ul>
+
+        {assemblyLineError && (
+          <p
+            className="message message-error"
+            role="alert"
+            style={{ margin: '0 0 1rem 0' }}
+          >
+            {t('assemblyLine.viewer.unavailable')} {assemblyLineError}
+          </p>
+        )}
+
+        {/* The 3D mechanism will expand to fill the rest of the available screen */}
+        <div
+          style={{
+            flex: 1,
+            borderRadius: '14px',
+            overflow: 'hidden',
+            border: '2px solid var(--color-outline)',
+          }}
+        >
+          {/* A 3D or playback error stays inside the viewer, never blanks the SPA */}
+          <ErrorBoundary
+            resetKey={activeConfig.id}
+            fallback={(viewerError, retry) => (
+              <div
+                className="message message-error"
+                role="alert"
+                data-testid="viewer-error"
+                style={{ margin: '1rem' }}
+              >
+                <p style={{ margin: '0 0 0.5rem 0' }}>
+                  {t('kitchenConfig.viewer.crashed')}
+                </p>
+                <p style={{ margin: '0 0 0.75rem 0' }}>
+                  <code>{viewerError.message}</code>
+                </p>
+                <button
+                  type="button"
+                  className="button secondary small"
+                  onClick={retry}
+                >
+                  {t('kitchenConfig.viewer.retry')}
+                </button>
+              </div>
+            )}
+          >
+            <KitchenScene
+              config={activeConfig}
+              assemblyLine={assemblyLine}
+              playback={playback}
+              mode={operational.mode}
+              onPlaybackReady={operational.onPlaybackReady}
+            />
+          </ErrorBoundary>
+        </div>
       </div>
-    </div>
+      {operational.mode === KitchenMode.OPERATIONAL && (
+        <OperationalPanel
+          plan={operational.plan}
+          unavailable={operational.unavailable}
+          playback={playback}
+        />
+      )}
+    </>
   );
 }

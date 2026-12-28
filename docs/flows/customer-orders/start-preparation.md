@@ -9,7 +9,7 @@
 | Allowed roles | EMPLOYEE, MANAGER (permission `preparations:start`); Guests 401, other roles 403 |
 | Success response | 201 Created with the execution; 200 OK with the same execution on a retry |
 | Error handling | 400, 401, 403, 404, 409, 422 ([Errors](#errors)) |
-| ADRs | [ADR-0064](../../adr/0064-preparation-execution-embedded-in-the-work-item.md), [ADR-0059](../../adr/0059-order-consistency-without-multi-document-transactions.md) |
+| ADRs | [ADR-0064](../../adr/0064-preparation-execution-embedded-in-the-work-item.md), [ADR-0059](../../adr/0059-order-consistency-without-multi-document-transactions.md), [ADR-0067](../../adr/0067-one-open-assembly-per-employee.md) |
 
 ## Description
 
@@ -30,14 +30,10 @@ The answer is 201 with the execution (`id`, `workItemId`, `planVersion`, `starte
 | Story | Records | State change | In the code |
 | ----- | ------- | ------------ | ----------- |
 | **BCK16** (this document) | Start of the assembly: execution id, plan version, start time, responsible user, actual employee, departures and reason. Deducts the stock. | Pizza `QUEUED` to `IN_PROGRESS`; order to `IN_PREPARATION` | Implemented |
-| **BCK17** | Progress: end of the assembly, and the cooking with its oven, slot and times | None: the pizza is already `IN_PROGRESS` | Not implemented |
+| **BCK17** | Progress: end of the assembly, and the cooking with its oven, slot and times | None: the pizza is already `IN_PROGRESS` | Implemented: [UC8 - Record the Progress of a Pizza](./record-progress.md) |
 | **BCK18** | Completion of the pizza | Pizza `IN_PROGRESS` to `COMPLETED`; order to `READY` when every pizza is completed, which releases the delivery marker | Only the permitted transitions (`WORK_ITEM_TRANSITIONS`, `ORDER_TRANSITIONS`) |
 
-Until BCK17 and BCK18 exist:
-
-- A started pizza stays `IN_PROGRESS`.
-- `createListExecutions` always sends the assembly as open (`endedAt: null`) and no cooking. The AI service assumes when the assembly ends ([contract 2.1](../ai-preparation-scheduling/schedule-contract.md#21-execution-of-a-started-pizza)).
-- The same employee can start a second pizza while the first is open, because nothing says that the first one ended. The planning accepts the overlap; the 3D viewer reports it as a `RESOURCE_CONFLICT` (`plan-validator.js`).
+Until BCK18 exists, a started pizza stays `IN_PROGRESS`, also after its cooking has ended, and its order stays `IN_PREPARATION`. The planning reads the recorded activities as fixed work ([contract 2.1](../ai-preparation-scheduling/schedule-contract.md#21-execution-of-a-started-pizza)).
 
 ## States
 
@@ -78,12 +74,13 @@ sequenceDiagram
         participant controller as Controller<br/>[Component: preparation-executions.controller.js]
         participant service as PreparationExecutionService<br/>[Component: Service]
         participant domain as PreparationExecutionDomain<br/>[Component: Domain]
+        participant employees as AssemblyEmployeeService<br/>[Component: Service]
         participant stock as StockService<br/>[Component: Service]
         participant orders as OrderRepository<br/>[Component: Repository]
         participant plans as Plan, control and kitchen readers<br/>[Component: Repositories]
     end
     box rgba(200,160,100,0.15) Database [Container: MongoDB]
-        participant db as orders, stock, plans, kitchens<br/>[Collections]
+        participant db as orders, assemblyEmployees, stock, plans, kitchens<br/>[Collections]
     end
 
     staff->>route: POST /pizza-queue/{workItemId}/start { employeeId, reason }
@@ -106,6 +103,8 @@ sequenceDiagram
             service->>service: replay: same user and same request?
             service-->>controller: { created: false, execution } or 409 IDEMPOTENCY_KEY_REUSED
         else New start
+            service->>orders: findOpenAssemblyId(employeeId)
+            orders-->>service: pizza that the employee is assembling, or null
             par Read the current data
                 service->>plans: findControl(), findPlanById(activePlanId)
                 plans-->>service: Active plan or null
@@ -116,14 +115,22 @@ sequenceDiagram
                 service->>orders: listOrdersWithQueuedPizzas()
                 orders-->>service: waiting pizzas
             end
-            service->>domain: createExecution({ order, activePlan, kitchen, queuedPizzaIds, startedAt, ... })
+            service->>domain: createExecution({ order, activePlan, kitchen, queuedPizzaIds, openAssemblyId, ... })
             activate domain
             domain->>domain: Pizza, plan, kitchen and employee checks, then departures and reason
             domain-->>service: execution or DomainError
             deactivate domain
             alt Refused by the domain
                 service-->>controller: 404 / 409 / 422, nothing changed
+            else Employee reserved by a simultaneous start of another pizza
+                service->>employees: reserve(employeeId, { executionId, workItemId })
+                employees->>db: findOneAndUpdate on the employee
+                employees-->>service: 409 EMPLOYEE_BUSY
+                service-->>controller: 409, nothing changed
             else Accepted
+                service->>employees: reserve(employeeId, { executionId, workItemId })
+                employees->>db: findOneAndUpdate on the employee
+                employees-->>service: reservation
                 service->>stock: deductPizzaStock(components)
                 stock->>db: one conditional $inc per product
                 stock-->>service: done, or 409 STOCK_INSUFFICIENT (products restored)
@@ -139,6 +146,7 @@ sequenceDiagram
                 alt Stored
                     service-->>controller: { created: true, execution }
                 else Short stock or nothing written
+                    service->>employees: cancel(employeeId, reservation)
                     service->>orders: findByWorkItemId(workItemId)
                     orders-->>service: order as it is now
                     service-->>controller: execution of a concurrent retry, or 409
@@ -159,14 +167,17 @@ flowchart TD
     A["workItemId, employeeId, reason, userId, Idempotency-Key"] --> B{"Pizza already started<br/>with this key?"}
     B -->|"Yes, same user and request"| R["Same execution, created: false"]
     B -->|"Yes, other user or request"| K["409 IDEMPOTENCY_KEY_REUSED"]
-    B -->|No| C["Load the Active plan (activePlanId of the control document),<br/>the active kitchen and the waiting pizzas"]
+    B -->|No| C["Load the Active plan (activePlanId of the control document),<br/>the active kitchen, the waiting pizzas and<br/>the open assembly of the employee"]
     C --> D{"createExecution"}
     D -->|Refused| X["Domain error, nothing changed"]
-    D -->|Accepted| E{"deductPizzaStock"}
-    E -->|Short| Y["409 STOCK_INSUFFICIENT, nothing changed"]
+    D -->|Accepted| U{"Employee reserved?"}
+    U -->|"No, another pizza has them"| V["409 EMPLOYEE_BUSY, nothing changed"]
+    U -->|"No, a retry of this pizza has them"| W["Wait up to 500 ms for its result"]
+    U -->|Yes| E{"deductPizzaStock"}
+    E -->|Short| Y["Free the employee,<br/>409 STOCK_INSUFFICIENT, nothing changed"]
     E -->|Deducted| F{"startWorkItem: order CONFIRMED or IN_PREPARATION,<br/>pizza QUEUED, stock not deducted?"}
     F -->|Yes| G["One write: pizza IN_PROGRESS, stockDeducted, execution;<br/>order IN_PREPARATION. created: true"]
-    F -->|No| H["restorePizzaStock, then the execution of a<br/>concurrent retry or 409 PIZZA_NOT_QUEUED"]
+    F -->|No| H["Free the employee, restorePizzaStock, then the execution of a<br/>concurrent retry or 409 PIZZA_NOT_QUEUED"]
 ```
 
 `createExecution` checks in this order and stops at the first refusal:
@@ -174,7 +185,7 @@ flowchart TD
 1. The pizza exists (`PIZZA_NOT_FOUND`), its order can start (`ORDER_NOT_STARTABLE`) and it is waiting (`PIZZA_NOT_QUEUED`).
 2. There is an Active plan (`NO_ACTIVE_PLAN`) and it includes the pizza (`PIZZA_NOT_IN_ACTIVE_PLAN`).
 3. The active kitchen is the one of the plan (`KITCHEN_CONFIGURATION_MISMATCH`).
-4. The employee is an assembly employee of that kitchen (`EMPLOYEE_NOT_FOUND`) and is available now (`EMPLOYEE_UNAVAILABLE`).
+4. The employee is an assembly employee of that kitchen (`EMPLOYEE_NOT_FOUND`) and is available now (`EMPLOYEE_UNAVAILABLE`) and has no other open assembly (`EMPLOYEE_BUSY`).
 5. Departures from the plan have a reason (`DEPARTURE_REASON_REQUIRED`, `DEPARTURE_REASON_TOO_LONG`).
 
 | Departure | When |
@@ -188,8 +199,9 @@ flowchart TD
 - The start time comes from the server clock, `startedBy` from the authenticated user and `planVersion` from the Active plan; the request provides none of them.
 - `startWorkItem` is one conditional write ([ADR-0064](../../adr/0064-preparation-execution-embedded-in-the-work-item.md)); the stock is described in [Stock](../stock/README.md#stock-of-a-started-pizza-bck16).
 - `PREPARATION_START_TOLERANCE_MINUTES` is the accepted deviation from the planned start, before or after it (default 2, `DEFAULT_START_TOLERANCE_MINUTES`). An invalid value stops the start-up of the back end.
+- One employee has one open assembly at a time, also under simultaneous starts ([ADR-0067](../../adr/0067-one-open-assembly-per-employee.md)). `EMPLOYEE_BUSY` identifies the open pizza (`details.employeeId`, `details.workItemId`). Assemblies that were already open when the rule was introduced count too. The employee is free again when the [end of the assembly](./record-progress.md) is recorded.
 - The permission is `preparations:start`, granted to EMPLOYEE and MANAGER.
-- If the write fails without an answer, the order is read again: the stock is restored only when the start was not stored. If that cannot be checked, the stock stays deducted and the log says what to verify.
+- If the write fails without an answer, the order is read again: the stock is restored and the employee freed only when the start was not stored. If that cannot be checked, the stock stays deducted and the log says what to verify.
 
 ## Errors
 
@@ -198,18 +210,18 @@ flowchart TD
 | 400 | `VALIDATION_ERROR`, `IDEMPOTENCY_KEY_REQUIRED`, `BAD_REQUEST` (invalid pizza id) |
 | 401 / 403 | No valid session / without `preparations:start` |
 | 404 | `PIZZA_NOT_FOUND` |
-| 409 | `ORDER_NOT_STARTABLE`, `PIZZA_NOT_QUEUED`, `NO_ACTIVE_PLAN`, `PIZZA_NOT_IN_ACTIVE_PLAN`, `KITCHEN_CONFIGURATION_MISMATCH`, `EMPLOYEE_UNAVAILABLE`, `STOCK_INSUFFICIENT`, `IDEMPOTENCY_KEY_REUSED` |
+| 409 | `ORDER_NOT_STARTABLE`, `PIZZA_NOT_QUEUED`, `NO_ACTIVE_PLAN`, `PIZZA_NOT_IN_ACTIVE_PLAN`, `KITCHEN_CONFIGURATION_MISMATCH`, `EMPLOYEE_UNAVAILABLE`, `EMPLOYEE_BUSY`, `STOCK_INSUFFICIENT`, `IDEMPOTENCY_KEY_REUSED` |
 | 422 | `EMPLOYEE_NOT_FOUND`, `DEPARTURE_REASON_REQUIRED` (`details.departures`), `DEPARTURE_REASON_TOO_LONG` (over HTTP the 400 comes first) |
 
 ## Web Application
 
-The page `/pizza-queue` (`pizza-queue-page.jsx`) shows a "Preparation" column to users with `preparations:start`:
+The page `/pizza-queue` (`pizza-queue-page.jsx`) shows a "Preparation" column to users with `preparations:start` or `preparations:progress`:
 
 | Pizza | Column |
 | ----- | ------ |
 | `QUEUED`, in the Active plan | "Start" button, which opens `start-pizza-dialog.jsx` |
 | `QUEUED`, not in the Active plan | "Not in the active plan" |
-| `IN_PROGRESS` | No action |
+| `IN_PROGRESS` | Next step of the pizza, with `preparations:progress` ([UC8](./record-progress.md#web-application)) |
 
 If the plan cannot be read, the button stays available and the API decides.
 
@@ -230,7 +242,7 @@ flowchart TD
 - The key lives as long as the dialog, so sending again after a timeout returns the same execution.
 - `useSubmit` blocks a second submission while one is running, so a double click sends one request.
 - The reason is only sent for departures the user has already seen. Choosing another employee asks again.
-- The list of employees comes from the active kitchen (`operationalResources` of type `ASSEMBLY_EMPLOYEE`). It does not filter by availability: the API refuses with `EMPLOYEE_UNAVAILABLE`.
+- The list of employees comes from the active kitchen (`operationalResources` of type `ASSEMBLY_EMPLOYEE`). It does not filter by availability: the API refuses with `EMPLOYEE_UNAVAILABLE` or `EMPLOYEE_BUSY`. The text of `EMPLOYEE_BUSY` has the id of the open pizza.
 
 ## Stored Execution
 
@@ -244,8 +256,12 @@ flowchart TD
 | `departures` | `DIFFERENT_EMPLOYEE`, `DIFFERENT_ORDER`, `OUTSIDE_TIME_TOLERANCE`; empty when the plan was followed. |
 | `reason` | Reason of the departures (at most 500 characters), or `null`. |
 | `request` | `{ key, requestHash }` of the Idempotency-Key, when one was sent. Never returned. |
+| `assembly` | End of the assembly (BCK17), absent until then: `endedAt`, `endedBy`, `planVersion`, `differences`, `endRequest` (never returned). |
+| `cooking` | Cooking (BCK17), absent until it starts: `ovenId`, `slot`, `startedAt`, `startedBy`, `endedAt`, `endedBy`, `planVersion`, `differences`, `startRequest` and `endRequest` (never returned). |
 
-The field is absent while the pizza has not started. `findExecutionsByWorkItemIds` returns the executions by pizza id and adds `workItemId`. The execution is not part of the order nor queue DTOs.
+`execution` is absent while the pizza has not started. `findExecutionsByWorkItemIds` returns the executions by pizza id and adds `workItemId`. The execution is not part of the order nor queue DTOs.
+
+The progress fields are described in [ADR-0065](../../adr/0065-activity-progress-embedded-in-the-execution.md). `activity-progress.service.js` writes them.
 
 ## Tests by Acceptance Criterion (#438)
 
@@ -258,6 +274,8 @@ The field is absent while the pizza has not started. `findExecutionsByWorkItemId
 | AC5 Departures flagged, with a reason | `preparation-execution.domain.test.js`, `api.preparation-executions.test.js`, flow 4.1 and 4.2 |
 | AC6 Only an authenticated operation starts a pizza | `preparation-execution.permissions.test.js`, `api.preparation-executions.test.js` (401, 403, no `GET` starts), front end `visualization3d-kitchen-playback.test.js` (playing and replaying a plan sends no request; no module of the 3D page contains the start call), flow 2.1, 2.2 and 3.7 |
 
-The start dialog is covered by `start-pizza.test.js` (front end): request, departures, reason, double click and texts in both languages.
+One open assembly per employee (BCK17) is covered by `assembly-employee.*` tests, `preparation-execution.service.test.js`, `preparation-execution.integration.test.js` (simultaneous starts, assemblies open before the rule, recovery) and flow 2.6, 2.7 and 4.5 of `preparation-progress-test-flow.http`.
 
-The flow is `test-flows/preparation-execution-test-flow.http`. It creates its own order and leaves the stock as it was, so it can be repeated. It replaces the Active plan, and its pizza stays `IN_PROGRESS` until BCK17 and BCK18: agree with the team before running it on the shared database.
+The start dialog is covered by `start-pizza.test.js` (front end): request, departures, reason, busy employee, double click and texts in both languages.
+
+The flow is `test-flows/preparation-execution-test-flow.http`. It creates its own order and leaves the stock as it was, so it can be repeated. It replaces the Active plan, ends the assemblies that its employee had open, and its pizza stays `IN_PROGRESS` until BCK18: agree with the team before running it on the shared database.

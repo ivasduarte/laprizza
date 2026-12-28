@@ -131,6 +131,68 @@ describe('plan validator (VIS08)', () => {
     );
   });
 
+  it('accepts work started before the plan origin, with negative offsets (WEB11)', () => {
+    const outcome = validatePlan(
+      plan((p) => {
+        // In progress; the release is rounded up and the start down.
+        const first = pizza(p, 'ord-0001-0-0');
+        first.releaseOffset = -29;
+        Object.assign(first.assembly, {
+          startOffset: -30,
+          endOffset: 25,
+          state: 'in_progress',
+        });
+        // Completed on the same employee: the rounded offsets overlap by 1 s.
+        const second = pizza(p, 'ord-0001-1-0');
+        second.releaseOffset = -100;
+        Object.assign(second.assembly, {
+          employeeId: 'emp-1',
+          startOffset: -92,
+          endOffset: -29,
+          state: 'completed',
+        });
+        Object.assign(second.cooking, {
+          startOffset: -29,
+          endOffset: 61,
+          state: 'in_progress',
+        });
+      }),
+      { resources }
+    );
+    assert.deepEqual(outcome, { ok: true, problems: [] });
+  });
+
+  it('rejects planned work before the plan origin', () => {
+    const outcome = validatePlan(
+      plan((p) => {
+        const first = pizza(p, 'ord-0001-0-0');
+        first.releaseOffset = -40;
+        Object.assign(first.assembly, { startOffset: -30, endOffset: 25 });
+      }),
+      { resources }
+    );
+    assert.deepEqual(codes(outcome), [ProblemCode.INVALID_INTERVAL]);
+  });
+
+  it('rejects planned work on a resource still used by started work', () => {
+    const outcome = validatePlan(
+      plan((p) => {
+        Object.assign(pizza(p, 'ord-0001-0-0').assembly, {
+          startOffset: -5,
+          endOffset: 56, // emp-1 is planned again at 55
+          duration: 61,
+          state: 'in_progress',
+        });
+        Object.assign(pizza(p, 'ord-0001-0-0').cooking, {
+          startOffset: 56,
+          endOffset: 136,
+        });
+      }),
+      { resources }
+    );
+    assert.deepEqual(codes(outcome), [ProblemCode.RESOURCE_CONFLICT]);
+  });
+
   it('rejects cooking before assembly ends and assembly before release', () => {
     const outcome = validatePlan(
       plan((p) => {

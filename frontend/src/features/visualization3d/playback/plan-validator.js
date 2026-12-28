@@ -41,6 +41,13 @@ const EPSILON = 1e-6;
 const ISO_WITH_ZONE =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 const STATES = new Set(Object.values(ActivityState));
+/**
+ * Work already started keeps its real offsets, which may be before the plan
+ * origin (negative) and are rounded to whole seconds by the AI.
+ */
+const isStarted = (interval) =>
+  interval.state === ActivityState.IN_PROGRESS ||
+  interval.state === ActivityState.COMPLETED;
 
 /**
  * @param plan `result` of the planning contract.
@@ -162,6 +169,7 @@ function checkActivities(activities, resourcesById, report) {
     if (!assemblyOk || !cookingOk) continue;
 
     if (
+      !isStarted(assembly) &&
       Number.isFinite(activity.releaseOffset) &&
       assembly.startOffset < activity.releaseOffset - EPSILON
     ) {
@@ -224,7 +232,7 @@ function checkInterval(pizzaId, kind, interval, report) {
   const { startOffset, endOffset, duration, state } = interval;
   const valid =
     [startOffset, endOffset, duration].every(Number.isFinite) &&
-    startOffset >= 0 &&
+    (startOffset >= 0 || isStarted(interval)) &&
     duration > 0 &&
     Math.abs(endOffset - (startOffset + duration)) <= EPSILON &&
     STATES.has(state);
@@ -279,6 +287,8 @@ function checkDispatchSequence(sequence, pizzaIds, report) {
 /**
  * Each employee assembles one pizza at a time and each oven slot holds one
  * pizza at a time. Intervals are half-open: a slot freed at t can be reused at t.
+ * Two activities already started are facts recorded by the back end, whose
+ * rounded offsets may overlap by a second: they are not a planning conflict.
  */
 function checkResourceConflicts(activities, resourcesById, report) {
   const byKey = new Map();
@@ -295,6 +305,7 @@ function checkResourceConflicts(activities, resourcesById, report) {
       pizzaId,
       start: interval.startOffset,
       end: interval.endOffset,
+      started: isStarted(interval),
     });
   };
   for (const activity of activities) {
@@ -319,7 +330,8 @@ function checkResourceConflicts(activities, resourcesById, report) {
     // one: a long interval can overlap several later ones.
     let latest = intervals[0];
     for (const current of intervals.slice(1)) {
-      if (current.start < latest.end - EPSILON) {
+      const bothStarted = current.started && latest.started;
+      if (!bothStarted && current.start < latest.end - EPSILON) {
         report(
           ProblemCode.RESOURCE_CONFLICT,
           `${current.resourceId} is used by ${latest.pizzaId} and ${current.pizzaId} at the same time`,

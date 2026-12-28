@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { ResourceDifference } from '../../domain/preparation-execution/activity-progress.domain.js';
 import {
   Departure,
   MAX_DEPARTURE_REASON_LENGTH,
@@ -37,9 +38,60 @@ const orderItemSchema = new Schema(
   { _id: false },
 );
 
+/** Idempotency-Key of an event, stored with it so a retry finds its result. Never returned. */
+const requestSchema = new Schema(
+  { key: { type: String, required: true }, requestHash: { type: String, required: true } },
+  { _id: false },
+);
+
+/** BCK17: differences from the plan, in seconds. The end values are null while it is open. */
+const differencesSchema = new Schema(
+  {
+    startDelaySeconds: { type: Number, required: true },
+    endDelaySeconds: { type: Number, default: null },
+    plannedDurationSeconds: { type: Number, required: true },
+    actualDurationSeconds: { type: Number, default: null },
+    resources: {
+      type: [{ type: String, enum: Object.values(ResourceDifference) }],
+      default: [],
+    },
+  },
+  { _id: false },
+);
+
+/** BCK17: the end of the assembly. Its start is the start of the execution. */
+const assemblySchema = new Schema(
+  {
+    endedAt: { type: Date, required: true },
+    endedBy: { type: String, required: true },
+    planVersion: { type: Number, required: true },
+    differences: { type: differencesSchema, required: true },
+    endRequest: { type: requestSchema },
+  },
+  { _id: false },
+);
+
+/** BCK17: the cooking, with the version of the Active plan when it started. */
+const cookingSchema = new Schema(
+  {
+    ovenId: { type: String, required: true },
+    slot: { type: Number, required: true, min: 1 },
+    startedAt: { type: Date, required: true },
+    startedBy: { type: String, required: true },
+    endedAt: { type: Date, default: null },
+    endedBy: { type: String, default: null },
+    planVersion: { type: Number, required: true },
+    differences: { type: differencesSchema, required: true },
+    startRequest: { type: requestSchema },
+    endRequest: { type: requestSchema },
+  },
+  { _id: false },
+);
+
 /**
  * BCK16: the start of a pizza preparation (ADR-0064), written together with IN_PROGRESS.
  * `startedBy` is the authenticated user; `employeeId` is the kitchen resource.
+ * BCK17: `assembly` and `cooking` are absent until their first event (ADR-0065).
  */
 const executionSchema = new Schema(
   {
@@ -50,13 +102,10 @@ const executionSchema = new Schema(
     employeeId: { type: String, required: true },
     departures: { type: [{ type: String, enum: Object.values(Departure) }], default: [] },
     reason: { type: String, maxlength: MAX_DEPARTURE_REASON_LENGTH, default: null },
-    // Idempotency-Key of the start, so a retry finds its result; the user is `startedBy`.
-    request: {
-      type: new Schema(
-        { key: { type: String, required: true }, requestHash: { type: String, required: true } },
-        { _id: false },
-      ),
-    },
+    // Idempotency-Key of the start; the user is `startedBy`.
+    request: { type: requestSchema },
+    assembly: { type: assemblySchema },
+    cooking: { type: cookingSchema },
   },
   { _id: false },
 );

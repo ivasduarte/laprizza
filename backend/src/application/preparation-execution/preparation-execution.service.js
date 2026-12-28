@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { AppError } from '../app-error.js';
 import { hashCommand } from '../orders/order.service.js';
 import { assertSameRequest } from '../preparation-plan/preparation-plan.service.js';
@@ -14,6 +15,7 @@ import {
 import * as defaultOrderRepository from '../../infrastructure/orders/order.repository.js';
 import * as defaultControlRepository from '../../infrastructure/preparation-plan/active-plan-control.repository.js';
 import * as defaultPlanRepository from '../../infrastructure/preparation-plan/preparation-plan.repository.js';
+import { createAssemblyEmployeeService } from './assembly-employee.service.js';
 
 /** HTTP status of each refusal of the domain. */
 const DOMAIN_ERROR_STATUS = Object.freeze({
@@ -24,14 +26,19 @@ const DOMAIN_ERROR_STATUS = Object.freeze({
   [Code.PIZZA_NOT_IN_ACTIVE_PLAN]: 409,
   [Code.KITCHEN_CONFIGURATION_MISMATCH]: 409,
   [Code.EMPLOYEE_UNAVAILABLE]: 409,
+  [Code.EMPLOYEE_BUSY]: 409,
   [Code.EMPLOYEE_NOT_FOUND]: 422,
   [Code.DEPARTURE_REASON_REQUIRED]: 422,
   [Code.DEPARTURE_REASON_TOO_LONG]: 422,
 });
 
+/** A request of the same pizza that holds the employee is about to store its start. */
+const CONCURRENT_START_CHECKS = 10;
+const CONCURRENT_START_INTERVAL_MS = 50;
+
 function toAppError(err) {
   if (!(err instanceof DomainError) || !DOMAIN_ERROR_STATUS[err.code]) return err;
-  const details = err.departures ? { departures: err.departures } : null;
+  const details = err.departures ? { departures: err.departures } : (err.openAssembly ?? null);
   return new AppError(err.message, DOMAIN_ERROR_STATUS[err.code], details, err.code);
 }
 
@@ -53,14 +60,16 @@ const executionOf = (order, workItemId) => ({
 /**
  * BCK16 application service: starts the preparation of one pizza. No transactions: the stock is
  * deducted first and the start is one conditional write (ADR-0064), so a start that is not
- * stored gives the stock back.
+ * stored gives the stock back. The employee is reserved before that, so that nobody has two open
+ * assemblies (ADR-0067); BCK17 releases them at the end of the assembly.
  *
  * @param {{
  *   loadKitchenConfiguration: () => Promise<object|null>,
  *   startToleranceSeconds: number,
  *   orderRepository?: object, planRepository?: object, controlRepository?: object,
  *   deductPizzaStock?: Function, restorePizzaStock?: Function,
- *   clock?: {now: () => Date}, logger?: object,
+ *   assemblyEmployeeService?: object, clock?: {now: () => Date}, logger?: object,
+ *   wait?: (ms: number) => Promise<void>,
  * }} deps
  */
 export function createPreparationExecutionService({
@@ -73,6 +82,8 @@ export function createPreparationExecutionService({
   restorePizzaStock = defaultRestorePizzaStock,
   clock = { now: () => new Date() },
   logger = console,
+  assemblyEmployeeService = createAssemblyEmployeeService({ orderRepository, clock, logger }),
+  wait = delay,
 }) {
   /** The Active plan is the one of the control document, whatever the plan status says. */
   async function loadActivePlan() {
@@ -106,7 +117,7 @@ export function createPreparationExecutionService({
     throw waiting ? refusal : noLongerWaiting();
   }
 
-  async function newExecution(order, { workItemId, employeeId, reason, userId }) {
+  async function newExecution(order, { workItemId, employeeId, reason, userId, openAssemblyId }) {
     const [activePlan, kitchen, queuedPizzaIds] = await Promise.all([
       loadActivePlan(),
       loadKitchenConfiguration(),
@@ -121,6 +132,7 @@ export function createPreparationExecutionService({
         kitchen,
         queuedPizzaIds,
         employeeId,
+        openAssemblyId,
         startedBy: userId,
         startedAt: clock.now(),
         toleranceSeconds: startToleranceSeconds,
@@ -149,18 +161,40 @@ export function createPreparationExecutionService({
     return workItemOf(order, execution.workItemId)?.execution?.id === execution.id ? { order } : {};
   }
 
-  /** The updated order, or null when the pizza can no longer start. Then the stock is restored. */
-  async function storeStart({ order, execution, request, components }) {
+  /**
+   * Reserves the employee. When a simultaneous request of the same pizza holds them, waits for it:
+   * the pizza starts, or that request fails and frees the employee.
+   * @returns {Promise<{reservationId: string}|null>} Null when the pizza has started meanwhile.
+   */
+  async function reserveEmployee({ workItemId, employeeId }, executionId) {
+    for (let check = 0; ; check += 1) {
+      try {
+        return await assemblyEmployeeService.reserve(employeeId, { executionId, workItemId });
+      } catch (err) {
+        const samePizza = err.code === Code.EMPLOYEE_BUSY && err.details?.workItemId === workItemId;
+        if (!samePizza || check === CONCURRENT_START_CHECKS) throw err;
+      }
+      await wait(CONCURRENT_START_INTERVAL_MS);
+      const order = await orderRepository.findByWorkItemId(workItemId);
+      if (workItemOf(order, workItemId)?.status !== WorkItemStatus.QUEUED) return null;
+    }
+  }
+
+  /**
+   * Stores the start. `notStored` runs only when it is certain that nothing was written.
+   * @returns {Promise<object|null>} The updated order, or null when the pizza can no longer start.
+   */
+  async function storeStart({ order, execution, request, components, notStored }) {
     let started;
     try {
       started = await orderRepository.startWorkItem({ order, execution, request });
     } catch (err) {
       const check = await orderIfStored(execution, components);
       if (check.order) return check.order;
-      if (!check.unknown) await restorePizzaStock(components);
+      if (!check.unknown) await notStored();
       throw err;
     }
-    if (!started) await restorePizzaStock(components);
+    if (!started) await notStored();
     return started;
   }
 
@@ -173,7 +207,8 @@ export function createPreparationExecutionService({
    * @param {{workItemId: string, employeeId: string, reason?: string, userId: string,
    *   idempotencyKey?: string|null}} input
    * @returns {Promise<{created: boolean, execution: object}>}
-   * @throws {AppError} The refusals of the domain, STOCK_INSUFFICIENT or IDEMPOTENCY_KEY_REUSED.
+   * @throws {AppError} The refusals of the domain (EMPLOYEE_BUSY says which pizza is open),
+   *   STOCK_INSUFFICIENT or IDEMPOTENCY_KEY_REUSED.
    */
   async function startExecution({
     workItemId,
@@ -196,15 +231,27 @@ export function createPreparationExecutionService({
     const earlier = replay(order, command);
     if (earlier) return earlier;
 
-    const execution = await newExecution(order, command);
+    const openAssemblyId = await orderRepository.findOpenAssemblyId(employeeId);
+    // Another request has just started this pizza, after the order was read.
+    if (openAssemblyId === workItemId) return resultOfConcurrentStart(command, noLongerWaiting());
+    const execution = await newExecution(order, { ...command, openAssemblyId });
+    const reservation = await reserveEmployee(command, execution.id);
+    if (!reservation) return resultOfConcurrentStart(command, noLongerWaiting());
+    const cancelReservation = () => assemblyEmployeeService.cancel(employeeId, reservation);
+
     const { components } = order.items[workItemOf(order, workItemId).itemIndex];
     try {
       await deductPizzaStock(components);
     } catch (err) {
+      await cancelReservation();
       if (err instanceof AppError) return resultOfConcurrentStart(command, err);
       throw err;
     }
-    const started = await storeStart({ order, execution, request, components });
+    const notStored = async () => {
+      await cancelReservation();
+      await restorePizzaStock(components);
+    };
+    const started = await storeStart({ order, execution, request, components, notStored });
     if (!started) return resultOfConcurrentStart(command, noLongerWaiting());
     return { created: true, execution: executionOf(started, workItemId) };
   }

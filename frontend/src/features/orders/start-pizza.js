@@ -11,6 +11,7 @@ const START_ERROR_CODES = new Set([
   'KITCHEN_CONFIGURATION_MISMATCH',
   'EMPLOYEE_NOT_FOUND',
   'EMPLOYEE_UNAVAILABLE',
+  'EMPLOYEE_BUSY',
   'STOCK_INSUFFICIENT',
   'IDEMPOTENCY_KEY_REUSED',
 ]);
@@ -45,8 +46,9 @@ export function assemblyEmployeeIds(kitchen) {
  * @param {Function} post - postPizzaQueueWorkItemIdStart(workItemId, body, options).
  * @param {{workItemId: string, employeeId: string, idempotencyKey: string,
  *   departures?: string[], reason?: string}} input
- * @returns {Promise<{execution: object} | {departures: string[]}>} The execution, or the
- *   departures from the plan that need a reason. Any other refusal is thrown.
+ * @returns {Promise<{execution: object} | {departures: string[]} | {openAssemblyId: string}>} The
+ *   execution, the departures from the plan that need a reason, or the pizza that the employee is
+ *   still assembling. Any other refusal is thrown.
  */
 export async function requestStart(
   post,
@@ -63,6 +65,9 @@ export async function requestStart(
     const found = error?.details?.departures;
     if (error?.code === 'DEPARTURE_REASON_REQUIRED' && Array.isArray(found)) {
       return { departures: found };
+    }
+    if (error?.code === 'EMPLOYEE_BUSY' && error.details?.workItemId) {
+      return { openAssemblyId: error.details.workItemId };
     }
     throw error;
   }

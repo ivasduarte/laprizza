@@ -303,6 +303,35 @@ test(two_started_pizzas_of_one_employee_do_not_stop_the_planning) :-
     assertion(A2.assembly.employeeId == 'emp-1'),
     assertion(A2.assembly.startOffset < A1.assembly.endOffset).
 
+% BCK17: the back end sends the real end of the assembly and the real cooking.
+test(consecutive_cookings_in_one_slot_do_not_stop_the_planning) :-
+    later_body(B0),
+    at("09:59:30", S1), at("10:00:25", E1), at("10:00:30", C1), at("10:01:40.300", D1),
+    at("10:00:30", S2), at("10:01:20", E2), at("10:01:40.500", C2),             % 200 ms later
+    execution("ord-0001-0-0", "IN_PROGRESS",
+              _{ assembly: _{ employeeId: "emp-1", startedAt: S1, endedAt: E1 },
+                 cooking: _{ ovenId: "oven-1", slot: 1, startedAt: C1, endedAt: D1 } }, B0, B1),
+    execution("ord-0001-1-0", "IN_PROGRESS",
+              _{ assembly: _{ employeeId: "emp-2", startedAt: S2, endedAt: E2 },
+                 cooking: _{ ovenId: "oven-1", slot: 1, startedAt: C2, endedAt: null } }, B1, B),
+    forall(member(Name, ["baseline", "exhaustive"]),
+           ( with_algorithm(Name, _{}, B, BA), plan_schedule(BA, R),
+             assertion(R.diagnostics.feasible == true),
+             activity_of(R, 'ord-0001-0-0', A0), states_of(A0, States),
+             assertion(States == completed-completed),          % IN_PROGRESS, but nothing to plan
+             assertion(A0.cooking.startOffset-A0.cooking.endOffset == -90-(-19)) )).
+
+test(employee_is_free_when_the_real_assembly_ended) :-
+    later_body(B0),
+    at("10:01:30", S), at("10:01:50", E),                       % planned to end at 10:02:25
+    forall(member(Id-Employee, ["ord-0001-0-0"-"emp-1", "ord-0001-0-0"-"emp-2"]),
+           ( execution(Id, "IN_PROGRESS",
+                       _{ assembly: _{ employeeId: Employee, startedAt: S, endedAt: E },
+                          cooking: null }, B0, B),
+             plan_schedule(B, R),
+             activity_of(R, 'ord-0001-1-0', A1), activity_of(R, 'ord-0002-0-0', A2),
+             assertion(A1.assembly.startOffset-A2.assembly.startOffset == 0-0) )).
+
 test(waiting_counts_from_the_original_confirmation) :-
     with_started_work(B), plan_schedule(B, R),
     member(T, R.tables), T.groupId == 'grp-t01', !,

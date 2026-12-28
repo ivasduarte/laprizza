@@ -246,7 +246,7 @@ const amendment = {
               'unfinished_work_not_in_revision',
             ],
             description:
-              'started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot.',
+              'started_work_on_changed_resource: the open activity of a pizza in progress is on a changed resource (the real one, not the planned one); it is not moved or restarted, the Manager decides on the spot. An activity that has ended, or has not started, does not count.',
           },
           pizzaIds: { type: 'array', items: { type: 'string' } },
           activities: {

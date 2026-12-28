@@ -635,18 +635,31 @@ test(execution_problems_are_reported_together) :-
                       execution_chronology('ord-0001-1-0'),
                       invalid_execution('ord-0002-0-0', status) ]).
 
-test(completed_pizza_needs_both_ends_and_a_real_slot) :-
+test(completed_pizza_needs_both_ends_and_a_valid_slot) :-
     later(B0),
     assembly("emp-1", "09:59:30", "10:00:25", A1), cooking("oven-1", 1, "10:00:30", null, C1),
     started("ord-0001-0-0", "COMPLETED", A1, C1, B0, B1),                  % cooking still open
-    assembly("emp-2", "09:59:30", "10:00:25", A2), cooking("oven-1", 3, "10:00:30", "10:01:40", C2),
-    started("ord-0001-1-0", "COMPLETED", A2, C2, B1, B2),                  % oven-1 has 2 slots
+    assembly("emp-2", "09:59:30", "10:00:25", A2), cooking("oven-1", 0, "10:00:30", "10:01:40", C2),
+    started("ord-0001-1-0", "COMPLETED", A2, C2, B1, B2),                  % slots count from 1
     assembly("emp-1", "10:01:00", null, A3),
     started("ord-0002-0-0", "IN_PROGRESS", A3, _{ ovenId: "oven-2", slot: 1 }, B2, B),  % no start
     caught(B, invalid_snapshot(Ps)),
     assertion(Ps == [ invalid_execution('ord-0001-0-0', cooking_endedAt),
-                      invalid_execution('ord-0002-0-0', cooking_startedAt),
-                      invalid_execution('ord-0001-1-0', cooking_slot) ]).
+                      invalid_execution('ord-0001-1-0', cooking_slot),
+                      invalid_execution('ord-0002-0-0', cooking_startedAt) ]).
+
+% BCK17: the kitchen can change after a cooking; oven-1 has 2 slots now.
+test(cooking_in_a_slot_that_no_longer_exists_is_kept) :-
+    later(B0),
+    assembly("emp-1", "09:59:30", "10:00:25", A), cooking("oven-1", 3, "10:00:30", "10:01:40", Ended),
+    cooking("oven-1", 3, "10:01:41", null, Open),
+    started("ord-0001-0-0", "IN_PROGRESS", A, Ended, B0, B1),
+    started("ord-0001-1-0", "IN_PROGRESS", A, Open, B1, B),
+    instance_from_request(B, instance([group(_, _, Fixed)|_], _, _, _), Info),
+    findall(Slot, member(fixed(_, _, _, _, _, Slot, _, _), Fixed), Slots),
+    assertion(Slots == [3, 3]),
+    assertion(Info.executionWarnings == [warning{ code: fixed_on_unavailable_resource,
+                                                  pizzaId: 'ord-0001-1-0', resourceId: 'oven-1' }]).
 
 test(planning_with_fixed_work_changes_nothing_in_the_input) :-
     later(B0), assembly("emp-1", "09:59:30", "10:00:25", A), cooking("oven-1", 1, "10:01:30", null, C),

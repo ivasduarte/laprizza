@@ -62,14 +62,12 @@ instance_from_request(Body, instance(Groups, Pizzas, Employees, Ovens), Info) :-
     duplicate_sequences(Keyed, DuplicateProblems),
     split_work(Ordered, Pizzas, Fixed, States, OverrunWarnings),
     maplist(with_fixed(Fixed), Groups0, Groups),
-    slot_problems(Kitchen, Fixed, SlotProblems),
     fixed_resource_warnings(Ordered, Employees, Ovens, Excluded, ResourceWarnings),
     append(OverrunWarnings, ResourceWarnings, ExecutionWarnings),
     append(GroupProblems, GroupProblemList),
     append(PizzaProblems, PizzaProblemList),
     append(SeqProblems, SeqProblemList),
-    append([ResourceProblems, GroupProblemList, PizzaProblemList, SeqProblemList, DuplicateProblems,
-            SlotProblems],
+    append([ResourceProblems, GroupProblemList, PizzaProblemList, SeqProblemList, DuplicateProblems],
            Problems),
     (   Problems == []
     ->  true
@@ -232,6 +230,7 @@ step_segments(Base, Overrides, Origin, Segments) :-
     segments_from(0, Now, Future, Origin, BaseCap, Segments).
 
 segments_from(Start, State, [], _, _, [Start-Inf-Cap]) :-
+    !,
     Inf is inf,
     state_capacity(State, Cap).
 segments_from(Start, State, [T-OV|Rest], Origin, BaseCap, [Start-End-Cap|Segments]) :-
@@ -321,13 +320,14 @@ common_start(Periods, From, Rest) :-
 without_first([_|Rest], Rest).
 
 resource_term("ASSEMBLY_EMPLOYEE", Id, _, From, [Busy], employee(Term), assembly_employee) :-
+    !,
     (   Busy == [] -> Term = employee(Id, From) ; Term = employee(Id, From, Busy) ).
 resource_term("OVEN", Id, N, From, Rest, oven(Term), oven) :-
     findall(busy(K, S, E), ( nth1(K, Rest, Ps), member(S-E, Ps) ), Busy),
     (   Busy == [] -> Term = oven(Id, N, From) ; Term = oven(Id, N, From, Busy) ).
 
 % busy_for_ever_term(+Type, +Id, +Capacity, -Term): the real resource, busy for ever.
-busy_for_ever_term("ASSEMBLY_EMPLOYEE", Id, _, employee(employee(Id, 0, [0-Inf]))) :- Inf is inf.
+busy_for_ever_term("ASSEMBLY_EMPLOYEE", Id, _, employee(employee(Id, 0, [0-Inf]))) :- !, Inf is inf.
 busy_for_ever_term("OVEN", Id, Cap, oven(oven(Id, Cap, 0, Busy))) :-
     Inf is inf,
     findall(busy(K, 0, Inf), between(1, Cap, K), Busy).
@@ -582,17 +582,9 @@ with_fixed(Fixed, group(G, Conf), Group) :-
     findall(F, member(G-F, Fixed), Fs),
     (   Fs == [] -> Group = group(G, Conf) ; Group = group(G, Conf, Fs) ).
 
-% A fixed cooking must use a slot that the oven has (base capacity of the configuration).
-slot_problems(Kitchen, Fixed, Problems) :-
-    get_dict(operationalResources, Kitchen, Resources0),
-    (   is_list(Resources0) -> Resources = Resources0 ; Resources = [] ),
-    findall(invalid_execution(P, cooking_slot),
-            ( member(_-fixed(P, _, _, _, O, Slot, _, _), Fixed),
-              member(R, Resources), is_dict(R), get_dict(id, R, Id0), to_atom(Id0, O),
-              get_dict(capacity, R, Cap), integer(Cap), Slot > Cap ),
-            Problems).
-
-% Work in progress on a resource that is excluded now (or unknown) is kept, and reported.
+% Work in progress on a resource that is excluded now (or unknown), or in a slot that the oven no
+% longer has, is kept and reported. A cooking that has ended is history: its slot is not checked,
+% so a later kitchen with fewer slots does not stop the planning.
 fixed_resource_warnings(Ordered, Employees, Ovens, Excluded, Warnings) :-
     findall(Id, ( member(T, Employees), arg(1, T, Id) ), EmployeeIds),
     findall(Id, ( member(T, Ovens), arg(1, T, Id) ), OvenIds),
@@ -601,9 +593,14 @@ fixed_resource_warnings(Ordered, Employees, Ovens, Excluded, Warnings) :-
               in_progress_resource(Kind, States, R, Type),
               (   memberchk(R, Excluded) -> true
               ;   Type == employee -> \+ memberchk(R, EmployeeIds)
-              ;   \+ memberchk(R, OvenIds)
+              ;   \+ memberchk(R, OvenIds) -> true
+              ;   slot_not_usable(Kind, Ovens)
               ) ),
             Warnings).
+
+slot_not_usable(fixed(fixed(_, _, _, _, O, Slot, _, _)), Ovens) :-
+    member(Oven, Ovens), arg(1, Oven, O), arg(2, Oven, Slots), !,
+    integer(Slots), Slot > Slots.
 
 in_progress_resource(plan(pizza(_, _, _, assembled(E, _, _), _)), states(in_progress, _), E, employee).
 in_progress_resource(fixed(fixed(_, _, _, _, O, _, _, _)), states(_, in_progress), O, oven).

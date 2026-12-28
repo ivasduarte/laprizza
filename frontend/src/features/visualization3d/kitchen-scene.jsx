@@ -348,7 +348,7 @@ function SceneElementModel({ element, material }) {
  * placement position/rotation (degrees, like the elements), with the line elements in
  * the line's local coordinates. Named so Sprint 3 animations can find it in the scene.
  */
-function AssemblyLine({ line, playback = null }) {
+function AssemblyLine({ line, playback = null, onPlaybackReady }) {
   const elements = line.content?.elements || [];
   return (
     <group
@@ -363,7 +363,13 @@ function AssemblyLine({ line, playback = null }) {
         />
       ))}
       {/* VIS08: crusts and pizzas moving along the line */}
-      {playback && <LineAnimations playback={playback} line={line} />}
+      {playback && (
+        <LineAnimations
+          playback={playback}
+          line={line}
+          onReady={onPlaybackReady}
+        />
+      )}
     </group>
   );
 }
@@ -411,6 +417,8 @@ export default function KitchenScene({
   config,
   assemblyLine,
   playback = null,
+  mode,
+  onPlaybackReady,
 }) {
   const { t } = useTranslation();
   const labelFor = useElementLabel();
@@ -723,7 +731,11 @@ export default function KitchenScene({
             {assemblyLine &&
               selectable(
                 lineId,
-                <AssemblyLine line={assemblyLine} playback={playback} />
+                <AssemblyLine
+                  line={assemblyLine}
+                  playback={playback}
+                  onPlaybackReady={onPlaybackReady}
+                />
               )}
           </ShadowGroup>
         </Suspense>
@@ -813,7 +825,7 @@ export default function KitchenScene({
       )}
 
       {/* VIS08: playback mode, status, simulation and speed controls */}
-      {playback && <PlaybackPanel playback={playback} />}
+      {playback && <PlaybackPanel playback={playback} mode={mode} />}
 
       <ViewerLoading />
 

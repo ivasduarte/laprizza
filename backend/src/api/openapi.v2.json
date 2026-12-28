@@ -9554,7 +9554,7 @@
           "Orders"
         ],
         "summary": "Start the preparation of one pizza (EMPLOYEE, MANAGER)",
-        "description": "Records the execution (Active plan version, server time, user and assembly employee), moves the pizza to IN_PROGRESS and its order to IN_PREPARATION, and deducts the stock of the pizza once. Another employee, another order or a start outside the time tolerance is a departure from the plan and needs a reason. This is the only operation that starts a pizza: reading the queue or a plan never does.",
+        "description": "Records the execution (Active plan version, server time, user and assembly employee), moves the pizza to IN_PROGRESS and its order to IN_PREPARATION, and deducts the stock of the pizza once. Another employee, another order or a start outside the time tolerance is a departure from the plan and needs a reason. An employee with an open assembly cannot start another pizza until its end is recorded. This is the only operation that starts a pizza: reading the queue or a plan never does.",
         "security": [
           {
             "BearerAuth": []
@@ -9791,7 +9791,7 @@
             }
           },
           "409": {
-            "description": "The pizza cannot start now, and nothing changed: PIZZA_NOT_QUEUED, ORDER_NOT_STARTABLE, NO_ACTIVE_PLAN, PIZZA_NOT_IN_ACTIVE_PLAN, KITCHEN_CONFIGURATION_MISMATCH, EMPLOYEE_UNAVAILABLE, STOCK_INSUFFICIENT or IDEMPOTENCY_KEY_REUSED.",
+            "description": "The pizza cannot start now, and nothing changed: PIZZA_NOT_QUEUED, ORDER_NOT_STARTABLE, NO_ACTIVE_PLAN, PIZZA_NOT_IN_ACTIVE_PLAN, KITCHEN_CONFIGURATION_MISMATCH, EMPLOYEE_UNAVAILABLE, EMPLOYEE_BUSY (with the pizza of the open assembly), STOCK_INSUFFICIENT or IDEMPOTENCY_KEY_REUSED.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9813,6 +9813,19 @@
                         "status": 409,
                         "code": "NO_ACTIVE_PLAN",
                         "message": "There is no Active plan."
+                      }
+                    }
+                  },
+                  "employeeBusy": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "EMPLOYEE_BUSY",
+                        "message": "The assembly employee has another open assembly.",
+                        "details": {
+                          "employeeId": "employee-1",
+                          "workItemId": "507f1f77bcf86cd799439011-1-1"
+                        }
                       }
                     }
                   }
@@ -9842,6 +9855,467 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pizza-queue/{workItemId}/execution": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Current execution of one started pizza (EMPLOYEE, MANAGER)",
+        "description": "State of the assembly and of the cooking, so that a client can resume after a refresh. It records nothing.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}-[1-9]\\d*-[1-9]\\d*$",
+              "example": "6b0a3e2f8c1d4e5f6a7b8c9d-1-1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current execution.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PizzaExecutionProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff (orders:queue:read).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PIZZA_NOT_FOUND, or EXECUTION_NOT_FOUND when the pizza has not started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pizza-queue/{workItemId}/assembly/end": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "End the assembly of one pizza (EMPLOYEE, MANAGER)",
+        "description": "The employee is free from this moment. The end is compared with the plan under which the pizza started. The time comes from the server clock and the user from the session. The pizza status, the order, the stock and the saved plan are not changed.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}-[1-9]\\d*-[1-9]\\d*$",
+              "example": "6b0a3e2f8c1d4e5f6a7b8c9d-1-1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID generated once per request and reused on its retries. Scoped to the pizza: the same key with another body or user is 409 IDEMPOTENCY_KEY_REUSED."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "executionId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "executionId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{24}$",
+                    "example": "6750a1b2c3d4e5f6a7b8c950",
+                    "description": "Execution the client is reporting on."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Event recorded, or a retry of it: the current execution.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PizzaExecutionProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, VALIDATION_ERROR (unknown fields included) or IDEMPOTENCY_KEY_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff (preparations:progress).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PIZZA_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale or conflicting event, and nothing changed. details.execution has the current execution: PIZZA_NOT_STARTED (execution null), EXECUTION_MISMATCH, EXECUTION_CHANGED, ASSEMBLY_ALREADY_ENDED or INVALID_CHRONOLOGY. Without the execution: IDEMPOTENCY_KEY_REUSED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pizza-queue/{workItemId}/cooking/start": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Start the cooking of one pizza in an oven slot (EMPLOYEE, MANAGER)",
+        "description": "The slot is reserved for this pizza until its cooking ends. Another oven or slot than the planned one is accepted and recorded as a difference from the Active plan. The time comes from the server clock and the user from the session. The pizza status, the order, the stock and the saved plan are not changed.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}-[1-9]\\d*-[1-9]\\d*$",
+              "example": "6b0a3e2f8c1d4e5f6a7b8c9d-1-1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID generated once per request and reused on its retries. Scoped to the pizza: the same key with another body or user is 409 IDEMPOTENCY_KEY_REUSED."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "executionId",
+                  "ovenId",
+                  "slot"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "executionId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{24}$",
+                    "example": "6750a1b2c3d4e5f6a7b8c950",
+                    "description": "Execution the client is reporting on."
+                  },
+                  "ovenId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "example": "oven-1"
+                  },
+                  "slot": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Slot of the oven, from 1."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Event recorded, or a retry of it: the current execution.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PizzaExecutionProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, VALIDATION_ERROR (unknown fields included) or IDEMPOTENCY_KEY_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff (preparations:progress).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PIZZA_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale or conflicting event, and nothing changed. details.execution has the current execution: PIZZA_NOT_STARTED (execution null), EXECUTION_MISMATCH, EXECUTION_CHANGED, ASSEMBLY_NOT_ENDED, COOKING_ALREADY_STARTED, INVALID_CHRONOLOGY, COOKING_NOT_IN_ACTIVE_PLAN, KITCHEN_CONFIGURATION_MISMATCH, OVEN_UNAVAILABLE or OVEN_SLOT_UNAVAILABLE. OVEN_SLOT_OCCUPIED has details.ovenId, slot and workItemId (the pizza that uses it) instead. Without the execution: IDEMPOTENCY_KEY_REUSED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "OVEN_NOT_FOUND or OVEN_SLOT_NOT_FOUND: the active kitchen does not have it. details.execution has the current execution.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pizza-queue/{workItemId}/cooking/end": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "End the cooking of one pizza (EMPLOYEE, MANAGER)",
+        "description": "Frees the oven slot. The pizza stays IN_PROGRESS: ending the cooking does not complete it. The time comes from the server clock and the user from the session. The pizza status, the order, the stock and the saved plan are not changed.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}-[1-9]\\d*-[1-9]\\d*$",
+              "example": "6b0a3e2f8c1d4e5f6a7b8c9d-1-1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID generated once per request and reused on its retries. Scoped to the pizza: the same key with another body or user is 409 IDEMPOTENCY_KEY_REUSED."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "executionId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "executionId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{24}$",
+                    "example": "6750a1b2c3d4e5f6a7b8c950",
+                    "description": "Execution the client is reporting on."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Event recorded, or a retry of it: the current execution.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PizzaExecutionProgress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, VALIDATION_ERROR (unknown fields included) or IDEMPOTENCY_KEY_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff (preparations:progress).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PIZZA_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale or conflicting event, and nothing changed. details.execution has the current execution: PIZZA_NOT_STARTED (execution null), EXECUTION_MISMATCH, EXECUTION_CHANGED, COOKING_NOT_STARTED, COOKING_ALREADY_ENDED or INVALID_CHRONOLOGY. Without the execution: IDEMPOTENCY_KEY_REUSED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -13046,7 +13520,7 @@
                                 "started_work_not_in_revision",
                                 "unfinished_work_not_in_revision"
                               ],
-                              "description": "started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot."
+                              "description": "started_work_on_changed_resource: the open activity of a pizza in progress is on a changed resource (the real one, not the planned one); it is not moved or restarted, the Manager decides on the spot. An activity that has ended, or has not started, does not count."
                             },
                             "pizzaIds": {
                               "type": "array",
@@ -13802,7 +14276,7 @@
                               "started_work_not_in_revision",
                               "unfinished_work_not_in_revision"
                             ],
-                            "description": "started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot."
+                            "description": "started_work_on_changed_resource: the open activity of a pizza in progress is on a changed resource (the real one, not the planned one); it is not moved or restarted, the Manager decides on the spot. An activity that has ended, or has not started, does not count."
                           },
                           "pizzaIds": {
                             "type": "array",
@@ -14405,7 +14879,7 @@
                               "started_work_not_in_revision",
                               "unfinished_work_not_in_revision"
                             ],
-                            "description": "started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot."
+                            "description": "started_work_on_changed_resource: the open activity of a pizza in progress is on a changed resource (the real one, not the planned one); it is not moved or restarted, the Manager decides on the spot. An activity that has ended, or has not started, does not count."
                           },
                           "pizzaIds": {
                             "type": "array",
@@ -15133,7 +15607,7 @@
                               "started_work_not_in_revision",
                               "unfinished_work_not_in_revision"
                             ],
-                            "description": "started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot."
+                            "description": "started_work_on_changed_resource: the open activity of a pizza in progress is on a changed resource (the real one, not the planned one); it is not moved or restarted, the Manager decides on the spot. An activity that has ended, or has not started, does not count."
                           },
                           "pizzaIds": {
                             "type": "array",
@@ -15845,7 +16319,7 @@
                               "started_work_not_in_revision",
                               "unfinished_work_not_in_revision"
                             ],
-                            "description": "started_work_on_changed_resource: work in progress planned on a changed resource; it is not moved or restarted, the Manager decides on the spot."
+                            "description": "started_work_on_changed_resource: the open activity of a pizza in progress is on a changed resource (the real one, not the planned one); it is not moved or restarted, the Manager decides on the spot. An activity that has ended, or has not started, does not count."
                           },
                           "pizzaIds": {
                             "type": "array",
@@ -18130,6 +18604,160 @@
           "customerId": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "PizzaExecutionProgress": {
+        "type": "object",
+        "required": [
+          "id",
+          "workItemId",
+          "planVersion",
+          "activities"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{24}$",
+            "example": "6750a1b2c3d4e5f6a7b8c950"
+          },
+          "workItemId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{24}-[1-9]\\d*-[1-9]\\d*$",
+            "example": "6b0a3e2f8c1d4e5f6a7b8c9d-1-1"
+          },
+          "planVersion": {
+            "type": "integer",
+            "description": "Version of the Active plan at the start."
+          },
+          "activities": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "operationId",
+                "stage",
+                "status",
+                "resource",
+                "startedAt",
+                "startedBy",
+                "endedAt",
+                "endedBy",
+                "planVersion",
+                "differences"
+              ],
+              "properties": {
+                "operationId": {
+                  "type": "string",
+                  "example": "6750a1b2c3d4e5f6a7b8c950:cooking"
+                },
+                "stage": {
+                  "type": "string",
+                  "enum": [
+                    "ASSEMBLY",
+                    "COOKING"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PLANNED",
+                    "IN_PROGRESS",
+                    "COMPLETED"
+                  ]
+                },
+                "resource": {
+                  "type": "object",
+                  "nullable": true,
+                  "description": "Resource really used: employeeId in the assembly, ovenId and slot in the cooking. null before the start.",
+                  "properties": {
+                    "employeeId": {
+                      "type": "string"
+                    },
+                    "ovenId": {
+                      "type": "string"
+                    },
+                    "slot": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                "startedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "Server clock."
+                },
+                "startedBy": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Authenticated user."
+                },
+                "endedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "Server clock. null while the activity is open."
+                },
+                "endedBy": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Authenticated user."
+                },
+                "planVersion": {
+                  "type": "integer",
+                  "nullable": true,
+                  "description": "Plan version the activity is compared with: the one of the start of the pizza in the assembly, the Active one when it started in the cooking."
+                },
+                "differences": {
+                  "type": "object",
+                  "nullable": true,
+                  "description": "Actual versus planned, in whole seconds. null until the assembly ends or the cooking starts. The saved plan is never changed.",
+                  "required": [
+                    "startDelaySeconds",
+                    "endDelaySeconds",
+                    "plannedDurationSeconds",
+                    "actualDurationSeconds",
+                    "resources"
+                  ],
+                  "properties": {
+                    "startDelaySeconds": {
+                      "type": "integer",
+                      "description": "Positive when late."
+                    },
+                    "endDelaySeconds": {
+                      "type": "integer",
+                      "nullable": true,
+                      "description": "Positive when late; null while the activity is open."
+                    },
+                    "plannedDurationSeconds": {
+                      "type": "integer"
+                    },
+                    "actualDurationSeconds": {
+                      "type": "integer",
+                      "nullable": true,
+                      "description": "null while the activity is open."
+                    },
+                    "resources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "DIFFERENT_EMPLOYEE",
+                          "DIFFERENT_OVEN",
+                          "DIFFERENT_SLOT"
+                        ]
+                      },
+                      "description": "Resource used instead of the planned one; empty when it was the same."
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The assembly and then the cooking."
           }
         }
       },

@@ -105,6 +105,25 @@ describe('timeline model (VIS08)', () => {
     assert.equal(timeline.end, 156);
   });
 
+  it('starts at the plan origin: earlier work is cut or left out (WEB11)', () => {
+    const plan = structuredClone(example.result);
+    Object.assign(plan.activities[0].assembly, {
+      startOffset: -60,
+      endOffset: -5,
+      state: 'completed',
+    });
+    Object.assign(plan.activities[0].cooking, {
+      startOffset: -5,
+      endOffset: 75,
+      state: 'in_progress',
+    });
+    const { rows } = buildTimeline(plan, playback.mapping);
+    const bars = (id) =>
+      rows.find((r) => r.id === id).bars.map((b) => [b.label, b.start, b.end]);
+    assert.deepEqual(bars('emp-1'), [['0002-0-0', 55, 96]]);
+    assert.deepEqual(bars('oven-1#1'), [['0001-0-0', 0, 75]]);
+  });
+
   it('marks special pizzas', () => {
     const p3 = timeline.rows.find((r) => r.id === 'oven-2#1').bars[0];
     assert.equal(p3.special, true);
