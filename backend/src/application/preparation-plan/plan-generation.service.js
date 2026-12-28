@@ -252,6 +252,8 @@ export function createPlanGenerationService({
    * ACTIVE plan is the previous plan with the reason SPECIAL_PIZZA, so the accepted orders stay
    * protected and the comparison shows the effect. Nothing is stored and nothing changes: a
    * simulation never becomes a plan.
+   * WEB11: the queue that was planned (groups and pizzas with their components, the simulated ones
+   * included) is returned, because nothing else describes the simulated pizzas to the viewer.
    * @param {{simulatedPizzas: {id: string, groupId: string, item: object}[], algorithm?: object,
    *          horizonSeconds?: number, signal?: AbortSignal}} params
    */
@@ -277,6 +279,7 @@ export function createPlanGenerationService({
       algorithm: input.request.algorithm,
       inputVersions: inputVersionsOf(input.snapshot),
       previousPlanId: activePlan ? String(activePlan.id) : null,
+      queue: input.snapshot.queue,
       result: markHorizon(result, horizonSeconds),
     };
   }

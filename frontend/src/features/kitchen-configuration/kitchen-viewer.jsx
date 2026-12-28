@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKitchenConfiguration } from './use-kitchen-configuration.js';
 import KitchenScene from '../visualization3d/kitchen-scene.jsx';
@@ -6,6 +6,12 @@ import Loading from '../../shared/ui/feedback/loading.jsx';
 import { summarizeLayout } from '../visualization3d/layout-summary.js';
 import ErrorBoundary from '../../shared/ui/feedback/error-boundary.js';
 import { useKitchenPlayback } from '../visualization3d/playback/use-kitchen-playback.js';
+import { usePlanPlayback } from '../visualization3d/plan/use-plan-playback.js';
+import {
+  kitchenOf,
+  resourcesChanged,
+} from '../visualization3d/plan/plan-model.js';
+import PlanNotes from '../visualization3d/plan/plan-notes.jsx';
 import ModeSwitch from '../visualization3d/operational/mode-switch.jsx';
 import OperationalPanel from '../visualization3d/operational/operational-panel.jsx';
 import { KitchenMode } from '../visualization3d/operational/operational-mode.js';
@@ -26,8 +32,19 @@ import { useOperationalMode } from '../visualization3d/operational/use-operation
  * With `withPlayback` (3D Visualization page), the assembly-line playback of VIS08 is
  * created for the loaded kitchen and disposed when the viewer unmounts. Users who can record
  * progress may also enter the operational mode there (BCK17).
+ *
+ * With a `plan` (WEB11.5) it loads the configuration that plan was calculated with, instead of the
+ * active one, and plays the plan. The parent changes the key to show another plan, and passes in
+ * `latestKitchen` that configuration as last read. If its resources change, the kitchen is loaded
+ * again and the viewer blocks the plan. The plan, its notes and its `planDetails` belong to the
+ * demonstration mode: the operational mode only shows the Active plan.
  */
-export default function KitchenViewer({ withPlayback = false }) {
+export default function KitchenViewer({
+  withPlayback = false,
+  plan = null,
+  latestKitchen = null,
+  planDetails = null,
+}) {
   const { t } = useTranslation();
   const {
     activeConfig,
@@ -36,6 +53,7 @@ export default function KitchenViewer({ withPlayback = false }) {
     loading,
     error,
     loadActive,
+    loadById,
   } = useKitchenConfiguration();
   const operational = useOperationalMode({
     enabled: withPlayback,
@@ -48,10 +66,23 @@ export default function KitchenViewer({ withPlayback = false }) {
     operational.session
   );
 
-  useEffect(() => {
+  // While loading, the kitchen may still be without its assembly line.
+  const isOperational = operational.mode === KitchenMode.OPERATIONAL;
+  usePlanPlayback(loading || isOperational ? null : playback, plan);
+
+  const configurationId = kitchenOf(plan);
+  const loadKitchen = useCallback(() => {
     // The error is already exposed through the hook state.
-    loadActive().catch(() => {});
-  }, [loadActive]);
+    (configurationId ? loadById(configurationId) : loadActive()).catch(
+      () => {}
+    );
+  }, [loadActive, loadById, configurationId]);
+  useEffect(() => loadKitchen(), [loadKitchen]);
+
+  const mustReload = resourcesChanged(activeConfig, latestKitchen);
+  useEffect(() => {
+    if (mustReload) loadById(configurationId).catch(() => {});
+  }, [mustReload, loadById, configurationId]);
 
   if (loading) return <Loading />;
 
@@ -60,9 +91,16 @@ export default function KitchenViewer({ withPlayback = false }) {
   if (error || !activeConfig) {
     return (
       <p className="message message-error" role="alert">
-        {t(
-          'kitchenConfig.viewer.empty',
-          'No active kitchen configuration to display.'
+        {configurationId
+          ? t('viewerPlan.kitchenUnavailable')
+          : t(
+              'kitchenConfig.viewer.empty',
+              'No active kitchen configuration to display.'
+            )}{' '}
+        {configurationId && (
+          <button type="button" className="secondary" onClick={loadKitchen}>
+            {t('feedback.retry')}
+          </button>
         )}
       </p>
     );
@@ -133,6 +171,10 @@ export default function KitchenViewer({ withPlayback = false }) {
           )}
         </ul>
 
+        {plan && !isOperational && (
+          <PlanNotes plan={plan} kitchen={latestKitchen ?? activeConfig} />
+        )}
+
         {assemblyLineError && (
           <p
             className="message message-error"
@@ -188,7 +230,8 @@ export default function KitchenViewer({ withPlayback = false }) {
           </ErrorBoundary>
         </div>
       </div>
-      {operational.mode === KitchenMode.OPERATIONAL && (
+      {!isOperational && planDetails}
+      {isOperational && (
         <OperationalPanel
           plan={operational.plan}
           unavailable={operational.unavailable}

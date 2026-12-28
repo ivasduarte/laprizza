@@ -526,3 +526,20 @@
   font-size: 0.75rem;
   text-align: center;
 }
+/* WEB11: choice of the preparation plan, above the viewer */
+.viewer-plan-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.viewer-plan-bar select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* WEB11.4: details of the plan, below the viewer; never squeezed by it */
+.viewer-plan-details {
+  flex: none;
+}

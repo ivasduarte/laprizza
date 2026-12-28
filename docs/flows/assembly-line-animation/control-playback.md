@@ -13,9 +13,9 @@
 
 ## Description
 
-The playback panel always shows the visible speed factor: one button per preset (1×, 2×, 5×, 10×, 20×), the current one highlighted. At 1×, one simulated second lasts one real second; at 10×, a planned 60-second bake lasts six real seconds. Choosing a speed changes only the factor of the shared simulation clock: the current simulated instant and the progress of every activity are kept, and every tween, the labels, the slot indicators and the timeline are scaled the same way, because they all use the simulated time. The AI plan, its time units and values are not changed and no operational event is generated.
+The playback panel always shows the visible speed factor: one button per preset (1×, 2×, 5×, 10×, 20×), the current one highlighted. At 1×, one simulated second lasts one real second; at 10×, a planned 60-second bake lasts six real seconds. Choosing a speed changes only the factor of the shared simulation clock: the current simulated instant and the progress of every activity are kept, and every tween, the labels, the slot indicators and the timeline are scaled the same way, because they all use the simulated time. The AI plan, its time units and values are not changed and no operational event is generated. With an AI plan the panel also shows the planned time (plan origin plus simulated time), the same as in the plan details. One frame advances at most 0.1 real seconds, so below 10 frames per second the playback is slower than the speed shown.
 
-"Pause" stops the clock: no frame is requested and the scene stays as it is. "Resume" restarts it from the same instant. Loading a new plan while paused updates the scene once and keeps the playback paused.
+"Pause" stops the clock: no frame is requested and the scene stays as it is. "Resume" restarts it from the same instant: the first frame after an idle period advances nothing (`frame-stepper.js`), because it measures all the time without frames. Loading a new plan while paused updates the scene once and keeps the playback paused.
 
 ## Diagram
 

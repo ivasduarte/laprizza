@@ -594,6 +594,11 @@ test('AI08: a simulation is calculated against the ACTIVE plan, as a SPECIAL_PIZ
   assert.equal(simulation.inputVersions.snapshotId, 'snap-9');
   assert.equal(simulation.result.tables[0].finishesAfterHorizon, true);
   assert.equal('input' in simulation, false);
+  // WEB11: every planned pizza is described, the special one included.
+  assert.deepEqual(simulation.queue, {
+    groups: [],
+    pizzas: [{ id: 'p1' }, { id: 'special-1' }],
+  });
 });
 
 test('AI08: a simulation without an ACTIVE plan is a first plan, with no previous plan', async () => {

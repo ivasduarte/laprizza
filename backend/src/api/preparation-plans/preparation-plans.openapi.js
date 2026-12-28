@@ -296,6 +296,16 @@ const simulation = {
       description: 'Ids of the special pizza and of its group in the result.',
       properties: { pizzaId: { type: 'string' }, groupId: { type: 'string' } },
     },
+    queue: {
+      type: 'object',
+      description:
+        'The queue that was planned (snapshot.queue of the scheduling contract 1.1), with the special pizza: groups and pizzas with their size and components, as the kitchen viewer needs them.',
+      required: ['groups', 'pizzas'],
+      properties: {
+        groups: { type: 'array', items: { type: 'object' } },
+        pizzas: { type: 'array', items: { type: 'object' } },
+      },
+    },
     result: {
       type: 'object',
       description:

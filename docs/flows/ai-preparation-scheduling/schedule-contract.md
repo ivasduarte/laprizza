@@ -2,7 +2,7 @@
 
 Versioned contract (`contractVersion: "1.1"`) between the back end and the AI Scheduling Module for the preparation plan. The back end sends `{ request, snapshot }` to `POST /service/schedule` and receives the plan. The same plan is the answer of `POST /api/v2/planning/schedule`, with the warnings of the queue added.
 
-All bodies are JSON. **Times in the plan are integer seconds from `planOrigin`** (`timeUnit: "seconds"`); the timestamps of the snapshot are ISO-8601 with a timezone. Errors always have the form `{ "error": { "status", "code", "message", "details"? } }`. A complete example of request, snapshot and expected result is in `ai-scheduling/fixtures/schedule-example.json`, used by the tests (section 6).
+All bodies are JSON. **Times in the plan are integer seconds from `planOrigin`** (`timeUnit: "seconds"`); the timestamps of the snapshot are ISO-8601 with a timezone. Errors always have the form `{ "error": { "status", "code", "message", "details"? } }`. A complete example of request, snapshot and expected result is in `ai-scheduling/fixtures/schedule-example.json`, used by the tests (section 6). The formal definition is [`schedule-contract.schema.json`](./schedule-contract.schema.json) (JSON Schema draft-07); `backend/test/contract/schedule-contract.schema.test.js` validates the example and the queue built by the back end against it.
 
 | Version | Change |
 |---|---|
@@ -180,8 +180,12 @@ classDiagram
   "planOrigin": "2026-12-10T10:00:00+00:00",
   "versions": { "snapshotId": "snap-0001", "kitchenConfigurationId": "kc-demo", "resourceConfigVersion": 3, "ruleVersion": 2 },
   "algorithm": { "name": "baseline", "parameters": {}, "restriction": "decoder best-fit, sequence = acceptanceSeq" },
-  "dispatchSequence": ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"],
+  "dispatchSequence": ["ord-0000-0-0", "ord-0000-1-0", "ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"],
   "activities": [
+    { "pizzaId": "ord-0000-1-0", "groupId": "grp-t00", "releaseOffset": -120,
+      "assembly": { "employeeId": "emp-1", "startOffset": -115, "endOffset": -60, "duration": 55, "state": "completed" },
+      "cooking": { "ovenId": "oven-1", "slot": 1, "startOffset": -60, "endOffset": 20, "duration": 80, "dependsOn": "assembly",
+                   "state": "in_progress" } },
     { "pizzaId": "ord-0001-0-0", "groupId": "grp-t01", "releaseOffset": 0,
       "assembly": { "employeeId": "emp-1", "startOffset": 0, "endOffset": 55, "duration": 55, "state": "planned" },
       "cooking": { "ovenId": "oven-1", "slot": 1, "startOffset": 55, "endOffset": 135, "duration": 80, "dependsOn": "assembly",
@@ -189,12 +193,14 @@ classDiagram
     "..."
   ],
   "tables": [
+    { "groupId": "grp-t00", "deliveryMarker": "M03", "confirmedOffset": -120, "firstReadyOffset": -14, "lastReadyOffset": 20,
+      "waitingSeconds": 140, "readinessGapSeconds": 34, "protectedDeadlineOffset": null, "completedPizzas": 1 },
     { "groupId": "grp-t01", "deliveryMarker": "M07", "confirmedOffset": 0, "firstReadyOffset": 135, "lastReadyOffset": 153,
       "waitingSeconds": 153, "readinessGapSeconds": 18, "protectedDeadlineOffset": null, "completedPizzas": 0 },
     { "groupId": "grp-t02", "deliveryMarker": "M12", "confirmedOffset": 10, "firstReadyOffset": 156, "lastReadyOffset": 156,
       "waitingSeconds": 146, "readinessGapSeconds": 0, "protectedDeadlineOffset": null, "completedPizzas": 0 }
   ],
-  "objective": { "totalWaitingSeconds": 299, "totalReadinessGapSeconds": 18, "planFinishSeconds": 156,
+  "objective": { "totalWaitingSeconds": 439, "totalReadinessGapSeconds": 52, "planFinishSeconds": 156,
                  "priority": ["totalWaitingSeconds", "totalReadinessGapSeconds"] },
   "diagnostics": { "feasible": true, "errors": [], "warnings": [] }
 }
@@ -225,7 +231,8 @@ Exhaustive search, complete:
 |---|---|---|---|
 | `available_from` | AI service | `resourceId`, `seconds` | The resource becomes available after the origin |
 | `capacity_reduced` | AI service | `resourceId`, `slots` | An override lowered the slots of an oven |
-| `unavailable`, `future_change_not_supported`, `blocking_interval_not_supported` | AI service | `resourceId` | The resource is left out of the plan |
+| `unavailable` | AI service | `resourceId` | The resource is left out of the plan |
+| `unavailable_during` | AI service (AI08) | `resourceId`, `periods[]` (`startOffset`, `endOffset` or `null`) | The resource is only used outside those periods |
 | `activity_overrun` | AI service | `pizzaId`, `activity`, `overrunSeconds` | An open activity has already taken longer than calculated (section 2.1) |
 | `fixed_on_unavailable_resource` | AI service | `pizzaId`, `resourceId` | An open activity uses a resource or slot that is not available now (section 2.1) |
 | `exhaustive_timed_out` | AI service | `evaluated`, `theoreticalPermutations` | The search stopped at the time limit; the plan is the best sequence evaluated, not the best of all |
@@ -291,6 +298,7 @@ Exhaustive search, complete:
 | WEB11 item | In the example |
 |---|---|
 | Order and group identifiers, delivery markers and their assignment state | `queue.groups[]`: `id`, `orderId`, `deliveryType`, `deliveryMarker`, `markerAssignment` (assigned, not released) |
+| Fixed execution data | Order `grp-t00`: `ord-0000-0-0` is ready (`COMPLETED`) and `ord-0000-1-0` is in the oven (`IN_PROGRESS`), with their `execution`; in the result, negative offsets and `state` `completed` / `in_progress` |
 | Submission and release times | `groups[].confirmedAt`, `pizzas[].releaseAt` |
 | Dough units, BOM entries and types | `pizzas[].components[]` (`role`, `stockUnits` of `DOUGH`) |
 | Employees, ovens and slots | `operationalResources` |
@@ -300,5 +308,7 @@ Exhaustive search, complete:
 | Plan origin, activity offsets, durations and dependencies, release and confirmation offsets | `result.planOrigin`, `activities[]` (`releaseOffset`, `dependsOn`), `tables[].confirmedOffset` |
 | Algorithm and parameters, feasibility diagnostics | `result.algorithm`, `result.diagnostics` |
 | Per-table and total objective values | `result.tables[]`, `result.objective` |
+
+The started order was chosen so that the waiting pizzas have the same activities with and without it. The tests about waiting work use the example without that order (`waiting_example/1` in `ai-scheduling/test/schedule_example.pl`, `waitingExample()` in `frontend/test/support/schedule-example.js`): total waiting 299 and total gap 18.
 
 Not in contract 1.1: account or guest references (planning does not need them, so they are never sent) and the responsible user, departures and reason of an execution (section 2.1).

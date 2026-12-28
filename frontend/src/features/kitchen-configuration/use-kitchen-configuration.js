@@ -43,26 +43,40 @@ export function useKitchenConfiguration() {
     [t]
   );
 
+  const load = useCallback(
+    async (fetchConfig) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const config = await fetchConfig();
+        setActiveConfig(config);
+        await loadAssemblyLine(config);
+        return config;
+      } catch (err) {
+        setError(t(getKitchenConfigErrorKey(err)));
+        setActiveConfig(null);
+        setAssemblyLine(null);
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [t, loadAssemblyLine]
+  );
+
   /**
    * Retrieves the active configuration, designed to be consumed by the 3D viewer.
    */
-  const loadActive = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const config = await kitchenConfigurationApi.getActive();
-      setActiveConfig(config);
-      await loadAssemblyLine(config);
-      return config;
-    } catch (err) {
-      setError(t(getKitchenConfigErrorKey(err)));
-      setActiveConfig(null);
-      setAssemblyLine(null);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, [t, loadAssemblyLine]);
+  const loadActive = useCallback(
+    () => load(() => kitchenConfigurationApi.getActive()),
+    [load]
+  );
+
+  /** Retrieves one configuration: the one a preparation plan was calculated with (WEB11). */
+  const loadById = useCallback(
+    (id) => load(() => kitchenConfigurationApi.getById(id)),
+    [load]
+  );
 
   return {
     activeConfig,
@@ -71,5 +85,6 @@ export function useKitchenConfiguration() {
     loading,
     error,
     loadActive,
+    loadById,
   };
 }

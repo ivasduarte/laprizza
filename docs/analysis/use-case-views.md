@@ -974,6 +974,56 @@ flowchart LR
 
 The REST API summary, the business rules and the element catalogue of the feature are in the [Account Activation README](../flows/account-activation/README.md).
 
+### WEB11: Planning Data and Viewer Timeline Integration
+
+A Manager generates a preparation plan from the current queue and kitchen, reads its metrics and plays it in the 3D kitchen. The AI service calculates every time and assignment and the back end validates and stores the plan; the Web Application shows the values unchanged and never writes orders, executions or stock.
+
+```mermaid
+flowchart LR
+    Manager([LaPrizza Manager])
+    Employee([Employee])
+    AI([AI Scheduling Module])
+    Viz3D([3D Visualization Module])
+
+    subgraph WEB11 [WEB11: Planning Data and Viewer Timeline Integration]
+        direction TB
+        UC1([UC1: Generate a Plan from the Current Queue])
+        UC2([UC2: Read the Details and Metrics of a Plan])
+        UC3([UC3: Play a Plan in the 3D Kitchen])
+        UC4([UC4: Simulate a Special Pizza])
+    end
+
+    Manager --> UC1
+    Manager --> UC2
+    Manager --> UC3
+    Manager --> UC4
+    Employee --> UC2
+    Employee --> UC3
+
+    AI -->|<< calculates >>| UC1
+    AI -->|<< calculates >>| UC4
+    Viz3D -->|<< animates >>| UC3
+    Viz3D -->|<< animates >>| UC4
+```
+
+#### Use Case Descriptions
+
+| Use Case | Primary Actor | Description | Main Rules |
+| :--- | :--- | :--- | :--- |
+| **UC1: Generate a Plan from the Current Queue** | LaPrizza Manager | Shows the waiting orders and the active kitchen, and generates a plan with the chosen method and horizon. | The back end reads the data again when it calculates. The plan is only PROPOSED. A repeated request never creates two plans. Orders left out are listed with their reason. |
+| **UC2: Read the Details and Metrics of a Plan** | LaPrizza Manager / Employee | Identifiers, versions, method, time origin, objective, tables, activities and diagnostics. | Values of the AI result, unchanged. Totals in the priority order of the objective. Offsets become clock times only through the plan origin. |
+| **UC3: Play a Plan in the 3D Kitchen** | LaPrizza Manager / Employee | Chooses a plan and plays it in the kitchen it was calculated with. | Blocked when the resources changed or the plan is invalid; a warning when the rules, the availability or its state changed. Checked every 15 seconds. Never replaced by the standalone simulation. |
+| **UC4: Simulate a Special Pizza** | LaPrizza Manager | Adds one synthetic pizza to the current work and plays the resulting plan. | Always marked as a simulation. Nothing is stored: no order, plan, execution or stock change. |
+
+#### Flow Mapping
+
+| User Story | Use Case | Primary Actor | Flow Document (SAD) |
+| :--- | :--- | :--- | :--- |
+| **WEB11** | UC1, UC2, UC3 | LaPrizza Manager / Employee | [Planning Data and Viewer Timeline Integration](../flows/planning-viewer-integration/README.md) |
+| **WEB11** | UC3, UC4 | LaPrizza Manager / Employee | [Play the Selected AI Plan](../flows/assembly-line-animation/play-ai-plan.md) |
+
+The demonstration is described in the [Demonstration Scenarios](../flows/planning-viewer-integration/demo-scenarios.md).
+
 ### VIS01: 3D Module Integration
 
 The 3D viewer is a React Three Fiber component (Three.js) of the SPA, in `frontend/src/features/visualization3d`. It is a lazy-loaded feature of the registry, rendered inside the common layout (header, menu, breadcrumbs) and protected by the same session and permissions as the other pages: `kitchen:read` (Manager and Employee). It is shown on the 3D Visualization page and on the Kitchen Configuration page.

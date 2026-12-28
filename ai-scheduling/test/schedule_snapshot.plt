@@ -1,12 +1,12 @@
 :- use_module(library(plunit)).
+:- use_module(schedule_example).
 :- use_module(library(http/json)).
 :- use_module('../schedule_snapshot').
 :- use_module('../schedule_model').
 
-% The shared contract example; tests change copies of it.
+% The waiting orders of the shared contract example; tests change copies of it.
 example(Body) :-
-    setup_call_cleanup(open('fixtures/schedule-example.json', read, In, [encoding(utf8)]),
-                       json_read_dict(In, Doc), close(In)),
+    waiting_example(Doc),
     Body = _{ request: Doc.request, snapshot: Doc.snapshot }.
 
 with_origin(Origin, Body0, Body) :-

@@ -9,6 +9,7 @@ import { navigationMessages } from './navigation-messages.js';
 import { opsMessages } from './ops-messages.js';
 import { quizMessages } from './quiz-messages.js';
 import { vis08Messages } from './vis08-messages.js';
+import { web11Messages } from './web11-messages.js';
 import { operationalModeMessages } from './operational-mode-messages.js';
 import { pizzaProgressMessages } from './pizza-progress-messages.js';
 
@@ -1548,6 +1549,7 @@ export const messages = Object.fromEntries(
       opsMessages,
       quizMessages,
       vis08Messages,
+      web11Messages,
       operationalModeMessages,
       pizzaProgressMessages,
     ].reduce(

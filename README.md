@@ -76,6 +76,17 @@ All routes live under the `/api/v1` prefix. Errors are returned in a single JSON
 { "error": { "status": 404, "code": "NOT_FOUND", "message": "Route not found: GET /api/v1/x" } }
 ```
 
+### Run everything
+
+From the root of the repository, with Git Bash, Linux or macOS. It starts the AI service, the back end and the front end in one terminal, and Ctrl+C stops the three.
+
+```bash
+./dev.sh          # back end with npm run dev
+./dev-flows.sh    # back end with npm run dev:flows, to run the .http test flows
+```
+
+It needs `npm ci` in `backend` and `frontend`, SWI-Prolog in the PATH and the `.env` files.
+
 ## Testing
 
 The system includes automated tests executed without mocking libraries (using in-memory Dummies) and End-to-End (E2E) test flows.

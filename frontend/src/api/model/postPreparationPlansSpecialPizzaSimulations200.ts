@@ -7,6 +7,7 @@
  */
 import type { PostPreparationPlansSpecialPizzaSimulations200Algorithm } from './postPreparationPlansSpecialPizzaSimulations200Algorithm';
 import type { PostPreparationPlansSpecialPizzaSimulations200InputVersions } from './postPreparationPlansSpecialPizzaSimulations200InputVersions';
+import type { PostPreparationPlansSpecialPizzaSimulations200Queue } from './postPreparationPlansSpecialPizzaSimulations200Queue';
 import type { PostPreparationPlansSpecialPizzaSimulations200Result } from './postPreparationPlansSpecialPizzaSimulations200Result';
 import type { PostPreparationPlansSpecialPizzaSimulations200SpecialPizza } from './postPreparationPlansSpecialPizzaSimulations200SpecialPizza';
 
@@ -30,6 +31,8 @@ export type PostPreparationPlansSpecialPizzaSimulations200 = {
   previousPlanId?: string | null;
   /** Ids of the special pizza and of its group in the result. */
   specialPizza?: PostPreparationPlansSpecialPizzaSimulations200SpecialPizza;
+  /** The queue that was planned (snapshot.queue of the scheduling contract 1.1), with the special pizza: groups and pizzas with their size and components, as the kitchen viewer needs them. */
+  queue?: PostPreparationPlansSpecialPizzaSimulations200Queue;
   /** Result of the AI service (scheduling contract 1.1, simulation: true). The orders of the Active plan stay protected: the special pizza never delays them. */
   result?: PostPreparationPlansSpecialPizzaSimulations200Result;
 };

@@ -137,7 +137,7 @@ test('BCK14: the list is most recent first, without input and result', async () 
   const chain = model.find.mock.calls[0].result;
   assert.deepEqual(filter, {});
   assert.deepEqual(projection, { input: 0, result: 0 });
-  assert.deepEqual(chain.sort.mock.calls[0].arguments, [{ createdAt: -1, _id: -1 }]);
+  assert.deepEqual(chain.sort.mock.calls[0].arguments, [{ createdAt: -1 }]);
   assert.deepEqual(chain.limit.mock.calls[0].arguments, [MAX_LISTED_PLANS]);
 });
 

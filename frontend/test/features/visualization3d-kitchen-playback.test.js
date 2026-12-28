@@ -9,12 +9,11 @@ import {
   isKitchenViewer,
 } from '../../src/features/visualization3d/playback/kitchen-viewer-api.js';
 import { createKitchenPlayback } from '../../src/features/visualization3d/playback/kitchen-playback.js';
+import { sharedExample, waitingExample } from '../support/schedule-example.js';
 
 const readJson = (path) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url)));
-const example = readJson(
-  '../../../ai-scheduling/fixtures/schedule-example.json'
-);
+const example = waitingExample();
 const line = {
   content: readJson(
     '../../../backend/test/domain/fixtures/assembly-line-configurations/valid-vis03-line.json'
@@ -96,6 +95,57 @@ describe('kitchen playback: AI plan (VIS08)', () => {
       ViewerStatus.FINISHED,
     ]);
     assert.equal(viewer.getState().mode, ViewerMode.AI_PLAN);
+  });
+
+  it('plays the complete example: the started order is joined, not replayed (WEB11)', () => {
+    const { result, snapshot } = sharedExample();
+    const { viewer, events } = setup();
+    viewer.upsertPizzas(snapshot.queue.pizzas);
+    assert.equal(viewer.loadPlan(result).ok, true);
+    assert.equal(viewer.getState().simTime, 0);
+    viewer.setSpeed(20);
+    playToEnd(viewer);
+    assert.deepEqual(ready(events), [
+      [20, 'ord-0000-1-0'], // in the oven since -60
+      [135, 'ord-0001-0-0'],
+      [153, 'ord-0001-1-0'],
+      [156, 'ord-0002-0-0'],
+    ]);
+    assert.ok(!events.some((e) => e.pizzaId === 'ord-0000-0-0')); // ready before the origin
+  });
+
+  it('announces the plan again to animations attached after it was loaded (WEB11)', () => {
+    const { viewer } = setup();
+    viewer.upsertPizzas(feed());
+    viewer.loadPlan(aiPlan());
+    viewer.frame(0.1);
+    const late = [];
+    viewer.onEvent((event) => late.push([event.type, event.simTime]));
+    viewer.attachScene();
+    assert.deepEqual(late, [[E.PLAN_LOADED, viewer.getState().simTime]]);
+  });
+
+  it('tells once when the scene can show a plan (WEB11)', () => {
+    const { viewer } = setup();
+    let calls = 0;
+    const count = () => (calls += 1);
+    viewer.whenSceneReady(count);
+    viewer.whenSceneReady(() => assert.fail('unsubscribed'))();
+    assert.equal(calls, 0);
+    viewer.attachScene();
+    viewer.attachScene();
+    assert.equal(calls, 1);
+    viewer.whenSceneReady(count); // already attached
+    assert.equal(calls, 2);
+  });
+
+  it('does not wait for a scene that cannot be mapped: the plan is blocked at once (WEB11)', () => {
+    const { viewer } = setup(
+      kitchen((c) => (c.content.operationalResources[3].elementId = 'missing'))
+    );
+    viewer.whenSceneReady(() => viewer.loadPlan(aiPlan()));
+    assert.equal(viewer.getState().status, ViewerStatus.BLOCKED);
+    assert.equal(viewer.getState().problems[0].code, 'UNMAPPED_RESOURCE');
   });
 
   it('joins work started before the plan origin at the origin (WEB11)', () => {
@@ -365,7 +415,8 @@ describe('kitchen playback never starts a real preparation (BCK16)', () => {
   });
 
   it('no module of the 3D page can call the start operation', () => {
-    const START_CALL = /PizzaQueueWorkItemIdStart|\/pizza-queue\/[^'"`]*\/start/;
+    const START_CALL =
+      /PizzaQueueWorkItemIdStart|\/pizza-queue\/[^'"`]*\/start/;
     const seen = new Set();
     const visit = (url) => {
       if (seen.has(url.href)) return;

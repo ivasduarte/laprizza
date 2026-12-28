@@ -5,6 +5,7 @@
 % How to run:  swipl -q -g run_tests -t halt test/schedule_scenarios.plt  or ./run-tests.sh
 
 :- use_module(library(plunit)).
+:- use_module(schedule_example).
 :- use_module(library(http/json)).
 :- use_module(library(lists)).
 :- use_module(library(apply)).
@@ -316,11 +317,9 @@ same_text(A, B) :- text_to_string(A, S), text_to_string(B, S).
 replanning(Case, C) :-
     scenario(replanning, Doc), get_dict(Case, Doc.cases, C).
 
-example_doc(Doc) :-
-    setup_call_cleanup(open('fixtures/schedule-example.json', read, In, [encoding(utf8)]),
-                       json_read_dict(In, Doc), close(In)).
+example_doc(Doc) :- waiting_example(Doc).
 
-% case_body(+Case, +Algorithm, -Body): the shared example with the changes of the case.
+% case_body(+Case, +Algorithm, -Body): the waiting orders of the shared example with the changes of the case.
 case_body(Case, Algorithm, Body) :-
     replanning(Case, C), example_doc(Ex),
     B0 = _{ request: Ex.request.put(algorithm, _{ name: Algorithm, parameters: _{} }),

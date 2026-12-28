@@ -1,6 +1,5 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { ViewerEventType as E } from '../../src/features/visualization3d/playback/kitchen-viewer-api.js';
 import {
   PizzaPhase,
@@ -10,17 +9,11 @@ import {
   pizzaPhase,
 } from '../../src/features/visualization3d/playback/playback-scheduler.js';
 import { createSimulationClock } from '../../src/features/visualization3d/playback/simulation-clock.js';
+import { waitingExample } from '../support/schedule-example.js';
 
 // Shared example: emp-1 assembles P1 0-55 then P3 55-96; emp-2 assembles P2 0-63;
 // oven-1 cooks P1 (slot 1) 55-135 and P2 (slot 2) 63-153; oven-2 cooks P3 96-156.
-const example = JSON.parse(
-  readFileSync(
-    new URL(
-      '../../../ai-scheduling/fixtures/schedule-example.json',
-      import.meta.url
-    )
-  )
-);
+const example = waitingExample();
 const P1 = 'ord-0001-0-0';
 const P2 = 'ord-0001-1-0';
 const P3 = 'ord-0002-0-0';

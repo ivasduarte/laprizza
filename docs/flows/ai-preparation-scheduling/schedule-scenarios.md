@@ -119,7 +119,7 @@ The exhaustive plan is 95 s better in total waiting than the baseline, but finis
 
 ## 4. Contract example
 
-`ai-scheduling/fixtures/schedule-example.json` is the example of the [Scheduling Contract](./schedule-contract.md#3-result): two employees, `oven-1` (2 slots), `oven-2` (1 slot), M07 with two pizzas (2 and 3 dough units) and M12 with one pizza confirmed 10 s later. Baseline: total waiting 299 (153 + 146), total gap 18, plan finish 156. Release offsets 0, 0 and 10. The two availability overrides (a blocking interval of `emp-2` that ended before the origin, `oven-2` back in service before it) change nothing (`overrides_of_the_past_change_nothing`).
+`ai-scheduling/fixtures/schedule-example.json` is the example of the [Scheduling Contract](./schedule-contract.md#3-result): two employees, `oven-1` (2 slots), `oven-2` (1 slot), M03 already started (one pizza ready at -14 and one in the oven until 20, confirmed 120 s before the origin), M07 with two pizzas (2 and 3 dough units) and M12 with one pizza confirmed 10 s later. Baseline: total waiting 439 (140 + 153 + 146), total gap 52 (34 + 18 + 0), plan finish 156. Release offsets -120, -120, 0, 0 and 10. Without the started order the waiting pizzas have the same activities and the totals are 299 and 18 (`waiting_pizzas_have_the_same_activities_without_the_started_order`). The two availability overrides (a blocking interval of `emp-2` that ended before the origin, `oven-2` back in service before it) change nothing (`overrides_of_the_past_change_nothing`).
 
 ## 5. Worked example of the Sprint 3 guide
 

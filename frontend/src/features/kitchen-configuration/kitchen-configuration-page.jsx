@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useCan } from '../../shared/auth/use-can.js';
 import { useConfirm } from '../../shared/feedback/use-feedback.js';
 import { useSubmit } from '../../shared/forms/use-submit.js';
@@ -25,6 +25,7 @@ export default function KitchenConfigurationPage() {
   const { t } = useTranslation();
   const canView = useCan('kitchen:read');
   const canManage = useCan('kitchen:write');
+  const canPlan = useCan('plans:generate');
 
   const confirm = useConfirm();
   const { submit, submitting, error } = useSubmit();
@@ -199,6 +200,12 @@ export default function KitchenConfigurationPage() {
                   </header>
 
                   <div className="kitchen-config-actions">
+                    {/* WEB11: only the active kitchen can be planned with. */}
+                    {canPlan && config.isActive && (
+                      <Link to="/ai?tab=preparation">
+                        {t('kitchenConfig.planWithActive')}
+                      </Link>
+                    )}
                     <button
                       className="secondary"
                       onClick={() => setViewingJson(config)}

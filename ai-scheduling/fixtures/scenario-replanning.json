@@ -1,5 +1,5 @@
 {
-  "description": "AI08 replanning scenarios. Every case starts from the shared example (schedule-example.json: request, snapshot and, as the previous plan, its result) and applies the changes below. The expected values were calculated by hand with the decoder rules (earliest feasible start, then the resource freed last, then declaration order); durations: ord-0001-0-0 55/80, ord-0001-1-0 63/90, ord-0002-0-0 41/60 seconds.",
+  "description": "AI08 replanning scenarios. Every case starts from the waiting orders of the shared example (schedule-example.json without its started order grp-t00: request, snapshot and, as the previous plan, its result) and applies the changes below. The expected values were calculated by hand with the decoder rules (earliest feasible start, then the resource freed last, then declaration order); durations: ord-0001-0-0 55/80, ord-0001-1-0 63/90, ord-0002-0-0 41/60 seconds.",
   "basedOn": "schedule-example.json",
   "cases": {
     "newWork": {
@@ -8,7 +8,7 @@
         { "id": "grp-t03", "orderId": "ord-0003", "deliveryMarker": "M21", "confirmedAt": "2026-12-10T10:00:20+00:00" }
       ],
       "addPizzas": [
-        { "id": "ord-0003-0-0", "groupId": "grp-t03", "acceptanceSeq": 4, "releaseAt": "2026-12-10T10:00:20+00:00",
+        { "id": "ord-0003-0-0", "groupId": "grp-t03", "acceptanceSeq": 6, "releaseAt": "2026-12-10T10:00:20+00:00",
           "status": "QUEUED", "sizeId": "size-m",
           "components": [
             { "id": "c-dough", "role": "DOUGH", "stockUnits": 1 },
@@ -121,7 +121,7 @@
         { "id": "sim-special-1", "orderId": null, "deliveryMarker": null, "confirmedAt": "2026-12-10T10:00:05+00:00" }
       ],
       "addPizzas": [
-        { "id": "special-1", "groupId": "sim-special-1", "acceptanceSeq": 4, "releaseAt": "2026-12-10T10:00:05+00:00",
+        { "id": "special-1", "groupId": "sim-special-1", "acceptanceSeq": 6, "releaseAt": "2026-12-10T10:00:05+00:00",
           "status": "QUEUED", "sizeId": "size-m",
           "components": [
             { "id": "c-dough", "role": "DOUGH", "stockUnits": 2 },

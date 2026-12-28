@@ -301,6 +301,23 @@ describe('orders that cannot be planned yet (AI07)', () => {
     ]);
   });
 
+  it('a simulated pizza without timing rule is still sent, so the AI service refuses it', async () => {
+    const kitchen = {
+      ...KITCHEN,
+      activeRuleVersion: { version: 2, sizeRules: [{ pizzaSizeId: 's-m' }] },
+    };
+    const item = { size: { id: 's-f', name: 'Family' }, components: [] };
+    const { service, aiServiceClient } = build({ kitchen });
+    await service.calculatePlan({
+      algorithm: { name: 'baseline' },
+      simulatedPizzas: [{ id: 'special-1', groupId: 'special-group-1', item }],
+    });
+    assert.deepEqual(
+      aiServiceClient.calculate.mock.calls[0].arguments[2].queue.pizzas.map((p) => p.id),
+      ['o1-0-0', 'special-1'],
+    );
+  });
+
   it('does not check the sizes of a kitchen without size rules: the AI service reports the kitchen', () => {
     assert.equal(sizesWithRule(KITCHEN), null);
     assert.equal(sizesWithRule(null), null);

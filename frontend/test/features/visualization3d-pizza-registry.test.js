@@ -1,19 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import {
   RejectReason,
   createPizzaRegistry,
 } from '../../src/features/visualization3d/playback/pizza-registry.js';
+import { waitingExample } from '../support/schedule-example.js';
 
-const example = JSON.parse(
-  readFileSync(
-    new URL(
-      '../../../ai-scheduling/fixtures/schedule-example.json',
-      import.meta.url
-    )
-  )
-);
+const example = waitingExample();
 const feed = () => structuredClone(example.snapshot.queue.pizzas);
 const special = (id) => ({
   id,

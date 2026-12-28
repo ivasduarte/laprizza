@@ -23,7 +23,8 @@ const iso = (value) => (value ? new Date(value).toISOString() : null);
  *
  * @param {{pizzaQueueService: {listPendingOrders: Function}, listExecutions?: Function,
  *   loadKitchenConfiguration?: () => Promise<object|null>}} deps -
- *   listExecutions: the AI08 execution port.
+ *   listExecutions: the AI08 execution port; loadKitchenConfiguration: the active kitchen of the
+ *   planning snapshot (without one the sizes are not checked).
  */
 export function createMissingWorkService({
   pizzaQueueService,

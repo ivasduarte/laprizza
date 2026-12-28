@@ -29,12 +29,11 @@ import {
   transferPath,
   transferWindow,
 } from '../../src/features/visualization3d/playback/animations/oven-animation.js';
+import { waitingExample } from '../support/schedule-example.js';
 
 const readJson = (path) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url)));
-const example = readJson(
-  '../../../ai-scheduling/fixtures/schedule-example.json'
-);
+const example = waitingExample();
 // VIS03 line: oven-01 at (3.9, 0.9, 0.7), mouth facing the belt.
 const line = {
   content: readJson(

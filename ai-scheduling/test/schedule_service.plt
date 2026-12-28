@@ -2,6 +2,7 @@
 % No back end is involved. How to run:  swipl -q -g run_tests -t halt test/schedule_service.plt
 
 :- use_module(library(plunit)).
+:- use_module(schedule_example).
 :- use_module(library(http/json)).
 :- use_module(library(http/thread_httpd)).
 :- use_module(library(http/http_dispatch)).
@@ -36,8 +37,7 @@ post_schedule(Method, KeyOption, Body, Status, Reply) :-
     (   catch(atom_json_dict(Answer, Reply0, []), _, fail) -> Reply = Reply0 ; Reply = Answer ).
 
 valid_body(Body) :-
-    setup_call_cleanup(open('fixtures/schedule-example.json', read, In, [encoding(utf8)]),
-                       json_read_dict(In, Doc), close(In)),
+    shared_example(Doc),
     Body = _{ request: Doc.request, snapshot: Doc.snapshot }.
 
 error_code(Reply, Code) :- get_dict(error, Reply, E), get_dict(code, E, Code).
@@ -49,17 +49,17 @@ test(a_valid_request_gets_the_plan) :-
     post_schedule(post, key(K), B, 200, R),
     get_dict(status, R, "ok"),
     get_dict(objective, R, O),
-    get_dict(totalWaitingSeconds, O, 299),
-    get_dict(totalReadinessGapSeconds, O, 18),
-    get_dict(dispatchSequence, R, ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"]),
+    get_dict(totalWaitingSeconds, O, 439),
+    get_dict(totalReadinessGapSeconds, O, 52),
+    get_dict(dispatchSequence, R,
+             ["ord-0000-0-0", "ord-0000-1-0", "ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"]),
     get_dict(planOrigin, R, "2026-12-10T10:00:00+00:00").
 
 test(the_plan_is_the_hand_calculated_one_of_the_shared_example) :-
     % the same JSON the back end, the SPA and the viewer documentation share
     service_key(K), valid_body(B),
     post_schedule(post, key(K), B, 200, R),
-    setup_call_cleanup(open('fixtures/schedule-example.json', read, In, [encoding(utf8)]),
-                       json_read_dict(In, Doc), close(In)),
+    shared_example(Doc),
     get_dict(activities, R, A1), get_dict(activities, Doc.result, A2),
     get_dict(tables, R, T1), get_dict(tables, Doc.result, T2),
     json_text(A1, TA1), json_text(A2, TA2), json_text(T1, TT1), json_text(T2, TT2),
@@ -109,7 +109,7 @@ test(exhaustive_is_selectable_over_http) :-
     service_key(K), valid_body(B0),
     B = B0.put(request/algorithm, _{ name: "exhaustive", parameters: _{ timeLimitSeconds: 5 } }),
     post_schedule(post, key(K), B, 200, R),
-    get_dict(objective, R, O), get_dict(totalWaitingSeconds, O, 287),
+    get_dict(objective, R, O), get_dict(totalWaitingSeconds, O, 427),
     get_dict(algorithm, R, A), get_dict(search, A, S), get_dict(status, S, "complete").
 
 :- end_tests(schedule_route).

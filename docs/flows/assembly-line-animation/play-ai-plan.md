@@ -15,7 +15,36 @@
 
 The Web Application (WEB11) has a selected plan, in the versioned planning contract 1.1 shared with the back end and the AI (`ai-scheduling/fixtures/schedule-example.json`). It first sends the pizzas of the plan with `upsertPizzas`: the registry keeps one pizza per work item id (repeated feed updates update it, never create a second one) with its group, size, BOM components and arrival metadata, and rejects invalid items with a reason. It then calls `loadPlan(plan.result)`.
 
+The plan is chosen on `/visualization3d?plan=<id>` (selector of the page, or the link of the generated plan on the AI page), which requires `plans:read`; no plan is ever loaded by itself. The page reads `GET /preparation-plans/:id`, loads the kitchen configuration the plan was calculated with and passes `input.snapshot.queue.pizzas` and `result` on unchanged (`plan/plan-model.js`). It waits for `whenSceneReady`, because the 3D models load after the page. Each plan gets a new viewer, so its clock and pizzas never mix with those of another plan. The page reads the plan and its kitchen configuration again every 15 seconds; a new status does not restart the playback. If a read fails, the plan stays on screen with a warning that it may be out of date.
+
+A plan that can be played but no longer describes the kitchen is shown with the reasons: superseded, expired proposal, kitchen configuration no longer active, preparation rules changed or resource availability changed. The details and metrics of the plan are below the viewer. Changed resources (`resourceConfigVersion`) block it, also while it is playing: the viewer loads the kitchen again and rejects the plan.
+
 The viewer checks the plan (`validatePlan`) against the operational resources and the kitchen/resource configuration version it was created with, and checks the scene mapping. Every problem is reported; any problem stops the playback and the viewer shows **Blocked** with the first reason. A valid plan is played from its first activity that is not completed, never before the plan origin (or from the current instant when it replaces the plan being played): the clock is moved there, the scheduler is created from the plan and `PLAN_LOADED` lets every animation build its tweens at the planned instants. The badge shows "AI plan · `<snapshotId>`".
+
+### Special pizza simulation (WEB11.7)
+
+A user with `plans:generate` can simulate one more pizza on the same page. `useSpecialPizza` (`plan/use-special-pizza.js`) sends it to `POST /preparation-plans/special-pizza-simulations`, one request at a time, and the simulated plan takes the place of the selected one until the user leaves it. `queue` and `result` of the answer go to the viewer unchanged, and the pizza of `specialPizza.pizzaId` is registered with `special: true`. The simulation is marked in the request form, the playback badge, the timeline and the plan details. It has no id, so it is lost when the page is left, and nothing is stored: no order, plan, execution or stock change. A failure is explained and keeps what was on screen.
+
+The form offers the pizzas and sizes of the order menu. The ingredient buttons (VIS09) and the highlight and tracking in the 3D scene (VIS10) use the same hook: `simulate(toSimulationRequest({ pizzaProductId, sizeId, componentIds }))`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor manager as Manager
+    participant spa as Web Application
+    participant api as Back-end API
+    participant ai as AI Service
+    participant viz as 3D Visualization
+    manager->>spa: Choose pizza and size, "Simulate special pizza"
+    spa->>api: POST /preparation-plans/special-pizza-simulations
+    api->>api: Check the pizza with the order rules, add it to the queue in memory
+    api->>ai: POST /service/schedule (simulation: true)
+    ai-->>api: Plan with the special pizza
+    api-->>spa: 200 { simulated: true, specialPizza, queue, result }
+    spa->>viz: upsertPizzas(queue.pizzas, special marked), loadPlan(result)
+    viz-->>manager: Playback with the "Simulation" badge
+    Note over api: Nothing is stored
+```
 
 ## Diagram
 
@@ -30,6 +59,8 @@ sequenceDiagram
 
     Note over spa: Pizzas and selected plan obtained from the back end (WEB10, WEB11)
     activate spa
+    spa->>viz: whenSceneReady(listener)
+    viz-->>spa: Animations attached (or the kitchen cannot be mapped)
     spa->>viz: upsertPizzas(snapshot.queue.pizzas)
     activate viz
     viz->>viz: Registry: add or update by work item id, keep arrival metadata

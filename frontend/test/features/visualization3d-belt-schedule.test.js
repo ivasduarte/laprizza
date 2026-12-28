@@ -19,12 +19,11 @@ import {
   lineAnchors,
 } from '../../src/features/visualization3d/playback/line-geometry.js';
 import { buildSceneMapping } from '../../src/features/visualization3d/playback/scene-mapping.js';
+import { waitingExample } from '../support/schedule-example.js';
 
 const readJson = (path) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url)));
-const example = readJson(
-  '../../../ai-scheduling/fixtures/schedule-example.json'
-);
+const example = waitingExample();
 // VIS03 line: platform and dispenser at x -3.8, conveyor 6.4 m long centred on 0.
 const lineElements = readJson(
   '../../../backend/test/domain/fixtures/assembly-line-configurations/valid-vis03-line.json'

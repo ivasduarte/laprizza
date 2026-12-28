@@ -4,6 +4,7 @@ import { KitchenMode } from '../operational/operational-mode.js';
 import { ViewerMode, ViewerStatus } from './kitchen-viewer-api.js';
 import { SPEED_PRESETS } from './simulation-clock.js';
 import { createSimulatedPizza, formatSimTime } from './simulated-pizzas.js';
+import { timeAt } from '../../ai/preparation/plan-details-model.js';
 import { usePlaybackState } from './use-playback-state.js';
 import PlaybackTimeline from './playback-timeline.jsx';
 
@@ -17,7 +18,7 @@ export default function PlaybackPanel({
   playback,
   mode = KitchenMode.DEMONSTRATION,
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const state = usePlaybackState(playback);
   const nextPizza = useRef(1);
   const [showTimeline, setShowTimeline] = useState(true);
@@ -33,6 +34,16 @@ export default function PlaybackPanel({
     : standalone
       ? key('standalone')
       : t('kitchenConfig.viewer.playback.aiPlan', { id: state.planId ?? '-' });
+  const [problem, ...otherProblems] = state.problems;
+  const reason = problem
+    ? t(`viewerPlan.problems.${problem.code}`, {
+        ...problem,
+        defaultValue: problem.message,
+      })
+    : state.reason;
+
+  // The same instant as in the details of the plan: its origin plus the simulated time.
+  const planTime = standalone ? null : timeAt(playback.plan, state.simTime);
 
   const addPizza = () => {
     playback.upsertPizzas([createSimulatedPizza(nextPizza.current)]);
@@ -58,6 +69,14 @@ export default function PlaybackPanel({
         >
           {modeLabel}
         </span>
+        {!standalone && state.simulation && (
+          <span
+            className="viewer-badge viewer-badge-simulation"
+            data-testid="playback-simulation"
+          >
+            {t('viewerPlan.simulation')}
+          </span>
+        )}
         <span
           className={`viewer-badge viewer-status-${state.status}`}
           role="status"
@@ -68,11 +87,27 @@ export default function PlaybackPanel({
         <span className="viewer-playback-time" data-testid="playback-time">
           t = {formatSimTime(state.simTime)}
         </span>
+        {planTime && (
+          <span className="viewer-playback-time" data-testid="playback-clock">
+            {t('viewerPlan.clock', {
+              time: new Intl.DateTimeFormat(
+                i18n.resolvedLanguage ?? i18n.language,
+                { timeStyle: 'medium' }
+              ).format(planTime),
+            })}
+          </span>
+        )}
       </div>
 
-      {state.reason && (
+      {reason && (
         <p className="viewer-playback-reason" role="alert">
-          {state.reason}
+          {reason}
+          {otherProblems.length > 0 && (
+            <>
+              {' '}
+              {t('viewerPlan.moreProblems', { count: otherProblems.length })}
+            </>
+          )}
         </p>
       )}
 

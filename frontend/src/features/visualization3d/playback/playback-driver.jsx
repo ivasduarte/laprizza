@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { createFrameStepper } from './frame-stepper.js';
 import { ViewerEventType } from './kitchen-viewer-api.js';
 
 /**
@@ -8,6 +9,7 @@ import { ViewerEventType } from './kitchen-viewer-api.js';
  */
 export default function PlaybackDriver({ playback }) {
   const invalidate = useThree((state) => state.invalidate);
+  const step = useMemo(() => createFrameStepper(playback), [playback]);
 
   // onEvent is a no-op on a disposed playback (StrictMode remount).
   useEffect(
@@ -24,7 +26,7 @@ export default function PlaybackDriver({ playback }) {
   );
 
   useFrame((_, delta) => {
-    if (playback.frame(delta)) invalidate();
+    if (step(delta)) invalidate();
   });
 
   return null;

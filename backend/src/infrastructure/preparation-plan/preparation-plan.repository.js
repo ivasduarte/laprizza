@@ -131,6 +131,8 @@ export async function findPlanByRequest(operation, key, { model = PreparationPla
 
 /**
  * Most recent first, without input and result.
+ * The sort matches the indexes: with one more field MongoDB sorts whole plans in memory and the
+ * list fails when they are many (sort memory limit).
  */
 export async function listPlans(
   { status, expired, now = new Date(), limit = MAX_LISTED_PLANS } = {},
@@ -143,7 +145,7 @@ export async function listPlans(
 
   const plans = await model
     .find(filter, LIST_PROJECTION)
-    .sort({ createdAt: -1, _id: -1 })
+    .sort({ createdAt: -1 })
     .limit(Math.min(Math.max(1, limit), MAX_LISTED_PLANS))
     .lean();
   return plans.map(toPlan);

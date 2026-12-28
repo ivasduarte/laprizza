@@ -79,6 +79,18 @@
     "queue": {
       "groups": [
         {
+          "id": "grp-t00",
+          "orderId": "ord-0000",
+          "deliveryType": "TABLE",
+          "deliveryMarker": "M03",
+          "markerAssignment": {
+            "code": "M03",
+            "assignedAt": "2026-12-10T09:58:00+00:00",
+            "releasedAt": null
+          },
+          "confirmedAt": "2026-12-10T09:58:00+00:00"
+        },
+        {
           "id": "grp-t01",
           "orderId": "ord-0001",
           "deliveryType": "TABLE",
@@ -105,9 +117,63 @@
       ],
       "pizzas": [
         {
+          "id": "ord-0000-0-0",
+          "groupId": "grp-t00",
+          "acceptanceSeq": 1,
+          "releaseAt": "2026-12-10T09:58:00+00:00",
+          "status": "COMPLETED",
+          "execution": {
+            "assembly": {
+              "employeeId": "emp-2",
+              "startedAt": "2026-12-10T09:58:05+00:00",
+              "endedAt": "2026-12-10T09:58:46+00:00"
+            },
+            "cooking": {
+              "ovenId": "oven-1",
+              "slot": 2,
+              "startedAt": "2026-12-10T09:58:46+00:00",
+              "endedAt": "2026-12-10T09:59:46+00:00"
+            }
+          },
+          "sizeId": "size-m",
+          "components": [
+            { "id": "c-dough", "role": "DOUGH", "stockUnits": 1 },
+            { "id": "c-tomato", "role": "SAUCE", "stockUnits": 1 },
+            { "id": "c-mozzarella", "role": "CHEESE", "stockUnits": 1 }
+          ]
+        },
+        {
+          "id": "ord-0000-1-0",
+          "groupId": "grp-t00",
+          "acceptanceSeq": 2,
+          "releaseAt": "2026-12-10T09:58:00+00:00",
+          "status": "IN_PROGRESS",
+          "execution": {
+            "assembly": {
+              "employeeId": "emp-1",
+              "startedAt": "2026-12-10T09:58:05+00:00",
+              "endedAt": "2026-12-10T09:59:00+00:00"
+            },
+            "cooking": {
+              "ovenId": "oven-1",
+              "slot": 1,
+              "startedAt": "2026-12-10T09:59:00+00:00",
+              "endedAt": null
+            }
+          },
+          "sizeId": "size-m",
+          "components": [
+            { "id": "c-dough", "role": "DOUGH", "stockUnits": 2 },
+            { "id": "c-tomato", "role": "SAUCE", "stockUnits": 1 },
+            { "id": "c-mozzarella", "role": "CHEESE", "stockUnits": 1 },
+            { "id": "c-ham", "role": "TOPPING", "stockUnits": 1 },
+            { "id": "c-olives", "role": "TOPPING", "stockUnits": 1 }
+          ]
+        },
+        {
           "id": "ord-0001-0-0",
           "groupId": "grp-t01",
-          "acceptanceSeq": 1,
+          "acceptanceSeq": 3,
           "releaseAt": "2026-12-10T10:00:00+00:00",
           "status": "QUEUED",
           "sizeId": "size-m",
@@ -122,7 +188,7 @@
         {
           "id": "ord-0001-1-0",
           "groupId": "grp-t01",
-          "acceptanceSeq": 2,
+          "acceptanceSeq": 4,
           "releaseAt": "2026-12-10T10:00:00+00:00",
           "status": "QUEUED",
           "sizeId": "size-m",
@@ -137,7 +203,7 @@
         {
           "id": "ord-0002-0-0",
           "groupId": "grp-t02",
-          "acceptanceSeq": 3,
+          "acceptanceSeq": 5,
           "releaseAt": "2026-12-10T10:00:10+00:00",
           "status": "QUEUED",
           "sizeId": "size-m",
@@ -167,8 +233,56 @@
       "parameters": {},
       "restriction": "decoder best-fit, sequence = acceptanceSeq"
     },
-    "dispatchSequence": ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"],
+    "dispatchSequence": [
+      "ord-0000-0-0",
+      "ord-0000-1-0",
+      "ord-0001-0-0",
+      "ord-0001-1-0",
+      "ord-0002-0-0"
+    ],
     "activities": [
+      {
+        "pizzaId": "ord-0000-0-0",
+        "groupId": "grp-t00",
+        "releaseOffset": -120,
+        "assembly": {
+          "employeeId": "emp-2",
+          "startOffset": -115,
+          "endOffset": -74,
+          "duration": 41,
+          "state": "completed"
+        },
+        "cooking": {
+          "ovenId": "oven-1",
+          "slot": 2,
+          "startOffset": -74,
+          "endOffset": -14,
+          "duration": 60,
+          "dependsOn": "assembly",
+          "state": "completed"
+        }
+      },
+      {
+        "pizzaId": "ord-0000-1-0",
+        "groupId": "grp-t00",
+        "releaseOffset": -120,
+        "assembly": {
+          "employeeId": "emp-1",
+          "startOffset": -115,
+          "endOffset": -60,
+          "duration": 55,
+          "state": "completed"
+        },
+        "cooking": {
+          "ovenId": "oven-1",
+          "slot": 1,
+          "startOffset": -60,
+          "endOffset": 20,
+          "duration": 80,
+          "dependsOn": "assembly",
+          "state": "in_progress"
+        }
+      },
       {
         "pizzaId": "ord-0001-0-0",
         "groupId": "grp-t01",
@@ -235,6 +349,17 @@
     ],
     "tables": [
       {
+        "groupId": "grp-t00",
+        "deliveryMarker": "M03",
+        "confirmedOffset": -120,
+        "firstReadyOffset": -14,
+        "lastReadyOffset": 20,
+        "waitingSeconds": 140,
+        "readinessGapSeconds": 34,
+        "protectedDeadlineOffset": null,
+        "completedPizzas": 1
+      },
+      {
         "groupId": "grp-t01",
         "deliveryMarker": "M07",
         "confirmedOffset": 0,
@@ -258,8 +383,8 @@
       }
     ],
     "objective": {
-      "totalWaitingSeconds": 299,
-      "totalReadinessGapSeconds": 18,
+      "totalWaitingSeconds": 439,
+      "totalReadinessGapSeconds": 52,
       "planFinishSeconds": 156,
       "priority": ["totalWaitingSeconds", "totalReadinessGapSeconds"]
     },

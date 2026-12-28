@@ -2,6 +2,7 @@
 % How to run:  swipl -q -g run_tests -t halt test/schedule_model.plt  or ./run-tests.sh
 
 :- use_module(library(plunit)).
+:- use_module(schedule_example).
 :- use_module(library(lists)).
 :- use_module(library(http/json)).
 :- use_module('../schedule_model').
@@ -290,12 +291,11 @@ test(non_positive_or_missing_dough_units_rejected) :-
 
 :- end_tests(recipe_from_components).
 
-% The shared example of the contract (fixtures/schedule-example.json): all three pizzas.
+% The shared example of the contract (fixtures/schedule-example.json): all five pizzas.
 :- begin_tests(contract_example).
 
 test(durations_of_the_shared_example) :-
-    setup_call_cleanup(open('fixtures/schedule-example.json', read, In, [encoding(utf8)]),
-                       json_read_dict(In, Doc), close(In)),
+    shared_example(Doc),
     Kitchen = Doc.snapshot.kitchenConfiguration,
     findall(Id-(A-C),
             ( member(P, Doc.snapshot.queue.pizzas),
@@ -304,7 +304,8 @@ test(durations_of_the_shared_example) :-
               pizza_durations(Rule, Recipe, A, C),
               Id = P.id ),
             Got),
-    assertion(Got == ["ord-0001-0-0"-(55-80), "ord-0001-1-0"-(63-90), "ord-0002-0-0"-(41-60)]).
+    assertion(Got == ["ord-0000-0-0"-(41-60), "ord-0000-1-0"-(55-80),
+                      "ord-0001-0-0"-(55-80), "ord-0001-1-0"-(63-90), "ord-0002-0-0"-(41-60)]).
 
 :- end_tests(contract_example).
 
