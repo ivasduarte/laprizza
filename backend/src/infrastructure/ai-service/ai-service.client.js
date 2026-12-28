@@ -101,6 +101,9 @@ export function createAiServiceClient({
           'Content-Type': 'application/json',
           Accept: 'application/json',
           'X-Api-Key': apiKey,
+          // The Prolog server closes an idle connection after 2 s and fetch would reuse it for 4 s:
+          // a calculation sent while it closes fails, and a POST is not repeated.
+          Connection: 'close',
         },
         body: JSON.stringify({ request, snapshot }),
         signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
