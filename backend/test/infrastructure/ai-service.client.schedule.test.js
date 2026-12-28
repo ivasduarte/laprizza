@@ -30,6 +30,12 @@ describe('AI client: schedule', () => {
     assert.deepEqual(JSON.parse(init.body), { request, snapshot: { queue: {} } });
   });
 
+  it('uses a new connection for each calculation: the AI service closes idle ones after 2 s', async () => {
+    const fetchImpl = mock.fn(async () => jsonResponse(200, { status: 'ok' }));
+    await client(fetchImpl).calculate('schedule', request, {});
+    assert.equal(fetchImpl.mock.calls[0].arguments[1].headers.Connection, 'close');
+  });
+
   it('passes a 422 of the AI service through with its code and details', async () => {
     const body = { error: { code: 'AI_INVALID_DATA', message: 'bad', details: { kind: 'snapshot', problems: [] } } };
     await assert.rejects(
