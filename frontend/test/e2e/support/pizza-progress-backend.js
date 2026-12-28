@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { waitingExample } from '../../support/schedule-example.js';
 import { GUEST_PERMISSIONS, SESSIONS } from './sessions.js';
 
 /**
@@ -7,9 +8,7 @@ import { GUEST_PERMISSIONS, SESSIONS } from './sessions.js';
 
 const readJson = (path) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url)));
-const example = readJson(
-  '../../../../ai-scheduling/fixtures/schedule-example.json'
-);
+const example = waitingExample();
 const lineContent = readJson(
   '../../../../backend/test/domain/fixtures/assembly-line-configurations/valid-vis03-line.json'
 );
@@ -54,6 +53,8 @@ const PLAN = {
   id: 'plan-1',
   status: 'ACTIVE',
   active: true,
+  planVersion: 1,
+  planOrigin: example.result.planOrigin,
   result: example.result,
   input: { snapshot: example.snapshot },
 };
@@ -94,6 +95,7 @@ export async function mockBackend(page, session, { plans = [PLAN] } = {}) {
     ...activity('ASSEMBLY', { employeeId: 'emp-1' }),
     status: 'IN_PROGRESS',
     startedAt: at,
+    planVersion: 1,
   };
   const cooking = activity('COOKING', null);
   const execution = {

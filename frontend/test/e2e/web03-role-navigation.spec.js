@@ -7,7 +7,7 @@ import { GUEST_PERMISSIONS, SESSIONS } from './support/sessions.js';
  * cookie would), so opening a URL directly is exactly "typing it in the address bar".
  */
 
-// The menu is always behind the ☰ button (every width); the tests open it before reading it.
+// Wide screens show the menu at once (sidebar or top bar); only narrow ones keep it behind ☰.
 test.use({ viewport: { width: 1440, height: 900 } });
 
 /** Mocks the API for one persona (null = Guest). Returns a setter to change the user later. */
@@ -60,9 +60,11 @@ async function mockBackend(page, persona) {
   };
 }
 
-const menu = (page) => page.locator('.layout-nav').getByRole('link');
-const openMenu = (page) =>
-  page.locator('.layout-nav').getByRole('button', { name: /open menu/i }).click();
+/** Links of the menu on screen: the role ignores the layouts hidden at this width. */
+const menu = (page) =>
+  page
+    .getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('link');
 const pageTitle = (page) => page.getByRole('heading', { level: 1 }).first();
 
 const EMPLOYEE_MENU = [
@@ -74,6 +76,7 @@ const EMPLOYEE_MENU = [
   'Products',
   'Predefined Pizzas',
   'Catalogue',
+  'Pizza quiz',
   'Shared resources',
 ];
 const MANAGER_MENU = [
@@ -89,16 +92,17 @@ const MANAGER_MENU = [
   'Products',
   'Predefined Pizzas',
   'Catalogue',
+  'Pizza quiz',
   'Customers',
   'Shared resources',
 ];
 
 // Order = registry order grouped by NAV_GROUPS (kitchen, menu, customers, administration).
 const MENUS = {
-  // The public catalogue (catalogue:read) is open to everyone, signed in or not.
-  GUEST: ['Home', 'Catalogue'],
-  CUSTOMER: ['Home', 'Catalogue', 'My Data', 'Shared resources'],
-  NO_ROLES: ['Home', 'Catalogue'],
+  // The catalogue (catalogue:read) and the quiz are open to everyone, signed in or not.
+  GUEST: ['Home', 'Catalogue', 'Pizza quiz'],
+  CUSTOMER: ['Home', 'Catalogue', 'Pizza quiz', 'My Data', 'Shared resources'],
+  NO_ROLES: ['Home', 'Catalogue', 'Pizza quiz'],
   // The employee has no access to the kitchen (kitchen:read is MANAGER only).
   EMPLOYEE: EMPLOYEE_MENU,
   MANAGER: MANAGER_MENU,
@@ -110,7 +114,6 @@ test.describe('WEB03 - menu follows the permissions of the session', () => {
     test(`${persona} sees only the sections they may use`, async ({ page }) => {
       await mockBackend(page, persona === 'GUEST' ? null : persona);
       await page.goto('/');
-      await openMenu(page);
       await expect(menu(page)).toHaveText(links);
     });
   }
@@ -190,7 +193,8 @@ test.describe('WEB03 - access denied and not found pages', () => {
 
     await expect(pageTitle(page)).toHaveText(/access denied/i);
     const main = page.locator('main');
-    await expect(main).not.toContainText(/planning|manager|planning:execute/i);
+    // The hint may say to ask a manager, but never which permission is missing.
+    await expect(main).not.toContainText(/planning/i);
     await main.getByRole('link', { name: /home page/i }).click();
     await expect(page).toHaveURL(/\/$/);
   });
@@ -201,7 +205,6 @@ test.describe('WEB03 - access denied and not found pages', () => {
     await mockBackend(page, 'EMPLOYEE');
     await page.goto('/this-page-does-not-exist');
     await expect(pageTitle(page)).toHaveText(/page not found/i);
-    await openMenu(page);
     await expect(menu(page).first()).toBeVisible();
   });
 });
@@ -228,7 +231,6 @@ test.describe('WEB03 - role changes apply without a new login', () => {
     ]);
 
     await expect(pageTitle(page)).toHaveText(/access denied/i);
-    await openMenu(page);
     await expect(menu(page)).toHaveText(MENUS.EMPLOYEE);
   });
 });

@@ -1,6 +1,6 @@
 # Use Case Views
 
-This document shows who uses the LaPrizza information system and which business capabilities are available to each actor in Sprint 1, plus the Kitchen Configuration, AI Planning, AI Bill of Materials, AI Service Access, AI Knowledge Base, AI Preparation Scheduling, Scene Lighting, Light Controls, Perspective Camera Interaction, AI-Directed Pizza Assembly-Line Animation, Local Authentication and Account Activation user stories (WEB01, WEB02, WEB03, WEB04, WEB06, WEB07, AA01 to AA07, VIS01 to VIS08, AI01, AI02, AI05, AI06, AI07). The system is treated as a black box: only actors and use cases are represented, with no internal components.
+This document shows who uses the LaPrizza information system and which business capabilities are available to each actor in Sprint 1, plus the Kitchen Configuration, AI Planning, AI Bill of Materials, AI Service Access, AI Knowledge Base, AI Preparation Scheduling, Scene Lighting, Light Controls, Perspective Camera Interaction, AI-Directed Pizza Assembly-Line Animation, Local Authentication and Account Activation user stories (WEB01, WEB02, WEB03, WEB04, WEB06, WEB07, WEB08, AA01 to AA07, VIS01 to VIS08, AI01, AI02, AI05, AI06, AI07, AI10). The system is treated as a black box: only actors and use cases are represented, with no internal components.
 
 - [Use Case Views](#use-case-views)
   - [Actors](#actors)
@@ -30,88 +30,99 @@ This document shows who uses the LaPrizza information system and which business 
       - [Flow Mapping](#flow-mapping-10)
     - [BCK12: Customer Orders and Pizza Preparation Queue](#bck12-customer-orders-and-pizza-preparation-queue)
       - [Flow Mapping](#flow-mapping-11)
-    - [BCK16: Pizza Preparation Start](#bck16-pizza-preparation-start)
+    - [BCK15: Plan Amendments and Missing Work](#bck15-plan-amendments-and-missing-work)
       - [Flow Mapping](#flow-mapping-12)
-    - [BCK17: Pizza Preparation Progress](#bck17-pizza-preparation-progress)
+    - [BCK16: Pizza Preparation Start](#bck16-pizza-preparation-start)
       - [Flow Mapping](#flow-mapping-13)
+    - [BCK17: Pizza Preparation Progress](#bck17-pizza-preparation-progress)
+      - [Flow Mapping](#flow-mapping-14)
     - [WEB01: SPA Setup and Integration](#web01-spa-setup-and-integration)
       - [Use Case Descriptions](#use-case-descriptions)
-      - [Flow Mapping](#flow-mapping-14)
+      - [Flow Mapping](#flow-mapping-15)
     - [WEB02: Consistent Layout and Navigation](#web02-consistent-layout-and-navigation)
       - [Use Case Descriptions](#use-case-descriptions-1)
-      - [Flow Mapping](#flow-mapping-15)
+      - [Flow Mapping](#flow-mapping-16)
     - [WEB03: Role-Based Navigation](#web03-role-based-navigation)
       - [Use Case Descriptions](#use-case-descriptions-2)
-      - [Flow Mapping](#flow-mapping-16)
+      - [Flow Mapping](#flow-mapping-17)
     - [WEB04: User Feedback and Validation](#web04-user-feedback-and-validation)
       - [Use Case Descriptions](#use-case-descriptions-3)
-      - [Flow Mapping](#flow-mapping-17)
+      - [Flow Mapping](#flow-mapping-18)
     - [WEB06: Kitchen Configuration and 3D Integration](#web06-kitchen-configuration-and-3d-integration)
       - [Use Case Descriptions](#use-case-descriptions-4)
-      - [Flow Mapping](#flow-mapping-18)
+      - [Flow Mapping](#flow-mapping-19)
     - [WEB07: Artificial Intelligence Configuration and Execution](#web07-artificial-intelligence-configuration-and-execution)
       - [Use Case Descriptions](#use-case-descriptions-5)
-      - [Flow Mapping](#flow-mapping-19)
-    - [AA01: Local Authentication](#aa01-local-authentication)
-      - [Use Case Descriptions](#use-case-descriptions-6)
       - [Flow Mapping](#flow-mapping-20)
-    - [AA02: External Identity Provider Integration](#aa02-external-identity-provider-integration)
-      - [Use Case Descriptions](#use-case-descriptions-7)
+    - [WEB08: Order and Execution Workspace](#web08-order-and-execution-workspace)
+      - [Use Case Descriptions](#use-case-descriptions-6)
       - [Flow Mapping](#flow-mapping-21)
-    - [AA03: Internal Role Resolution](#aa03-internal-role-resolution)
-      - [Use Case Descriptions](#use-case-descriptions-8)
+    - [AA01: Local Authentication](#aa01-local-authentication)
+      - [Use Case Descriptions](#use-case-descriptions-7)
       - [Flow Mapping](#flow-mapping-22)
-    - [AA04: Secure Session Handling](#aa04-secure-session-handling)
-      - [Use Case Descriptions](#use-case-descriptions-9)
+    - [AA02: External Identity Provider Integration](#aa02-external-identity-provider-integration)
+      - [Use Case Descriptions](#use-case-descriptions-8)
       - [Flow Mapping](#flow-mapping-23)
-    - [AA05: Authorization Enforcement](#aa05-authorization-enforcement)
-      - [Use Case Descriptions](#use-case-descriptions-10)
+    - [AA03: Internal Role Resolution](#aa03-internal-role-resolution)
+      - [Use Case Descriptions](#use-case-descriptions-9)
       - [Flow Mapping](#flow-mapping-24)
-    - [AA06: Role Assignment and Activation Invitation](#aa06-role-assignment-and-activation-invitation)
-      - [Use Case Descriptions](#use-case-descriptions-11)
+    - [AA04: Secure Session Handling](#aa04-secure-session-handling)
+      - [Use Case Descriptions](#use-case-descriptions-10)
       - [Flow Mapping](#flow-mapping-25)
-    - [AA07: Secure Account Activation](#aa07-secure-account-activation)
-      - [Use Case Descriptions](#use-case-descriptions-12)
+    - [AA05: Authorization Enforcement](#aa05-authorization-enforcement)
+      - [Use Case Descriptions](#use-case-descriptions-11)
       - [Flow Mapping](#flow-mapping-26)
-    - [VIS01: 3D Module Integration](#vis01-3d-module-integration)
-      - [Use Case Descriptions](#use-case-descriptions-13)
+    - [AA06: Role Assignment and Activation Invitation](#aa06-role-assignment-and-activation-invitation)
+      - [Use Case Descriptions](#use-case-descriptions-12)
       - [Flow Mapping](#flow-mapping-27)
-    - [VIS02: Kitchen Layout and Equipment](#vis02-kitchen-layout-and-equipment)
-      - [Use Case Descriptions](#use-case-descriptions-14)
+    - [AA07: Secure Account Activation](#aa07-secure-account-activation)
+      - [Use Case Descriptions](#use-case-descriptions-13)
       - [Flow Mapping](#flow-mapping-28)
-    - [VIS03: Automated Pizza Assembly Line Representation](#vis03-automated-pizza-assembly-line-representation)
-      - [Use Case Descriptions](#use-case-descriptions-15)
+    - [WEB11: Planning Data and Viewer Timeline Integration](#web11-planning-data-and-viewer-timeline-integration)
+      - [Use Case Descriptions](#use-case-descriptions-14)
       - [Flow Mapping](#flow-mapping-29)
-    - [VIS04: Textures and Materials](#vis04-textures-and-materials)
-      - [Use Case Descriptions](#use-case-descriptions-16)
+    - [VIS01: 3D Module Integration](#vis01-3d-module-integration)
+      - [Use Case Descriptions](#use-case-descriptions-15)
       - [Flow Mapping](#flow-mapping-30)
-    - [VIS05: Scene Lighting](#vis05-scene-lighting)
-      - [Use Case Descriptions](#use-case-descriptions-17)
+    - [VIS02: Kitchen Layout and Equipment](#vis02-kitchen-layout-and-equipment)
+      - [Use Case Descriptions](#use-case-descriptions-16)
       - [Flow Mapping](#flow-mapping-31)
-    - [VIS06: Interactive Light Controls](#vis06-interactive-light-controls)
-      - [Use Case Descriptions](#use-case-descriptions-18)
+    - [VIS03: Automated Pizza Assembly Line Representation](#vis03-automated-pizza-assembly-line-representation)
+      - [Use Case Descriptions](#use-case-descriptions-17)
       - [Flow Mapping](#flow-mapping-32)
-    - [VIS07: Perspective Camera Interaction](#vis07-perspective-camera-interaction)
-      - [Use Case Descriptions](#use-case-descriptions-19)
+    - [VIS04: Textures and Materials](#vis04-textures-and-materials)
+      - [Use Case Descriptions](#use-case-descriptions-18)
       - [Flow Mapping](#flow-mapping-33)
-    - [VIS08: AI-Directed Pizza Assembly-Line Animation](#vis08-ai-directed-pizza-assembly-line-animation)
-      - [Use Case Descriptions](#use-case-descriptions-20)
+    - [VIS05: Scene Lighting](#vis05-scene-lighting)
+      - [Use Case Descriptions](#use-case-descriptions-19)
       - [Flow Mapping](#flow-mapping-34)
-    - [AI01: Prolog Bill of Materials and Stock Requirements](#ai01-prolog-bill-of-materials-and-stock-requirements)
-      - [Use Case Descriptions](#use-case-descriptions-21)
+    - [VIS06: Interactive Light Controls](#vis06-interactive-light-controls)
+      - [Use Case Descriptions](#use-case-descriptions-20)
       - [Flow Mapping](#flow-mapping-35)
-    - [AI02: Prolog Requirements Planning and Supplier Selection](#ai02-prolog-requirements-planning-and-supplier-selection)
-      - [Use Case Descriptions](#use-case-descriptions-22)
+    - [VIS07: Perspective Camera Interaction](#vis07-perspective-camera-interaction)
+      - [Use Case Descriptions](#use-case-descriptions-21)
       - [Flow Mapping](#flow-mapping-36)
-    - [AI05: Artificial Intelligence Service Access](#ai05-artificial-intelligence-service-access)
-      - [Use Case Descriptions](#use-case-descriptions-23)
+    - [VIS08: AI-Directed Pizza Assembly-Line Animation](#vis08-ai-directed-pizza-assembly-line-animation)
+      - [Use Case Descriptions](#use-case-descriptions-22)
       - [Flow Mapping](#flow-mapping-37)
-    - [AI06: Back-End Data and Prolog Knowledge Base](#ai06-back-end-data-and-prolog-knowledge-base)
-      - [Use Case Descriptions](#use-case-descriptions-24)
+    - [AI01: Prolog Bill of Materials and Stock Requirements](#ai01-prolog-bill-of-materials-and-stock-requirements)
+      - [Use Case Descriptions](#use-case-descriptions-23)
       - [Flow Mapping](#flow-mapping-38)
-    - [AI07: Prolog Scheduling of Pizza Assembly and Cooking](#ai07-prolog-scheduling-of-pizza-assembly-and-cooking)
-      - [Use Case Descriptions](#use-case-descriptions-25)
+    - [AI02: Prolog Requirements Planning and Supplier Selection](#ai02-prolog-requirements-planning-and-supplier-selection)
+      - [Use Case Descriptions](#use-case-descriptions-24)
       - [Flow Mapping](#flow-mapping-39)
+    - [AI05: Artificial Intelligence Service Access](#ai05-artificial-intelligence-service-access)
+      - [Use Case Descriptions](#use-case-descriptions-25)
+      - [Flow Mapping](#flow-mapping-40)
+    - [AI06: Back-End Data and Prolog Knowledge Base](#ai06-back-end-data-and-prolog-knowledge-base)
+      - [Use Case Descriptions](#use-case-descriptions-26)
+      - [Flow Mapping](#flow-mapping-41)
+    - [AI07: Prolog Scheduling of Pizza Assembly and Cooking](#ai07-prolog-scheduling-of-pizza-assembly-and-cooking)
+      - [Use Case Descriptions](#use-case-descriptions-27)
+      - [Flow Mapping](#flow-mapping-42)
+    - [AI10: Complexity of Exhaustive Oven Sequencing](#ai10-complexity-of-exhaustive-oven-sequencing)
+      - [Use Case Descriptions](#use-case-descriptions-28)
+      - [Flow Mapping](#flow-mapping-43)
 
 ## Actors
 
@@ -322,6 +333,42 @@ flowchart LR
 | **BCK12**  | UC4: List Own Orders                | Customer                   | [List Own Orders](../flows/customer-orders/consult-orders.md#uc4---list-own-orders)  |
 | **BCK12**  | UC5: List Orders (internal)         | Restaurant Staff / Manager | [List Orders](../flows/customer-orders/consult-orders.md#uc5---list-orders-internal) |
 | **BCK12**  | UC6: Consult Pizza Preparation Feed | Restaurant Staff / Manager | [Pizza Preparation Feed](../flows/customer-orders/pizza-preparation-feed.md)         |
+
+### BCK15: Plan Amendments and Missing Work
+
+The Restaurant Staff and the Manager see the pending pizzas that the Active plan does not allocate, with the reason and whether a new plan can include them. The Manager asks for a revised plan, with or without availability changes: the AI Scheduling Module calculates it, and the back end shows the old and new allocations, tables, objectives and resource states, the plans it would supersede and the warnings. Only the explicit confirmation records the changes and activates the revision. It is refused when the Active plan, the kitchen or the waiting pizzas changed since the preview. The changes act on unstarted activities only: completed work is not rewritten and work in progress is not moved nor restarted.
+
+```mermaid
+flowchart LR
+    Staff([Restaurant Staff])
+    Manager([LaPrizza Manager])
+    AI([AI Scheduling Module])
+
+    subgraph BCK15 [BCK15: Plan Amendments and Missing Work]
+        direction TB
+        UC1([UC1: Identify Missing Work])
+        UC2([UC2: Preview a Plan Amendment])
+        UC3([UC3: Confirm a Plan Amendment])
+        UC4([UC4: Consult Plan Amendments])
+    end
+
+    Staff --> UC1
+    Staff --> UC4
+    Manager --> UC1
+    Manager --> UC2
+    Manager --> UC3
+    Manager --> UC4
+    UC2 -->|<< calculates >>| AI
+```
+
+#### Flow Mapping
+
+| User Story | Use Case | Primary Actor | Flow Document (SAD) |
+| :--------- | :------- | :------------ | :------------------ |
+| **BCK15** | UC1: Identify Missing Work | Restaurant Staff / Manager | [Identify Missing Work](../flows/plan-amendments/identify-missing-work.md) |
+| **BCK15** | UC2: Preview a Plan Amendment | LaPrizza Manager | [Amend a Preparation Plan](../flows/plan-amendments/amend-plan.md#preview) |
+| **BCK15** | UC3: Confirm a Plan Amendment | LaPrizza Manager | [Amend a Preparation Plan](../flows/plan-amendments/amend-plan.md#confirmation) |
+| **BCK15** | UC4: Consult Plan Amendments | Restaurant Staff / Manager | [Amend a Preparation Plan](../flows/plan-amendments/amend-plan.md#consultation) |
 
 ### BCK16: Pizza Preparation Start
 
@@ -673,6 +720,50 @@ flowchart LR
 | **WEB07**  | UC10: Consult Planning Results           | LaPrizza Manager | [Consult Planning Results](../flows/ai-planning/consult-planning-results.md)                       |
 
 The REST API summary, the business rules and the element catalogue of the feature are in the [AI Planning README](../flows/ai-planning/README.md); the container interactions of the execution are in the Level 2 Process View of [Views](../design/views.md).
+
+### WEB08: Order and Execution Workspace
+
+The Web Application follows an order from its submission by the client to the readiness of its pizzas. Guests and Customers create, quote and submit their own orders, with the delivery marker checked as in BCK12; a refused submission keeps the draft. The Restaurant Staff and the Manager see the orders and the pizza queue, and open a pizza to see its plan, its recorded execution and its place in the 3D viewer. Operational pages are marked, and the link to the viewer only replays the plan: the operational mode is always chosen by the user. Customer contacts and dietary profiles are never shown there.
+
+```mermaid
+flowchart LR
+    Client([Guest / Customer])
+    Staff([Restaurant Staff / Manager])
+    Viz3D([3D Visualization Module])
+
+    subgraph WEB08 [WEB08: Order and Execution Workspace]
+        direction TB
+        UC1([UC1: Create, Quote and Submit an Order])
+        UC2([UC2: Follow Own Orders])
+        UC3([UC3: Follow the Orders and the Pizza Queue])
+        UC4([UC4: Consult the Plan and Execution of a Pizza])
+    end
+
+    Client --> UC1
+    Client --> UC2
+    Staff --> UC3
+    Staff --> UC4
+    UC4 -.->|<< extend >>| UC3
+    UC4 -->|<< highlights the pizza >>| Viz3D
+```
+
+#### Use Case Descriptions
+
+| Use Case | Primary Actor | Description | Main Rules | ADRs |
+| :--- | :--- | :--- | :--- | :--- |
+| **UC1: Create, Quote and Submit an Order** | Guest / Customer | Builds the order from the menu, sees the price calculated by the back end and submits it. | The quote must be of the current pizzas. The marker is `M01` to `M99`. A refusal keeps the draft; a retry does not create a second order. There is no staff confirmation. | [ADR-0061](../adr/0061-guest-order-access-token.md) |
+| **UC2: Follow Own Orders** | Guest / Customer | Shows the state of the own orders and of their pizzas. | A Guest sees the orders submitted in the same browser tab. The marker never gives access to an order. | [ADR-0061](../adr/0061-guest-order-access-token.md) |
+| **UC3: Follow the Orders and the Pizza Queue** | Restaurant Staff / Manager | Lists the orders and one row per pizza, by arrival. | Refreshed every 10 seconds. Without contacts or dietary data. Actions without permission are not shown. | [ADR-0070](../adr/0070-selected-pizza-in-the-address.md) |
+| **UC4: Consult the Plan and Execution of a Pizza** | Restaurant Staff / Manager | Shows the planned and actual times of the assembly and cooking, and links to the 3D viewer. | Read-only. The link appears only when the Active plan has the pizza, and opens the demonstration mode. | [ADR-0070](../adr/0070-selected-pizza-in-the-address.md) |
+
+#### Flow Mapping
+
+| User Story | Use Case | Primary Actor | Flow Document (SAD) |
+| :--------- | :------- | :------------ | :------------------ |
+| **WEB08** | UC1: Create, Quote and Submit an Order | Guest / Customer | [Order Draft](../flows/customer-orders/order-workspace.md#order-draft) |
+| **WEB08** | UC2: Follow Own Orders | Guest / Customer | [Pages](../flows/customer-orders/order-workspace.md#pages) |
+| **WEB08** | UC3: Follow the Orders and the Pizza Queue | Restaurant Staff / Manager | [From the Submission to the Viewer](../flows/customer-orders/order-workspace.md#from-the-submission-to-the-viewer) |
+| **WEB08** | UC4: Consult the Plan and Execution of a Pizza | Restaurant Staff / Manager | [Pizza of an Order](../flows/customer-orders/order-workspace.md#pizza-of-an-order) |
 
 ### AA01: Local Authentication
 
@@ -1550,3 +1641,36 @@ flowchart LR
 | **AI07** | UC3: Compare with the Exhaustive Search | LaPrizza Manager | [Propose a Preparation Plan](../flows/ai-preparation-scheduling/propose-schedule.md) (`algorithm.name: "exhaustive"`) |
 
 The REST API summary, the planning model, the algorithms and the element catalogue are in the [AI Preparation Scheduling README](../flows/ai-preparation-scheduling/README.md); the demonstration cases are in [Scheduling Scenarios](../flows/ai-preparation-scheduling/schedule-scenarios.md).
+
+### AI10: Complexity of Exhaustive Oven Sequencing
+
+The development team measures the cost of evaluating every permutation of N distinct pizzas in Prolog, with the same decoder and objective as the scheduler of AI07. A complete run gives the best sequence in that space; a run that reaches its time budget reports what it evaluated and never claims the best. Larger sizes are only estimated. The Project Manager reads the practical limit in the results. The benchmark uses generated instances and reads no operational data.
+
+```mermaid
+flowchart LR
+    Dev([Developer])
+    PM([Project Manager])
+
+    subgraph AI10 [AI10: Complexity of Exhaustive Oven Sequencing]
+        direction TB
+        UC1([UC1: Run the Complexity Benchmark])
+        UC2([UC2: Consult the Results])
+    end
+
+    Dev --> UC1
+    PM --> UC2
+```
+
+#### Use Case Descriptions
+
+| Use Case | Primary Actor | Description | Main Rules | ADRs |
+| :--- | :--- | :--- | :--- | :--- |
+| **UC1: Run the Complexity Benchmark** | Developer | Evaluates all the permutations of each size N and writes the results table. | Pizzas with the same recipe are distinct. No pruning. After a timeout, larger sizes are only estimated. | [ADR-0068](../adr/0068-streamed-exhaustive-enumeration-with-a-shared-decoder.md) |
+| **UC2: Consult the Results** | Project Manager | Reads the times, the best sequences and the practical limit. | Measured, timed out and estimated sizes are separate. "Best" is restricted to the fixed decoder. | [ADR-0068](../adr/0068-streamed-exhaustive-enumeration-with-a-shared-decoder.md) |
+
+#### Flow Mapping
+
+| User Story | Use Case | Primary Actor | Flow Document (SAD) |
+| :--------- | :------- | :------------ | :------------------ |
+| **AI10** | UC1: Run the Complexity Benchmark | Developer | [Measure the Complexity of Exhaustive Sequencing](../flows/ai-preparation-scheduling/exhaustive-sequencing.md) (UC4 of the preparation scheduling flows) |
+| **AI10** | UC2: Consult the Results | Project Manager | [AI10 report](../ai-report/ai10-exhaustive-oven-sequencing.md#4-results) |

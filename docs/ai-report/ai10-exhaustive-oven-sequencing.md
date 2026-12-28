@@ -2,7 +2,7 @@
 
 > *As a Project Manager, I want the complexity of enumerating oven sequences measured in Prolog, so that the practical limits of exhaustive search are understood.*
 
-This section is part of the consolidated AI technical report (AI11, part 2). Code: `ai-scheduling/schedule_model.pl` (shared model), `ai-scheduling/exhaustive.pl` (enumeration), `ai-scheduling/benchmark/benchmark_instances.pl` (benchmark instances, shared with AI12), `ai-scheduling/benchmark/ai10_benchmark.pl` (benchmark runner). Measured results: `ai-scheduling/benchmark/results.md` and `results.csv`.
+This section is part of the consolidated AI technical report (AI11, part 2). Code: `ai-scheduling/schedule_model.pl` (shared model), `ai-scheduling/exhaustive.pl` (enumeration), `ai-scheduling/benchmark/benchmark_instances.pl` (benchmark instances, shared with AI12), `ai-scheduling/benchmark/ai10_benchmark.pl` (benchmark runner). Measured results: `ai-scheduling/benchmark/results.md` and `results.csv`. How the code works: [Measure the Complexity of Exhaustive Sequencing](../flows/ai-preparation-scheduling/exhaustive-sequencing.md).
 
 ## 1. Search space and model
 

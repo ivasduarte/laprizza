@@ -191,7 +191,15 @@ export default function PizzaQueuePage() {
                 <tr key={row.workItemId}>
                   <td>{row.acceptanceSeq}</td>
                   <td>
-                    <code>{row.workItemId}</code>
+                    {canReadOrders ? (
+                      <Link
+                        to={`/orders?${new URLSearchParams({ id: row.order?.id, pizza: row.workItemId })}`}
+                      >
+                        <code>{row.workItemId}</code>
+                      </Link>
+                    ) : (
+                      <code>{row.workItemId}</code>
+                    )}
                   </td>
                   <td>
                     {canReadOrders ? (

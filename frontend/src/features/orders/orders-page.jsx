@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   useGetOrders,
   useGetOrdersId,
@@ -12,8 +12,10 @@ import { formatPrice } from '../products/use-product-references.js';
 import { formatDateTime } from './order-format.js';
 import OrderSummary from './order-summary.jsx';
 import OperationalBanner from './operational-banner.jsx';
+import PizzaTracking from './tracking/pizza-tracking.jsx';
 import {
   ORDER_STATUSES,
+  QUEUE_REFRESH_MS,
   orderListQuery,
   pizzaStatusCounts,
   sortBySubmission,
@@ -22,11 +24,14 @@ import '../../shared/ui/entity/entity.css';
 
 /**
  * WEB08: internal order view for Restaurant Staff and Managers (orders:read). Read-only: the
- * client submission already confirmed each order; execution actions come with BCK16-18.
+ * client submission already confirmed each order. The detail links each pizza to its plan,
+ * execution history and 3D viewer; the preparation is recorded in the pizza queue.
  */
 export default function OrdersPage() {
   const { t, i18n } = useTranslation();
-  const { id, view, close } = useEntityParams();
+  const { id, view } = useEntityParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const close = () => setSearchParams({});
   const [filters, setFilters] = useState({ status: '', marker: '' });
   const [applied, setApplied] = useState({ status: '', marker: '' });
   const { params, errors } = orderListQuery(applied);
@@ -35,7 +40,9 @@ export default function OrdersPage() {
   const list = useGetOrders(params, {
     query: { enabled: !id && Object.keys(errors).length === 0 },
   });
-  const detail = useGetOrdersId(id ?? '', { query: { enabled: Boolean(id) } });
+  const detail = useGetOrdersId(id ?? '', {
+    query: { enabled: Boolean(id), refetchInterval: QUEUE_REFRESH_MS },
+  });
   const orders = sortBySubmission(list.data ?? []);
 
   function search(event) {
@@ -63,17 +70,20 @@ export default function OrdersPage() {
           }
         >
           {detail.data && (
-            <section className="entity-card" aria-label={t('orders.orderId')}>
-              <OrderSummary order={detail.data} />
-              <p className="entity-hint">
-                {t('orders.internal.executionPending')}
-              </p>
-              <div className="entity-actions">
-                <button type="button" className="secondary" onClick={close}>
-                  {t('orders.backToList')}
-                </button>
-              </div>
-            </section>
+            <>
+              <section className="entity-card" aria-label={t('orders.orderId')}>
+                <OrderSummary order={detail.data} />
+                <div className="entity-actions">
+                  <button type="button" className="secondary" onClick={close}>
+                    {t('orders.backToList')}
+                  </button>
+                </div>
+              </section>
+              <PizzaTracking
+                order={detail.data}
+                pizzaId={searchParams.get('pizza')}
+              />
+            </>
           )}
         </QueryState>
       ) : (

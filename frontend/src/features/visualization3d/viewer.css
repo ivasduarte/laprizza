@@ -511,6 +511,11 @@
   outline-offset: -2px;
 }
 
+.viewer-timeline-bar.selected {
+  outline: 2px solid #7cf0ff;
+  opacity: 1;
+}
+
 .viewer-timeline-cursor {
   position: absolute;
   top: -2px;

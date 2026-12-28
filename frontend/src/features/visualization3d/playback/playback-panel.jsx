@@ -17,6 +17,7 @@ import PlaybackTimeline from './playback-timeline.jsx';
 export default function PlaybackPanel({
   playback,
   mode = KitchenMode.DEMONSTRATION,
+  pizzaId = null,
 }) {
   const { t, i18n } = useTranslation();
   const state = usePlaybackState(playback);
@@ -171,7 +172,11 @@ export default function PlaybackPanel({
       </div>
 
       {showTimeline && (
-        <PlaybackTimeline playback={playback} simTime={state.simTime} />
+        <PlaybackTimeline
+          playback={playback}
+          simTime={state.simTime}
+          pizzaId={pizzaId}
+        />
       )}
     </section>
   );

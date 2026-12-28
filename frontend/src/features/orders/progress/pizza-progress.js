@@ -51,6 +51,13 @@ export function ovenSlots(kitchen) {
 
 const MINUTE_SECONDS = 60;
 
+/** @returns {{kind: 'late'|'early'|'onTime', minutes: number}} Whole minutes; positive is late. */
+export function delayOf(seconds) {
+  const minutes = Math.floor(Math.abs(seconds) / MINUTE_SECONDS);
+  if (minutes === 0) return { kind: 'onTime', minutes };
+  return { kind: seconds > 0 ? 'late' : 'early', minutes };
+}
+
 /**
  * The API compares an assembly with the plan only when it ends: until then its start is compared
  * here, with the same plan version.
@@ -82,9 +89,7 @@ export function planDelay(execution, plan) {
       ]
     : assemblyStartDelay(execution, assembly, plan);
   if (!Number.isFinite(seconds)) return null;
-  const minutes = Math.floor(Math.abs(seconds) / MINUTE_SECONDS);
-  if (minutes === 0) return { event, kind: 'onTime', minutes };
-  return { event, kind: seconds > 0 ? 'late' : 'early', minutes };
+  return { event, ...delayOf(seconds) };
 }
 
 /**
