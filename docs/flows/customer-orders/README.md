@@ -2,7 +2,7 @@
 
 BCK12 lets authenticated Customers and unauthenticated Guests quote and submit their own pizza orders, and gives the kitchen staff an authoritative pizza preparation feed. The client submission **is** the confirmation: there is no staff approval step. Every accepted order keeps an order-time snapshot (recipe, size, components with their stock units and prices, price and allergens), reserves its table delivery marker atomically and puts each of its pizzas in the preparation queue with a monotonic acceptance sequence.
 
-Process View (SAD), Level 3, documented as C4 dynamic diagrams of the **Back-end API** container. The SPA side (WEB08) is a client of these endpoints.
+Process View (SAD), Level 3, documented as C4 dynamic diagrams of the **Back-end API** container. The SPA side (WEB08) is a client of these endpoints ([UC9](./order-workspace.md)).
 
 ## Use Cases
 
@@ -20,6 +20,7 @@ flowchart LR
     uc6(["UC6 - Consult Pizza Preparation Feed"])
     uc7(["UC7 - Start a Pizza Preparation (BCK16)"])
     uc8(["UC8 - Record the Progress of a Pizza (BCK17)"])
+    uc9(["UC9 - Follow an Order to Pizza Readiness (WEB08)"])
 
     guest --> uc1
     guest --> uc2
@@ -33,6 +34,9 @@ flowchart LR
     staff --> uc6
     staff --> uc7
     staff --> uc8
+    guest --> uc9
+    customer --> uc9
+    staff --> uc9
 
     uc2 -.->|"Includes"| uc1
 
@@ -52,6 +56,7 @@ flowchart LR
 | [UC6 - Consult Pizza Preparation Feed](./pizza-preparation-feed.md)            | `GET /pizza-queue?status`                         | EMPLOYEE, MANAGER (`orders:queue:read`)                                     | 200 OK                         | `pizza-preparation-feed.md` |
 | [UC7 - Start a Pizza Preparation](./start-preparation.md) | `POST /pizza-queue/{workItemId}/start` + `Idempotency-Key` | EMPLOYEE, MANAGER (`preparations:start`) | 201 Created, 200 OK on a retry | `start-preparation.md` |
 | [UC8 - Record the Progress of a Pizza](./record-progress.md) | `POST /pizza-queue/{workItemId}/assembly/end`, `/cooking/start`, `/cooking/end` + `Idempotency-Key`; `GET /pizza-queue/{workItemId}/execution` | EMPLOYEE, MANAGER (`preparations:progress`; the read, `orders:queue:read`) | 200 OK | `record-progress.md` |
+| [UC9 - Follow an Order to Pizza Readiness](./order-workspace.md) | Pages `/order`, `/my-orders`, `/orders`, `/pizza-queue`, `/visualization3d` | As in each page | - | `order-workspace.md` |
 
 ## Order and Pizza States
 
@@ -96,6 +101,10 @@ stateDiagram-v2
 ### Execution Progress (BCK17)
 
 The end of the assembly and the start and end of the cooking are recorded one at a time, each compared with the plan. One oven slot holds one pizza and one employee has one open assembly at a time. States, sequence, rules, errors and tests are in [UC8 - Record the Progress of a Pizza](./record-progress.md).
+
+### Order and Execution Workspace (WEB08)
+
+The pages of the Web Application follow an order from its submission to the readiness of its pizzas, and link each pizza to its plan, its execution and the 3D viewer. Pages, sequence, rules and tests are in [UC9 - Follow an Order to Pizza Readiness](./order-workspace.md).
 
 ## Identifiers
 

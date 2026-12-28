@@ -8,6 +8,7 @@ import {
   attachEmployeeMarkers,
   canvasLabel,
 } from './animations/employee-markers.js';
+import { attachSelectedPizza } from './animations/selected-pizza.js';
 import { kitchenOvenAnchors, ovenAnchors } from './oven-geometry.js';
 import { lineAnchors } from './line-geometry.js';
 
@@ -19,8 +20,18 @@ import { lineAnchors } from './line-geometry.js';
  * `onReady(playback)` runs once the animations listen to the playback: a plan
  * loaded before that would not be animated.
  */
-export default function LineAnimations({ playback, line, onReady }) {
+export default function LineAnimations({
+  playback,
+  line,
+  pizzaId = null,
+  onReady,
+}) {
   const groupRef = useRef(null);
+  // Another selection must not detach the animations of the plan being played.
+  const pizzaIdRef = useRef(pizzaId);
+  useEffect(() => {
+    pizzaIdRef.current = pizzaId;
+  }, [pizzaId]);
 
   useEffect(() => {
     const group = groupRef.current;
@@ -106,11 +117,18 @@ export default function LineAnimations({ playback, line, onReady }) {
       makeLabel: (text, colour) => canvasLabel(text, colour, CanvasTexture),
     });
 
+    const detachSelected = attachSelectedPizza({
+      playback,
+      actors,
+      pizzaId: () => pizzaIdRef.current,
+    });
+
     // Everything listens now: a plan waiting for the scene can start.
     playback.attachScene();
     onReady?.(playback);
 
     return () => {
+      detachSelected();
       detachMarkers();
       detachOvens();
       group.remove(panel);

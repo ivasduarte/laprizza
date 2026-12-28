@@ -65,9 +65,8 @@ test.describe('Kitchen Configuration Page E2E', () => {
       page.click('button[type="submit"]'),
     ]);
 
-    // Not in the menu (always behind the ☰ button)...
-    const nav = page.locator('.layout-nav');
-    await nav.getByRole('button', { name: /open menu/i }).click();
+    // Not in the menu...
+    const nav = page.getByRole('navigation', { name: 'Primary navigation' });
     await expect(
       nav.getByRole('link', { name: 'Shared resources' })
     ).toBeVisible();

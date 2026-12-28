@@ -57,9 +57,14 @@ The use cases are described in the [Use Case Views](../../analysis/use-case-view
 | `allergens:read`, `allergens:write` | - | - | - | ✅ | - |
 | `stock:read` | - | - | ✅ | ✅ | - |
 | `stock:read:inactive`, `stock:write` | - | - | - | ✅ | - |
-| `kitchen:read`, `kitchen:write` | - | - | - | ✅ | - |
+| `kitchen:read` | - | - | ✅ | ✅ | - |
+| `kitchen:write` | - | - | - | ✅ | - |
 | `forecasts:read`, `forecasts:write`, `suppliers:read`, `suppliers:import`, `planning:execute` | - | - | - | ✅ | - |
+| `orders:create`, `orders:read:own` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `orders:read`, `orders:queue:read` | - | - | ✅ | ✅ | - |
 | `preparations:start`, `preparations:progress` | - | - | ✅ | ✅ | - |
+| `plans:read` | - | - | ✅ | ✅ | - |
+| `plans:generate`, `plans:save`, `plans:activate` | - | - | - | ✅ | - |
 | `resources:read` | - | ✅ | ✅ | ✅ | ✅ |
 | `resources:write` | - | - | - | - | ✅ |
 | `users:read`, `users:create`, `users:manage`, `users:invite`, `roles:assign:*` | - | - | - | - | ✅ |
@@ -79,6 +84,9 @@ All paths are under `/api/v2` (current version). `/api/v1` is a deprecated alias
 | `/allergens` | `allergens:read` | `allergens:write` |
 | `/stock` | `stock:read` (active products); `stock:read:inactive` with `includeInactive=true` | `stock:write` |
 | `/kitchen-configurations`, `/assembly-line-configurations` | `kitchen:read` | `kitchen:write` |
+| `/orders` | `orders:read` (list); `orders:read:own` (one order; other people's orders need `orders:read`) | `orders:create` |
+| `/pizza-queue` | `orders:queue:read` | `preparations:start`, `preparations:progress` |
+| `/preparation-plans`, `/preparation-plans/amendments`, `/preparation-plans/missing-work` | `plans:read` | `plans:generate`, `plans:save`, `plans:activate` |
 | `/forecasts`, `/supplier-scenarios` | `forecasts:read`, `suppliers:read` | `forecasts:write`, `suppliers:import` |
 | `/planning`, `/ai-data` | `planning:execute` | `planning:execute` |
 | `/shared-resources` | `resources:read` | `resources:write` |

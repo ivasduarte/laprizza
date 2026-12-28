@@ -14,6 +14,7 @@ import {
 import PlanNotes from '../visualization3d/plan/plan-notes.jsx';
 import ModeSwitch from '../visualization3d/operational/mode-switch.jsx';
 import OperationalPanel from '../visualization3d/operational/operational-panel.jsx';
+import SelectedPizzaNote from '../visualization3d/operational/selected-pizza-note.jsx';
 import { KitchenMode } from '../visualization3d/operational/operational-mode.js';
 import { useOperationalMode } from '../visualization3d/operational/use-operational-mode.js';
 
@@ -37,13 +38,15 @@ import { useOperationalMode } from '../visualization3d/operational/use-operation
  * active one, and plays the plan. The parent changes the key to show another plan, and passes in
  * `latestKitchen` that configuration as last read. If its resources change, the kitchen is loaded
  * again and the viewer blocks the plan. The plan, its notes and its `planDetails` belong to the
- * demonstration mode: the operational mode only shows the Active plan.
+ * demonstration mode: the operational mode only shows the Active plan. `pizzaId` is the pizza to
+ * highlight in either mode (WEB08).
  */
 export default function KitchenViewer({
   withPlayback = false,
   plan = null,
   latestKitchen = null,
   planDetails = null,
+  pizzaId = null,
 }) {
   const { t } = useTranslation();
   const {
@@ -113,6 +116,13 @@ export default function KitchenViewer({
           mode={operational.mode}
           unavailable={operational.unavailable}
           onChange={operational.setMode}
+        />
+      )}
+      {withPlayback && pizzaId && (
+        <SelectedPizzaNote
+          pizzaId={pizzaId}
+          operational={isOperational}
+          plan={isOperational ? operational.plan : plan}
         />
       )}
       <div
@@ -225,6 +235,7 @@ export default function KitchenViewer({
               assemblyLine={assemblyLine}
               playback={playback}
               mode={operational.mode}
+              pizzaId={pizzaId}
               onPlaybackReady={operational.onPlaybackReady}
             />
           </ErrorBoundary>
@@ -236,6 +247,7 @@ export default function KitchenViewer({
           plan={operational.plan}
           unavailable={operational.unavailable}
           playback={playback}
+          pizzaId={pizzaId}
         />
       )}
     </>

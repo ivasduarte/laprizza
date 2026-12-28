@@ -11,7 +11,7 @@ import { QUEUE_REFRESH_MS } from '../order-views.js';
 import { createTransitionKeys, nextTransition } from './pizza-progress.js';
 
 /** Read until the pizza is cooked: after that its execution does not change here. */
-const executionQuery = (workItemId) =>
+export const executionQuery = (workItemId) =>
   getGetPizzaQueueWorkItemIdExecutionQueryOptions(workItemId, {
     query: {
       refetchInterval: ({ state }) =>

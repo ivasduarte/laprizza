@@ -18,6 +18,7 @@ import { useSpecialPizza } from './plan/use-special-pizza.js';
  * Animated kitchen (VIS08) with the preparation plan of `?plan=<id>` (WEB11.5), so a plan can be
  * linked and reloaded. Without one the viewer shows the active kitchen and no plan. A special pizza
  * simulation (WEB11.7) takes the place of the plan until it is left; it is never stored.
+ * `?pizza=<id>` highlights the pizza chosen in its order (WEB08).
  */
 export default function Visualization3dPage() {
   const { t } = useTranslation();
@@ -102,6 +103,7 @@ export default function Visualization3dPage() {
           withPlayback
           plan={shown}
           latestKitchen={kitchen.data ?? null}
+          pizzaId={searchParams.get('pizza')}
           planDetails={
             shown && (
               <details className="viewer-plan-details">

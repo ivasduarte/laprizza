@@ -4,7 +4,8 @@ import { test, expect } from './support/test.js';
  * WEB11.2 preparation plan tab of the AI page (mocked API): shows the queue and the kitchen the
  * plan will use, and generates a proposal once, also when the first attempt gets no answer.
  */
-const API = '**/api/*';
+// Not '**/api/*': it also matches the modules that Vite serves from /src/api.
+const API = '**/api/v2';
 const ORDER_ID = '6b2af70fc5da8948b67aba32';
 const PIZZA_ID = `${ORDER_ID}-0-0`;
 const KITCHEN_ID = '6b2ff59d0f9c0e0652acb874';

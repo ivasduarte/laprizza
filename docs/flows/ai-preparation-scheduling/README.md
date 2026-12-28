@@ -20,16 +20,19 @@ flowchart LR
     uc1(["UC1 - Propose a Preparation Plan"])
     uc2(["UC2 - Request a Schedule from the AI Service"])
     uc3(["UC3 - Compare with the Exhaustive Search"])
+    uc4(["UC4 - Measure the Complexity of Exhaustive Sequencing (AI10)"])
+    dev(["Developer<br/>[Person]"])
 
     manager --> uc1
     be -->|"Service key (push)"| uc2
     uc1 -.->|"Includes"| uc2
     uc3 -.->|"Extends"| uc1
     uc2 --> ai
+    dev --> uc4
 
     classDef person fill:#08427b,stroke:#073b6f,color:#fff
     classDef container fill:#438dd5,stroke:#3c7fc0,color:#fff
-    class manager person
+    class manager,dev person
     class be,ai container
 ```
 
@@ -42,6 +45,7 @@ The use cases are described in the [Use Case Views](../../analysis/use-case-view
 | [UC1 - Propose a Preparation Plan](./propose-schedule.md) | `POST /planning/schedule` → `POST /service/schedule` | MANAGER (`planning:execute`) | 200 OK, plan (proposal, not saved) | `propose-schedule.md` |
 | [UC2 - Request a Schedule from the AI Service](./request-schedule.md) | `POST /service/schedule` | Back end (`X-Api-Key`) | 200 OK, plan | `request-schedule.md` |
 | UC3 - Compare with the Exhaustive Search | `POST /planning/schedule` with `algorithm.name: "exhaustive"` | MANAGER | 200 OK, plan with `algorithm.search` | Same flow as UC1, see [propose-schedule.md](./propose-schedule.md) |
+| [UC4 - Measure the Complexity of Exhaustive Sequencing](./exhaustive-sequencing.md) | Command `swipl benchmark/ai10_benchmark.pl` | Developer | `benchmark/results.md`, `results.csv` | `exhaustive-sequencing.md` |
 
 UC3 is the same request as UC1 with another algorithm, so it is not drawn again. The page of the Web Application generates stored plans instead (`POST /preparation-plans`), see [Planning Data and Viewer Timeline Integration](../planning-viewer-integration/README.md).
 
@@ -137,6 +141,7 @@ Without any available employee or oven the instance is invalid (422 `AI_INVALID_
 | [ADR-0020](../../adr/0020-planning-snapshot-as-the-data-contract-with-the-ai-service.md) | Planning snapshot as the data contract (push with service key) | Accepted |
 | [ADR-0033](../../adr/0033-mock-based-unit-testing.md) | Mock-based unit testing with `node:test` | Accepted |
 | [ADR-0053](../../adr/0053-permission-based-authorization-matrix.md) | Permission-based authorization matrix (`planning:execute`) | Accepted |
+| [ADR-0068](../../adr/0068-streamed-exhaustive-enumeration-with-a-shared-decoder.md) | Streamed exhaustive enumeration with a shared decoder (AI10) | Proposed |
 
 ## Notation key
 

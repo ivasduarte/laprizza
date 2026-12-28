@@ -5,7 +5,8 @@ import { test, expect } from './support/test.js';
  * versioned save, supplier import with dry-run rejection and confirmation, and no duplicate
  * submission of a calculation.
  */
-const API = '**/api/*';
+// Not '**/api/*': it also matches the modules that Vite serves from /src/api.
+const API = '**/api/v2';
 const MARGHERITA = 'de01b000000000000000000b';
 const WATER = 'de01b00000000000000000dd';
 const MOZZ = 'de01b0000000000000000003';

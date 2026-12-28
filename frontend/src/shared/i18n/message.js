@@ -389,8 +389,38 @@ const baseMessages = {
         allStatuses: 'All states',
         search: 'Filter',
         empty: 'No orders match the filters.',
-        executionPending:
-          'Execution records of each pizza (start, progress and completion) will be shown here when preparation execution is available.',
+      },
+      tracking: {
+        title: 'Preparation of each pizza',
+        choose: 'Choose a pizza to see its plan and execution.',
+        execution: 'Execution',
+        notStarted: 'Not started',
+        activity: 'Activity',
+        planVersion: 'Plan version',
+        planned: 'Planned',
+        actual: 'Actual',
+        difference: 'Difference',
+        stage: { assembly: 'Assembly', cooking: 'Cooking' },
+        activityStatus: {
+          PLANNED: 'Planned',
+          IN_PROGRESS: 'In progress',
+          COMPLETED: 'Finished',
+        },
+        departure: {
+          DIFFERENT_EMPLOYEE: 'Another employee',
+          DIFFERENT_OVEN: 'Another oven',
+          DIFFERENT_SLOT: 'Another oven slot',
+        },
+        planFailed: 'The active plan could not be loaded.',
+        notInActivePlan:
+          'This pizza is not in the active plan, so it cannot be shown in the 3D kitchen.',
+        openViewer: 'See this pizza in the 3D kitchen',
+        viewer: {
+          selected: 'Selected pizza:',
+          choosePlan: 'Choose its plan to see it here.',
+          highlighted: 'It is highlighted while it appears in the playback.',
+          notInPlan: 'It is not in the plan on screen.',
+        },
       },
       start: {
         action: 'Preparation',
@@ -1151,8 +1181,38 @@ const baseMessages = {
         allStatuses: 'Todos os estados',
         search: 'Filtrar',
         empty: 'Nenhuma encomenda corresponde aos filtros.',
-        executionPending:
-          'Os registos de execução de cada pizza (início, progresso e conclusão) vão aparecer aqui quando a execução da preparação estiver disponível.',
+      },
+      tracking: {
+        title: 'Preparação de cada pizza',
+        choose: 'Escolha uma pizza para ver o plano e a execução.',
+        execution: 'Execução',
+        notStarted: 'Por iniciar',
+        activity: 'Atividade',
+        planVersion: 'Versão do plano',
+        planned: 'Previsto',
+        actual: 'Real',
+        difference: 'Diferença',
+        stage: { assembly: 'Montagem', cooking: 'Cozedura' },
+        activityStatus: {
+          PLANNED: 'Prevista',
+          IN_PROGRESS: 'Em curso',
+          COMPLETED: 'Terminada',
+        },
+        departure: {
+          DIFFERENT_EMPLOYEE: 'Outro funcionário',
+          DIFFERENT_OVEN: 'Outro forno',
+          DIFFERENT_SLOT: 'Outra posição do forno',
+        },
+        planFailed: 'Não foi possível carregar o plano ativo.',
+        notInActivePlan:
+          'Esta pizza não está no plano ativo, por isso não pode ser mostrada na cozinha 3D.',
+        openViewer: 'Ver esta pizza na cozinha 3D',
+        viewer: {
+          selected: 'Pizza selecionada:',
+          choosePlan: 'Escolha o plano dela para a ver aqui.',
+          highlighted: 'Fica destacada enquanto aparece na reprodução.',
+          notInPlan: 'Não está no plano apresentado.',
+        },
       },
       start: {
         action: 'Preparação',

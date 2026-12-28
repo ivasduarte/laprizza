@@ -23,9 +23,15 @@ import './operational.css';
  * BCK17: the started pizzas and the next transition of each one. Nothing is sent without a
  * confirmation of the user, and the events of the viewer are never sent.
  *
- * @param {{plan: object|null, unavailable: string|null, playback: object|null}} props
+ * @param {{plan: object|null, unavailable: string|null, playback: object|null,
+ *   pizzaId?: string|null}} props - `pizzaId`: pizza to highlight (WEB08).
  */
-export default function OperationalPanel({ plan, unavailable, playback }) {
+export default function OperationalPanel({
+  plan,
+  unavailable,
+  playback,
+  pizzaId = null,
+}) {
   const { t } = useTranslation();
   const mt = useMenuText();
   const titleRef = useRef(null);
@@ -94,7 +100,15 @@ export default function OperationalPanel({ plan, unavailable, playback }) {
               {started.map(({ row, execution }) => {
                 const failed = progress.failed.has(row.workItemId);
                 return (
-                  <tr key={row.workItemId}>
+                  <tr
+                    key={row.workItemId}
+                    className={
+                      row.workItemId === pizzaId ? 'is-selected' : undefined
+                    }
+                    aria-current={
+                      row.workItemId === pizzaId ? 'true' : undefined
+                    }
+                  >
                     <td>{row.acceptanceSeq}</td>
                     <td>
                       <strong>{mt(row.item?.pizza?.name)}</strong> —{' '}
