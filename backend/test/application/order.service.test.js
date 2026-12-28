@@ -33,7 +33,6 @@ function setup(overrides = {}) {
       async (key) => [...stored.values()].find((o) => o.submissionKey === key) ?? null,
     ),
     findById: mock.fn(async (id) => stored.get(String(id)) ?? null),
-    existsById: mock.fn(async (id) => stored.has(String(id))),
     create: mock.fn(async (data) => {
       stored.set(String(data._id), data);
       return data;
@@ -182,6 +181,30 @@ test('submit: an abandoned reservation (no order, old) is taken over', async () 
     'M07',
     abandoned,
   ]);
+});
+
+test('BCK18: a marker released by its completed order is reused, even if it was not freed', async () => {
+  const holder = {
+    orderId: '650000000000000000000099',
+    submissionKey: 'other',
+    reservedAt: new Date(NOW - 1000),
+  };
+  const submitAfter = (releasedAt) => {
+    const context = setup({
+      markerRepository: {
+        reserve: mock.fn(async () => null),
+        findByCode: mock.fn(async () => ({ _id: 'M07', active: holder })),
+        takeOver: mock.fn(async (code, _old, reservation) => ({ _id: code, active: reservation })),
+      },
+    });
+    context.orderRepository.findById = mock.fn(async () => ({
+      _id: holder.orderId,
+      deliveryMarker: { code: 'M07', releasedAt },
+    }));
+    return context.service.submit(CUSTOMER, COMMAND, KEY);
+  };
+  await assert.rejects(submitAfter(null), { code: 'ORDER_MARKER_IN_USE' });
+  assert.equal((await submitAfter(NOW)).order.deliveryMarker, 'M07');
 });
 
 test('submit: a recent reservation is not taken over (the other submission may still be running)', async () => {

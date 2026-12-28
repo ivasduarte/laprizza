@@ -212,6 +212,7 @@ const PROGRESS = {
       differences: null,
     },
   ],
+  completedAt: null,
 };
 const READ = `/pizza-queue/${PIZZA}/execution`;
 const END_BODY = { executionId: EXECUTION.id };

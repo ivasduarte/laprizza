@@ -51,6 +51,7 @@ import planningRouterFactory, {
   createDefaultSchedulePlanningService,
 } from './api/planning/planning.routes.js';
 import preparationExecutionsRouterFactory from './api/preparation-executions/preparation-executions.routes.js';
+import executionHistoryRouterFactory from './api/preparation-executions/execution-history.routes.js';
 import ordersRouterFactory, { pizzaQueueRouterFactory } from './api/orders/orders.routes.js';
 import preparationPlansRouterFactory from './api/preparation-plans/preparation-plans.routes.js';
 import planAmendmentsRouterFactory from './api/plan-amendments/plan-amendments.routes.js';
@@ -61,6 +62,7 @@ import * as defaultPizzaComponentTypeRepository from './infrastructure/pizza-com
 import { createPreparationExecutionService } from './application/preparation-execution/preparation-execution.service.js';
 import { createListExecutions } from './application/preparation-execution/execution-port.js';
 import { createActivityProgressService } from './application/preparation-execution/activity-progress.service.js';
+import { createExecutionHistoryService } from './application/preparation-execution/execution-history.service.js';
 import { createActivationChecks } from './application/preparation-plan/activation-checks.js';
 import { createPlanningAlertNotifier } from './application/preparation-plan/planning-alert-notifier.service.js';
 import { createPlanningAlertService } from './application/preparation-plan/planning-alert.service.js';
@@ -424,9 +426,18 @@ export function createApp(config = loadConfig(), repos = {}) {
   const listExecutions = createListExecutions({ orderRepository: repos.orderRepository });
   const loadKitchenConfiguration = async () =>
     toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration());
+  const executionHistoryService =
+    repos.executionHistoryService ??
+    createExecutionHistoryService({
+      orderRepository: repos.orderRepository,
+      planRepository: repos.preparationPlanRepository,
+      markerRepository: repos.deliveryMarkerRepository,
+    });
+  api.use('/preparation-executions', executionHistoryRouterFactory({ executionHistoryService }));
   api.use(
     '/pizza-queue',
     preparationExecutionsRouterFactory({
+      executionHistoryService,
       preparationExecutionService:
         repos.preparationExecutionService ??
         createPreparationExecutionService({

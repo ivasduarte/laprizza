@@ -11,6 +11,7 @@ flowchart LR
     guest(["Guest<br/>[Person]"])
     customer(["Customer<br/>[Person]"])
     staff(["Restaurant Staff / Manager<br/>[Person]"])
+    manager(["LaPrizza Manager<br/>[Person]"])
 
     uc1(["UC1 - Quote Order"])
     uc2(["UC2 - Submit (Confirm) Order"])
@@ -21,6 +22,9 @@ flowchart LR
     uc7(["UC7 - Start a Pizza Preparation (BCK16)"])
     uc8(["UC8 - Record the Progress of a Pizza (BCK17)"])
     uc9(["UC9 - Follow an Order to Pizza Readiness (WEB08)"])
+    uc10(["UC10 - Complete a Pizza (BCK18)"])
+    uc11(["UC11 - Consult the Preparation History (BCK18)"])
+    uc12(["UC12 - Correct a Completed Execution (BCK18)"])
 
     guest --> uc1
     guest --> uc2
@@ -34,6 +38,9 @@ flowchart LR
     staff --> uc6
     staff --> uc7
     staff --> uc8
+    staff --> uc10
+    manager --> uc11
+    manager --> uc12
     guest --> uc9
     customer --> uc9
     staff --> uc9
@@ -41,7 +48,7 @@ flowchart LR
     uc2 -.->|"Includes"| uc1
 
     classDef person fill:#08427b,stroke:#073b6f,color:#fff
-    class guest,customer,staff person
+    class guest,customer,staff,manager person
 ```
 
 ## Diagrams
@@ -57,10 +64,13 @@ flowchart LR
 | [UC7 - Start a Pizza Preparation](./start-preparation.md) | `POST /pizza-queue/{workItemId}/start` + `Idempotency-Key` | EMPLOYEE, MANAGER (`preparations:start`) | 201 Created, 200 OK on a retry | `start-preparation.md` |
 | [UC8 - Record the Progress of a Pizza](./record-progress.md) | `POST /pizza-queue/{workItemId}/assembly/end`, `/cooking/start`, `/cooking/end` + `Idempotency-Key`; `GET /pizza-queue/{workItemId}/execution` | EMPLOYEE, MANAGER (`preparations:progress`; the read, `orders:queue:read`) | 200 OK | `record-progress.md` |
 | [UC9 - Follow an Order to Pizza Readiness](./order-workspace.md) | Pages `/order`, `/my-orders`, `/orders`, `/pizza-queue`, `/visualization3d` | As in each page | - | `order-workspace.md` |
+| [UC10 - Complete a Pizza](./complete-preparation.md) | `POST /pizza-queue/{workItemId}/complete` + `Idempotency-Key` | EMPLOYEE, MANAGER (`preparations:progress`) | 200 OK | `complete-preparation.md` |
+| [UC11 - Consult the Preparation History](./execution-history.md#uc11---consult-the-history) | `GET /preparation-executions`, `GET /preparation-executions/{executionId}` | MANAGER (`executions:read`) | 200 OK | `execution-history.md` |
+| [UC12 - Correct a Completed Execution](./execution-history.md#uc12---correct-a-completed-execution) | `POST /preparation-executions/{executionId}/corrections` + `Idempotency-Key` | MANAGER (`executions:correct`) | 200 OK | `execution-history.md` |
 
 ## Order and Pizza States
 
-Only the transition to `CONFIRMED` and the `QUEUED` work items are produced by BCK12. `ORDER_TRANSITIONS` and `WORK_ITEM_TRANSITIONS` (`order.domain.js`) list every permitted transition: BCK16 implements the start; the completion belongs to BCK18, which is not implemented yet. The progress (BCK17) changes neither status. `deriveOrderStatus` computes the preparation state from the work items (for the start of a pizza, through `orderStatusAfterStart`): one ready pizza never makes a multi-pizza order ready.
+Only the transition to `CONFIRMED` and the `QUEUED` work items are produced by BCK12. `ORDER_TRANSITIONS` and `WORK_ITEM_TRANSITIONS` (`order.domain.js`) list every permitted transition: BCK16 implements the start and BCK18 the completion. The progress (BCK17) changes neither status. `deriveOrderStatus` computes the preparation state from the work items (for the start of a pizza, through `orderStatusAfterStart`): one ready pizza never makes a multi-pizza order ready.
 
 ```mermaid
 stateDiagram-v2
@@ -106,6 +116,10 @@ The end of the assembly and the start and end of the cooking are recorded one at
 
 The pages of the Web Application follow an order from its submission to the readiness of its pizzas, and link each pizza to its plan, its execution and the 3D viewer. Pages, sequence, rules and tests are in [UC9 - Follow an Order to Pizza Readiness](./order-workspace.md).
 
+### Completion, History and Corrections (BCK18)
+
+A cooked pizza is completed by the staff. The last pizza makes the order `READY` and releases its marker, in one write: see [UC10 - Complete a Pizza](./complete-preparation.md). The Manager searches the history of the executions and corrects the completed ones, keeping the old values: see [UC11 and UC12](./execution-history.md).
+
 ## Identifiers
 
 | Identifier          | Format                                      | Notes                                                                                                      |
@@ -132,9 +146,9 @@ The pages of the Web Application follow an order from its submission to the read
 
 | Layer          | Files                                                                                                                                                                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Domain         | `src/domain/orders/order.domain.js`, `delivery-marker.domain.js`, `order-errors.js`, `src/domain/preparation-execution/` (`preparation-execution`, `activity-progress`, `oven-slot`, `assembly-employee`, `reservation`)                                                                                                                                                  |
-| Application    | `src/application/orders/order.service.js`, `pizza-queue.service.js`, `order.dto.js`, `src/application/preparation-execution/` (`preparation-execution`, `activity-progress`, `oven-slot`, `assembly-employee`, `reservation`)                                                                                                                                                  |
+| Domain         | `src/domain/orders/order.domain.js`, `delivery-marker.domain.js`, `order-errors.js`, `src/domain/preparation-execution/` (`preparation-execution`, `activity-progress`, `execution-completion`, `execution-correction`, `oven-slot`, `assembly-employee`, `reservation`) |
+| Application    | `src/application/orders/order.service.js`, `pizza-queue.service.js`, `order.dto.js`, `src/application/preparation-execution/` (`preparation-execution`, `activity-progress`, `execution-history`, `oven-slot`, `assembly-employee`, `reservation`)                                                                                                                                                  |
 | Infrastructure | `src/infrastructure/orders/order.model.js`, `order.repository.js`, `delivery-marker.model.js`, `delivery-marker.repository.js`, `counter.model.js`, `counter.repository.js`, `order-catalogue.repository.js`, `guest-order-token.js`, `src/infrastructure/preparation-execution/` (`oven-slot`, `assembly-employee`, `reservation`) |
-| API            | `src/api/orders/orders.routes.js`, `orders.controller.js`, `orders.openapi.js`, `src/api/preparation-executions/preparation-executions.routes.js`, `preparation-executions.controller.js`, `preparation-executions.openapi.js`                                                                                                                                                       |
-| Migration      | `migrations/bck12-orders.js` (indexes, markers M01..M99, `pizzaQueue` counter), `migrations/bck16-preparation-executions.js` (index on `workItems.id`). BCK17 needs none: `ovenSlots` and `assemblyEmployees` are created on their first use                                                                                                                                                       |
-| Tests          | `test/domain/order.domain.test.js`, `test/domain/delivery-marker.domain.test.js`, `test/application/order.service.test.js`, `test/application/preparation-execution.service.test.js`, `test-integration/infrastructure/preparation-execution.integration.test.js`, `test/api/api.orders.test.js`, `test/api/api.preparation-executions.test.js`, `test-integration/infrastructure/preparation-execution-api.integration.test.js`, `test/infrastructure/order.repository.test.js`, `test-integration/infrastructure/order.repository.integration.test.js`, `test-flows/orders-test-flow.http`, `test-flows/preparation-execution-test-flow.http`. BCK17: see [its tests](./record-progress.md#tests-by-acceptance-criterion)                                        |
+| API            | `src/api/orders/orders.routes.js`, `orders.controller.js`, `orders.openapi.js`, `src/api/preparation-executions/preparation-executions.routes.js`, `preparation-executions.controller.js`, `preparation-executions.openapi.js`, `execution-history.routes.js`, `execution-history.controller.js`, `execution-history.openapi.js`                                                                                                                                                       |
+| Migration      | `migrations/bck12-orders.js` (indexes, markers M01..M99, `pizzaQueue` counter), `migrations/bck16-preparation-executions.js` (index on `workItems.id`). BCK17 needs none: `ovenSlots` and `assemblyEmployees` are created on their first use. `migrations/bck18-execution-history.js` (indexes of the history; existing orders do not change)                                                                                                                                                       |
+| Tests          | `test/domain/order.domain.test.js`, `test/domain/delivery-marker.domain.test.js`, `test/application/order.service.test.js`, `test/application/preparation-execution.service.test.js`, `test-integration/infrastructure/preparation-execution.integration.test.js`, `test/api/api.orders.test.js`, `test/api/api.preparation-executions.test.js`, `test-integration/infrastructure/preparation-execution-api.integration.test.js`, `test/infrastructure/order.repository.test.js`, `test-integration/infrastructure/order.repository.integration.test.js`, `test-flows/orders-test-flow.http`, `test-flows/preparation-execution-test-flow.http`. BCK17: see [its tests](./record-progress.md#tests-by-acceptance-criterion). BCK18: see [the completion](./complete-preparation.md#tests-by-acceptance-criterion) and [the history](./execution-history.md#tests-by-acceptance-criterion)                                        |

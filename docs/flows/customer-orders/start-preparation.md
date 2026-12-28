@@ -31,9 +31,9 @@ The answer is 201 with the execution (`id`, `workItemId`, `planVersion`, `starte
 | ----- | ------- | ------------ | ----------- |
 | **BCK16** (this document) | Start of the assembly: execution id, plan version, start time, responsible user, actual employee, departures and reason. Deducts the stock. | Pizza `QUEUED` to `IN_PROGRESS`; order to `IN_PREPARATION` | Implemented |
 | **BCK17** | Progress: end of the assembly, and the cooking with its oven, slot and times | None: the pizza is already `IN_PROGRESS` | Implemented: [UC8 - Record the Progress of a Pizza](./record-progress.md) |
-| **BCK18** | Completion of the pizza | Pizza `IN_PROGRESS` to `COMPLETED`; order to `READY` when every pizza is completed, which releases the delivery marker | Only the permitted transitions (`WORK_ITEM_TRANSITIONS`, `ORDER_TRANSITIONS`) |
+| **BCK18** | Completion of the pizza | Pizza `IN_PROGRESS` to `COMPLETED`; order to `READY` when every pizza is completed, which releases the delivery marker | Implemented: [UC10 - Complete a Pizza](./complete-preparation.md) |
 
-Until BCK18 exists, a started pizza stays `IN_PROGRESS`, also after its cooking has ended, and its order stays `IN_PREPARATION`. The planning reads the recorded activities as fixed work ([contract 2.1](../ai-preparation-scheduling/schedule-contract.md#21-execution-of-a-started-pizza)).
+A started pizza stays `IN_PROGRESS`, also after its cooking has ended, until it is completed (BCK18); its order stays `IN_PREPARATION` until its last pizza is completed. The planning reads the recorded activities as fixed work ([contract 2.1](../ai-preparation-scheduling/schedule-contract.md#21-execution-of-a-started-pizza)).
 
 ## States
 
@@ -278,4 +278,4 @@ One open assembly per employee (BCK17) is covered by `assembly-employee.*` tests
 
 The start dialog is covered by `start-pizza.test.js` (front end): request, departures, reason, busy employee, double click and texts in both languages.
 
-The flow is `test-flows/preparation-execution-test-flow.http`. It creates its own order and leaves the stock as it was, so it can be repeated. It replaces the Active plan, ends the assemblies that its employee had open, and its pizza stays `IN_PROGRESS` until BCK18: agree with the team before running it on the shared database.
+The flow is `test-flows/preparation-execution-test-flow.http`. It creates its own order and leaves the stock as it was, so it can be repeated. It replaces the Active plan, ends the assemblies that its employee had open, and its pizza stays `IN_PROGRESS`, not completed: agree with the team before running it on the shared database.

@@ -162,6 +162,7 @@ describe('BCK17 activity progress service', () => {
       'workItemId',
       'planVersion',
       'activities',
+      'completedAt',
     ]);
     const [assembly] = assembled.execution.activities;
     assert.deepEqual([assembly.endedAt, assembly.endedBy], [at(55), 'user-2']);
@@ -484,6 +485,13 @@ describe('BCK17 activity progress service', () => {
     await assert.rejects(service.findExecution('p1'), { status: 404, code: 'EXECUTION_NOT_FOUND' });
     state.order = null;
     await assert.rejects(service.findExecution('p1'), { status: 404, code: 'PIZZA_NOT_FOUND' });
+  });
+
+  it('says when the pizza was completed (BCK18)', async () => {
+    const { state, service } = await setupCooking();
+    assert.equal((await service.endCooking(input('e1'))).execution.completedAt, null);
+    state.order.workItems[0].execution.completion = { completedAt: at(140), completedBy: 'u' };
+    assert.deepEqual((await service.findExecution('p1')).completedAt, at(140));
   });
 
   it('does not hide a missing plan as a refusal of the event', async () => {

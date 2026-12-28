@@ -20,4 +20,9 @@ export interface PizzaExecutionProgress {
      * @maxItems 2
      */
   activities: PizzaExecutionProgressActivitiesItem[];
+  /**
+     * Server clock. null until the pizza is completed.
+     * @nullable
+     */
+  completedAt: string | null;
 }

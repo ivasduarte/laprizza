@@ -16,13 +16,18 @@ const confirm = (page) =>
   dialog(page).getByRole('button', { name: 'Confirm', exact: true });
 
 test.describe('BCK17 progress from the pizza queue', () => {
-  test('the keyboard takes a pizza to the end of the cooking, one step at a time', async ({
+  test('the keyboard takes a pizza to its completion, one step at a time', async ({
     page,
   }) => {
     const { writes } = await mockBackend(page, OPERATOR);
     await page.goto('/pizza-queue');
 
-    for (const name of [/Finish assembly/, /Start cooking/, /Finish cooking/]) {
+    for (const name of [
+      /Finish assembly/,
+      /Start cooking/,
+      /Finish cooking/,
+      /Complete pizza/,
+    ]) {
       await expect(row(page).getByRole('button')).toHaveCount(1);
       await step(page, name).focus();
       await page.keyboard.press('Enter');
@@ -33,13 +38,36 @@ test.describe('BCK17 progress from the pizza queue', () => {
       await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     }
 
-    await expect(row(page)).toContainText('Cooked');
-    await expect(row(page).getByRole('button')).toHaveCount(0);
+    // BCK18: a completed pizza leaves the queue.
+    await expect(row(page)).toHaveCount(0);
     expect(writes.map(({ event, body }) => [event, body])).toEqual([
       ['assembly/end', { executionId: EXECUTION_ID }],
       ['cooking/start', { executionId: EXECUTION_ID, ...PLANNED_SLOT }],
       ['cooking/end', { executionId: EXECUTION_ID }],
+      ['complete', { executionId: EXECUTION_ID }],
     ]);
+  });
+
+  test('a cooked pizza waits for its completion, also after a refusal (BCK18)', async ({
+    page,
+  }) => {
+    const { state, recordElsewhere } = await mockBackend(page, OPERATOR);
+    recordElsewhere('assembly/end');
+    recordElsewhere('cooking/start', PLANNED_SLOT);
+    recordElsewhere('cooking/end');
+    await page.goto('/pizza-queue');
+    await expect(row(page)).toContainText('Cooked');
+    await step(page, /Complete pizza/).click();
+
+    state.refusal = 'ORDER_NOT_IN_PREPARATION';
+    await confirm(page).click();
+    await expect(dialog(page).getByRole('alert')).toContainText(
+      'not in preparation'
+    );
+    await confirm(page).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByText('Pizza completed.')).toBeVisible();
+    await expect(row(page)).toHaveCount(0);
   });
 
   test('a double click records one event', async ({ page }) => {

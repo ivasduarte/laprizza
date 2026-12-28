@@ -227,7 +227,8 @@ export function startCooking({
 }
 
 /**
- * BCK17: ends the cooking. The pizza stays IN_PROGRESS: its completion is BCK18.
+ * BCK17: ends the cooking. The pizza stays IN_PROGRESS until it is completed (BCK18, see
+ * completePizza).
  *
  * @param {object} input
  * @param {object|null} input.execution

@@ -12,6 +12,10 @@ import {
   preparationExecutionsSchemas,
 } from './preparation-executions/preparation-executions.openapi.js';
 import { preparationPlansPaths } from './preparation-plans/preparation-plans.openapi.js';
+import {
+  executionHistoryPaths,
+  executionHistorySchemas,
+} from './preparation-executions/execution-history.openapi.js';
 import { planAmendmentsPaths } from './plan-amendments/plan-amendments.openapi.js';
 import { externalAuthPaths } from './auth/external-auth.openapi.js';
 import { activationPaths } from './auth/activation.openapi.js';
@@ -1820,6 +1824,7 @@ const baseSpec = {
     ...planningPaths,
     ...ordersPaths,
     ...preparationExecutionsPaths,
+    ...executionHistoryPaths,
     ...preparationPlansPaths,
     ...planAmendmentsPaths,
     '/kitchen-configurations': {
@@ -2518,6 +2523,7 @@ const baseSpec = {
     schemas: {
       AdminUser: adminUserSchema,
       ...preparationExecutionsSchemas,
+      ...executionHistorySchemas,
       Error: {
         type: 'object',
         properties: {

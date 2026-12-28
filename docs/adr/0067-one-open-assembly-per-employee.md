@@ -55,7 +55,7 @@ flowchart TD
 ### Negative Consequences
 
 - Whoever forgets to record the end of an assembly cannot start another pizza until it is recorded. The queue page and the operational mode offer that step.
-- The end recorded late is the time of the record, not of the real end. Corrections belong to BCK18.
+- The end recorded late is the time of the record, not of the real end. The Manager can correct it after the pizza is completed ([ADR-0072](./0072-corrections-appended-to-the-corrected-execution.md)).
 - The limits of ADR-0066 also apply: up to 60 s blocked after a crash, and a process that stops for more than 60 s before storing the start can break the rule.
 
 ## Pros and Cons of the Options

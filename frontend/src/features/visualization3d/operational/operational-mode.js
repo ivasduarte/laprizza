@@ -81,13 +81,13 @@ export function reportingBlock(viewer, snapshotId) {
   return null;
 }
 
-const isCooked = ({ execution, transition }) =>
+const isCompleted = ({ execution, transition }) =>
   Number(Boolean(execution) && !transition);
 
 /**
- * Pizzas of the operational panel, by arrival, with the cooked ones last. They come only from the
- * pizza queue of the API, so a simulated pizza is never one of them. A cooked pizza stays while the
- * Active plan has it.
+ * Pizzas of the operational panel, by arrival, with the completed ones last. They come only from
+ * the pizza queue of the API, so a simulated pizza is never one of them. A completed pizza leaves
+ * the panel when the queue is read again.
  *
  * @param {object[]} queue - Rows of GET /pizza-queue.
  * @param {Map<string, object>} executions - By work item id.
@@ -112,7 +112,8 @@ export function operationalWork(queue, executions, plan) {
     )
     .sort(
       (a, b) =>
-        isCooked(a) - isCooked(b) || a.row.acceptanceSeq - b.row.acceptanceSeq
+        isCompleted(a) - isCompleted(b) ||
+        a.row.acceptanceSeq - b.row.acceptanceSeq
     );
   const waiting = queue.filter(
     (row) => row.status === 'QUEUED' && inPlan(row)

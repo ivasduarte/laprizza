@@ -51,6 +51,16 @@ export const features = [
     load: () => import('./orders/pizza-queue-page.jsx'),
   },
   {
+    // BCK18: history of the preparations and its corrections (GET /preparation-executions).
+    id: 'execution-history',
+    path: '/execution-history',
+    labelKey: 'nav.executionHistory',
+    navGroup: 'kitchen',
+    requiresAuth: true,
+    permission: 'executions:read',
+    load: () => import('./orders/history/execution-history-page.jsx'),
+  },
+  {
     id: 'login',
     path: '/login',
     labelKey: 'nav.login',

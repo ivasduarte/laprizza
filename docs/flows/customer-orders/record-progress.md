@@ -25,12 +25,12 @@ After the [start of a pizza](./start-preparation.md) (BCK16), the staff record t
 
 ## Boundary with BCK18
 
-BCK17 records what happened in the kitchen. It never changes the stock, the pizza status, the order status or the delivery marker: a cooked pizza stays `IN_PROGRESS`. What stays in BCK18:
+BCK17 records what happened in the kitchen. It never changes the stock, the pizza status, the order status or the delivery marker: a cooked pizza stays `IN_PROGRESS`. BCK18 does the rest:
 
-- Completion of the pizza (`IN_PROGRESS` to `COMPLETED`).
-- Order readiness (`READY` when every pizza is completed) and release of the delivery marker.
-- History of the executions.
-- Corrections of events already recorded. BCK17 has none: the time is always the one of the server and an event cannot be undone.
+- [Completion of the pizza](./complete-preparation.md) (`IN_PROGRESS` to `COMPLETED`), order readiness and release of the delivery marker.
+- [History of the executions and corrections](./execution-history.md) of a completed one. BCK17 has no corrections: the time is always the one of the server and an event cannot be undone.
+
+The execution that BCK17 returns has `completedAt`, which is `null` until the pizza is completed.
 
 ## States
 
@@ -175,8 +175,8 @@ Users with `preparations:progress` record the progress in two pages. Both use th
 
 | Module | Responsibility |
 | ------ | -------------- |
-| `pizza-progress.js` | Next step of a pizza (`nextTransition`), planned slot, delay (`planDelay`), idempotency keys and request |
-| `use-pizza-progress.js` | Reads the execution of each started pizza every 10 s until it is cooked |
+| `pizza-progress.js` | Next step of a pizza (`nextTransition`), the completion of BCK18 included, planned slot, delay (`planDelay`), idempotency keys and request |
+| `use-pizza-progress.js` | Reads the execution of each started pizza every 10 s until it is completed |
 | `pizza-progress-state.jsx`, `pizza-progress-action.jsx` | Current activity with its delay, and the button of the next step |
 | `confirm-transition-dialog.jsx` | The only component that sends an event |
 
@@ -216,4 +216,4 @@ flowchart TD
 
 The steps of the web application are covered by `pizza-progress.test.js` and `e2e/bck17-queue-progress.spec.js` (front end): next step, delay, keyboard, double click, refusal and permission. The planning is covered by `execution-port.test.js`.
 
-The flow is `test-flows/preparation-progress-test-flow.http`. It creates its own order and leaves no slot or employee occupied, so it can be repeated. It replaces the Active plan, ends the assemblies that its employee had open and leaves its pizzas `IN_PROGRESS`: agree with the team before running it on the shared database.
+The flow is `test-flows/preparation-progress-test-flow.http`. It creates its own order and leaves no slot or employee occupied, so it can be repeated. It replaces the Active plan, ends the assemblies that its employee had open and leaves its pizzas cooked but not completed: agree with the team before running it on the shared database.

@@ -68,6 +68,7 @@ const baseMessages = {
       myOrders: 'My orders',
       orders: 'Orders',
       pizzaQueue: 'Pizza queue',
+      executionHistory: 'Preparation history',
       groups: {
         kitchen: 'Kitchen',
         menu: 'Menu',
@@ -273,6 +274,7 @@ const baseMessages = {
         password_uppercase: 'Include at least one uppercase letter.',
         password_symbol:
           'Include at least one of these symbols: ! @ # $ % ^ & * . , - _ ?',
+        invalidPeriod: 'The end must be later than the start.',
         markerInvalid:
           'Use an uppercase M followed by two digits, from M01 to M99 (e.g. M07).',
         markerInUse:
@@ -389,6 +391,73 @@ const baseMessages = {
         allStatuses: 'All states',
         search: 'Filter',
         empty: 'No orders match the filters.',
+      },
+      history: {
+        title: 'Preparation history',
+        operational:
+          'Real preparations recorded by the kitchen. Playing a plan or a simulation never appears here.',
+        from: 'Started from',
+        to: 'Started before',
+        resource: 'Employee or oven',
+        allResources: 'All',
+        search: 'Filter',
+        empty: 'No preparations match the filters.',
+        unavailable: 'This preparation does not exist.',
+        noun_one: 'preparation',
+        noun_other: 'preparations',
+        startedAt: 'Started',
+        completedAt: 'Completed',
+        waiting: 'Waiting time',
+        queued: 'Before the assembly',
+        orderWaiting: 'Waiting time of the order',
+        markerAssigned: '{{marker}} (in use)',
+        markerReleased: '{{marker}} (released: {{time}})',
+        duration: 'Duration',
+        planned: 'planned: {{duration}}',
+        minutes: '{{minutes}} min {{seconds}} s',
+        seconds: '{{seconds}} s',
+        corrected: 'Corrected',
+        departureReason: 'Reason for departing from the plan',
+        openOrder: 'See the pizza in its order',
+        corrections: 'Corrections',
+        noCorrections: 'There are no corrections.',
+        correctedBy: '{{time}}, by {{user}}',
+        previous: 'Before',
+        current: 'After',
+        field: 'Field',
+        correct: 'Correct this preparation',
+        correctHint:
+          'Change only what was recorded wrongly. The old values are kept. The pizza, the order and the plan do not change.',
+        reason: 'Reason',
+        save: 'Save correction',
+        saved: 'Correction saved.',
+        fields: {
+          assembly: {
+            employeeId: 'Assembly: employee',
+            startedAt: 'Assembly: start',
+            endedAt: 'Assembly: end',
+          },
+          cooking: {
+            ovenId: 'Cooking: oven',
+            slot: 'Cooking: slot',
+            startedAt: 'Cooking: start',
+            endedAt: 'Cooking: end',
+          },
+        },
+        correctionErrors: {
+          PIZZA_NOT_COMPLETED: 'Only a completed pizza can be corrected.',
+          EXECUTION_CHANGED:
+            'Someone else has just corrected this preparation. Check the current values and correct again.',
+          CORRECTION_WITHOUT_CHANGES: 'Change at least one value.',
+          INVALID_CHRONOLOGY:
+            'The times must be in order: submission, assembly, cooking and completion.',
+          EMPLOYEE_NOT_FOUND:
+            'This employee is not in the kitchen of the plan.',
+          OVEN_NOT_FOUND: 'This oven is not in the kitchen of the plan.',
+          OVEN_SLOT_NOT_FOUND: 'The oven does not have this slot.',
+          IDEMPOTENCY_KEY_REUSED:
+            'This correction was already sent with other data. Check the current values.',
+        },
       },
       tracking: {
         title: 'Preparation of each pizza',
@@ -856,6 +925,7 @@ const baseMessages = {
       myOrders: 'As minhas encomendas',
       orders: 'Encomendas',
       pizzaQueue: 'Fila de pizzas',
+      executionHistory: 'Histórico de preparação',
       groups: {
         kitchen: 'Cozinha',
         menu: 'Ementa',
@@ -1064,6 +1134,7 @@ const baseMessages = {
         password_uppercase: 'Inclua pelo menos uma letra maiúscula.',
         password_symbol:
           'Inclua pelo menos um destes símbolos: ! @ # $ % ^ & * . , - _ ?',
+        invalidPeriod: 'O fim tem de ser posterior ao início.',
         markerInvalid:
           'Use um M maiúsculo seguido de dois dígitos, de M01 a M99 (ex.: M07).',
         markerInUse:
@@ -1181,6 +1252,72 @@ const baseMessages = {
         allStatuses: 'Todos os estados',
         search: 'Filtrar',
         empty: 'Nenhuma encomenda corresponde aos filtros.',
+      },
+      history: {
+        title: 'Histórico de preparação',
+        operational:
+          'Preparações reais registadas pela cozinha. Reproduzir um plano ou uma simulação nunca aparece aqui.',
+        from: 'Iniciadas desde',
+        to: 'Iniciadas antes de',
+        resource: 'Funcionário ou forno',
+        allResources: 'Todos',
+        search: 'Filtrar',
+        empty: 'Nenhuma preparação corresponde aos filtros.',
+        unavailable: 'Esta preparação não existe.',
+        noun_one: 'preparação',
+        noun_other: 'preparações',
+        startedAt: 'Início',
+        completedAt: 'Conclusão',
+        waiting: 'Tempo de espera',
+        queued: 'Antes da montagem',
+        orderWaiting: 'Tempo de espera da encomenda',
+        markerAssigned: '{{marker}} (em uso)',
+        markerReleased: '{{marker}} (libertado: {{time}})',
+        duration: 'Duração',
+        planned: 'previsto: {{duration}}',
+        minutes: '{{minutes}} min {{seconds}} s',
+        seconds: '{{seconds}} s',
+        corrected: 'Corrigida',
+        departureReason: 'Motivo do desvio ao plano',
+        openOrder: 'Ver a pizza na encomenda',
+        corrections: 'Correções',
+        noCorrections: 'Não há correções.',
+        correctedBy: '{{time}}, por {{user}}',
+        previous: 'Antes',
+        current: 'Depois',
+        field: 'Campo',
+        correct: 'Corrigir esta preparação',
+        correctHint:
+          'Altere só o que ficou mal registado. Os valores antigos são guardados. A pizza, a encomenda e o plano não mudam.',
+        reason: 'Motivo',
+        save: 'Guardar correção',
+        saved: 'Correção guardada.',
+        fields: {
+          assembly: {
+            employeeId: 'Montagem: funcionário',
+            startedAt: 'Montagem: início',
+            endedAt: 'Montagem: fim',
+          },
+          cooking: {
+            ovenId: 'Cozedura: forno',
+            slot: 'Cozedura: posição',
+            startedAt: 'Cozedura: início',
+            endedAt: 'Cozedura: fim',
+          },
+        },
+        correctionErrors: {
+          PIZZA_NOT_COMPLETED: 'Só uma pizza concluída pode ser corrigida.',
+          EXECUTION_CHANGED:
+            'Outra pessoa acabou de corrigir esta preparação. Verifique os valores atuais e corrija outra vez.',
+          CORRECTION_WITHOUT_CHANGES: 'Altere pelo menos um valor.',
+          INVALID_CHRONOLOGY:
+            'As horas têm de estar por ordem: submissão, montagem, cozedura e conclusão.',
+          EMPLOYEE_NOT_FOUND: 'Este funcionário não está na cozinha do plano.',
+          OVEN_NOT_FOUND: 'Este forno não está na cozinha do plano.',
+          OVEN_SLOT_NOT_FOUND: 'O forno não tem esta posição.',
+          IDEMPOTENCY_KEY_REUSED:
+            'Esta correção já foi enviada com outros dados. Verifique os valores atuais.',
+        },
       },
       tracking: {
         title: 'Preparação de cada pizza',

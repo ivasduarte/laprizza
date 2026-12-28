@@ -35,6 +35,7 @@ This document shows who uses the LaPrizza information system and which business 
     - [BCK16: Pizza Preparation Start](#bck16-pizza-preparation-start)
       - [Flow Mapping](#flow-mapping-13)
     - [BCK17: Pizza Preparation Progress](#bck17-pizza-preparation-progress)
+    - [BCK18: Execution History and Completion](#bck18-execution-history-and-completion)
       - [Flow Mapping](#flow-mapping-14)
     - [WEB01: SPA Setup and Integration](#web01-spa-setup-and-integration)
       - [Use Case Descriptions](#use-case-descriptions)
@@ -131,7 +132,7 @@ This document shows who uses the LaPrizza information system and which business 
 | **System User**                | Any registered entity capable of authenticating into the system. Acts as the base role.                                                                                                                                                                                                               |
 | **Administrator**              | Website role that manages user accounts, their roles and their activation invitations (AA06). Grants no restaurant management: a person who also manages the restaurant needs the Manager role too.                                                                                                   |
 | **LaPrizza Manager**           | Back-office user who manages customers, products, categories, allergens, pizza configurations, stock, kitchen configurations, forecasts, supplier scenarios and planning. User administration is not part of this role (AA06).                                                                        |
-| **Employee**                   | Restaurant staff member. Consults the catalogue, products and pizza configurations, the stock of active products (AA05), the orders and the pizza queue (BCK12), starts the preparation of a pizza (BCK16) and records its progress (BCK17).                                                                                                                                                 |
+| **Employee**                   | Restaurant staff member. Consults the catalogue, products and pizza configurations, the stock of active products (AA05), the orders and the pizza queue (BCK12), starts the preparation of a pizza (BCK16), records its progress (BCK17) and completes it (BCK18).                                                                                                                                                 |
 | **Customer**                   | External client interacting with the system to consult the catalog and their own customer data.                                                                                                                                                                                                       |
 | **Guest**                      | Person without a session. Has only the Guest permissions: browse the public catalogue (with the allergens of each product) and use the authentication entry points (AA05).                                                                                                                            |
 | **3D Visualization Module**    | Secondary (system) actor. The embedded 3D viewer that consumes the active kitchen configuration to render the kitchen, and renders its lighting.                                                                                                                                                      |
@@ -394,7 +395,7 @@ flowchart LR
 
 ### BCK17: Pizza Preparation Progress
 
-The Restaurant Staff or the Manager records the end of the assembly and the start and end of the cooking of a started pizza, with the employee, oven and slot really used. Each event keeps its user and the time of the server, and shows its delay and differences from the plan, which never changes. One oven slot holds one pizza at a time and one employee has one open assembly at a time. The events are recorded from the pizza queue or from the operational mode of the 3D viewer, always with a confirmation: the demonstration mode and the animation record nothing. The pizza stays `IN_PROGRESS`: completion, order readiness, marker release, history and corrections belong to BCK18.
+The Restaurant Staff or the Manager records the end of the assembly and the start and end of the cooking of a started pizza, with the employee, oven and slot really used. Each event keeps its user and the time of the server, and shows its delay and differences from the plan, which never changes. One oven slot holds one pizza at a time and one employee has one open assembly at a time. The events are recorded from the pizza queue or from the operational mode of the 3D viewer, always with a confirmation: the demonstration mode and the animation record nothing. The pizza stays `IN_PROGRESS`: completion, order readiness, marker release, history and corrections belong to [BCK18](#bck18-execution-history-and-completion).
 
 ```mermaid
 flowchart LR
@@ -418,6 +419,35 @@ flowchart LR
 | :--------- | :------- | :------------ | :------------------ |
 | **BCK17** | UC1: Record the Progress of a Pizza | Restaurant Staff / Manager | [Record the Progress of a Pizza](../flows/customer-orders/record-progress.md) (UC8 of the customer orders flows) |
 | **BCK17** | UC2: Consult the Progress of a Pizza | Restaurant Staff / Manager | [Record the Progress of a Pizza](../flows/customer-orders/record-progress.md#web-application) (`GET /pizza-queue/{workItemId}/execution`) |
+
+### BCK18: Execution History and Completion
+
+The Restaurant Staff or the Manager completes a pizza after its assembly and its cooking have ended. A completed pizza is ready; its order is ready only when every pizza is completed, and only then its delivery marker is released. The assignment stays in the history of the order. Serving is outside the model. The Manager searches the history by period, order, resource and state, with the waiting time, the durations and the differences from the plan, and corrects a completed execution with a reason: the old and new values are kept. Completing one pizza, changing a plan or finishing a simulation never releases a marker.
+
+```mermaid
+flowchart LR
+    Staff([Restaurant Staff / Manager])
+    Manager([LaPrizza Manager])
+
+    subgraph BCK18 [BCK18: Execution History and Completion]
+        direction TB
+        UC1([UC1: Complete a Pizza])
+        UC2([UC2: Consult the Preparation History])
+        UC3([UC3: Correct a Completed Execution])
+    end
+
+    Staff --> UC1
+    Manager --> UC2
+    Manager --> UC3
+```
+
+#### Flow Mapping
+
+| User Story | Use Case | Primary Actor | Flow Document (SAD) |
+| :--------- | :------- | :------------ | :------------------ |
+| **BCK18** | UC1: Complete a Pizza | Restaurant Staff / Manager | [Complete a Pizza](../flows/customer-orders/complete-preparation.md) (UC10 of the customer orders flows) |
+| **BCK18** | UC2: Consult the Preparation History | LaPrizza Manager | [Consult the History](../flows/customer-orders/execution-history.md#uc11---consult-the-history) (UC11) |
+| **BCK18** | UC3: Correct a Completed Execution | LaPrizza Manager | [Correct a Completed Execution](../flows/customer-orders/execution-history.md#uc12---correct-a-completed-execution) (UC12) |
 
 ### WEB01: SPA Setup and Integration
 

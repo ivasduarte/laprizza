@@ -55,15 +55,29 @@ const progressOf = (execution) => ({
   workItemId: execution.workItemId,
   planVersion: execution.planVersion,
   activities: activitiesOf(execution),
+  // BCK18: null while the pizza is not completed.
+  completedAt: execution.completion?.completedAt ?? null,
 });
 
 /** The requests already stored in an execution, each with its user. */
-const requestsOf = ({ request, startedBy, assembly, cooking }) =>
+export const requestsOf = ({
+  request,
+  startedBy,
+  assembly,
+  cooking,
+  completion,
+  corrections = [],
+}) =>
   [
     { ...request, userId: startedBy },
     { ...assembly?.endRequest, userId: assembly?.endedBy },
     { ...cooking?.startRequest, userId: cooking?.startedBy },
     { ...cooking?.endRequest, userId: cooking?.endedBy },
+    { ...completion?.request, userId: completion?.completedBy },
+    ...corrections.map((correction) => ({
+      ...correction.request,
+      userId: correction.correctedBy,
+    })),
   ].filter(({ key }) => key);
 
 const sameTime = (a, b) => Boolean(a && b) && new Date(a).getTime() === new Date(b).getTime();
@@ -229,7 +243,7 @@ export function createActivityProgressService({
    * @param {{workItemId: string, executionId: string, userId: string,
    *   idempotencyKey?: string|null}} input
    * @returns {Promise<{created: boolean, execution: {id: string, workItemId: string,
-   *   planVersion: number, activities: object[]}}>}
+   *   planVersion: number, activities: object[], completedAt: Date|null}}>}
    * @throws {AppError} 404, 409 or 422. The refusals of the domain carry the current state of the
    *   execution in `details.execution`.
    */
@@ -320,7 +334,8 @@ export function createActivityProgressService({
   }
 
   /**
-   * Ends the cooking and frees its oven slot. The pizza stays IN_PROGRESS until BCK18. The kitchen
+   * Ends the cooking and frees its oven slot. The pizza stays IN_PROGRESS until it is
+   * completed (BCK18). The kitchen
    * is not checked: an activity that is open can always end.
    * @param {object} input - As in endAssembly.
    */

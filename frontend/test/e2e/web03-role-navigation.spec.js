@@ -83,6 +83,7 @@ const MANAGER_MENU = [
   'Home',
   '3D Visualization',
   'AI',
+  'Preparation history',
   'Kitchen Configuration',
   'Stock',
   'Product Categories',
@@ -136,6 +137,8 @@ const DIRECT_ACCESS = [
   ['MANAGER', '/ai', 'allow'],
   ['MANAGER', '/kitchen-configurations', 'allow'],
   ['MANAGER_EMPLOYEE', '/ai', 'allow'],
+  ['MANAGER', '/execution-history', 'allow'],
+  ['EMPLOYEE', '/execution-history', 'denied'],
 ];
 
 test.describe('WEB03 - typing a URL never bypasses the permissions', () => {

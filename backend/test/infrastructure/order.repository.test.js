@@ -9,6 +9,8 @@ import {
   storeAssemblyEnd,
   storeCookingEnd,
   storeCookingStart,
+  storeCompletion,
+  storeCorrection,
 } from '../../src/infrastructure/orders/order.repository.js';
 
 const ORDER_ID = '6750a1b2c3d4e5f6a7b8c901';
@@ -275,4 +277,83 @@ test('BCK17: an execution of BCK16 stays without progress fields in the model', 
   const [workItem] = new Order(started).toObject().workItems;
   assert.equal('assembly' in workItem.execution, false);
   assert.equal('cooking' in workItem.execution, false);
+});
+
+const completionRecord = { completedAt: new Date('2026-12-26T12:05:00Z'), completedBy: 'user-3' };
+const unfinished = { $elemMatch: { id: { $ne: 'p1' }, status: { $ne: 'COMPLETED' } } };
+
+test('BCK18: a completion repeats in its filter what the order status was derived from', async () => {
+  const marked = { ...order('IN_PREPARATION'), deliveryMarker: { code: 'M07' } };
+  for (const [orderStatus, others, released] of [
+    ['IN_PREPARATION', unfinished, {}],
+    ['READY', { $not: unfinished }, { 'deliveryMarker.releasedAt': completionRecord.completedAt }],
+  ]) {
+    const model = { findOneAndUpdate: mock.fn(() => lean(null)) };
+    const result = await storeCompletion(
+      {
+        order: marked,
+        workItemId: 'p1',
+        executionId: 'exec-1',
+        orderStatus,
+        record: completionRecord,
+        request,
+      },
+      { model },
+    );
+    assert.equal(result, null);
+    const [filter, update, options] = model.findOneAndUpdate.mock.calls[0].arguments;
+    assert.deepEqual([filter._id, filter.status], [ORDER_ID, 'IN_PREPARATION']);
+    assert.deepEqual(filter.$and, [
+      {
+        workItems: {
+          $elemMatch: {
+            id: 'p1',
+            status: 'IN_PROGRESS',
+            'execution.id': 'exec-1',
+            'execution.cooking.endedAt': { $ne: null },
+          },
+        },
+      },
+      { workItems: others },
+    ]);
+    assert.deepEqual(update, {
+      $set: {
+        status: orderStatus,
+        'workItems.$[pizza].status': 'COMPLETED',
+        'workItems.$[pizza].execution.completion': { ...completionRecord, request },
+        ...released,
+      },
+    });
+    assert.deepEqual(options, { arrayFilters: [{ 'pizza.id': 'p1' }], returnDocument: 'after' });
+  }
+});
+
+test('BCK18: a correction appends to the history and refuses a revision already used', async () => {
+  const model = { findOneAndUpdate: mock.fn(() => lean({})) };
+  const correction = { reason: 'Recorded late' };
+  await storeCorrection(
+    {
+      workItemId: 'p1',
+      executionId: 'exec-1',
+      revision: 2,
+      values: { 'cooking.slot': 2 },
+      correction,
+    },
+    { model },
+  );
+  const [filter, update] = model.findOneAndUpdate.mock.calls[0].arguments;
+  assert.deepEqual(filter, {
+    workItems: {
+      $elemMatch: {
+        id: 'p1',
+        status: 'COMPLETED',
+        'execution.id': 'exec-1',
+        'execution.corrections.2': { $exists: false },
+      },
+    },
+  });
+  assert.deepEqual(update, {
+    $set: { 'workItems.$.execution.cooking.slot': 2 },
+    $push: { 'workItems.$.execution.corrections': correction },
+  });
 });

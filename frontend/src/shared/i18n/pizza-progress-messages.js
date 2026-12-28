@@ -1,4 +1,4 @@
-/** Texts to record the progress of a pizza (BCK17), in the pizza queue and in the 3D page. */
+/** Texts to record the progress and completion of a pizza (BCK17, BCK18), in the pizza queue and in the 3D page. */
 export const pizzaProgressMessages = {
   en: {
     orders: {
@@ -19,12 +19,14 @@ export const pizzaProgressMessages = {
           endAssembly: 'In assembly since {{time}} · {{employee}}',
           startCooking: 'Assembly finished: {{time}} · {{employee}}',
           endCooking: 'Cooking since {{time}} · {{oven}}, slot {{slot}}',
-          cooked: 'Cooked: {{time}} · {{oven}}, slot {{slot}}',
+          complete: 'Cooked: {{time}} · {{oven}}, slot {{slot}}',
+          completed: 'Ready: {{time}}',
         },
         action: {
           endAssembly: 'Finish assembly',
           startCooking: 'Start cooking',
           endCooking: 'Finish cooking',
+          complete: 'Complete pizza',
         },
         openFor: '{{action}}: pizza no. {{sequence}}, {{pizza}}',
         slot: '{{oven}}, slot {{slot}}',
@@ -38,6 +40,7 @@ export const pizzaProgressMessages = {
           endAssembly: 'End of assembly recorded.',
           startCooking: 'Start of cooking recorded.',
           endCooking: 'End of cooking recorded.',
+          complete: 'Pizza completed.',
         },
         errors: {
           PIZZA_NOT_FOUND: 'This pizza no longer exists.',
@@ -65,6 +68,13 @@ export const pizzaProgressMessages = {
             'Another pizza is in this oven slot. Choose another one.',
           IDEMPOTENCY_KEY_REUSED:
             'This confirmation was already used with other data. Check the state of the pizza.',
+          PIZZA_ALREADY_COMPLETED: 'This pizza is already completed.',
+          ACTIVITIES_NOT_FINISHED:
+            'The assembly and the cooking must end before the pizza is completed.',
+          ORDER_NOT_IN_PREPARATION:
+            'The order of this pizza is not in preparation.',
+          EXECUTION_NOT_RECORDED:
+            'This pizza was started without a record, so it cannot be completed.',
         },
       },
     },
@@ -88,12 +98,14 @@ export const pizzaProgressMessages = {
           endAssembly: 'Em montagem desde {{time}} · {{employee}}',
           startCooking: 'Montagem terminada: {{time}} · {{employee}}',
           endCooking: 'No forno desde {{time}} · {{oven}}, posição {{slot}}',
-          cooked: 'Cozida: {{time}} · {{oven}}, posição {{slot}}',
+          complete: 'Cozida: {{time}} · {{oven}}, posição {{slot}}',
+          completed: 'Pronta: {{time}}',
         },
         action: {
           endAssembly: 'Terminar montagem',
           startCooking: 'Iniciar cozedura',
           endCooking: 'Terminar cozedura',
+          complete: 'Concluir pizza',
         },
         openFor: '{{action}}: pizza n.º {{sequence}}, {{pizza}}',
         slot: '{{oven}}, posição {{slot}}',
@@ -107,6 +119,7 @@ export const pizzaProgressMessages = {
           endAssembly: 'Fim da montagem registado.',
           startCooking: 'Início da cozedura registado.',
           endCooking: 'Fim da cozedura registado.',
+          complete: 'Pizza concluída.',
         },
         errors: {
           PIZZA_NOT_FOUND: 'Esta pizza já não existe.',
@@ -135,6 +148,13 @@ export const pizzaProgressMessages = {
             'Outra pizza ocupa esta posição do forno. Escolha outra.',
           IDEMPOTENCY_KEY_REUSED:
             'Esta confirmação já foi usada com outros dados. Verifique o estado da pizza.',
+          PIZZA_ALREADY_COMPLETED: 'Esta pizza já está concluída.',
+          ACTIVITIES_NOT_FINISHED:
+            'A montagem e a cozedura têm de terminar antes de concluir a pizza.',
+          ORDER_NOT_IN_PREPARATION:
+            'A encomenda desta pizza não está em preparação.',
+          EXECUTION_NOT_RECORDED:
+            'Esta pizza foi iniciada sem registo, por isso não pode ser concluída.',
         },
       },
     },

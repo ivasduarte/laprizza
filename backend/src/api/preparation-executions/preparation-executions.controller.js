@@ -28,6 +28,7 @@ const toProgressDto = (execution) => ({
   workItemId: execution.workItemId,
   planVersion: execution.planVersion,
   activities: execution.activities.map(toActivityDto),
+  completedAt: execution.completedAt,
 });
 
 /** 201 for a new execution; 200 with the same execution when the request is retried. */

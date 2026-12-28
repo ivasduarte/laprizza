@@ -33,6 +33,7 @@ const execution = (assembly, cooking) => ({
   ],
 });
 const cooked = execution('COMPLETED', 'COMPLETED');
+const completed = { ...cooked, completedAt: '2026-12-10T10:05:00.000Z' };
 
 describe('Progress of a pizza: next step (BCK17)', () => {
   it('offers one transition at a time, in order', () => {
@@ -48,7 +49,8 @@ describe('Progress of a pizza: next step (BCK17)', () => {
       nextTransition(execution('COMPLETED', 'IN_PROGRESS')),
       Transition.END_COOKING
     );
-    assert.equal(nextTransition(cooked), null);
+    assert.equal(nextTransition(cooked), Transition.COMPLETE);
+    assert.equal(nextTransition(completed), null);
     assert.equal(nextTransition(undefined), null);
   });
 
@@ -156,6 +158,7 @@ describe('Progress of a pizza: sending a confirmed transition (BCK17)', () => {
     endAssembly: mock.fn(async () => cooked),
     startCooking: mock.fn(async () => cooked),
     endCooking: mock.fn(async () => cooked),
+    complete: mock.fn(async () => cooked),
   });
 
   it('calls only the operation of the transition, with its key', async () => {
@@ -212,6 +215,10 @@ describe('Progress of a pizza: texts (BCK17)', () => {
       'OVEN_SLOT_OCCUPIED',
       'COOKING_NOT_IN_ACTIVE_PLAN',
       'IDEMPOTENCY_KEY_REUSED',
+      'PIZZA_ALREADY_COMPLETED',
+      'ACTIVITIES_NOT_FINISHED',
+      'ORDER_NOT_IN_PREPARATION',
+      'EXECUTION_NOT_RECORDED',
     ].map((code) => transitionErrorKey(new ApiError('x', { code })));
     assert.equal(transitionErrorKey(new ApiError('x', { code: 'X' })), null);
     assert.equal(transitionErrorKey(null), null);
@@ -225,6 +232,7 @@ describe('Progress of a pizza: texts (BCK17)', () => {
           assert.equal(typeof texts[group][transition], 'string');
         }
       }
+      assert.equal(typeof texts.state.completed, 'string');
       for (const event of ['started', 'ended']) {
         for (const kind of ['late', 'early', 'onTime']) {
           assert.equal(typeof texts.delay[event][kind], 'string');

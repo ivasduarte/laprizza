@@ -33,6 +33,8 @@ const EXPECTED_PERMISSIONS = {
   // WEB08: internal order view and pizza preparation feed (staff)
   orders: 'orders:read',
   'pizza-queue': 'orders:queue:read',
+  // BCK18: preparation history (GET /preparation-executions), Manager only
+  'execution-history': 'executions:read',
 };
 const SESSION_ONLY = ['change-password'];
 // auth-callback (AA02): landing page of the external login; the session does not exist yet.

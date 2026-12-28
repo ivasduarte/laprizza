@@ -8,6 +8,7 @@ export const Transition = Object.freeze({
   END_ASSEMBLY: 'endAssembly',
   START_COOKING: 'startCooking',
   END_COOKING: 'endCooking',
+  COMPLETE: 'complete', // BCK18: pizza-ready
 });
 
 /** The two activities of an execution. */
@@ -17,12 +18,13 @@ export function activitiesOf(execution) {
   return { assembly: activity('ASSEMBLY'), cooking: activity('COOKING') };
 }
 
-/** @returns {string|null} The next Transition of a started pizza, or null when it is cooked. */
+/** @returns {string|null} The next Transition of a started pizza, or null when it is completed. */
 export function nextTransition(execution) {
   const { assembly, cooking } = activitiesOf(execution);
   if (assembly?.status === 'IN_PROGRESS') return Transition.END_ASSEMBLY;
   if (cooking?.status === 'PLANNED') return Transition.START_COOKING;
   if (cooking?.status === 'IN_PROGRESS') return Transition.END_COOKING;
+  if (cooking && !execution.completedAt) return Transition.COMPLETE;
   return null;
 }
 
@@ -107,8 +109,8 @@ export function createTransitionKeys(newKey) {
 
 /**
  * Sends one confirmed transition.
- * @param {{endAssembly: Function, startCooking: Function, endCooking: Function}} api - Each one
- *   (workItemId, body, options).
+ * @param {{endAssembly: Function, startCooking: Function, endCooking: Function,
+ *   complete: Function}} api - Each one (workItemId, body, options).
  * @returns {Promise<object>} The execution after the transition.
  */
 export function requestTransition(
@@ -144,6 +146,10 @@ const TRANSITION_ERROR_CODES = new Set([
   'OVEN_SLOT_UNAVAILABLE',
   'OVEN_SLOT_OCCUPIED',
   'IDEMPOTENCY_KEY_REUSED',
+  'PIZZA_ALREADY_COMPLETED',
+  'ACTIVITIES_NOT_FINISHED',
+  'ORDER_NOT_IN_PREPARATION',
+  'EXECUTION_NOT_RECORDED',
 ]);
 
 /** Translation key of a refusal, or null when the generic text of the error is enough. */

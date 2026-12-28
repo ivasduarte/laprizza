@@ -10,7 +10,7 @@ import { newIdempotencyKey } from '../order-draft.js';
 import { QUEUE_REFRESH_MS } from '../order-views.js';
 import { createTransitionKeys, nextTransition } from './pizza-progress.js';
 
-/** Read until the pizza is cooked: after that its execution does not change here. */
+/** Read until the pizza is completed: after that its execution does not change here. */
 export const executionQuery = (workItemId) =>
   getGetPizzaQueueWorkItemIdExecutionQueryOptions(workItemId, {
     query: {
@@ -41,7 +41,13 @@ export function usePizzaProgress(rows, { enabled = true } = {}) {
 
   /** A refusal or a lost answer means that the screen may be out of date. */
   const readAgain = () =>
-    invalidateResource(queryClient, '/pizza-queue', '/preparation-plans');
+    invalidateResource(
+      queryClient,
+      '/pizza-queue',
+      '/preparation-plans',
+      '/orders', // BCK18: the last pizza makes its order ready
+      '/preparation-executions'
+    );
 
   function onRecorded(execution, transition) {
     queryClient.setQueryData(

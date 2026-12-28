@@ -128,11 +128,14 @@ export function createOrderService({
     if (reserved) return reserved.active.orderId;
 
     const current = (await markerRepository.findByCode(code))?.active;
-    const abandoned =
-      current &&
-      reservation.reservedAt - new Date(current.reservedAt) > ABANDONED_RESERVATION_MS &&
-      !(await orderRepository.existsById(current.orderId));
-    if (abandoned) {
+    const holder = current ? await orderRepository.findById(current.orderId) : null;
+    // BCK18: the order is the truth. One that released its marker no longer holds it, even when
+    // the marker document was not updated (the process stopped between the two writes).
+    const free = holder
+      ? Boolean(holder.deliveryMarker?.releasedAt)
+      : current &&
+        reservation.reservedAt - new Date(current.reservedAt) > ABANDONED_RESERVATION_MS;
+    if (free) {
       const taken = await markerRepository.takeOver(code, current, reservation);
       if (taken) return taken.active.orderId;
     }

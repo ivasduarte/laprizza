@@ -46,11 +46,6 @@ export async function findById(id) {
   return Order.findById(id).lean();
 }
 
-export async function existsById(id) {
-  if (!mongoose.isValidObjectId(id)) return false;
-  return (await Order.exists({ _id: id })) !== null;
-}
-
 /** Orders of one account, most recent first. */
 export async function listByOwner(userId) {
   return Order.find({ 'owner.type': 'ACCOUNT', 'owner.userId': String(userId) })
@@ -282,8 +277,15 @@ export async function storeCookingEnd(
 
 const withoutEventRequests = ({ startRequest: _start, endRequest: _end, ...record }) => record;
 
-/** The stored execution without its Idempotency-Keys. */
-const withoutRequests = ({ request: _request, assembly, cooking, ...record }) => ({
+/** The start and progress of an execution, without Idempotency-Keys nor the BCK18 records. */
+const withoutRequests = ({
+  request: _request,
+  completion: _completion,
+  corrections: _corrections,
+  assembly,
+  cooking,
+  ...record
+}) => ({
   ...record,
   ...(assembly ? { assembly: withoutEventRequests(assembly) } : {}),
   ...(cooking ? { cooking: withoutEventRequests(cooking) } : {}),
@@ -336,4 +338,149 @@ export async function findExecutionsByWorkItemIds(workItemIds, { model = Order }
       .filter(({ id, execution }) => wanted.has(id) && execution)
       .map(({ id, execution }) => [id, { ...withoutRequests(execution), workItemId: id }]),
   );
+}
+
+/**
+ * BCK18: stores the completion of a pizza, the derived order status and, with the last pizza, the
+ * release of the delivery marker, in one conditional write. The filter repeats what `orderStatus`
+ * was derived from: whether another pizza of the order is unfinished. Of two last pizzas completed
+ * at the same time, the second one matches nothing and must be decided again.
+ * @param {{order: object, workItemId: string, executionId: string, orderStatus: string,
+ *   record: {completedAt: Date, completedBy: string},
+ *   request?: {key: string, requestHash: string}|null}} completion - `orderStatus` and `record`
+ *   of completePizza.
+ * @returns {Promise<object|null>} The updated order, or null when nothing was written.
+ */
+export async function storeCompletion(
+  { order, workItemId, executionId, orderStatus, record, request = null },
+  { model = Order } = {},
+) {
+  const ready = orderStatus === OrderStatus.READY;
+  const anotherUnfinished = {
+    $elemMatch: { id: { $ne: workItemId }, status: { $ne: WorkItemStatus.COMPLETED } },
+  };
+  return model
+    .findOneAndUpdate(
+      {
+        _id: order._id,
+        status: OrderStatus.IN_PREPARATION,
+        $and: [
+          {
+            workItems: {
+              $elemMatch: {
+                id: workItemId,
+                status: WorkItemStatus.IN_PROGRESS,
+                'execution.id': executionId,
+                'execution.cooking.endedAt': { $ne: null },
+              },
+            },
+          },
+          { workItems: ready ? { $not: anotherUnfinished } : anotherUnfinished },
+        ],
+      },
+      {
+        $set: {
+          status: orderStatus,
+          'workItems.$[pizza].status': WorkItemStatus.COMPLETED,
+          'workItems.$[pizza].execution.completion': request ? { ...record, request } : record,
+          ...(ready && order.deliveryMarker
+            ? { 'deliveryMarker.releasedAt': record.completedAt }
+            : {}),
+        },
+      },
+      { arrayFilters: [{ 'pizza.id': workItemId }], returnDocument: 'after' },
+    )
+    .lean();
+}
+
+/**
+ * BCK18: stores the corrected values and appends the correction, in one conditional write.
+ * `revision` is the number of corrections the author has seen: a newer one makes it stale.
+ * @param {{workItemId: string, executionId: string, revision: number, values: object,
+ *   correction: object}} input - `values` of correctExecution, by path inside the execution.
+ * @returns {Promise<object|null>} The updated order, or null when nothing was written.
+ */
+export async function storeCorrection(
+  { workItemId, executionId, revision, values, correction },
+  { model = Order } = {},
+) {
+  return model
+    .findOneAndUpdate(
+      {
+        workItems: {
+          $elemMatch: {
+            id: workItemId,
+            status: WorkItemStatus.COMPLETED,
+            'execution.id': executionId,
+            [`execution.corrections.${revision}`]: { $exists: false },
+          },
+        },
+      },
+      {
+        $set: Object.fromEntries(
+          Object.entries(values).map(([path, value]) => [`workItems.$.execution.${path}`, value]),
+        ),
+        $push: { 'workItems.$.execution.corrections': correction },
+      },
+      { returnDocument: 'after' },
+    )
+    .lean();
+}
+
+/** BCK18: the order that contains the given execution, or null. */
+export async function findByExecutionId(executionId, { model = Order } = {}) {
+  return model.findOne({ 'workItems.execution.id': String(executionId) }).lean();
+}
+
+/** Conditions of a history search over one work item; `at` places them inside the document. */
+function executionCriteria({ from, to, resourceId, status }, at) {
+  return {
+    [at('execution.startedAt')]: {
+      $ne: null,
+      ...(from ? { $gte: from } : {}),
+      ...(to ? { $lt: to } : {}),
+    },
+    ...(status ? { [at('status')]: status } : {}),
+    ...(resourceId
+      ? {
+          $or: [
+            { [at('execution.employeeId')]: resourceId },
+            { [at('execution.cooking.ovenId')]: resourceId },
+          ],
+        }
+      : {}),
+  };
+}
+
+/**
+ * BCK18: started pizzas, the most recently started first. Read only.
+ * @param {{from?: Date, to?: Date, orderId?: string, resourceId?: string, status?: string,
+ *   skip: number, limit: number}} search - The period is [from, to) over the start of the pizza;
+ *   the resource is an assembly employee or an oven.
+ * @returns {Promise<{total: number, rows: {order: object, workItemId: string}[]}>}
+ */
+export async function searchExecutions(
+  { skip, limit, orderId, ...filters },
+  { model = Order } = {},
+) {
+  const [{ total, page }] = await model.aggregate([
+    {
+      $match: {
+        // An aggregation does not cast the ids.
+        ...(orderId ? { _id: new mongoose.Types.ObjectId(orderId) } : {}),
+        workItems: { $elemMatch: executionCriteria(filters, (path) => path) },
+      },
+    },
+    { $unwind: '$workItems' },
+    { $match: executionCriteria(filters, (path) => `workItems.${path}`) },
+    { $project: { workItemId: '$workItems.id', startedAt: '$workItems.execution.startedAt' } },
+    { $sort: { startedAt: -1, workItemId: 1 } },
+    { $facet: { total: [{ $count: 'count' }], page: [{ $skip: skip }, { $limit: limit }] } },
+  ]);
+  const orders = await model.find({ _id: { $in: page.map(({ _id }) => _id) } }).lean();
+  const byId = new Map(orders.map((order) => [String(order._id), order]));
+  return {
+    total: total[0]?.count ?? 0,
+    rows: page.map(({ _id, workItemId }) => ({ order: byId.get(String(_id)), workItemId })),
+  };
 }

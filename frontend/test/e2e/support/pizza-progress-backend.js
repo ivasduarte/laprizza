@@ -3,7 +3,8 @@ import { waitingExample } from '../../support/schedule-example.js';
 import { GUEST_PERMISSIONS, SESSIONS } from './sessions.js';
 
 /**
- * BCK17: simulated back end that keeps the execution of one started pizza, as the real one does.
+ * BCK17: simulated back end that keeps the execution of one started pizza (BCK17) until
+ * it is completed (BCK18), as the real one does.
  */
 
 const readJson = (path) =>
@@ -81,6 +82,7 @@ export const OPERATOR = staff([
  *   received, what to simulate next and an event recorded by someone else. */
 export async function mockBackend(page, session, { plans = [PLAN] } = {}) {
   const writes = [];
+  const accepted = new Set(); // keys: a refused request can be sent again
   const state = { loseAnswer: false, refusal: null, reads: 0 };
   const at = '2026-12-10T10:00:00.000Z';
   const activity = (stage, resource) => ({
@@ -103,6 +105,7 @@ export async function mockBackend(page, session, { plans = [PLAN] } = {}) {
     workItemId: PIZZA,
     planVersion: 1,
     activities: [assembly, cooking],
+    completedAt: null,
   };
   const EVENTS = {
     'assembly/end': () =>
@@ -115,6 +118,7 @@ export async function mockBackend(page, session, { plans = [PLAN] } = {}) {
       }),
     'cooking/end': () =>
       Object.assign(cooking, { status: 'COMPLETED', endedAt: at }),
+    complete: () => Object.assign(execution, { completedAt: at }),
   };
 
   await page.route('**/api/v2/**', async (route) => {
@@ -124,14 +128,14 @@ export async function mockBackend(page, session, { plans = [PLAN] } = {}) {
     if (request.method() === 'POST' && !path.startsWith('/auth/')) {
       const key = request.headers()['idempotency-key'];
       const event = path.replace(`/pizza-queue/${PIZZA}/`, '');
-      const repeated = writes.some((write) => write.key === key);
       writes.push({ event, key, body: request.postDataJSON() });
       if (state.refusal) {
         const code = state.refusal;
         state.refusal = null;
         return json({ error: { status: 409, code } }, 409);
       }
-      if (!repeated) EVENTS[event](request.postDataJSON());
+      if (!accepted.has(key)) EVENTS[event](request.postDataJSON());
+      accepted.add(key);
       if (state.loseAnswer) {
         state.loseAnswer = false;
         return route.abort('connectionreset');
@@ -156,6 +160,8 @@ export async function mockBackend(page, session, { plans = [PLAN] } = {}) {
       case '/preparation-plans/plan-1':
         return json(PLAN);
       case '/pizza-queue':
+        // BCK18: a completed pizza leaves the queue.
+        if (execution.completedAt) return json([]);
         return json([
           {
             workItemId: PIZZA,

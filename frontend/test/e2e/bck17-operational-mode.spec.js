@@ -76,7 +76,7 @@ test.describe('BCK17 demonstration and operational modes', () => {
     await expect(step(page, /Finish assembly/)).toBeEnabled();
   });
 
-  test('the keyboard takes a pizza to the end of the cooking, one confirmation each', async ({
+  test('the keyboard takes a pizza to its completion, one confirmation each', async ({
     page,
   }) => {
     const { writes } = await mockBackend(page, OPERATOR);
@@ -93,7 +93,12 @@ test.describe('BCK17 demonstration and operational modes', () => {
     await expect(dialog(page)).toHaveCount(0);
     expect(writes).toEqual([]);
 
-    for (const name of [/Finish assembly/, /Start cooking/, /Finish cooking/]) {
+    for (const name of [
+      /Finish assembly/,
+      /Start cooking/,
+      /Finish cooking/,
+      /Complete pizza/,
+    ]) {
       await expect(step(page, name)).toBeEnabled();
       await step(page, name).focus();
       await page.keyboard.press('Enter');
@@ -102,13 +107,17 @@ test.describe('BCK17 demonstration and operational modes', () => {
       await expect(dialog(page)).toHaveCount(0);
     }
 
-    await expect(page.getByTestId('operational-panel')).toContainText('Cooked');
+    // BCK18: a completed pizza leaves the panel.
+    await expect(
+      page.getByTestId('operational-panel').locator('tbody tr')
+    ).toHaveCount(0);
     expect(writes.map(({ event, body }) => [event, body])).toEqual([
       ['assembly/end', { executionId: EXECUTION_ID }],
       ['cooking/start', { executionId: EXECUTION_ID, ...PLANNED_SLOT }],
       ['cooking/end', { executionId: EXECUTION_ID }],
+      ['complete', { executionId: EXECUTION_ID }],
     ]);
-    expect(new Set(writes.map(({ key }) => key)).size).toBe(3);
+    expect(new Set(writes.map(({ key }) => key)).size).toBe(4);
   });
 
   test('after a lost answer, the same confirmation uses the same key', async ({

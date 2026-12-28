@@ -15,7 +15,7 @@
 
 The Web Application follows an order from its submission by the client to the readiness of its pizzas. A client creates, quotes and submits the order. The staff see it, its pizzas in the queue and, for each pizza, the plan, the recorded execution and its place in the 3D viewer. The back end validates everything and is the only source of prices, states and times.
 
-The start of a pizza and its progress are recorded in the pizza queue: see [UC7](./start-preparation.md) (BCK16) and [UC8](./record-progress.md) (BCK17).
+The start of a pizza and its progress are recorded in the pizza queue: see [UC7](./start-preparation.md) (BCK16), [UC8](./record-progress.md) (BCK17) and [UC10](./complete-preparation.md) (BCK18).
 
 ## Pages
 
@@ -36,7 +36,7 @@ A page or action without its permission is not shown, and the API refuses the re
 | BCK12 | Validation, price, marker reservation, order and queue |
 | BCK16, BCK17 | Start and progress of a pizza |
 | WEB11, VIS08 | Choice of the plan in the viewer and its playback |
-| BCK18 | Completion of a pizza and of the order. Until it exists, a cooked pizza stays "In preparation" |
+| BCK18 | [Completion](./complete-preparation.md) of a pizza and of the order, shown as "Ready", and the [history](./execution-history.md) of the Manager |
 
 ## From the Submission to the Viewer
 

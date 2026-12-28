@@ -81,7 +81,7 @@ classDiagram
 
 ### Negative Consequences
 
-- Only the current state is kept. The corrections of BCK18, which must keep old and new values, need their own record.
+- Only the current state is kept. The corrections of BCK18, which must keep old and new values, need their own record ([ADR-0072](./0072-corrections-appended-to-the-corrected-execution.md)).
 - The filter cannot say why nothing was written: the caller reads the execution again to explain the refusal.
 - The filter protects one pizza. The occupation of an oven slot, or of an employee, by pizzas of other orders needs its own mechanism ([ADR-0066](./0066-one-document-per-oven-slot.md), [ADR-0067](./0067-one-open-assembly-per-employee.md)).
 

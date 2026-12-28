@@ -10323,6 +10323,540 @@
         }
       }
     },
+    "/pizza-queue/{workItemId}/complete": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Complete one pizza (EMPLOYEE, MANAGER)",
+        "description": "Moves the pizza to COMPLETED (pizza-ready) after its assembly and its cooking have ended. With the last pizza, the order becomes READY and its delivery marker is released. The time comes from the server clock and the user from the session.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}-[1-9]\\d*-[1-9]\\d*$",
+              "example": "6b0a3e2f8c1d4e5f6a7b8c9d-1-1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID generated once per request and reused on its retries. Scoped to the pizza: the same key with another body or user is 409 IDEMPOTENCY_KEY_REUSED."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "executionId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "executionId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{24}$",
+                    "example": "6750a1b2c3d4e5f6a7b8c950",
+                    "description": "Execution the client is looking at."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pizza completed, or a retry of it: the current execution.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PizzaCompletion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, VALIDATION_ERROR (unknown fields included) or IDEMPOTENCY_KEY_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only staff (preparations:progress).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "PIZZA_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing changed, and details.execution has the current execution: PIZZA_NOT_STARTED or EXECUTION_NOT_RECORDED (execution null), EXECUTION_MISMATCH, EXECUTION_CHANGED, PIZZA_ALREADY_COMPLETED, ORDER_NOT_IN_PREPARATION, INVALID_CHRONOLOGY or ACTIVITIES_NOT_FINISHED (with details.pendingStages). Without the execution: IDEMPOTENCY_KEY_REUSED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preparation-executions": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Execution history (MANAGER)",
+        "description": "Started pizzas, the most recent start first, with waiting time, activity durations and differences from the plan. It records nothing.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Started at or after this time."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Started before this time."
+          },
+          {
+            "name": "orderId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "description": "Order."
+          },
+          {
+            "name": "resourceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Assembly employee or oven really used."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IN_PROGRESS",
+                "COMPLETED"
+              ]
+            },
+            "description": "Execution state."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "description": "Page."
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "description": "Executions per page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "page",
+                    "pageSize",
+                    "total"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ExecutionHistoryEntry"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "Executions that match the filters."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: a time without offset, \"to\" not later than \"from\", ...",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (executions:read).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preparation-executions/{executionId}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "One execution of the history (MANAGER)",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$",
+              "example": "6750a1b2c3d4e5f6a7b8c950"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The execution.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionHistoryEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (executions:read).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "EXECUTION_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/preparation-executions/{executionId}/corrections": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Correct a completed execution (MANAGER)",
+        "description": "The only way to change a completed execution. The old and new values, the reason, the user and the time are kept in the execution, and the differences from the plan are calculated again. The saved plan, the pizza, the order and the delivery marker do not change.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$",
+              "example": "6750a1b2c3d4e5f6a7b8c950"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID generated once per request and reused on its retries. Scoped to the pizza: the same key with another body or user is 409 IDEMPOTENCY_KEY_REUSED."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "revision",
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "description": "At least one of assembly and cooking, with only the fields to correct.",
+                "properties": {
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Revision the user has seen; another one is 409 EXECUTION_CHANGED."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "assembly": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "properties": {
+                      "employeeId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "startedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "With an explicit offset."
+                      },
+                      "endedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "With an explicit offset."
+                      }
+                    }
+                  },
+                  "cooking": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "properties": {
+                      "ovenId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "slot": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "startedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "With an explicit offset."
+                      },
+                      "endedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "With an explicit offset."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Execution corrected, or a retry of it: the current execution.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutionHistoryEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id, VALIDATION_ERROR (unknown fields included) or IDEMPOTENCY_KEY_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Manager (executions:correct).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "EXECUTION_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing changed, and details.execution has the current execution: IN_PROGRESS pizza (PIZZA_NOT_COMPLETED), another revision (EXECUTION_CHANGED) or INVALID_CHRONOLOGY. Without the execution: IDEMPOTENCY_KEY_REUSED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Nothing changed, and details.execution has the current execution: CORRECTION_WITHOUT_CHANGES, EMPLOYEE_NOT_FOUND, OVEN_NOT_FOUND or OVEN_SLOT_NOT_FOUND.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/preparation-plans": {
       "get": {
         "tags": [
@@ -18635,7 +19169,8 @@
           "id",
           "workItemId",
           "planVersion",
-          "activities"
+          "activities",
+          "completedAt"
         ],
         "properties": {
           "id": {
@@ -18780,6 +19315,737 @@
               }
             },
             "description": "The assembly and then the cooking."
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Server clock. null until the pizza is completed."
+          }
+        }
+      },
+      "ExecutionHistoryEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "workItemId",
+          "status",
+          "planVersion",
+          "departures",
+          "departureReason",
+          "activities",
+          "queuedSeconds",
+          "waitingSeconds",
+          "completedAt",
+          "completedBy",
+          "readiness",
+          "item",
+          "order",
+          "revision",
+          "corrections"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{24}$",
+            "example": "6750a1b2c3d4e5f6a7b8c950"
+          },
+          "workItemId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{24}-[1-9]\\d*-[1-9]\\d*$",
+            "example": "6b0a3e2f8c1d4e5f6a7b8c9d-1-1"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "COMPLETED"
+            ]
+          },
+          "planVersion": {
+            "type": "integer",
+            "description": "Version of the Active plan at the start."
+          },
+          "departures": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "DIFFERENT_EMPLOYEE",
+                "DIFFERENT_ORDER",
+                "OUTSIDE_TIME_TOLERANCE"
+              ]
+            },
+            "description": "Differences from the Active plan; empty when it was followed."
+          },
+          "departureReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "activities": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "operationId",
+                "stage",
+                "status",
+                "resource",
+                "startedAt",
+                "startedBy",
+                "endedAt",
+                "endedBy",
+                "planVersion",
+                "differences"
+              ],
+              "properties": {
+                "operationId": {
+                  "type": "string",
+                  "example": "6750a1b2c3d4e5f6a7b8c950:cooking"
+                },
+                "stage": {
+                  "type": "string",
+                  "enum": [
+                    "ASSEMBLY",
+                    "COOKING"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PLANNED",
+                    "IN_PROGRESS",
+                    "COMPLETED"
+                  ]
+                },
+                "resource": {
+                  "type": "object",
+                  "nullable": true,
+                  "description": "Resource really used: employeeId in the assembly, ovenId and slot in the cooking. null before the start.",
+                  "properties": {
+                    "employeeId": {
+                      "type": "string"
+                    },
+                    "ovenId": {
+                      "type": "string"
+                    },
+                    "slot": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                "startedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "Server clock."
+                },
+                "startedBy": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Authenticated user."
+                },
+                "endedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "Server clock. null while the activity is open."
+                },
+                "endedBy": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Authenticated user."
+                },
+                "planVersion": {
+                  "type": "integer",
+                  "nullable": true,
+                  "description": "Plan version the activity is compared with: the one of the start of the pizza in the assembly, the Active one when it started in the cooking."
+                },
+                "differences": {
+                  "type": "object",
+                  "nullable": true,
+                  "description": "Actual versus planned, in whole seconds. null until the assembly ends or the cooking starts. The saved plan is never changed.",
+                  "required": [
+                    "startDelaySeconds",
+                    "endDelaySeconds",
+                    "plannedDurationSeconds",
+                    "actualDurationSeconds",
+                    "resources"
+                  ],
+                  "properties": {
+                    "startDelaySeconds": {
+                      "type": "integer",
+                      "description": "Positive when late."
+                    },
+                    "endDelaySeconds": {
+                      "type": "integer",
+                      "nullable": true,
+                      "description": "Positive when late; null while the activity is open."
+                    },
+                    "plannedDurationSeconds": {
+                      "type": "integer"
+                    },
+                    "actualDurationSeconds": {
+                      "type": "integer",
+                      "nullable": true,
+                      "description": "null while the activity is open."
+                    },
+                    "resources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "DIFFERENT_EMPLOYEE",
+                          "DIFFERENT_OVEN",
+                          "DIFFERENT_SLOT"
+                        ]
+                      },
+                      "description": "Resource used instead of the planned one; empty when it was the same."
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The assembly and then the cooking, with durations and differences from the plan."
+          },
+          "queuedSeconds": {
+            "type": "integer",
+            "description": "Client submission to start of the assembly."
+          },
+          "waitingSeconds": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Client submission to end of the cooking; null until the cooking ends."
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Server clock. null until the pizza is completed."
+          },
+          "completedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Authenticated user."
+          },
+          "readiness": {
+            "type": "object",
+            "required": [
+              "pizzaReady",
+              "orderReady",
+              "orderServed"
+            ],
+            "properties": {
+              "pizzaReady": {
+                "type": "boolean",
+                "description": "This pizza is COMPLETED."
+              },
+              "orderReady": {
+                "type": "boolean",
+                "description": "Every pizza of the order is COMPLETED."
+              },
+              "orderServed": {
+                "type": "boolean",
+                "description": "The order is SERVED. Physical serving is outside the model."
+              }
+            }
+          },
+          "item": {
+            "type": "object",
+            "required": [
+              "index",
+              "unitIndex",
+              "status",
+              "pizza",
+              "size"
+            ],
+            "properties": {
+              "index": {
+                "type": "integer"
+              },
+              "unitIndex": {
+                "type": "integer"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "CONFIRMED",
+                  "IN_PREPARATION",
+                  "READY"
+                ],
+                "description": "Derived from the pizzas of this order item."
+              },
+              "pizza": {
+                "type": "string"
+              },
+              "size": {
+                "type": "string"
+              }
+            }
+          },
+          "order": {
+            "type": "object",
+            "required": [
+              "id",
+              "status",
+              "confirmedAt",
+              "readyAt",
+              "waitingSeconds",
+              "deliveryType",
+              "markerAssignment"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "CONFIRMED",
+                  "IN_PREPARATION",
+                  "READY",
+                  "SERVED",
+                  "CANCELLED"
+                ]
+              },
+              "confirmedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Client submission."
+              },
+              "readyAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Completion of the last pizza; null while one is unfinished."
+              },
+              "waitingSeconds": {
+                "type": "integer",
+                "nullable": true,
+                "description": "Client submission to end of the last cooking; null while a pizza is unfinished."
+              },
+              "deliveryType": {
+                "type": "string",
+                "enum": [
+                  "TABLE",
+                  "NON_TABLE"
+                ]
+              },
+              "markerAssignment": {
+                "type": "object",
+                "nullable": true,
+                "description": "null for a non-table order. Kept after the marker is released.",
+                "required": [
+                  "code",
+                  "assignedAt",
+                  "releasedAt"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "example": "M07"
+                  },
+                  "assignedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Client submission."
+                  },
+                  "releasedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true,
+                    "description": "Completion of the last pizza."
+                  }
+                }
+              }
+            }
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of corrections made so far."
+          },
+          "corrections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "correctedAt",
+                "correctedBy",
+                "reason",
+                "changes"
+              ],
+              "properties": {
+                "correctedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Server clock."
+                },
+                "correctedBy": {
+                  "type": "string",
+                  "description": "Authenticated Manager."
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "changes": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "field",
+                      "from",
+                      "to"
+                    ],
+                    "properties": {
+                      "field": {
+                        "type": "string",
+                        "enum": [
+                          "assembly.employeeId",
+                          "assembly.startedAt",
+                          "assembly.endedAt",
+                          "cooking.ovenId",
+                          "cooking.slot",
+                          "cooking.startedAt",
+                          "cooking.endedAt"
+                        ]
+                      },
+                      "from": {
+                        "description": "A time (ISO 8601), a resource id or a slot number, according to the field.",
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      "to": {
+                        "description": "A time (ISO 8601), a resource id or a slot number, according to the field.",
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "integer"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Oldest first."
+          }
+        }
+      },
+      "PizzaCompletion": {
+        "type": "object",
+        "required": [
+          "id",
+          "workItemId",
+          "status",
+          "planVersion",
+          "activities",
+          "completedAt",
+          "completedBy",
+          "readiness",
+          "item",
+          "order"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{24}$",
+            "example": "6750a1b2c3d4e5f6a7b8c950"
+          },
+          "workItemId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{24}-[1-9]\\d*-[1-9]\\d*$",
+            "example": "6b0a3e2f8c1d4e5f6a7b8c9d-1-1"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "COMPLETED"
+            ]
+          },
+          "planVersion": {
+            "type": "integer",
+            "description": "Version of the Active plan at the start."
+          },
+          "activities": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "operationId",
+                "stage",
+                "status",
+                "resource",
+                "startedAt",
+                "startedBy",
+                "endedAt",
+                "endedBy",
+                "planVersion",
+                "differences"
+              ],
+              "properties": {
+                "operationId": {
+                  "type": "string",
+                  "example": "6750a1b2c3d4e5f6a7b8c950:cooking"
+                },
+                "stage": {
+                  "type": "string",
+                  "enum": [
+                    "ASSEMBLY",
+                    "COOKING"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PLANNED",
+                    "IN_PROGRESS",
+                    "COMPLETED"
+                  ]
+                },
+                "resource": {
+                  "type": "object",
+                  "nullable": true,
+                  "description": "Resource really used: employeeId in the assembly, ovenId and slot in the cooking. null before the start.",
+                  "properties": {
+                    "employeeId": {
+                      "type": "string"
+                    },
+                    "ovenId": {
+                      "type": "string"
+                    },
+                    "slot": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                "startedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "Server clock."
+                },
+                "startedBy": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Authenticated user."
+                },
+                "endedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true,
+                  "description": "Server clock. null while the activity is open."
+                },
+                "endedBy": {
+                  "type": "string",
+                  "nullable": true,
+                  "description": "Authenticated user."
+                },
+                "planVersion": {
+                  "type": "integer",
+                  "nullable": true,
+                  "description": "Plan version the activity is compared with: the one of the start of the pizza in the assembly, the Active one when it started in the cooking."
+                },
+                "differences": {
+                  "type": "object",
+                  "nullable": true,
+                  "description": "Actual versus planned, in whole seconds. null until the assembly ends or the cooking starts. The saved plan is never changed.",
+                  "required": [
+                    "startDelaySeconds",
+                    "endDelaySeconds",
+                    "plannedDurationSeconds",
+                    "actualDurationSeconds",
+                    "resources"
+                  ],
+                  "properties": {
+                    "startDelaySeconds": {
+                      "type": "integer",
+                      "description": "Positive when late."
+                    },
+                    "endDelaySeconds": {
+                      "type": "integer",
+                      "nullable": true,
+                      "description": "Positive when late; null while the activity is open."
+                    },
+                    "plannedDurationSeconds": {
+                      "type": "integer"
+                    },
+                    "actualDurationSeconds": {
+                      "type": "integer",
+                      "nullable": true,
+                      "description": "null while the activity is open."
+                    },
+                    "resources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "DIFFERENT_EMPLOYEE",
+                          "DIFFERENT_OVEN",
+                          "DIFFERENT_SLOT"
+                        ]
+                      },
+                      "description": "Resource used instead of the planned one; empty when it was the same."
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The assembly and then the cooking, with durations and differences from the plan."
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Server clock. null until the pizza is completed."
+          },
+          "completedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Authenticated user."
+          },
+          "readiness": {
+            "type": "object",
+            "required": [
+              "pizzaReady",
+              "orderReady",
+              "orderServed"
+            ],
+            "properties": {
+              "pizzaReady": {
+                "type": "boolean",
+                "description": "This pizza is COMPLETED."
+              },
+              "orderReady": {
+                "type": "boolean",
+                "description": "Every pizza of the order is COMPLETED."
+              },
+              "orderServed": {
+                "type": "boolean",
+                "description": "The order is SERVED. Physical serving is outside the model."
+              }
+            }
+          },
+          "item": {
+            "type": "object",
+            "required": [
+              "index",
+              "unitIndex",
+              "status",
+              "pizza",
+              "size"
+            ],
+            "properties": {
+              "index": {
+                "type": "integer"
+              },
+              "unitIndex": {
+                "type": "integer"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "CONFIRMED",
+                  "IN_PREPARATION",
+                  "READY"
+                ],
+                "description": "Derived from the pizzas of this order item."
+              },
+              "pizza": {
+                "type": "string"
+              },
+              "size": {
+                "type": "string"
+              }
+            }
+          },
+          "order": {
+            "type": "object",
+            "required": [
+              "id",
+              "status",
+              "confirmedAt",
+              "readyAt",
+              "deliveryType",
+              "markerAssignment"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "CONFIRMED",
+                  "IN_PREPARATION",
+                  "READY",
+                  "SERVED",
+                  "CANCELLED"
+                ]
+              },
+              "confirmedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Client submission."
+              },
+              "readyAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Completion of the last pizza; null while one is unfinished."
+              },
+              "deliveryType": {
+                "type": "string",
+                "enum": [
+                  "TABLE",
+                  "NON_TABLE"
+                ]
+              },
+              "markerAssignment": {
+                "type": "object",
+                "nullable": true,
+                "description": "null for a non-table order. Kept after the marker is released.",
+                "required": [
+                  "code",
+                  "assignedAt",
+                  "releasedAt"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "example": "M07"
+                  },
+                  "assignedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Client submission."
+                  },
+                  "releasedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true,
+                    "description": "Completion of the last pizza."
+                  }
+                }
+              }
+            }
           }
         }
       },

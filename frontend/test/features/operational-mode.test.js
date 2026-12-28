@@ -53,6 +53,7 @@ const execution = (assembly, cooking, id = 'execution-1') => ({
   ],
 });
 const cooked = execution('COMPLETED', 'COMPLETED');
+const completed = { ...cooked, completedAt: '2026-12-10T10:05:00.000Z' };
 const row = (workItemId, status, acceptanceSeq) => ({
   workItemId,
   status,
@@ -156,13 +157,14 @@ describe('Operational mode: when progress can be reported (BCK17)', () => {
 });
 
 describe('Operational mode: transitions of a pizza (BCK17)', () => {
-  it('shows the started pizzas by arrival, the cooked ones last, and counts the ones to start', () => {
+  it('shows the started pizzas by arrival, the completed ones last, and counts the ones to start', () => {
     const [first, second, third] = example.result.activities.map(
       ({ pizzaId }) => pizzaId
     );
     const queue = [
       row('outside-open', 'IN_PROGRESS', 9),
-      row('outside-cooked', 'IN_PROGRESS', 1),
+      row('outside-completed', 'IN_PROGRESS', 1),
+      row('outside-cooked', 'IN_PROGRESS', 8),
       row(second, 'IN_PROGRESS', 3),
       row(first, 'IN_PROGRESS', 2),
       row(third, 'QUEUED', 4),
@@ -171,8 +173,9 @@ describe('Operational mode: transitions of a pizza (BCK17)', () => {
     const open = execution('IN_PROGRESS', 'PLANNED');
     const executions = new Map([
       ['outside-open', open],
+      ['outside-completed', completed],
       ['outside-cooked', cooked],
-      [first, cooked],
+      [first, completed],
       [second, open],
     ]);
 
@@ -182,6 +185,7 @@ describe('Operational mode: transitions of a pizza (BCK17)', () => {
       started.map((item) => [item.row.workItemId, item.transition]),
       [
         [second, Transition.END_ASSEMBLY],
+        ['outside-cooked', Transition.COMPLETE],
         ['outside-open', Transition.END_ASSEMBLY],
         [first, null],
       ]

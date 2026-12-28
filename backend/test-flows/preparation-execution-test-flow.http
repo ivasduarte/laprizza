@@ -18,8 +18,8 @@
 # Repetir numa base de dados partilhada:
 # - cria sempre dados novos (1 encomenda sem marcador) e as verificações só olham para essa encomenda;
 # - o stock fica igual: o passo 1.6 acrescenta antes o que a pizza vai gastar (só bate certo sem outros movimentos ao mesmo tempo);
-# - NÃO é neutro: substitui o plano Active por um novo com todas as pizzas pendentes, e a pizza fica IN_PROGRESS
-#   até à BCK18 (entra nos planos seguintes como trabalho fixo). Combinar com a equipa antes de correr;
+# - NÃO é neutro: substitui o plano Active por um novo com todas as pizzas pendentes, e a pizza fica IN_PROGRESS,
+#   por concluir (BCK18; entra nos planos seguintes como trabalho fixo). Combinar com a equipa antes de correr;
 # - um funcionário só tem uma montagem em aberto (BCK17): o passo 3.9 termina as que o funcionário usado tenha
 #   e o passo 5.3 termina a desta pizza, para que o fluxo se possa repetir;
 # - o planeamento lê no máximo as 200 encomendas por acabar mais antigas: com mais, a nova fica fora do plano e 3.1 falha.

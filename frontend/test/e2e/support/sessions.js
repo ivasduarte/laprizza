@@ -14,6 +14,8 @@ const MANAGER = [
   'categories:write',
   'customers:read',
   'customers:write',
+  'executions:correct',
+  'executions:read',
   'forecasts:read',
   'forecasts:write',
   'kitchen:write',

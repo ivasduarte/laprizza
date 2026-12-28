@@ -95,6 +95,8 @@ test('base roles follow Table 1', () => {
     'categories:write',
     'customers:read',
     'customers:write',
+    'executions:correct',
+    'executions:read',
     'forecasts:read',
     'forecasts:write',
     'kitchen:read',

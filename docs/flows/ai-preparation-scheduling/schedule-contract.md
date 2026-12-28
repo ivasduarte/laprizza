@@ -151,10 +151,11 @@ classDiagram
 
 - An activity in progress ends at the later of `startedAt` + calculated duration and the plan origin. When the duration has already passed, the warning `activity_overrun` reports `overrunSeconds`.
 - A start before `planOrigin` gives a negative offset, rounded down to the second.
-- Real activities on the same resource may overlap. They stay as they are; planned work never overlaps any of them. Two cases:
+- Real activities on the same resource may overlap. They stay as they are; planned work never overlaps any of them. Three cases:
   - Employee: only pizzas started before the back end kept one open assembly per employee (ADR-0067).
   - Oven slot: one cooking ends and the next one starts in the same second, because real times are rounded outwards to whole seconds.
-- A pizza whose cooking has ended is never planned again, although it stays `IN_PROGRESS` until BCK18.
+  - Either one: a correction of a completed pizza (BCK18, [ADR-0072](../../adr/0072-corrections-appended-to-the-corrected-execution.md)).
+- A pizza whose cooking has ended is never planned again, although it stays `IN_PROGRESS` until it is completed (BCK18).
 - The slot of a cooking is not compared with the capacity of the oven, because the kitchen may have changed since. An open cooking in a slot that is not usable now gives the warning `fixed_on_unavailable_resource`, as an open activity on an unavailable resource does.
 - The back end builds it with `createListExecutions` (`src/application/preparation-execution/execution-port.js`) from the stored executions: the start of the assembly (BCK16), its end and the cooking (BCK17). The users, the departures, the reason and the differences from the plan are never sent.
 

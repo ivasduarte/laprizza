@@ -32,8 +32,11 @@ export default function PizzaProgressState({ execution, failed, plan }) {
   const delay = planDelay(execution, plan);
   return (
     <>
-      {t(`orders.progress.state.${nextTransition(execution) ?? 'cooked'}`, {
-        time: formatDateTime(endedAt ?? startedAt, i18n.language),
+      {t(`orders.progress.state.${nextTransition(execution) ?? 'completed'}`, {
+        time: formatDateTime(
+          execution.completedAt ?? endedAt ?? startedAt,
+          i18n.language
+        ),
         employee: resource?.employeeId,
         oven: resource?.ovenId,
         slot: resource?.slot,

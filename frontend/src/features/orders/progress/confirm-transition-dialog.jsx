@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   postPizzaQueueWorkItemIdAssemblyEnd,
+  postPizzaQueueWorkItemIdComplete,
   postPizzaQueueWorkItemIdCookingEnd,
   postPizzaQueueWorkItemIdCookingStart,
 } from '../../../api/generated/orders/orders';
@@ -26,10 +27,11 @@ const PROGRESS_API = Object.freeze({
   [Transition.END_ASSEMBLY]: postPizzaQueueWorkItemIdAssemblyEnd,
   [Transition.START_COOKING]: postPizzaQueueWorkItemIdCookingStart,
   [Transition.END_COOKING]: postPizzaQueueWorkItemIdCookingEnd,
+  [Transition.COMPLETE]: postPizzaQueueWorkItemIdComplete,
 });
 
 /**
- * BCK17: the user confirms one transition of one pizza. Mount it to open it.
+ * BCK17, BCK18: the user confirms one transition of one pizza. Mount it to open it.
  *
  * @param {Object} props
  * @param {object} props.row - Pizza of the queue.

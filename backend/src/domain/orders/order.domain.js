@@ -29,7 +29,7 @@ export const WorkItemStatus = Object.freeze({
 });
 
 /**
- * Permitted transitions (BCK12 documents them; BCK16-18 implement the ones after CONFIRMED).
+ * Permitted transitions (BCK12 documents them; BCK16 implements the start and BCK18 the completion).
  * - Order: CONFIRMED and IN_PREPARATION/READY are derived from the work items; SERVED and
  *   CANCELLED are explicit actions. READY and CANCELLED release the delivery marker.
  * - Stock: never touched by quote, submit, planning or animation. It is deducted once per

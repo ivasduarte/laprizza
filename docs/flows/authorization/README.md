@@ -63,6 +63,7 @@ The use cases are described in the [Use Case Views](../../analysis/use-case-view
 | `orders:create`, `orders:read:own` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `orders:read`, `orders:queue:read` | - | - | ✅ | ✅ | - |
 | `preparations:start`, `preparations:progress` | - | - | ✅ | ✅ | - |
+| `executions:read`, `executions:correct` | - | - | - | ✅ | - |
 | `plans:read` | - | - | ✅ | ✅ | - |
 | `plans:generate`, `plans:save`, `plans:activate` | - | - | - | ✅ | - |
 | `resources:read` | - | ✅ | ✅ | ✅ | ✅ |
@@ -86,6 +87,7 @@ All paths are under `/api/v2` (current version). `/api/v1` is a deprecated alias
 | `/kitchen-configurations`, `/assembly-line-configurations` | `kitchen:read` | `kitchen:write` |
 | `/orders` | `orders:read` (list); `orders:read:own` (one order; other people's orders need `orders:read`) | `orders:create` |
 | `/pizza-queue` | `orders:queue:read` | `preparations:start`, `preparations:progress` |
+| `/preparation-executions` | `executions:read` | `executions:correct` (corrections of a completed execution) |
 | `/preparation-plans`, `/preparation-plans/amendments`, `/preparation-plans/missing-work` | `plans:read` | `plans:generate`, `plans:save`, `plans:activate` |
 | `/forecasts`, `/supplier-scenarios` | `forecasts:read`, `suppliers:read` | `forecasts:write`, `suppliers:import` |
 | `/planning`, `/ai-data` | `planning:execute` | `planning:execute` |

@@ -19,7 +19,7 @@
 # - escolhe um slot livre, por isso pode repetir-se mesmo que uma execução anterior tenha parado a meio;
 # - o stock fica igual: o passo 1.5 acrescenta antes o que as pizzas vão gastar;
 # - NÃO é neutro: substitui o plano Active por um novo com todas as pizzas pendentes, e as 2 pizzas ficam IN_PROGRESS,
-#   já cozidas, até à BCK18. Combinar com a equipa antes de correr.
+#   já cozidas, por concluir (BCK18). Combinar com a equipa antes de correr.
 
 @margherita = de01b000000000000000000b
 @sizeM = de01a0000000000000000002
@@ -555,7 +555,7 @@ Authorization: Bearer {{managerToken}}
 ?? js JSON.stringify(response.parsedBody.input) === JSON.stringify(planBefore.input) == true
 ?? js JSON.stringify(response.parsedBody.planVersion) === JSON.stringify(planBefore.planVersion) == true
 
-### 6.3 As pizzas continuam IN_PROGRESS até à BCK18 (200 OK)
+### 6.3 As pizzas cozidas continuam IN_PROGRESS até serem concluídas (BCK18) (200 OK)
 GET {{baseUrl}}/orders/{{orderId}}
 Authorization: Bearer {{employeeToken}}
 ?? status == 200

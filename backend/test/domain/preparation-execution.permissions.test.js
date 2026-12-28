@@ -57,3 +57,16 @@ describe('BCK17 permission to record progress', () => {
     assert.equal(hasPermission(others, Permission.PREPARATIONS_PROGRESS), false);
   });
 });
+
+describe('BCK18 permissions of the execution history', () => {
+  it('reading and correcting are granted to the Manager only', () => {
+    for (const permission of [Permission.EXECUTIONS_READ, Permission.EXECUTIONS_CORRECT]) {
+      const granted = (roles) => hasPermission(permissionsFor(roles), permission);
+      assert.equal(granted([Roles.MANAGER]), true, permission);
+      for (const role of Object.values(Roles).filter((r) => r !== Roles.MANAGER)) {
+        assert.equal(granted([role]), false, `${role} ${permission}`);
+      }
+      assert.equal(granted([]), false, permission);
+    }
+  });
+});

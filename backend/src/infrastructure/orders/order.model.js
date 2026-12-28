@@ -1,6 +1,10 @@
 import mongoose from 'mongoose';
 import { ResourceDifference } from '../../domain/preparation-execution/activity-progress.domain.js';
 import {
+  CORRECTABLE_FIELDS,
+  MAX_CORRECTION_REASON_LENGTH,
+} from '../../domain/preparation-execution/execution-correction.domain.js';
+import {
   Departure,
   MAX_DEPARTURE_REASON_LENGTH,
 } from '../../domain/preparation-execution/preparation-execution.domain.js';
@@ -88,10 +92,46 @@ const cookingSchema = new Schema(
   { _id: false },
 );
 
+/** BCK18: the completion of the pizza, written together with COMPLETED. */
+const completionSchema = new Schema(
+  {
+    completedAt: { type: Date, required: true },
+    completedBy: { type: String, required: true },
+    request: { type: requestSchema },
+  },
+  { _id: false },
+);
+
+/** BCK18: one correction of a completed execution. Appended only, never changed. */
+const correctionSchema = new Schema(
+  {
+    correctedAt: { type: Date, required: true },
+    correctedBy: { type: String, required: true },
+    reason: { type: String, required: true, maxlength: MAX_CORRECTION_REASON_LENGTH },
+    changes: {
+      type: [
+        new Schema(
+          {
+            field: { type: String, enum: CORRECTABLE_FIELDS, required: true },
+            // A time, a resource id or a slot number.
+            from: { type: Schema.Types.Mixed, required: true },
+            to: { type: Schema.Types.Mixed, required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      required: true,
+    },
+    request: { type: requestSchema },
+  },
+  { _id: false },
+);
+
 /**
  * BCK16: the start of a pizza preparation (ADR-0064), written together with IN_PROGRESS.
  * `startedBy` is the authenticated user; `employeeId` is the kitchen resource.
  * BCK17: `assembly` and `cooking` are absent until their first event (ADR-0065).
+ * BCK18: `completion` and `corrections` are absent until the pizza is completed and corrected.
  */
 const executionSchema = new Schema(
   {
@@ -106,6 +146,8 @@ const executionSchema = new Schema(
     request: { type: requestSchema },
     assembly: { type: assemblySchema },
     cooking: { type: cookingSchema },
+    completion: { type: completionSchema },
+    corrections: { type: [correctionSchema], default: undefined },
   },
   { _id: false },
 );
@@ -169,5 +211,8 @@ orderSchema.index({ status: 1, confirmedAt: -1 });
 orderSchema.index({ 'deliveryMarker.code': 1, confirmedAt: -1 });
 orderSchema.index({ 'workItems.status': 1, 'workItems.acceptanceSeq': 1 });
 orderSchema.index({ 'workItems.id': 1 });
+// BCK18: history of the executions, most recent first, and one execution by its id.
+orderSchema.index({ 'workItems.execution.startedAt': -1 });
+orderSchema.index({ 'workItems.execution.id': 1 });
 
 export default mongoose.model('Order', orderSchema);

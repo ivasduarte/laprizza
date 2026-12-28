@@ -26,6 +26,7 @@ import type {
 
 import type {
   Error,
+  ExecutionHistoryEntry,
   GetOrders200Item,
   GetOrdersId200,
   GetOrdersMenu200,
@@ -33,6 +34,9 @@ import type {
   GetOrdersParams,
   GetPizzaQueue200Item,
   GetPizzaQueueParams,
+  GetPreparationExecutions200,
+  GetPreparationExecutionsParams,
+  PizzaCompletion,
   PizzaExecutionProgress,
   PostOrders200,
   PostOrders201,
@@ -40,11 +44,13 @@ import type {
   PostOrdersQuote200,
   PostOrdersQuoteBody,
   PostPizzaQueueWorkItemIdAssemblyEndBody,
+  PostPizzaQueueWorkItemIdCompleteBody,
   PostPizzaQueueWorkItemIdCookingEndBody,
   PostPizzaQueueWorkItemIdCookingStartBody,
   PostPizzaQueueWorkItemIdStart200,
   PostPizzaQueueWorkItemIdStart201,
-  PostPizzaQueueWorkItemIdStartBody
+  PostPizzaQueueWorkItemIdStartBody,
+  PostPreparationExecutionsExecutionIdCorrectionsBody
 } from '../../model';
 
 import { axiosInstance } from '../../orval-mutator.js';
@@ -1041,4 +1047,328 @@ export const usePostPizzaQueueWorkItemIdCookingEnd = <TError = Error,
         TContext
       > => {
       return useMutation(getPostPizzaQueueWorkItemIdCookingEndMutationOptions(options), queryClient);
+    }
+    /**
+ * Moves the pizza to COMPLETED (pizza-ready) after its assembly and its cooking have ended. With the last pizza, the order becomes READY and its delivery marker is released. The time comes from the server clock and the user from the session.
+ * @summary Complete one pizza (EMPLOYEE, MANAGER)
+ */
+export const postPizzaQueueWorkItemIdComplete = (
+    workItemId: string,
+    postPizzaQueueWorkItemIdCompleteBody: PostPizzaQueueWorkItemIdCompleteBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<PizzaCompletion>(
+      {url: `/pizza-queue/${workItemId}/complete`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postPizzaQueueWorkItemIdCompleteBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostPizzaQueueWorkItemIdCompleteMutationKey = () => ['postPizzaQueueWorkItemIdComplete'] as const;
+
+export const getPostPizzaQueueWorkItemIdCompleteMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdComplete>>, TError,PostPizzaQueueWorkItemIdCompleteMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdComplete>>, TError,PostPizzaQueueWorkItemIdCompleteMutationVariables, TContext> => {
+
+const mutationKey = getPostPizzaQueueWorkItemIdCompleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdComplete>>, PostPizzaQueueWorkItemIdCompleteMutationVariables> = (props) => {
+          const {workItemId,data} = props ?? {};
+
+          return  postPizzaQueueWorkItemIdComplete(workItemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostPizzaQueueWorkItemIdCompleteMutationResult = NonNullable<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdComplete>>>
+    export type PostPizzaQueueWorkItemIdCompleteMutationBody = PostPizzaQueueWorkItemIdCompleteBody
+    export type PostPizzaQueueWorkItemIdCompleteMutationError = Error
+    export type PostPizzaQueueWorkItemIdCompleteMutationVariables = {workItemId: string;data: PostPizzaQueueWorkItemIdCompleteBody}
+
+    /**
+ * @summary Complete one pizza (EMPLOYEE, MANAGER)
+ */
+export const usePostPizzaQueueWorkItemIdComplete = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPizzaQueueWorkItemIdComplete>>, TError,PostPizzaQueueWorkItemIdCompleteMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postPizzaQueueWorkItemIdComplete>>,
+        TError,
+        PostPizzaQueueWorkItemIdCompleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostPizzaQueueWorkItemIdCompleteMutationOptions(options), queryClient);
+    }
+    /**
+ * Started pizzas, the most recent start first, with waiting time, activity durations and differences from the plan. It records nothing.
+ * @summary Execution history (MANAGER)
+ */
+export const getPreparationExecutions = (
+    params?: GetPreparationExecutionsParams,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<GetPreparationExecutions200>(
+      {url: `/preparation-executions`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetPreparationExecutionsQueryKey = (params?: GetPreparationExecutionsParams,) => {
+    return [
+    `/preparation-executions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPreparationExecutionsQueryOptions = <TData = Awaited<ReturnType<typeof getPreparationExecutions>>, TError = Error>(params?: GetPreparationExecutionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutions>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPreparationExecutionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPreparationExecutions>>> = ({ signal }) => getPreparationExecutions(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPreparationExecutionsQueryResult = NonNullable<Awaited<ReturnType<typeof getPreparationExecutions>>>
+export type GetPreparationExecutionsQueryError = Error
+
+
+export function useGetPreparationExecutions<TData = Awaited<ReturnType<typeof getPreparationExecutions>>, TError = Error>(
+ params: undefined |  GetPreparationExecutionsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreparationExecutions>>,
+          TError,
+          Awaited<ReturnType<typeof getPreparationExecutions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPreparationExecutions<TData = Awaited<ReturnType<typeof getPreparationExecutions>>, TError = Error>(
+ params?: GetPreparationExecutionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreparationExecutions>>,
+          TError,
+          Awaited<ReturnType<typeof getPreparationExecutions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPreparationExecutions<TData = Awaited<ReturnType<typeof getPreparationExecutions>>, TError = Error>(
+ params?: GetPreparationExecutionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutions>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Execution history (MANAGER)
+ */
+
+export function useGetPreparationExecutions<TData = Awaited<ReturnType<typeof getPreparationExecutions>>, TError = Error>(
+ params?: GetPreparationExecutionsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutions>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPreparationExecutionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary One execution of the history (MANAGER)
+ */
+export const getPreparationExecutionsExecutionId = (
+    executionId: string,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<ExecutionHistoryEntry>(
+      {url: `/preparation-executions/${executionId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetPreparationExecutionsExecutionIdQueryKey = (executionId: string,) => {
+    return [
+    `/preparation-executions/${executionId}`
+    ] as const;
+    }
+
+
+export const getGetPreparationExecutionsExecutionIdQueryOptions = <TData = Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>, TError = Error>(executionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPreparationExecutionsExecutionIdQueryKey(executionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>> = ({ signal }) => getPreparationExecutionsExecutionId(executionId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: executionId !== null && executionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPreparationExecutionsExecutionIdQueryResult = NonNullable<Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>>
+export type GetPreparationExecutionsExecutionIdQueryError = Error
+
+
+export function useGetPreparationExecutionsExecutionId<TData = Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>, TError = Error>(
+ executionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>,
+          TError,
+          Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPreparationExecutionsExecutionId<TData = Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>, TError = Error>(
+ executionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>,
+          TError,
+          Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetPreparationExecutionsExecutionId<TData = Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>, TError = Error>(
+ executionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary One execution of the history (MANAGER)
+ */
+
+export function useGetPreparationExecutionsExecutionId<TData = Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>, TError = Error>(
+ executionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPreparationExecutionsExecutionId>>, TError, TData>>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPreparationExecutionsExecutionIdQueryOptions(executionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * The only way to change a completed execution. The old and new values, the reason, the user and the time are kept in the execution, and the differences from the plan are calculated again. The saved plan, the pizza, the order and the delivery marker do not change.
+ * @summary Correct a completed execution (MANAGER)
+ */
+export const postPreparationExecutionsExecutionIdCorrections = (
+    executionId: string,
+    postPreparationExecutionsExecutionIdCorrectionsBody: PostPreparationExecutionsExecutionIdCorrectionsBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<ExecutionHistoryEntry>(
+      {url: `/preparation-executions/${executionId}/corrections`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postPreparationExecutionsExecutionIdCorrectionsBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostPreparationExecutionsExecutionIdCorrectionsMutationKey = () => ['postPreparationExecutionsExecutionIdCorrections'] as const;
+
+export const getPostPreparationExecutionsExecutionIdCorrectionsMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPreparationExecutionsExecutionIdCorrections>>, TError,PostPreparationExecutionsExecutionIdCorrectionsMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postPreparationExecutionsExecutionIdCorrections>>, TError,PostPreparationExecutionsExecutionIdCorrectionsMutationVariables, TContext> => {
+
+const mutationKey = getPostPreparationExecutionsExecutionIdCorrectionsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postPreparationExecutionsExecutionIdCorrections>>, PostPreparationExecutionsExecutionIdCorrectionsMutationVariables> = (props) => {
+          const {executionId,data} = props ?? {};
+
+          return  postPreparationExecutionsExecutionIdCorrections(executionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostPreparationExecutionsExecutionIdCorrectionsMutationResult = NonNullable<Awaited<ReturnType<typeof postPreparationExecutionsExecutionIdCorrections>>>
+    export type PostPreparationExecutionsExecutionIdCorrectionsMutationBody = PostPreparationExecutionsExecutionIdCorrectionsBody
+    export type PostPreparationExecutionsExecutionIdCorrectionsMutationError = Error
+    export type PostPreparationExecutionsExecutionIdCorrectionsMutationVariables = {executionId: string;data: PostPreparationExecutionsExecutionIdCorrectionsBody}
+
+    /**
+ * @summary Correct a completed execution (MANAGER)
+ */
+export const usePostPreparationExecutionsExecutionIdCorrections = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPreparationExecutionsExecutionIdCorrections>>, TError,PostPreparationExecutionsExecutionIdCorrectionsMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postPreparationExecutionsExecutionIdCorrections>>,
+        TError,
+        PostPreparationExecutionsExecutionIdCorrectionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostPreparationExecutionsExecutionIdCorrectionsMutationOptions(options), queryClient);
     }

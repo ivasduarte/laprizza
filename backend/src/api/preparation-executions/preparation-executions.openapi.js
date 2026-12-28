@@ -8,21 +8,21 @@ import {
   MAX_DEPARTURE_REASON_LENGTH,
 } from '../../domain/preparation-execution/preparation-execution.domain.js';
 
-const errorRef = { $ref: '#/components/schemas/Error' };
-const json = (schema, examples) => ({
+export const errorRef = { $ref: '#/components/schemas/Error' };
+export const json = (schema, examples) => ({
   'application/json': { schema, ...(examples ? { examples } : {}) },
 });
 const example = (status, code, message, details) => ({
   value: { error: { status, code, message, ...(details ? { details } : {}) } },
 });
-const error = (description, examples) => ({ description, content: json(errorRef, examples) });
+export const error = (description, examples) => ({ description, content: json(errorRef, examples) });
 
-const workItemId = {
+export const workItemId = {
   type: 'string',
   pattern: '^[0-9a-f]{24}-[1-9]\\d*-[1-9]\\d*$',
   example: '6b0a3e2f8c1d4e5f6a7b8c9d-1-1',
 };
-const departures = {
+export const departures = {
   type: 'array',
   items: { type: 'string', enum: Object.values(Departure) },
   description: 'Differences from the Active plan; empty when it was followed.',
@@ -52,8 +52,8 @@ const execution = {
   },
 };
 
-const workItemIdParameter = { name: 'workItemId', in: 'path', required: true, schema: workItemId };
-const idempotencyKeyParameter = {
+export const workItemIdParameter = { name: 'workItemId', in: 'path', required: true, schema: workItemId };
+export const idempotencyKeyParameter = {
   name: 'Idempotency-Key',
   in: 'header',
   required: true,
@@ -61,20 +61,20 @@ const idempotencyKeyParameter = {
   description:
     'UUID generated once per request and reused on its retries. Scoped to the pizza: the same key with another body or user is 409 IDEMPOTENCY_KEY_REUSED.',
 };
-const executionId = {
+export const executionId = {
   type: 'string',
   pattern: '^[0-9a-f]{24}$',
   example: '6750a1b2c3d4e5f6a7b8c950',
 };
-const nullableTime = (description) => ({
+export const nullableTime = (description) => ({
   type: 'string',
   format: 'date-time',
   nullable: true,
   description,
 });
-const nullableSeconds = (description) => ({ type: 'integer', nullable: true, description });
+export const nullableSeconds = (description) => ({ type: 'integer', nullable: true, description });
 
-const activity = {
+export const activity = {
   type: 'object',
   required: [
     'operationId',
@@ -142,7 +142,7 @@ const activity = {
 
 const progress = {
   type: 'object',
-  required: ['id', 'workItemId', 'planVersion', 'activities'],
+  required: ['id', 'workItemId', 'planVersion', 'activities', 'completedAt'],
   properties: {
     id: executionId,
     workItemId,
@@ -154,6 +154,7 @@ const progress = {
       items: activity,
       description: 'The assembly and then the cooking.',
     },
+    completedAt: nullableTime('Server clock. null until the pizza is completed.'),
   },
 };
 

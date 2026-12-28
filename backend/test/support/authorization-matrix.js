@@ -86,6 +86,12 @@ export const AUTHORIZATION_MATRIX = Object.freeze([
   ['POST', '/pizza-queue/:workItemId/assembly/end', STAFF],
   ['POST', '/pizza-queue/:workItemId/cooking/start', STAFF],
   ['POST', '/pizza-queue/:workItemId/cooking/end', STAFF],
+  // BCK18: staff complete a cooked pizza; only the Manager reads the execution history and
+  // corrects a completed execution.
+  ['POST', '/pizza-queue/:workItemId/complete', STAFF],
+  ['GET', '/preparation-executions', MANAGER_ONLY],
+  ['GET', '/preparation-executions/:executionId', MANAGER_ONLY],
+  ['POST', '/preparation-executions/:executionId/corrections', MANAGER_ONLY],
 
   // BCK14: staff consult the preparation plans; only the Manager generates, saves and
   // activates them.
