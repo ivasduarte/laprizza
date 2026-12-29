@@ -1,4 +1,4 @@
-import { test, expect } from './support/test.js';
+import { test, expect as baseExpect } from './support/test.js';
 import {
   EXECUTION_ID,
   OPERATOR,
@@ -10,6 +10,9 @@ import {
 /**
  * BCK17 - demonstration and operational modes of the 3D page, in a real browser.
  */
+
+// Without a graphics card the page stops answering for seconds while the 3D scene starts.
+const expect = baseExpect.configure({ timeout: 60_000 });
 
 const viewerMode = (page) => page.getByTestId('viewer-kitchen-mode');
 const status = (page) => page.getByTestId('playback-status');
@@ -29,7 +32,7 @@ async function open(page) {
 
 test.describe('BCK17 demonstration and operational modes', () => {
   // The 3D scene is slow to load without a GPU.
-  test.describe.configure({ timeout: 90000 });
+  test.describe.configure({ timeout: 180_000 });
 
   test('the demonstration sends nothing, and entering the operational mode records nothing', async ({
     page,

@@ -25,6 +25,7 @@ export const ProblemCode = Object.freeze({
   INVALID_ACTIVITY: 'INVALID_ACTIVITY',
   DUPLICATE_PIZZA: 'DUPLICATE_PIZZA',
   UNKNOWN_PIZZA: 'UNKNOWN_PIZZA',
+  REJECTED_PIZZA: 'REJECTED_PIZZA',
   DISPATCH_MISMATCH: 'DISPATCH_MISMATCH',
   INVALID_INTERVAL: 'INVALID_INTERVAL',
   BEFORE_RELEASE: 'BEFORE_RELEASE',
@@ -53,13 +54,15 @@ const isStarted = (interval) =>
  * @param plan `result` of the planning contract.
  * @param options.resources operationalResources of the plan's kitchen configuration.
  * @param options.knownPizzaIds ids of the pizzas known to the viewer (optional).
+ * @param options.rejectedPizzas Map id -> reason of the pizzas the viewer rejected (optional):
+ *   they are not known, but their data is invalid, not missing.
  * @param options.expectedVersions kitchenConfigurationId / resourceConfigVersion
  *   of the configuration loaded in the scene (optional).
  * @returns {{ ok: boolean, problems: {code: string, message: string}[] }}
  */
 export function validatePlan(
   plan,
-  { resources = [], knownPizzaIds, expectedVersions } = {}
+  { resources = [], knownPizzaIds, rejectedPizzas, expectedVersions } = {}
 ) {
   const problems = [];
   const report = (code, message, details = {}) =>
@@ -79,13 +82,19 @@ export function validatePlan(
   const pizzaIds = checkActivities(plan.activities, resourcesById, report);
   if (knownPizzaIds) {
     for (const id of pizzaIds) {
-      if (!knownPizzaIds.has(id)) {
+      if (knownPizzaIds.has(id)) continue;
+      const reason = rejectedPizzas?.get(id);
+      if (reason) {
+        report(
+          ProblemCode.REJECTED_PIZZA,
+          `Pizza ${id} was rejected by the viewer: ${reason}`,
+          { pizzaId: id, reason }
+        );
+      } else {
         report(
           ProblemCode.UNKNOWN_PIZZA,
           `Pizza ${id} is not known to the viewer`,
-          {
-            pizzaId: id,
-          }
+          { pizzaId: id }
         );
       }
     }

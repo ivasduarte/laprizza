@@ -129,6 +129,58 @@ describe('pizza registry (VIS08)', () => {
     );
   });
 
+  /** The first pizza of the feed with other stock units in the components of `role`. */
+  const withUnits = (role, stockUnits) => {
+    const pizza = feed()[0];
+    for (const component of pizza.components)
+      if (component.role === role) component.stockUnits = stockUnits;
+    return pizza;
+  };
+
+  for (const role of ['SAUCE', 'CHEESE', 'TOPPING'])
+    it(`accepts a ${role} without stock control, whose units are null`, () => {
+      const registry = createPizzaRegistry();
+      const outcome = registry.upsert([withUnits(role, null)]);
+      assert.deepEqual(outcome.rejected, []);
+      assert.deepEqual(outcome.added, ['ord-0001-0-0']);
+      const units = registry
+        .get('ord-0001-0-0')
+        .components.filter((c) => c.role === role)
+        .map((c) => c.stockUnits);
+      assert.ok(units.length > 0 && units.every((value) => value === null));
+    });
+
+  it('refuses a dough without units: they are the size of the pizza', () => {
+    const outcome = createPizzaRegistry().upsert([withUnits('DOUGH', null)]);
+    assert.deepEqual(outcome.rejected, [
+      { id: 'ord-0001-0-0', reason: RejectReason.INVALID_COMPONENTS },
+    ]);
+  });
+
+  for (const role of ['DOUGH', 'SAUCE', 'CHEESE', 'TOPPING'])
+    it(`refuses a ${role} with zero, negative, decimal or missing units`, () => {
+      for (const units of [0, -1, 1.5, undefined])
+        assert.deepEqual(
+          createPizzaRegistry().upsert([withUnits(role, units)]).rejected,
+          [{ id: 'ord-0001-0-0', reason: RejectReason.INVALID_COMPONENTS }],
+          `units: ${units}`
+        );
+    });
+
+  it('remembers why a pizza was rejected, until it is accepted', () => {
+    const registry = createPizzaRegistry();
+    registry.upsert([withUnits('TOPPING', 0)]);
+    assert.deepEqual(
+      registry.rejections(),
+      new Map([['ord-0001-0-0', RejectReason.INVALID_COMPONENTS]])
+    );
+    registry.upsert(feed());
+    assert.equal(registry.rejections().size, 0);
+    registry.upsert([{ ...feed()[0], id: 'x-0', sizeId: '' }]);
+    registry.clear();
+    assert.equal(registry.rejections().size, 0);
+  });
+
   it('refuses to turn a regular pizza into a special one under the same id', () => {
     const registry = createPizzaRegistry();
     registry.upsert(feed());

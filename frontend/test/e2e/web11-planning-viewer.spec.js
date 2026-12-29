@@ -191,6 +191,40 @@ test('multi-table plan: plays it with parallel ovens and shows its metrics', asy
   expect(operational(writes)).toEqual([]);
 });
 
+/** The plan with these stock units in every topping of its pizzas. */
+const planWithToppingUnits = (stockUnits) => {
+  const queue = structuredClone(snapshot.queue);
+  for (const { components } of queue.pizzas)
+    for (const component of components)
+      if (component.role === 'TOPPING') component.stockUnits = stockUnits;
+  return { ...plan, input: { request, snapshot: { ...snapshot, queue } } };
+};
+
+test('component without stock control: the plan opens and plays', async ({
+  page,
+}) => {
+  // The back end stores no stock units (null) for a component without stock control.
+  await openPlan(page, { plans: [planWithToppingUnits(null)] });
+  await expect(status(page)).toHaveText('Running');
+  await expect(page.getByText(/The data of pizza .* is missing/)).toHaveCount(
+    0
+  );
+  // Every pizza is drawn, except the one that was ready before the plan origin.
+  await expect(page.locator('.viewer-timeline-oven')).toHaveCount(
+    result.activities.filter(({ cooking }) => cooking.endOffset > 0).length
+  );
+});
+
+test('pizza with invalid data: the plan is blocked and the reason is explained', async ({
+  page,
+}) => {
+  await openPlan(page, { plans: [planWithToppingUnits(0)] });
+  await expect(status(page)).toHaveText('Blocked');
+  await expect(page.getByTestId('viewer-playback')).toContainText(
+    /Pizza ord-\S+ cannot be shown: its ingredients are not valid\./
+  );
+});
+
 test('old plan: plays with the resources it was calculated with', async ({
   page,
 }) => {

@@ -246,6 +246,21 @@ describe('plan validator (VIS08)', () => {
     ]);
   });
 
+  it('tells a pizza the viewer rejected apart from one it never received', () => {
+    const { problems } = validatePlan(plan(), {
+      resources,
+      knownPizzaIds: new Set(['ord-0001-0-0']),
+      rejectedPizzas: new Map([['ord-0001-1-0', 'INVALID_COMPONENTS']]),
+    });
+    assert.deepEqual(
+      problems.map(({ code, pizzaId, reason }) => [code, pizzaId, reason]),
+      [
+        [ProblemCode.REJECTED_PIZZA, 'ord-0001-1-0', 'INVALID_COMPONENTS'],
+        [ProblemCode.UNKNOWN_PIZZA, 'ord-0002-0-0', undefined],
+      ]
+    );
+  });
+
   it('requires the dispatch sequence to list every planned pizza once', () => {
     for (const sequence of [
       ['ord-0001-0-0', 'ord-0001-1-0'],

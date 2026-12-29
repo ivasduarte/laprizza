@@ -105,6 +105,7 @@ A missing or invalid AI plan never starts the standalone mode. With an invalid p
 | `INFEASIBLE`                                                    | `diagnostics.feasible` is true (otherwise the AI errors are shown)                                                  |
 | `VERSION_MISMATCH`                                              | `kitchenConfigurationId` and `resourceConfigVersion` match the loaded configuration (replanning required)           |
 | `INVALID_ACTIVITY`, `DUPLICATE_PIZZA`, `UNKNOWN_PIZZA`          | Each pizza has an assembly and a cooking activity, is planned once and is known to the viewer                       |
+| `REJECTED_PIZZA`                                                | The data of the pizza is valid: group, size and components (units can be `null`, except in the dough)               |
 | `INVALID_INTERVAL`                                              | Offsets ≥ 0, duration > 0, `end = start + duration`, known state                                                    |
 | `BEFORE_RELEASE`, `COOKING_BEFORE_ASSEMBLY`                     | Assembly not before the release; cooking not before the assembly ends                                               |
 | `UNKNOWN_RESOURCE`, `WRONG_RESOURCE_TYPE`, `INVALID_SLOT`       | Employee and oven ids exist with the right type; slot within `1..capacity`                                          |

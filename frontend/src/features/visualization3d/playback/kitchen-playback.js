@@ -104,6 +104,7 @@ export function createKitchenPlayback({
     const outcome = validatePlan(plan, {
       resources,
       knownPizzaIds: registry.ids(),
+      rejectedPizzas: registry.rejections(),
       expectedVersions: {
         kitchenConfigurationId: kitchenRef.id,
         resourceConfigVersion: kitchenRef.resourceConfigVersion,
