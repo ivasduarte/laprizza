@@ -1,6 +1,6 @@
 # Use Case Views
 
-This document shows who uses the LaPrizza information system and which business capabilities are available to each actor in Sprint 1, plus the Kitchen Configuration, AI Planning, AI Bill of Materials, AI Service Access, AI Knowledge Base, AI Preparation Scheduling, Scene Lighting, Light Controls, Perspective Camera Interaction, AI-Directed Pizza Assembly-Line Animation, Local Authentication and Account Activation user stories (WEB01, WEB02, WEB03, WEB04, WEB06, WEB07, WEB08, AA01 to AA07, VIS01 to VIS08, AI01, AI02, AI05, AI06, AI07, AI10). The system is treated as a black box: only actors and use cases are represented, with no internal components.
+This document shows who uses the LaPrizza information system and which business capabilities are available to each actor in Sprint 1, plus the Kitchen Configuration, AI Planning, AI Bill of Materials, AI Service Access, AI Knowledge Base, AI Preparation Scheduling, Scene Lighting, Light Controls, Perspective Camera Interaction, AI-Directed Pizza Assembly-Line Animation, Local Authentication, Account Activation and Privacy Policy user stories (WEB01, WEB02, WEB03, WEB04, WEB06, WEB07, WEB08, AA01 to AA07, VIS01 to VIS08, AI01, AI02, AI05, AI06, AI07, AI10, GDP04). The system is treated as a black box: only actors and use cases are represented, with no internal components.
 
 - [Use Case Views](#use-case-views)
   - [Actors](#actors)
@@ -127,6 +127,9 @@ This document shows who uses the LaPrizza information system and which business 
     - [AI10: Complexity of Exhaustive Oven Sequencing](#ai10-complexity-of-exhaustive-oven-sequencing)
       - [Use Case Descriptions](#use-case-descriptions-29)
       - [Flow Mapping](#flow-mapping-44)
+    - [GDP04: Privacy Policy Presentation](#gdp04-privacy-policy-presentation)
+      - [Use Case Descriptions](#use-case-descriptions-30)
+      - [Flow Mapping](#flow-mapping-46)
 
 ## Actors
 
@@ -134,10 +137,10 @@ This document shows who uses the LaPrizza information system and which business 
 | :----------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **System User**                | Any registered entity capable of authenticating into the system. Acts as the base role.                                                                                                                                                                                                               |
 | **Administrator**              | Website role that manages user accounts, their roles and their activation invitations (AA06). Grants no restaurant management: a person who also manages the restaurant needs the Manager role too.                                                                                                   |
-| **LaPrizza Manager**           | Back-office user who manages customers, products, categories, allergens, pizza configurations, stock, kitchen configurations, forecasts, supplier scenarios and planning. User administration is not part of this role (AA06).                                                                        |
+| **LaPrizza Manager**           | Back-office user who manages customers, products, categories, allergens, pizza configurations, stock, kitchen configurations, forecasts, supplier scenarios and planning, and publishes the Privacy Policy (GDP04). User administration is not part of this role (AA06).                                                                        |
 | **Employee**                   | Restaurant staff member. Consults the catalogue, products and pizza configurations, the stock of active products (AA05), the orders and the pizza queue (BCK12), starts the preparation of a pizza (BCK16), records its progress (BCK17) and completes it (BCK18).                                                                                                                                                 |
 | **Customer**                   | External client interacting with the system to consult the catalog and their own customer data.                                                                                                                                                                                                       |
-| **Guest**                      | Person without a session. Has only the Guest permissions: browse the public catalogue (with the allergens of each product) and use the authentication entry points (AA05).                                                                                                                            |
+| **Guest**                      | Person without a session. Has only the Guest permissions: browse the public catalogue (with the allergens of each product), use the authentication entry points (AA05) and read the Privacy Policy (GDP04).                                                                                                                            |
 | **3D Visualization Module**    | Secondary (system) actor. The embedded 3D viewer that consumes the active kitchen configuration to render the kitchen, and renders its lighting.                                                                                                                                                      |
 | **AI Scheduling Module**       | Secondary (system) actor. The SWI-Prolog service that calculates the Bill of Materials and the requirements planning (AI05) and schedules the assembly and cooking of the pending pizzas (AI07). The Web Application reaches it only through the Back-End Application, which calls it with a service key; direct calls with a Manager token are used for tests and demos. |
 | **Invited User**               | Person with an inactive account and an activation invitation (AA06), not yet authenticated. Completes the activation (AA07).                                                                                                                                                                          |
@@ -1770,3 +1773,43 @@ flowchart LR
 | :--------- | :------- | :------------ | :------------------ |
 | **AI10** | UC1: Run the Complexity Benchmark | Developer | [Measure the Complexity of Exhaustive Sequencing](../flows/ai-preparation-scheduling/exhaustive-sequencing.md) (UC4 of the preparation scheduling flows) |
 | **AI10** | UC2: Consult the Results | Project Manager | [AI10 report](../ai-report/ai10-exhaustive-oven-sequencing.md#4-results) |
+
+### GDP04: Privacy Policy Presentation
+
+Anyone reads the Privacy Policy in force and its previous versions from the footer of every page, before and after the login. The Manager publishes a new version, in English and Portuguese. A published version never changes: it stays in the history with its number and publication time, and its publisher is recorded. Every other role is refused and the attempt is recorded. The first version is published by the back end when there is none. The requests of the data subjects (GDP05) are not part of this story.
+
+```mermaid
+flowchart LR
+    Guest([Guest])
+    User([System User])
+    Manager([LaPrizza Manager])
+
+    subgraph GDP04 [GDP04: Privacy Policy Presentation]
+        direction TB
+        UC1([UC1: Consult the Privacy Policy])
+        UC2([UC2: Consult a Previous Version])
+        UC3([UC3: Publish a Version])
+    end
+
+    Guest --> UC1
+    Guest --> UC2
+    User --> UC1
+    User --> UC2
+    Manager --> UC3
+```
+
+#### Use Case Descriptions
+
+| Use Case | Primary Actor | Description | Main Rules | ADRs |
+| :--- | :--- | :--- | :--- | :--- |
+| **UC1: Consult the Privacy Policy** | Guest / System User | Reads the version in force, with its number and publication date. | Public. Shown in the language of the application. | [ADR-0073](../adr/0073-privacy-policy-as-append-only-versions.md) |
+| **UC2: Consult a Previous Version** | Guest / System User | Chooses a version in the history and reads it as it was published. | Public. The page says that it is no longer in force. | [ADR-0073](../adr/0073-privacy-policy-as-append-only-versions.md) |
+| **UC3: Publish a Version** | LaPrizza Manager | Publishes the next version, starting from the current text. | Permission `privacy:publish`. Both languages required. Refused when another version was published meanwhile. Recorded in the security log. | [ADR-0073](../adr/0073-privacy-policy-as-append-only-versions.md), [ADR-0053](../adr/0053-permission-based-authorization-matrix.md) |
+
+#### Flow Mapping
+
+| User Story | Use Case | Primary Actor | Flow Document (SAD) |
+| :--------- | :------- | :------------ | :------------------ |
+| **GDP04** | UC1: Consult the Privacy Policy | Guest / System User | [Consult the Privacy Policy](../flows/privacy-policy/consult-policy.md#uc1---consult-the-privacy-policy) |
+| **GDP04** | UC2: Consult a Previous Version | Guest / System User | [Consult a Previous Version](../flows/privacy-policy/consult-policy.md#uc2---consult-a-previous-version) |
+| **GDP04** | UC3: Publish a Version | LaPrizza Manager | [Publish a Version](../flows/privacy-policy/publish-version.md) |

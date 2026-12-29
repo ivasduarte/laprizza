@@ -1,6 +1,6 @@
 # Pizza Completion in One Write, with the Order as Owner of the Marker
 
-- Status: proposed
+- Status: accepted
 - Deciders: Development Team
 - Date: 2026-12-28
 

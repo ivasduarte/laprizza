@@ -1,6 +1,6 @@
 # Stored Plan Amendment Confirmed Through the Plan Lifecycle
 
-- Status: proposed
+- Status: accepted
 - Deciders: Development Team
 - Date: 2026-12-27
 

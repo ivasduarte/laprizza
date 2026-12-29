@@ -68,6 +68,7 @@ The use cases are described in the [Use Case Views](../../analysis/use-case-view
 | `plans:generate`, `plans:save`, `plans:activate` | - | - | - | ✅ | - |
 | `resources:read` | - | ✅ | ✅ | ✅ | ✅ |
 | `resources:write` | - | - | - | - | ✅ |
+| `privacy:publish` | - | - | - | ✅ | - |
 | `users:read`, `users:create`, `users:manage`, `users:invite`, `roles:assign:*` | - | - | - | - | ✅ |
 
 The Administrator row was added by AA06 ([ADR-0051](../../adr/0051-administrator-role-role-change-records-and-activation-invitations.md)) by changing only this data. Guests and customers see the allergens of each product through the public catalogue; the allergen endpoints are for allergen management.
@@ -92,6 +93,7 @@ All paths are under `/api/v2` (current version). `/api/v1` is a deprecated alias
 | `/forecasts`, `/supplier-scenarios` | `forecasts:read`, `suppliers:read` | `forecasts:write`, `suppliers:import` |
 | `/planning`, `/ai-data` | `planning:execute` | `planning:execute` |
 | `/shared-resources` | `resources:read` | `resources:write` |
+| `/privacy-policy` | public (rate limited per IP for Guests) | `privacy:publish` |
 | `/users` | `users:read` | `users:create`, `users:manage`, `users:invite`, `roles:assign:<role>` |
 | `/auth/me`, `/auth/logout`, `/auth/logout-all`, `/auth/password/change` | any authenticated user (`requireAuthenticated`) | |
 | `/health`, `/version`, `/openapi.json`, `/auth/guest-permissions`, `/auth/login`, `/auth/refresh`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/register`, `/auth/activation/*`, `/auth/external/*` | public entry points | |

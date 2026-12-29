@@ -169,6 +169,9 @@ export const AUTHORIZATION_MATRIX = Object.freeze([
   ['PUT', '/shared-resources/:name', ADMINISTRATOR_ONLY],
   ['DELETE', '/shared-resources/:name', ADMINISTRATOR_ONLY],
 
+  // GDP04: reading the Privacy Policy is public (see PUBLIC_ENTRY_POINTS); the Manager publishes.
+  ['POST', '/privacy-policy/versions', MANAGER_ONLY],
+
   // User administration: ADMINISTRATOR only (AA06). The Manager no longer manages users.
   ['GET', '/users', ADMINISTRATOR_ONLY],
   ['GET', '/users/assignable-roles', ADMINISTRATOR_ONLY],
@@ -199,6 +202,10 @@ export const PUBLIC_ENTRY_POINTS = Object.freeze([
   // AA07: the account is not active yet, so activation cannot require a session.
   ['POST', '/auth/activation/inspect'],
   ['POST', '/auth/activation/local'],
+  // GDP04: the Privacy Policy and its history are readable before and after the login.
+  ['GET', '/privacy-policy'],
+  ['GET', '/privacy-policy/versions'],
+  ['GET', '/privacy-policy/versions/:version'],
 ]);
 
 /** Sample values for route parameters (well-formed ids that do not exist). */

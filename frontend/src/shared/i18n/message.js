@@ -70,6 +70,7 @@ const baseMessages = {
       orders: 'Orders',
       pizzaQueue: 'Pizza queue',
       executionHistory: 'Preparation history',
+      privacyPolicy: 'Privacy Policy',
       groups: {
         kitchen: 'Kitchen',
         menu: 'Menu',
@@ -809,6 +810,27 @@ const baseMessages = {
           "This kitchen's assembly line could not be loaded and is not shown.",
       },
     },
+    privacyPolicy: {
+      title: 'Privacy Policy',
+      versionInfo: 'Version {{version}}, published on {{date}}',
+      current: 'current',
+      history: 'Version history',
+      archived: 'This is a previous version, no longer in force.',
+      seeCurrent: 'See the current version',
+      notPublished: 'No Privacy Policy has been published yet.',
+      versionNotFound: 'This version of the Privacy Policy does not exist.',
+      newVersion: 'New version',
+      formHint:
+        'Write both texts in Markdown. The current version is kept in the history and a published version can no longer be changed.',
+      textEn: 'English text',
+      textPt: 'Portuguese text',
+      publish: 'Publish',
+      confirm:
+        'Version {{version}} becomes public at once and can no longer be changed. Publish it?',
+      published: 'Version {{version}} of the Privacy Policy was published.',
+      conflict:
+        'Another version was published in the meantime. Copy your changes, cancel and start again from the current version.',
+    },
     sharedResources: {
       title: 'Shared resources',
       intro:
@@ -930,6 +952,7 @@ const baseMessages = {
       orders: 'Encomendas',
       pizzaQueue: 'Fila de pizzas',
       executionHistory: 'Histórico de preparação',
+      privacyPolicy: 'Política de Privacidade',
       groups: {
         kitchen: 'Cozinha',
         menu: 'Ementa',
@@ -1667,6 +1690,27 @@ const baseMessages = {
         unavailable:
           'A linha de montagem desta cozinha não pôde ser carregada e não é apresentada.',
       },
+    },
+    privacyPolicy: {
+      title: 'Política de Privacidade',
+      versionInfo: 'Versão {{version}}, publicada em {{date}}',
+      current: 'atual',
+      history: 'Histórico de versões',
+      archived: 'Esta é uma versão anterior, que já não está em vigor.',
+      seeCurrent: 'Ver a versão atual',
+      notPublished: 'Ainda não foi publicada nenhuma Política de Privacidade.',
+      versionNotFound: 'Esta versão da Política de Privacidade não existe.',
+      newVersion: 'Nova versão',
+      formHint:
+        'Escreva os dois textos em Markdown. A versão atual fica no histórico e uma versão publicada já não pode ser alterada.',
+      textEn: 'Texto em inglês',
+      textPt: 'Texto em português',
+      publish: 'Publicar',
+      confirm:
+        'A versão {{version}} fica pública de imediato e já não pode ser alterada. Publicar?',
+      published: 'A versão {{version}} da Política de Privacidade foi publicada.',
+      conflict:
+        'Entretanto foi publicada outra versão. Copie as suas alterações, cancele e recomece a partir da versão atual.',
     },
     sharedResources: {
       title: 'Recursos partilhados',

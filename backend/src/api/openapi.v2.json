@@ -17130,6 +17130,373 @@
         }
       }
     },
+    "/privacy-policy": {
+      "get": {
+        "tags": [
+          "Privacy Policy"
+        ],
+        "summary": "Current Privacy Policy (public)",
+        "responses": {
+          "200": {
+            "description": "Latest published version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "version",
+                    "publishedAt",
+                    "content"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 1
+                    },
+                    "publishedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "content": {
+                      "type": "object",
+                      "required": [
+                        "en",
+                        "pt"
+                      ],
+                      "properties": {
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40000,
+                          "description": "Markdown text."
+                        },
+                        "pt": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40000,
+                          "description": "Markdown text."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No version published yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many anonymous requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/privacy-policy/versions": {
+      "get": {
+        "tags": [
+          "Privacy Policy"
+        ],
+        "summary": "Published versions, newest first (public)",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "version",
+                      "publishedAt"
+                    ],
+                    "properties": {
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "example": 1
+                      },
+                      "publishedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many anonymous requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Privacy Policy"
+        ],
+        "summary": "Publish a new version (MANAGER)",
+        "description": "Published versions are never changed. basedOnVersion is the version the publisher was editing (0 for the first one): when a newer version exists, or the request is repeated, the answer is 409.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "basedOnVersion",
+                  "content"
+                ],
+                "properties": {
+                  "basedOnVersion": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "example": 0
+                  },
+                  "content": {
+                    "type": "object",
+                    "required": [
+                      "en",
+                      "pt"
+                    ],
+                    "properties": {
+                      "en": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40000,
+                        "description": "Markdown text."
+                      },
+                      "pt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40000,
+                        "description": "Markdown text."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "version",
+                    "publishedAt",
+                    "content"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 1
+                    },
+                    "publishedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "content": {
+                      "type": "object",
+                      "required": [
+                        "en",
+                        "pt"
+                      ],
+                      "properties": {
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40000,
+                          "description": "Markdown text."
+                        },
+                        "pt": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40000,
+                          "description": "Markdown text."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PRIVACY_POLICY_VERSION_CONFLICT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/privacy-policy/versions/{version}": {
+      "get": {
+        "tags": [
+          "Privacy Policy"
+        ],
+        "summary": "One published version (public)",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "version",
+                    "publishedAt",
+                    "content"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "example": 1
+                    },
+                    "publishedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "content": {
+                      "type": "object",
+                      "required": [
+                        "en",
+                        "pt"
+                      ],
+                      "properties": {
+                        "en": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40000,
+                          "description": "Markdown text."
+                        },
+                        "pt": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40000,
+                          "description": "Markdown text."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Version not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many anonymous requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/kitchen-configurations": {
       "get": {
         "summary": "List kitchen configurations (MANAGER)",

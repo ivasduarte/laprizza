@@ -31,6 +31,7 @@ const MANAGER = [
   'kitchen:write',
   'pizzas:write',
   'planning:execute',
+  'privacy:publish',
   'products:write',
   'stock:read:inactive',
   'stock:write',

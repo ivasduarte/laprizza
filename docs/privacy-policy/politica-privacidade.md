@@ -2,62 +2,80 @@
 
 ## 1. Responsável pelo tratamento
 
-LaPrizza. A LaPrizza decide as finalidades e os meios do tratamento dos dados descritos nesta política.
+LaPrizza, Rua das Fornalhas, 12, 4000-000 Porto, Portugal. Email: helpdesk@laprizza.pt. Telefone: +351 220 000 000.
+
+A LaPrizza decide as finalidades e os meios do tratamento dos dados descritos nesta política. Use estes contactos para qualquer questão sobre os seus dados.
 
 ## 2. Dados tratados, finalidades, fundamentos e conservação
 
 | Dados | Tratamento | Fundamento de licitude (RGPD) | Conservação e critério |
 | --- | --- | --- | --- |
-| Conta: email, identificador de conta, palavra-passe (guardada apenas como hash irreversível), perfis atribuídos, estado da conta | Criar a conta, enviar o convite de ativação, autenticar o utilizador e limitar o acesso às funções do seu perfil | Execução de contrato (art. 6.º, n.º 1, al. b)): sem conta não é possível autenticar o utilizador nem prestar o serviço que pede | Até ser aceite um pedido de apagamento (art. 17.º), feito na área Os meus dados. Critério: os dados só são necessários enquanto o utilizador mantém a relação com a LaPrizza |
-| Login com Google: identificador Google, email e nome devolvidos pela Google | Verificar a identidade e associá-la à conta. A LaPrizza não recebe nem guarda a palavra-passe Google | Execução de contrato (art. 6.º, n.º 1, al. b)): necessário para autenticar com o método que o utilizador escolheu | Igual à conta, pelo mesmo critério |
-| Cliente: nome, email, telefone | Identificar e contactar o cliente sobre as suas encomendas | Execução de contrato (art. 6.º, n.º 1, al. b)): necessário para identificar o cliente e o contactar sobre a encomenda que fez | Igual à conta, pelo mesmo critério |
-| Restrições alimentares (podem revelar dados de saúde, como alergias) | Mostrá-las apenas ao Gestor da LaPrizza para preparar pizzas seguras para o cliente | Consentimento explícito (art. 6.º, n.º 1, al. a), e art. 9.º, n.º 2, al. a)): são dados de saúde, indicados voluntariamente pelo cliente; sem eles o serviço é prestado na mesma | Até o cliente as remover ou retirar o consentimento. Critério: o consentimento é o único fundamento, logo os dados não podem durar mais do que ele |
-| Encomenda: pizzas, tamanhos, ingredientes, preço, alergénios, data e hora de submissão, conta ou referência de sessão de convidado, marcador de mesa (M01–M99) | Validar e registar a encomenda, planear a preparação e entregá-la na mesa indicada | Execução de contrato (art. 6.º, n.º 1, al. b)): a encomenda é o próprio contrato; obrigação legal (art. 6.º, n.º 1, al. c)): conservar os documentos de suporte contabilístico | 10 anos. Critério: prazo legal de conservação de documentos contabilísticos (art. 123.º, n.º 4, do CIRC) |
-| Sessão e preferências no browser: token de sessão, língua, tema | Manter o utilizador autenticado entre páginas e mostrar a aplicação na língua e no tema escolhidos | Execução de contrato (art. 6.º, n.º 1, al. b)) para a sessão; interesse legítimo (art. 6.º, n.º 1, al. f)) para as preferências, guardadas só porque o utilizador as escolheu | Sessão: até ao logout ou expiração; preferências: até as alterar ou limpar o browser. Critério: só existem enquanto são precisas para usar a aplicação |
-| Registos de segurança: conta, data e hora, ação, recurso, resultado (autenticações, acessos negados, alterações de perfis e planos) | Detetar acessos indevidos e investigar incidentes. Nunca são registadas palavras-passe nem tokens de sessão | Interesse legítimo (art. 6.º, n.º 1, al. f)): proteger as contas e o sistema, como exige o art. 32.º; não se sobrepõe aos direitos do titular porque não regista segredos e é apagado aos 90 dias | 90 dias. Critério: tempo suficiente para detetar e investigar um incidente, sem acumular histórico desnecessário |
-| Cópias de segurança cifradas dos dados acima | Recuperar o sistema após falha ou incidente | Interesse legítimo (art. 6.º, n.º 1, al. f)): garantir a disponibilidade e a recuperação dos dados, como exige o art. 32.º, n.º 1, al. c) | Até 12 meses. Critério: cópias diárias (7 dias), semanais (4 semanas) e mensais (12 meses) permitem recuperar de falhas detetadas tarde; depois são apagadas automaticamente |
-| Pedidos de direitos: referência, tipo, campos visados, estado, resposta, datas | Responder ao pedido e demonstrar o cumprimento do RGPD | Obrigação legal (art. 6.º, n.º 1, al. c)): os arts. 12.º a 22.º obrigam a responder e o art. 5.º, n.º 2, a demonstrar o cumprimento | Igual à conta. Critério: permite demonstrar como cada pedido foi tratado enquanto o titular mantém relação com a LaPrizza |
+| Conta: email, nome de utilizador (se tiver sido definido), identificador de conta, palavra-passe (guardada apenas como hash irreversível), perfis atribuídos e histórico das suas alterações, estado da conta | Criar e ativar a conta, autenticar o utilizador, recuperar a palavra-passe e limitar o acesso às funções do seu perfil | Execução de contrato (art. 6.º, n.º 1, al. b)): sem conta não é possível autenticar o utilizador nem prestar as funções que exigem conta | Enquanto a conta existir, incluindo depois de desativada, para poder ser reativada a pedido do utilizador (ver *Apagamento* na secção 6) |
+| Login com Google: identificador Google e email confirmado pela Google | Verificar a identidade e associá-la à conta. A Google também pode devolver o nome, que não guardamos. A LaPrizza não recebe a palavra-passe Google | Execução de contrato (art. 6.º, n.º 1, al. b)): necessário para autenticar com o método que o utilizador escolheu | Igual à conta |
+| Cliente: nome, email, telefone, morada | Identificar e contactar o cliente | Execução de contrato (art. 6.º, n.º 1, al. b)): necessário para gerir a relação com o cliente | Igual à conta |
+| Restrições alimentares: alergénios a evitar (podem revelar dados de saúde, como alergias) | Registadas pelo Gestor quando o cliente as comunica, para evitar produtos incompatíveis. Na LaPrizza, só o Gestor as vê | Consentimento explícito (art. 6.º, n.º 1, al. a), e art. 9.º, n.º 2, al. a)): são indicadas voluntariamente; sem elas o serviço é prestado na mesma | Até o cliente retirar o consentimento, pelos contactos da secção 1. O Gestor remove-as então do registo |
+| Encomenda: pizzas, tamanhos, ingredientes, preço, alergénios dos produtos, data e hora, marcador de mesa (M01–M99) e, se tiver sessão iniciada, a conta. As encomendas de convidados não ficam associadas a nome, email ou conta | Validar e registar a encomenda, planear a preparação e entregá-la na mesa indicada | Execução de contrato (art. 6.º, n.º 1, al. b)): a encomenda é o próprio contrato; obrigação legal (art. 6.º, n.º 1, al. c)): conservar os documentos de suporte contabilístico | 10 anos. Critério: prazo legal de conservação de documentos contabilísticos (art. 123.º, n.º 4, do CIRC) |
+| Sessões: datas de início, última utilização e expiração, e identificação do browser. Tentativas de login falhadas e ligações de ativação ou de recuperação, guardadas como hash irreversível; o convite de ativação guarda também o email | Manter o utilizador autenticado, terminar sessões e travar tentativas de adivinhar palavras-passe | Execução de contrato (art. 6.º, n.º 1, al. b)) para a sessão; interesse legítimo (art. 6.º, n.º 1, al. f)) para proteger as contas | Apagadas automaticamente quando expiram: as sessões ao fim de 7 dias, no máximo. Uma sessão sem uso durante 30 minutos deixa de funcionar |
+| Registos de segurança: conta, data e hora, ação, recurso, resultado, identificação do browser e, nos logins falhados e nos pedidos de recuperação recusados, o email indicado. O servidor web regista o endereço IP dos pedidos | Detetar acessos indevidos e investigar incidentes. Nunca são registadas palavras-passe nem tokens de sessão | Interesse legítimo (art. 6.º, n.º 1, al. f)): proteger as contas e o sistema, como exige o art. 32.º | 90 dias, no máximo. Critério: tempo suficiente para detetar e investigar um incidente, sem acumular histórico desnecessário |
+| Atividade dos funcionários: quem iniciou, registou, concluiu ou corrigiu uma preparação, gerou, guardou, ativou ou alterou um plano, calculou o planeamento, alterou a disponibilidade de um recurso da cozinha ou publicou esta política, e quando | Saber quem fez cada operação e corrigir erros de registo | Interesse legítimo (art. 6.º, n.º 1, al. f)): responsabilidade pelas operações do restaurante | Enquanto existir o registo a que pertence (encomenda, plano, cálculo, configuração da cozinha ou versão da política) |
+| Emails enviados pela aplicação: endereço do destinatário e conteúdo | Enviar as ligações de ativação e de recuperação e, aos Gestores, os avisos de planeamento | Execução de contrato (art. 6.º, n.º 1, al. b)) para a ativação e a recuperação; interesse legítimo (art. 6.º, n.º 1, al. f)) para os avisos | O servidor de email guarda apenas os 1000 mais recentes; os anteriores são eliminados automaticamente |
+| Cópias de segurança cifradas da base de dados | Recuperar o sistema após falha ou incidente | Interesse legítimo (art. 6.º, n.º 1, al. f)): garantir a disponibilidade e a recuperação dos dados, como exige o art. 32.º, n.º 1, al. c) | Até 12 meses. Critério: permite recuperar de falhas detetadas tarde |
 
-**Decisões automatizadas:** a LaPrizza não toma decisões exclusivamente automatizadas nem define perfis (art. 22.º). Todas as decisões que afetam o utilizador passam por uma pessoa: os perfis e o estado das contas são definidos por um Administrador; os planos de preparação calculados pelo módulo de IA são propostas, que o Gestor revê e ativa explicitamente; os pedidos de direitos são analisados e respondidos por um responsável autorizado. A única atribuição automática é o perfil Cliente ao criar conta, que não dá acesso a funções internas.
+**Origem dos dados:** são fornecidos por si, exceto o email e o identificador confirmados pela Google, quando escolhe esse login, e os dados de cliente ou de conta que a LaPrizza regista a seu pedido.
 
-Os seus dados também não são usados no planeamento de compras (o módulo de IA não recebe nomes, contactos nem restrições alimentares), na visualização 3D da cozinha (mostra o número da encomenda e os ingredientes, nunca dados do cliente) nem na pasta de documentos partilhada com os funcionários.
+**Dados obrigatórios:** o email é necessário para ter conta. O nome, o telefone e a morada são necessários para ter um registo de cliente. Pode consultar o catálogo e encomendar como convidado sem indicar nenhum deles. As restrições alimentares são sempre opcionais.
+
+**Decisões automatizadas:** a LaPrizza não define perfis nem toma decisões exclusivamente automatizadas que produzam efeitos jurídicos ou o afetem de forma significativa (art. 22.º). Os perfis e a desativação de contas são decididos por um Administrador, e os planos de preparação calculados pelo módulo de IA são propostas que o Gestor ativa. São automáticos apenas o perfil Cliente ao criar conta, que não dá acesso a funções internas, e o bloqueio temporário do login após várias tentativas falhadas.
+
+O módulo de IA não recebe nomes, contactos nem restrições alimentares. A visualização 3D da cozinha mostra o número da encomenda e os ingredientes, nunca dados do cliente.
 
 ## 3. Quem tem acesso
 
-- **Gestor da LaPrizza:** dados de clientes, restrições alimentares e encomendas, apenas o necessário para as suas funções.
-- **Funcionários de cozinha:** conteúdo e estado das encomendas, sem contactos nem restrições alimentares.
-- **Administrador:** contas, perfis e pedidos de direitos; não acede à gestão do restaurante sem perfil adicional.
-- **Subcontratantes:** Google Ireland Limited (apenas se escolher o login com Google); Backblaze, Inc. (armazenamento de cópias de segurança cifradas, região da UE). Os emails (convites de ativação e confirmações de pedidos) são enviados pelo servidor de email da própria LaPrizza, sem recurso a terceiros.
+- **Gestor da LaPrizza:** dados de clientes, restrições alimentares e encomendas.
+- **Funcionários de cozinha:** conteúdo e estado das encomendas, sem contactos nem restrições alimentares do cliente.
+- **Administrador:** contas e perfis. Não acede à gestão do restaurante sem perfil adicional.
+- **Subcontratante:** Backblaze, Inc. (armazenamento de cópias de segurança cifradas, na região da UE).
+- **Google Ireland Limited:** apenas se escolher o login com Google, que trata os dados segundo a sua própria política de privacidade.
+
+Os emails de ativação da conta, de recuperação da palavra-passe e de avisos aos Gestores são enviados pelo servidor de email da própria LaPrizza.
 
 Não vendemos nem cedemos os seus dados para fins comerciais de terceiros. O login com Google pode implicar a transferência de dados para os EUA, ao abrigo da decisão de adequação da Comissão Europeia (Quadro de Privacidade de Dados UE-EUA).
 
 ## 4. Segurança e cópias de segurança
 
-Palavras-passe guardadas como hash; sessões que expiram e deixam de funcionar após logout; controlo de acesso por perfil verificado em cada pedido; acesso administrativo aos servidores só por chave SSH individual, a partir da rede interna ou VPN. As cópias de segurança são cifradas e guardadas até 12 meses. Ao restaurar uma cópia, os dados cujo apagamento ou limitação já foi concluído não voltam a ser usados.
+Ligação cifrada (HTTPS); palavras-passe guardadas como hash; sessões que expiram e deixam de funcionar após logout; permissões verificadas pelo servidor em cada pedido; acesso administrativo aos servidores limitado a administradores autorizados. As cópias de segurança são cifradas antes de saírem do servidor.
 
-## 5. Cookies
+## 5. Cookies e armazenamento no browser
 
-A aplicação guarda no seu browser apenas o token da sessão autenticada (eliminado no logout ou quando a sessão expira) e as preferências de língua (português ou inglês) e de tema, que ficam no browser até as alterar ou limpar. Não usamos cookies de publicidade nem de análise.
+Usamos apenas o que é necessário para o funcionamento da aplicação ou o que resulta de uma escolha sua. Não usamos cookies de publicidade nem de análise.
+
+| O que é guardado | Para quê | Duração |
+| --- | --- | --- |
+| Cookie de sessão (`lp_rt`) | Manter a sessão iniciada | Até ao logout ou à expiração (7 dias, no máximo) |
+| Cookie do login com Google (`lp_oidc`) | Proteger o login com Google enquanto decorre | 10 minutos |
+| Acesso às encomendas de convidado | Permitir que o convidado consulte as suas encomendas | Até fechar o separador |
+| Língua, tema, acessibilidade e preferências do visualizador 3D | Mostrar a aplicação como escolheu | Até as alterar ou limpar o browser; a posição da câmara, até fechar o separador |
+| Pizzas favoritas, associadas ao identificador da conta | Voltar a encomendar uma pizza que guardou | Até as remover ou limpar o browser |
 
 ## 6. Os seus direitos
 
 Tem, gratuitamente, os seguintes direitos:
 
-- **Informação** (arts. 13.º e 14.º): ser informado, de forma clara, sobre que dados tratamos, para quê, com que fundamento, por quanto tempo e quem os recebe. É o que esta política faz; cada nova versão fica publicada.
-- **Acesso** (art. 15.º): saber se tratamos dados seus e, se for o caso, receber uma cópia desses dados e a informação sobre finalidades, categorias, destinatários, prazos de conservação e origem. Na área *Os meus dados* pode descarregar a cópia em JSON ou PDF.
-- **Retificação** (art. 16.º): pedir a correção de dados inexatos ou que completemos dados incompletos, indicando o campo e o valor correto.
-- **Apagamento** (art. 17.º): pedir que apaguemos os seus dados quando já não forem necessários, quando retirar o consentimento ou quando o tratamento for ilícito. Não apagamos os dados que a lei obriga a guardar (encomendas, 10 anos) e explicamos-lhe porquê.
-- **Limitação do tratamento** (art. 18.º): pedir que os dados fiquem guardados mas não sejam usados, por exemplo enquanto verificamos uma retificação que pediu ou analisamos a sua oposição.
+- **Informação** (arts. 13.º e 14.º): ser informado, de forma clara, sobre que dados tratamos, para quê, com que fundamento, por quanto tempo e quem os recebe. É o que esta política faz.
+- **Acesso** (art. 15.º): saber se tratamos dados seus e receber uma cópia. Na área *Os meus dados* consulta os seus contactos e a sua morada, e em *As minhas encomendas* as suas encomendas; a cópia completa pede-se por email.
+- **Retificação** (art. 16.º): corrigir dados inexatos ou completar dados incompletos. Pode alterar o telefone e a morada em *Os meus dados*; para o nome, o email ou as restrições alimentares, contacte-nos.
+- **Apagamento** (art. 17.º): pedir que apaguemos os seus dados. Um pedido para encerrar a conta desativa-a: deixa de ser possível iniciar sessão, mas os dados continuam guardados e a conta pode ser reativada se o pedir. Se quiser que dados concretos sejam apagados, indique-os no pedido; analisamos cada caso e explicamos o que é apagado, o que tem de ser conservado (como as encomendas, 10 anos) e porquê.
+- **Limitação do tratamento** (art. 18.º): pedir que os dados fiquem guardados mas não sejam usados, por exemplo enquanto verificamos uma retificação que pediu.
 - **Notificação** (art. 19.º): quando retificamos, apagamos ou limitamos dados, avisamos os destinatários a quem os comunicámos e, se pedir, dizemos-lhe quem são.
-- **Portabilidade** (art. 20.º): receber os dados que nos forneceu (conta, contactos, restrições alimentares, encomendas) em JSON, um formato legível por máquina, para os levar para outra entidade.
-- **Oposição** (art. 21.º): opor-se aos tratamentos baseados em interesse legítimo (registos de segurança, preferências, cópias de segurança). Deixamos de os tratar, salvo se existirem razões legítimas imperiosas, como investigar um incidente de segurança.
-- **Não sujeição a decisões automatizadas** (art. 22.º): não ficar sujeito a decisões tomadas só por meios automáticos que produzam efeitos jurídicos ou o afetem de forma significativa (ver *Decisões automatizadas* na secção 2).
-- **Retirada do consentimento** (art. 7.º, n.º 3): retirar a qualquer momento, tão facilmente como o deu, o consentimento para as restrições alimentares; o tratamento feito antes continua lícito.
-- **Reclamação à CNPD** (art. 77.º): se considerar que o tratamento dos seus dados viola o RGPD, apresentar reclamação à Comissão Nacional de Proteção de Dados, Av. D. Carlos I, 134, 1.º, 1200-651 Lisboa, geral@cnpd.pt, www.cnpd.pt.
+- **Portabilidade** (art. 20.º): receber, a pedido, os dados que nos forneceu num formato legível por máquina.
+- **Oposição** (art. 21.º): opor-se aos tratamentos baseados em interesse legítimo. Deixamos de os fazer, salvo se existirem razões legítimas imperiosas, como investigar um incidente de segurança.
+- **Não sujeição a decisões automatizadas** (art. 22.º): ver *Decisões automatizadas* na secção 2.
+- **Retirada do consentimento** (art. 7.º, n.º 3): retirar a qualquer momento o consentimento para as restrições alimentares; o tratamento feito antes continua lícito.
+- **Reclamação à CNPD** (art. 77.º): apresentar reclamação à Comissão Nacional de Proteção de Dados, Av. D. Carlos I, 134, 1.º, 1200-651 Lisboa, geral@cnpd.pt, www.cnpd.pt.
 - **Ação judicial** (arts. 79.º e 82.º): recorrer aos tribunais e pedir indemnização por danos causados por violação do RGPD.
 
-Pode exercer estes direitos na área *Os meus dados* da aplicação ou pelo email indicado na secção 1. Cada pedido recebe uma referência e a hora de submissão; a confirmação de receção não significa que o pedido já foi concluído. Verificamos sempre a sua identidade e só tem acesso aos seus próprios dados. Respondemos no prazo de um mês, prorrogável por mais dois meses em pedidos complexos, com aviso prévio (art. 12.º, n.º 3). Quando um dado tem de ser conservado por obrigação legal, explicamos o motivo em vez de o apagar.
+Para exercer estes direitos, escreva para helpdesk@laprizza.pt. Verificamos sempre a sua identidade e só tem acesso aos seus próprios dados. Respondemos no prazo de um mês, prorrogável por mais dois meses em pedidos complexos, com aviso prévio (art. 12.º, n.º 3).
 
 ## 7. Alterações
 
-Cada nova versão desta política recebe um identificador e uma data de publicação. As versões anteriores mantêm-se consultáveis no histórico.
+Cada nova versão desta política recebe um número e uma data de publicação. As versões anteriores mantêm-se consultáveis no histórico desta página.

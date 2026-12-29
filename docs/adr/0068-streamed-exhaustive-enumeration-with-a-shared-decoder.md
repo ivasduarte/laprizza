@@ -1,6 +1,6 @@
 # Streamed Exhaustive Enumeration with a Shared Decoder
 
-- Status: proposed
+- Status: accepted
 - Deciders: Development Team
 - Date: 2026-12-06
 

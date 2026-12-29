@@ -2,7 +2,7 @@
 
 Requirement: a shared folder for operational resources, with its location and permissions documented; all authenticated users can read it, only authorized administrators can write to it, access is audited, and restricted information must not be placed in it (Sprint 2 User Stories v1.0, p. 20).
 
-The folder lives on the staging back-end VM and is used only through the REST API (`/api/v2/shared-resources`) and the **Shared Resources** page of the website. It is not exported as a network share (no SMB/NFS), so the API is the single point where permissions, content checks and auditing are enforced. The endpoints are documented in OpenAPI (`/api/v2/docs`).
+The folder lives on the staging back-end VM and is used by the website through the REST API (`/api/v2/shared-resources`) and the **Shared Resources** page of the website. In Sprint 2 it was not exported as a network share. Since Sprint 3 the team can also reach it over SMB, with its own accounts, logs and content check ([SYS17](../../sprint-3/asist-report.md#sys17--authenticated-smb-or-nfs-resource-sharing)); this document describes the access through the API. The endpoints are documented in OpenAPI (`/api/v2/docs`).
 
 ## Overview
 

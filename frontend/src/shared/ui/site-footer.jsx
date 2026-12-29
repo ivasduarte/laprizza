@@ -80,6 +80,7 @@ export default function SiteFooter({ features }) {
         )}
 
         <div className="site-footer-bottom">
+          <Link to="/privacy-policy">{t('nav.privacyPolicy')}</Link>
           <p className="site-footer-ai" role="note">
             <span aria-hidden="true">✦ </span>
             {t('footer.aiImages')}

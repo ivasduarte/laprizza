@@ -36,6 +36,7 @@ export const Permission = Object.freeze({
   PLANS_ACTIVATE: 'plans:activate',
   RESOURCES_READ: 'resources:read',
   RESOURCES_WRITE: 'resources:write',
+  PRIVACY_PUBLISH: 'privacy:publish',
   USERS_READ: 'users:read',
   USERS_CREATE: 'users:create',
   USERS_MANAGE: 'users:manage',
@@ -122,6 +123,8 @@ export const ROLE_PERMISSIONS = Object.freeze({
     P.PLANS_SAVE,
     P.PLANS_ACTIVATE,
     P.RESOURCES_READ,
+    // GDP04: the Manager answers for the published Privacy Policy.
+    P.PRIVACY_PUBLISH,
   ]),
 
   // SYS04: every authenticated role reads the shared folder; only administrators write to it.
