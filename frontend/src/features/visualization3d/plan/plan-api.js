@@ -7,6 +7,7 @@ export const planKeys = Object.freeze({
   kitchen: (id) => ['preparation-plans', 'kitchen', id],
   line: (id) => ['preparation-plans', 'assembly-line', id],
   menu: ['preparation-plans', 'special-pizza-menu'],
+  activeKitchen: ['preparation-plans', 'active-kitchen'],
 });
 
 /** How often the page checks that the plan on screen, and its kitchen, are still current. */
@@ -25,6 +26,15 @@ export const plansApi = {
       `/kitchen-configurations/${encodeURIComponent(id)}`,
       silent(signal)
     ),
+  /** Active kitchen configuration (`kitchen:read`); null when none is active. */
+  getActiveKitchen: async (signal) => {
+    try {
+      return await api.get('/kitchen-configurations/active', silent(signal));
+    } catch (error) {
+      if (error.status === 404) return null;
+      throw error;
+    }
+  },
   /** Assembly line of a plan whose kitchen has another one now (`kitchen:read`). */
   getLine: (id, signal) =>
     api.get(

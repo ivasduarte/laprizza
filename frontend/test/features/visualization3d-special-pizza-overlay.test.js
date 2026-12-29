@@ -5,12 +5,10 @@ import {
   selectionSummary,
 } from '../../src/features/visualization3d/plan/special-pizza-overlay-model.js';
 import {
-  SelectionProblemCode,
   clearSelection,
   selectSize,
   toggleIngredient,
 } from '../../src/features/visualization3d/plan/special-pizza-selection.js';
-import { messages } from '../../src/shared/i18n/message.js';
 
 const GLUTEN = { id: 'a1', name: 'Gluten' };
 const LACTOSE = { id: 'a2', name: 'Lactose' };
@@ -106,25 +104,5 @@ describe('special pizza overlay: summary and allergens (VIS09)', () => {
     assert.equal(isEmpty(clearSelection()), true);
     assert.equal(isEmpty(choose('ham')), false);
     assert.equal(isEmpty(selectSize(clearSelection(), 'm')), false);
-  });
-
-  it('counts chosen ingredients that left the options', () => {
-    const later = { ...OPTIONS, ingredients: OPTIONS.ingredients.slice(0, 1) };
-    const { ingredients, missing } = selectionSummary(
-      later,
-      choose('thin', 'ham')
-    );
-    assert.deepEqual([ingredients.length, missing], [1, 1]);
-  });
-
-  it('has a text for every reason to refuse a recipe, in every language', () => {
-    const { SIZE_REQUIRED, ...ofRecipe } = SelectionProblemCode;
-    assert.ok(SIZE_REQUIRED);
-    for (const [language, { viewerPlan }] of Object.entries(messages))
-      for (const code of Object.values(ofRecipe))
-        assert.ok(
-          viewerPlan.special.overlay.problems[code],
-          `${language}: ${code}`
-        );
   });
 });

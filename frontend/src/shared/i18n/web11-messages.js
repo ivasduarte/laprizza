@@ -218,16 +218,44 @@ export const web11Messages = {
           nothing: 'nothing chosen yet',
           noSize: 'no size',
           clear: 'Clear selection',
-          missing_one: '{{count}} chosen ingredient is no longer available.',
-          missing_other:
-            '{{count}} chosen ingredients are no longer available.',
+          bom: 'Valid recipe. Dough units: {{units}}. Ingredients: {{entries}}.',
+          toFix: 'Before it can be ordered:',
+          removedIngredient: 'Ingredient {{id}}',
+          timingFailed:
+            'The preparation times of the kitchen could not be read.',
           refused:
             'The recipe of {{name}} cannot be used. The selection did not change:',
           problems: {
+            SIZE_REQUIRED: 'Choose a size',
+            SIZE_UNAVAILABLE: 'The chosen size is no longer available',
             TOO_FEW: '{{type}} is missing',
-            TOO_MANY: '{{type}}: {{count}} in the recipe, {{max}} at most',
-            DUPLICATE_INGREDIENT: 'It has repeated ingredients',
-            UNKNOWN_INGREDIENT: 'It has ingredients that are not available',
+            TOO_MANY: '{{type}}: {{max}} at most, not {{names}}',
+            DUPLICATE_INGREDIENT: '{{name}} is repeated',
+            UNAVAILABLE: '{{name}} is not available',
+            NO_PREPARATION_ROLE:
+              '{{name}} is of a type that the kitchen has no preparation times for',
+            NO_SIZE: '{{name}} is not configured for any size',
+            SIZE_NOT_CONFIGURED: '{{name}} is not configured for size {{size}}',
+            DOUGH_UNITS_MISSING:
+              '{{name}} has no dough units defined for size {{size}}',
+            TIMING_NOT_READ:
+              'The preparation times of the kitchen were not read yet',
+            NO_ACTIVE_KITCHEN: 'There is no active kitchen configuration',
+            TIMING_RULE_MISSING:
+              'The active kitchen has no preparation times for size {{size}}',
+            TIMING_PARAMETER_MISSING:
+              'Size {{size}} has no valid preparation time: {{parameter}}',
+          },
+          parameters: {
+            doughBaseSeconds: 'dough assembly, base time',
+            doughPerUnitSeconds: 'dough assembly, time per dough unit',
+            sauceBaseSeconds: 'sauce assembly, base time',
+            saucePerDoughUnitSeconds: 'sauce assembly, time per dough unit',
+            perToppingOrCheeseEntrySeconds:
+              'assembly, time per topping or cheese',
+            baseDurationSeconds: 'cooking, base time',
+            perDoughUnitSeconds: 'cooking, time per extra dough unit',
+            perToppingEntrySeconds: 'cooking, time per topping',
           },
         },
         options: {
@@ -558,17 +586,47 @@ export const web11Messages = {
           nothing: 'ainda nada escolhido',
           noSize: 'sem tamanho',
           clear: 'Limpar seleção',
-          missing_one:
-            '{{count}} ingrediente escolhido já não está disponível.',
-          missing_other:
-            '{{count}} ingredientes escolhidos já não estão disponíveis.',
+          bom: 'Receita válida. Unidades de massa: {{units}}. Ingredientes: {{entries}}.',
+          toFix: 'Antes de poder ser pedida:',
+          removedIngredient: 'Ingrediente {{id}}',
+          timingFailed:
+            'Não foi possível ler os tempos de preparação da cozinha.',
           refused:
             'Não é possível usar a receita de {{name}}. A seleção não mudou:',
           problems: {
+            SIZE_REQUIRED: 'Escolha um tamanho',
+            SIZE_UNAVAILABLE: 'O tamanho escolhido já não está disponível',
             TOO_FEW: 'Falta: {{type}}',
-            TOO_MANY: '{{type}}: {{count}} na receita, no máximo {{max}}',
-            DUPLICATE_INGREDIENT: 'Tem ingredientes repetidos',
-            UNKNOWN_INGREDIENT: 'Tem ingredientes que não estão disponíveis',
+            TOO_MANY: '{{type}}: no máximo {{max}}, e não {{names}}',
+            DUPLICATE_INGREDIENT: '{{name}}: está repetido',
+            UNAVAILABLE: '{{name}}: não está disponível',
+            NO_PREPARATION_ROLE:
+              '{{name}}: a cozinha não tem tempos de preparação para este tipo',
+            NO_SIZE: '{{name}}: não está configurado para nenhum tamanho',
+            SIZE_NOT_CONFIGURED:
+              '{{name}}: não está configurado para o tamanho {{size}}',
+            DOUGH_UNITS_MISSING:
+              '{{name}}: não tem unidades de massa definidas para o tamanho {{size}}',
+            TIMING_NOT_READ:
+              'Os tempos de preparação da cozinha ainda não foram lidos',
+            NO_ACTIVE_KITCHEN: 'Não há nenhuma configuração de cozinha ativa',
+            TIMING_RULE_MISSING:
+              'A cozinha ativa não tem tempos de preparação para o tamanho {{size}}',
+            TIMING_PARAMETER_MISSING:
+              'O tamanho {{size}} não tem um tempo de preparação válido: {{parameter}}',
+          },
+          parameters: {
+            doughBaseSeconds: 'montagem da massa, tempo base',
+            doughPerUnitSeconds:
+              'montagem da massa, tempo por unidade de massa',
+            sauceBaseSeconds: 'montagem do molho, tempo base',
+            saucePerDoughUnitSeconds:
+              'montagem do molho, tempo por unidade de massa',
+            perToppingOrCheeseEntrySeconds:
+              'montagem, tempo por topping ou queijo',
+            baseDurationSeconds: 'cozedura, tempo base',
+            perDoughUnitSeconds: 'cozedura, tempo por unidade de massa extra',
+            perToppingEntrySeconds: 'cozedura, tempo por topping',
           },
         },
         options: {

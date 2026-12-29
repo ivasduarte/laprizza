@@ -7,6 +7,7 @@
  */
 import type { GetOrdersMenu200PizzasItemAllergensItem } from './getOrdersMenu200PizzasItemAllergensItem';
 import type { GetOrdersMenu200PizzasItemSizesItem } from './getOrdersMenu200PizzasItemSizesItem';
+import type { GetOrdersMenu200PizzasItemUnavailableComponentsItem } from './getOrdersMenu200PizzasItemUnavailableComponentsItem';
 
 export type GetOrdersMenu200PizzasItem = {
   /** pizzaProductId of an order item. */
@@ -15,6 +16,8 @@ export type GetOrdersMenu200PizzasItem = {
   description?: string;
   /** Base recipe; the starting point of a personalized pizza. */
   defaultComponentIds?: string[];
+  /** Components of the recipe that cannot be ordered now. Empty when the recipe is complete. */
+  unavailableComponents?: GetOrdersMenu200PizzasItemUnavailableComponentsItem[];
   allergens?: GetOrdersMenu200PizzasItemAllergensItem[];
   sizes?: GetOrdersMenu200PizzasItemSizesItem[];
 };

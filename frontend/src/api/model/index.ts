@@ -111,6 +111,7 @@ export * from './getOrdersMenu200ComponentTypesItemPreparationRole';
 export * from './getOrdersMenu200PizzasItem';
 export * from './getOrdersMenu200PizzasItemAllergensItem';
 export * from './getOrdersMenu200PizzasItemSizesItem';
+export * from './getOrdersMenu200PizzasItemUnavailableComponentsItem';
 export * from './getOrdersMine200Item';
 export * from './getOrdersMine200ItemDeliveryType';
 export * from './getOrdersMine200ItemGroup';

@@ -27,7 +27,17 @@ A user with `plans:generate` can simulate one more pizza on the same page. `useS
 
 The form offers the pizzas and sizes of the order menu, read by `useSpecialPizzaOptions` (`plan/use-special-pizza-options.js`). While they are loading, when they could not be read (with "Try again") or when there is no size or no supported dough, it says so and offers nothing in their place. `plan/special-pizza-options.js` also gives the ingredients: active components whose type has a `preparationRole` in the menu and with at least one configured size.
 
-The size and ingredients of a special pizza are chosen in a panel on top of the canvas (VIS09), opened with "Special pizza" in the toolbar of the viewer by users with `plans:generate`, in the demonstration mode only. `Visualization3dPage` keeps the selection while the page is open and passes `plan/special-pizza-overlay.jsx` through `KitchenViewer` to `KitchenScene`, which shows it beside the canvas in the DOM. `plan/special-pizza-overlay-model.js` gives the buttons of each component type, the summary and the allergens. The camera only listens to the canvas and to keys pressed on the view itself, so the panel needs no listener of its own and moves nothing. The panel does not send the pizza yet. The ingredients chosen in the panel (VIS09) and the highlight and tracking in the 3D scene (VIS10) use the same hook: `simulate(toSimulationRequest({ pizzaProductId, sizeId, componentIds }))`.
+The size and ingredients of a special pizza are chosen in a panel on top of the canvas (VIS09), opened with "Special pizza" in the toolbar of the viewer by users with `plans:generate`, in the demonstration mode only. `Visualization3dPage` keeps the selection while the page is open and passes `plan/special-pizza-overlay.jsx` through `KitchenViewer` to `KitchenScene`, which shows it beside the canvas in the DOM. `plan/special-pizza-overlay-model.js` gives the buttons of each component type, the summary and the allergens. The camera only listens to the canvas and to keys pressed on the view itself, so the panel needs no listener of its own and moves nothing. The panel does not send the pizza yet.
+
+`plan/special-pizza-bom.js` (`resolveBom`) resolves the selection for its size: the dough units and one entry per ingredient, with the stock units of `GET /orders/menu` (`components[].prices[].stockUnits`). The same function checks a selection made by hand and one started from a pizza of the menu. The panel shows the dough units and the number of ingredients of a valid recipe, or else every problem with the name of what causes it:
+
+- **Selection:** no size or no dough, or a size or ingredient that is no longer available.
+- **Size configuration:** an ingredient without a configuration for the size, or a dough without dough units for it.
+- **Preparation times:** no active kitchen, no timing rule for the size, or a parameter of the rule missing. `useKitchenTiming` reads them from `GET /kitchen-configurations/active` and uses the highest `preparationRuleVersions` version, the one the back end sends to the AI service. Until they are read the recipe is not valid.
+
+A missing value is never replaced by a default. A recipe of the menu that breaks the rules is refused before it changes the selection; the ingredients that are not available come with their names in `pizzas[].unavailableComponents`. The back end and the AI service still check the pizza when it is simulated.
+
+The ingredients chosen in the panel (VIS09) and the highlight and tracking in the 3D scene (VIS10) use the same hook: `simulate(toSimulationRequest({ pizzaProductId, sizeId, componentIds }))`.
 
 ```mermaid
 sequenceDiagram

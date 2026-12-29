@@ -6,10 +6,14 @@ import { IngredientRole } from './special-pizza-selection.js';
  * GET /orders/menu, which only has active pizzas, sizes and components: nothing is fixed here.
  *
  * @typedef {{id: string, name: string, role: string, typeName: string,
- *   allergens: {id: string, name: string}[], sizeIds: string[]}} IngredientOption
- *   sizeIds: the sizes with a component-size configuration.
+ *   allergens: {id: string, name: string}[], sizeIds: string[],
+ *   stockUnits: Record<string, number|null>}} IngredientOption
+ *   sizeIds: the sizes with a component-size configuration; stockUnits: the units of each one,
+ *   null when not defined.
+ * @typedef {{id: string, name: string|null, reason: string}} ExcludedIngredient
+ *   reason: one of ExclusionReason; name: null when the back end no longer has it.
  * @typedef {{sizes: {id: string, name: string}[], ingredients: IngredientOption[],
- *   pizzas: object[]}} SpecialPizzaOptions
+ *   excluded: ExcludedIngredient[], pizzas: object[]}} SpecialPizzaOptions
  */
 
 export const OptionsView = Object.freeze({
@@ -19,11 +23,19 @@ export const OptionsView = Object.freeze({
   READY: 'ready',
 });
 
+/** Why an ingredient of the menu, or of one of its recipes, is not offered. */
+export const ExclusionReason = Object.freeze({
+  UNAVAILABLE: 'UNAVAILABLE',
+  NO_PREPARATION_ROLE: 'NO_PREPARATION_ROLE',
+  NO_SIZE: 'NO_SIZE',
+});
+
 const ROLES = Object.values(IngredientRole);
 
 /**
- * Options of the menu, with the ingredients in assembly order. An ingredient is left out when
- * its type has no preparation role (the kitchen cannot prepare it) or it has no configured size.
+ * Options of the menu, with the ingredients in assembly order. An ingredient is not offered when
+ * its type has no preparation role (the kitchen cannot prepare it) or it has no configured size;
+ * `excluded` has it with the reason, and also what is unavailable in the recipes.
  * The sizes are the ones of the pizzas, because a simulation needs a size that a pizza offers.
  *
  * @param {object} menu - Answer of GET /orders/menu.
@@ -37,20 +49,44 @@ export function toSpecialPizzaOptions(menu) {
   const typeById = new Map(
     (menu?.componentTypes ?? []).map((type) => [type.id, type])
   );
-  const ingredients = (menu?.components ?? [])
-    .map(({ id, name, typeId, allergens, prices }) => ({
+  const components = (menu?.components ?? []).map(
+    ({ id, name, typeId, allergens, prices }) => ({
       id,
       name,
       role: typeById.get(typeId)?.preparationRole ?? null,
       typeName: typeById.get(typeId)?.name ?? '',
       allergens: allergens ?? [],
       sizeIds: (prices ?? []).map(({ sizeId }) => sizeId),
-    }))
-    .filter(({ role, sizeIds }) => ROLES.includes(role) && sizeIds.length > 0)
-    .sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role));
+      stockUnits: Object.fromEntries(
+        (prices ?? []).map(({ sizeId, stockUnits }) => [
+          sizeId,
+          stockUnits ?? null,
+        ])
+      ),
+    })
+  );
+  const reasonOf = ({ role, sizeIds }) => {
+    if (!ROLES.includes(role)) return ExclusionReason.NO_PREPARATION_ROLE;
+    return sizeIds.length > 0 ? null : ExclusionReason.NO_SIZE;
+  };
+  const excluded = new Map(
+    pizzas
+      .flatMap(({ unavailableComponents }) => unavailableComponents ?? [])
+      .map(({ id, name }) => [
+        id,
+        { id, name, reason: ExclusionReason.UNAVAILABLE },
+      ])
+  );
+  for (const one of components) {
+    const reason = reasonOf(one);
+    if (reason) excluded.set(one.id, { id: one.id, name: one.name, reason });
+  }
   return {
     sizes: [...sizeNames].map(([id, name]) => ({ id, name })),
-    ingredients,
+    ingredients: components
+      .filter(({ id }) => !excluded.has(id))
+      .sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role)),
+    excluded: [...excluded.values()],
     pizzas,
   };
 }

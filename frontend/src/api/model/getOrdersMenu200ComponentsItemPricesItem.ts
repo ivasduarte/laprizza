@@ -9,4 +9,9 @@
 export type GetOrdersMenu200ComponentsItemPricesItem = {
   sizeId?: string;
   price?: number;
+  /**
+     * Abstract stock units for the size; for a dough, the dough units of the timing rules. null when not defined.
+     * @nullable
+     */
+  stockUnits?: number | null;
 };

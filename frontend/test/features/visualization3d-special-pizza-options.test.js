@@ -18,7 +18,7 @@ const component = (id, typeId, sizeIds = ['m', 'l'], allergens = []) => ({
   name: `Name of ${id}`,
   typeId,
   allergens,
-  prices: sizeIds.map((sizeId) => ({ sizeId, price: 1 })),
+  prices: sizeIds.map((sizeId) => ({ sizeId, price: 1, stockUnits: 2 })),
 });
 const type = (id, preparationRole) => ({
   id,
@@ -78,8 +78,29 @@ describe('special pizza options (VIS09)', () => {
       typeName: 'Type t1',
       allergens: [GLUTEN],
       sizeIds: ['m', 'l'],
+      stockUnits: { m: 2, l: 2 },
     });
     assert.deepEqual(ingredients[2].sizeIds, ['m']);
+  });
+
+  it('says why an ingredient is not offered', () => {
+    const { excluded } = toSpecialPizzaOptions(
+      menuOf({
+        pizzas: [
+          {
+            productId: 'p1',
+            sizes: [{ sizeId: 'm', name: 'Medium' }],
+            unavailableComponents: [{ id: 'old', name: 'Old sauce' }],
+          },
+        ],
+        components: [component('mayo', 't9'), component('new', 't4', [])],
+      })
+    );
+    assert.deepEqual(excluded, [
+      { id: 'old', name: 'Old sauce', reason: 'UNAVAILABLE' },
+      { id: 'mayo', name: 'Name of mayo', reason: 'NO_PREPARATION_ROLE' },
+      { id: 'new', name: 'Name of new', reason: 'NO_SIZE' },
+    ]);
   });
 
   it('leaves out what the kitchen does not support', () => {
@@ -91,7 +112,7 @@ describe('special pizza options (VIS09)', () => {
   });
 
   it('never invents options', () => {
-    const nothing = { sizes: [], ingredients: [], pizzas: [] };
+    const nothing = { sizes: [], ingredients: [], excluded: [], pizzas: [] };
     assert.deepEqual(toSpecialPizzaOptions(undefined), nothing);
     assert.deepEqual(toSpecialPizzaOptions({}), nothing);
   });

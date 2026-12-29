@@ -9,12 +9,17 @@ const expect = baseExpect.configure({ timeout: 30_000 });
 
 const GLUTEN = { id: 'a1', name: 'Gluten' };
 const LACTOSE = { id: 'a2', name: 'Lactose' };
-const component = (id, typeId, allergens = [], sizes = ['s1', 's2']) => ({
+/** `units`: stock units of each configured size. */
+const component = (id, typeId, allergens = [], units = { s1: 1, s2: 2 }) => ({
   id,
   name: id,
   typeId,
   allergens,
-  prices: sizes.map((sizeId) => ({ sizeId, price: 1 })),
+  prices: Object.entries(units).map(([sizeId, stockUnits]) => ({
+    sizeId,
+    price: 1,
+    stockUnits,
+  })),
 });
 const sizes = [
   { sizeId: 's1', name: 'Size A' },
@@ -31,7 +36,8 @@ const MENU = {
     {
       productId: 'p2',
       name: 'Broken pizza',
-      defaultComponentIds: ['Thin', 'Thick', 'Gone'],
+      defaultComponentIds: ['Thin', 'Thick', 'c-old'],
+      unavailableComponents: [{ id: 'c-old', name: 'Old sauce' }],
       sizes,
     },
   ],
@@ -43,13 +49,36 @@ const MENU = {
   ],
   components: [
     component('Thin', 't1', [GLUTEN]),
-    component('Thick', 't1', [GLUTEN]),
+    component('Thick', 't1', [GLUTEN], { s1: 1, s2: null }),
     component('Passata', 't2'),
     component('Provolone', 't3', [LACTOSE]),
     component('Rucola', 't4'),
-    component('Salame', 't4', [], ['s1']),
+    component('Salame', 't4', [], { s1: 1 }),
   ],
 };
+
+const sizeRule = (pizzaSizeId) => ({
+  pizzaSizeId,
+  assemblyRule: {
+    doughBaseSeconds: 20,
+    doughPerUnitSeconds: 5,
+    sauceBaseSeconds: 10,
+    saucePerDoughUnitSeconds: 3,
+    perToppingOrCheeseEntrySeconds: 3,
+  },
+  cookingRule: {
+    baseDurationSeconds: 60,
+    perDoughUnitSeconds: 10,
+    perToppingEntrySeconds: 5,
+  },
+});
+const withRules = (kitchen, sizeRules) => ({
+  ...kitchen,
+  content: {
+    ...kitchen.content,
+    preparationRuleVersions: [{ version: 1, sizeRules }],
+  },
+});
 
 const overlay = (page) => page.getByTestId('special-overlay');
 const button = (page, name) =>
@@ -63,7 +92,8 @@ const camera = (page) =>
   page.evaluate(() => sessionStorage.getItem('laprizza.viewerCamera'));
 
 async function openViewer(page, permissions = ['plans:generate']) {
-  const { writes } = await mockBackend(page, staff(permissions));
+  const { writes, state } = await mockBackend(page, staff(permissions));
+  state.kitchen = withRules(state.kitchen, [sizeRule('s1'), sizeRule('s2')]);
   await page.route('**/api/v2/orders/menu', (route) =>
     route.fulfill({ json: MENU })
   );
@@ -72,7 +102,7 @@ async function openViewer(page, permissions = ['plans:generate']) {
   // The canvas exists before its camera controls, and a key pressed in between is lost. The camera
   // is on the mini-map once the controls have drawn their first frame.
   await expect(page.locator('.viewer-minimap-camera')).toBeVisible();
-  return writes;
+  return { writes, state };
 }
 const toggle = (page) =>
   page
@@ -102,7 +132,7 @@ test.describe('VIS09 special pizza overlay', () => {
   test('chooses with the mouse: replaces, adds up, removes and clears', async ({
     page,
   }) => {
-    const writes = await openViewer(page);
+    const { writes } = await openViewer(page);
     await toggle(page).click();
     await expect(summary(page)).toContainText('nothing chosen yet');
     await expect(button(page, 'Clear selection')).toBeDisabled();
@@ -159,8 +189,10 @@ test.describe('VIS09 special pizza overlay', () => {
     await from.selectOption('p2');
     await button(page, 'Use recipe').click();
     const refused = overlay(page).getByRole('alert');
-    await expect(refused).toContainText('Dough type: 2 in the recipe');
-    await expect(refused).toContainText('ingredients that are not available');
+    await expect(refused).toContainText(
+      'Dough type: 1 at most, not Thin, Thick'
+    );
+    await expect(refused).toContainText('Old sauce is not available');
     expect(await pressed(page)).toEqual(recipe);
 
     // Closing the panel keeps the selection; leaving the page does not.
@@ -174,6 +206,82 @@ test.describe('VIS09 special pizza overlay', () => {
     await menu.getByRole('link', { name: '3D Visualization' }).click();
     await toggle(page).click();
     await expect(summary(page)).toContainText('nothing chosen yet');
+  });
+
+  test('resolves the recipe for the size, and names what is missing', async ({
+    page,
+  }) => {
+    const { writes } = await openViewer(page);
+    await toggle(page).click();
+    const size = overlay(page).getByLabel('Size');
+    const bom = page.getByTestId('special-bom');
+    const problems = page.getByTestId('special-problems').getByRole('listitem');
+    await expect(problems).toHaveCount(0);
+
+    await button(page, 'Salame').click();
+    await expect(problems).toHaveText([
+      'Choose a size',
+      'Dough type is missing',
+    ]);
+    await button(page, 'Thin').click();
+    await size.selectOption('s1');
+    await expect(bom).toHaveText(
+      'Valid recipe. Dough units: 1. Ingredients: 2.'
+    );
+
+    await size.selectOption('s2');
+    await expect(problems).toHaveText([
+      'Salame is not configured for size Size B',
+    ]);
+    await expect(bom).toHaveCount(0);
+    await button(page, 'Thick').click();
+    await expect(problems).toHaveText([
+      'Thick has no dough units defined for size Size B',
+      'Salame is not configured for size Size B',
+    ]);
+
+    // A pizza of the menu goes through the same validation.
+    await overlay(page)
+      .getByLabel('Start from a pizza of the menu')
+      .selectOption('p1');
+    await button(page, 'Use recipe').click();
+    await expect(bom).toHaveText(
+      'Valid recipe. Dough units: 2. Ingredients: 4.'
+    );
+    expect(writes).toEqual([]);
+  });
+
+  test('names the preparation times that the kitchen does not have', async ({
+    page,
+  }) => {
+    const { state } = await openViewer(page);
+    const broken = sizeRule('s2');
+    delete broken.cookingRule.perToppingEntrySeconds;
+    state.kitchen = withRules(state.kitchen, [broken]);
+    let isDown = true;
+    await page.route('**/api/v2/kitchen-configurations/active', (route) =>
+      isDown ? route.fulfill({ status: 500, json: {} }) : route.fallback()
+    );
+    await toggle(page).click();
+    const failure = page.getByTestId('special-timing-error');
+    await expect(failure).toContainText('could not be read');
+    await button(page, 'Thin').click();
+    await overlay(page).getByLabel('Size').selectOption('s1');
+    const problems = page.getByTestId('special-problems').getByRole('listitem');
+    await expect(problems).toHaveText([
+      'The preparation times of the kitchen were not read yet',
+    ]);
+
+    isDown = false;
+    await failure.getByRole('button', { name: 'Try again' }).click();
+    await expect(problems).toHaveText([
+      'The active kitchen has no preparation times for size Size A',
+    ]);
+    await expect(failure).toHaveCount(0);
+    await overlay(page).getByLabel('Size').selectOption('s2');
+    await expect(problems).toHaveText([
+      'Size Size B has no valid preparation time: cooking, time per topping',
+    ]);
   });
 
   test('works with the keyboard, and never moves the camera', async ({

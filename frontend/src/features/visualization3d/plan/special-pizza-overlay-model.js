@@ -51,13 +51,13 @@ export function ingredientGroups(options, selection) {
 }
 
 /**
- * Summary and allergens of the current selection. `missing` counts the chosen ingredients that
- * are no longer in the options, so that they are never left out in silence.
+ * Summary and allergens of the current selection. A chosen ingredient that is no longer in the
+ * options is not here: `resolveBom` reports it.
  *
  * @param {SpecialPizzaOptions} options
  * @param {Selection} selection
  * @returns {{sizeName: string|null, ingredients: IngredientOption[],
- *   allergens: {id: string, name: string}[], missing: number, isEmpty: boolean}}
+ *   allergens: {id: string, name: string}[], isEmpty: boolean}}
  */
 export function selectionSummary(options, selection) {
   const ids = componentIdsOf(selection);
@@ -68,7 +68,6 @@ export function selectionSummary(options, selection) {
       options.sizes.find(({ id }) => id === selection.sizeId)?.name ?? null,
     ingredients,
     allergens: selectionAllergens(ids, { components: options.ingredients }),
-    missing: ids.length - ingredients.length,
     isEmpty: ids.length === 0 && !selection.sizeId,
   };
 }

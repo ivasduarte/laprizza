@@ -134,6 +134,22 @@ const orderMenu = {
             items: { type: 'string' },
             description: 'Base recipe; the starting point of a personalized pizza.',
           },
+          unavailableComponents: {
+            type: 'array',
+            description:
+              'Components of the recipe that cannot be ordered now. Empty when the recipe is complete.',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                name: {
+                  type: 'string',
+                  nullable: true,
+                  description: 'null when the component no longer exists.',
+                },
+              },
+            },
+          },
           allergens: { type: 'array', items: ref },
           sizes: {
             type: 'array',
@@ -187,7 +203,16 @@ const orderMenu = {
             type: 'array',
             items: {
               type: 'object',
-              properties: { sizeId: { type: 'string' }, price: { type: 'number' } },
+              properties: {
+                sizeId: { type: 'string' },
+                price: { type: 'number' },
+                stockUnits: {
+                  type: 'integer',
+                  nullable: true,
+                  description:
+                    'Abstract stock units for the size; for a dough, the dough units of the timing rules. null when not defined.',
+                },
+              },
             },
           },
         },

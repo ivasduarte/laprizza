@@ -101,8 +101,9 @@ const DEFAULT_MENU_SOURCES = Object.freeze({
 
 /**
  * WEB08: the whole orderable catalogue for a client building an order, in the same shape as
- * `loadCatalogue` plus the pizza description. Inactive pizzas, sizes and components are not
- * loaded; the domain (`buildOrderMenu`) applies the order rules on top.
+ * `loadCatalogue` plus the pizza description. Inactive pizzas and sizes are not loaded, and
+ * unavailable components only when a recipe has them, so that the menu can name them (VIS09); the
+ * domain (`buildOrderMenu`) applies the order rules on top.
  *
  * @param {typeof DEFAULT_MENU_SOURCES} [sources] - models, replaceable in tests.
  */
@@ -141,6 +142,17 @@ export async function loadMenuCatalogue(sources = DEFAULT_MENU_SOURCES) {
       };
     });
 
+  const loadedIds = new Set(componentDocs.map((c) => String(c._id)));
+  const unavailableIds = validIds(pizzas.flatMap((p) => p.componentIds)).filter(
+    (id) => !loadedIds.has(id),
+  );
+  const unavailableDocs = unavailableIds.length
+    ? await sources.Products.find(
+        { _id: { $in: unavailableIds } },
+        'name isActive pizzaComponentTypeId',
+      ).lean()
+    : [];
+
   return {
     pizzasByProductId: new Map(pizzas.map((p) => [p.productId, p])),
     sizesById: new Map(
@@ -149,7 +161,9 @@ export async function loadMenuCatalogue(sources = DEFAULT_MENU_SOURCES) {
         { id: String(s._id), name: s.name, isActive: s.isActive !== false },
       ]),
     ),
-    componentsById: new Map(componentDocs.map((p) => [String(p._id), toComponent(p)])),
+    componentsById: new Map(
+      [...componentDocs, ...unavailableDocs].map((p) => [String(p._id), toComponent(p)]),
+    ),
     componentTypes: types.map(toComponentType),
   };
 }

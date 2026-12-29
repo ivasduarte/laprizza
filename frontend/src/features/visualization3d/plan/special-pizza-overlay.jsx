@@ -1,7 +1,10 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { normalizeError } from '../../../shared/api/error-normalizer.js';
+import { errorMessage } from '../../../shared/api/error-text.js';
 import { useMenuText } from '../../../shared/i18n/use-menu-text.js';
 import AllergenTags from '../../../shared/ui/allergen-tags.jsx';
+import { nameProblems, resolveBom } from './special-pizza-bom.js';
 import {
   ingredientGroups,
   selectionSummary,
@@ -13,6 +16,7 @@ import {
   selectSize,
   toggleIngredient,
 } from './special-pizza-selection.js';
+import { useKitchenTiming } from './use-kitchen-timing.js';
 import { useSpecialPizzaOptions } from './use-special-pizza-options.js';
 
 /**
@@ -45,7 +49,9 @@ function Choices({ options, selection, onChange }) {
   const { t } = useTranslation();
   const mt = useMenuText();
   const id = useId();
+  const kitchen = useKitchenTiming();
   const [refused, setRefused] = useState(null);
+  const summary = selectionSummary(options, selection);
   const change = (next) => {
     setRefused(null);
     onChange(next);
@@ -65,7 +71,17 @@ function Choices({ options, selection, onChange }) {
           else setRefused({ pizza, problems: result.problems });
         }}
       />
-      {refused && <RefusedRecipe {...refused} options={options} />}
+      {refused && (
+        <div className="viewer-special-refused" role="alert">
+          {t('viewerPlan.special.overlay.refused', {
+            name: mt(refused.pizza.name),
+          })}
+          <Problems
+            problems={nameProblems(options, refused.problems)}
+            options={options}
+          />
+        </div>
+      )}
 
       <div className="viewer-special-field">
         <label htmlFor={`${id}-size`}>{t('orders.size')}</label>
@@ -95,10 +111,13 @@ function Choices({ options, selection, onChange }) {
         />
       ))}
 
-      <Summary
-        summary={selectionSummary(options, selection)}
-        onClear={() => change(clearSelection())}
-      />
+      <Summary summary={summary} onClear={() => change(clearSelection())}>
+        <BomStatus
+          resolved={resolveBom(options, selection, kitchen.timing)}
+          options={options}
+        />
+      </Summary>
+      {kitchen.error && <TimingNotRead kitchen={kitchen} />}
     </>
   );
 }
@@ -136,27 +155,76 @@ function PredefinedPizza({ pizzas, onUse }) {
   );
 }
 
-/** A recipe that breaks the rules changes nothing: this says why. */
-function RefusedRecipe({ pizza, problems, options }) {
+/** The Bill of Materials of the selection, or everything that keeps it from being valid. */
+function BomStatus({ resolved, options }) {
+  const { t } = useTranslation();
+  if (resolved.ok)
+    return (
+      <p data-testid="special-bom">
+        {t('viewerPlan.special.overlay.bom', {
+          units: resolved.bom.doughUnits,
+          entries: resolved.bom.entries.length,
+        })}
+      </p>
+    );
+  return (
+    <div className="viewer-special-refused" data-testid="special-problems">
+      {t('viewerPlan.special.overlay.toFix')}
+      <Problems problems={resolved.problems} options={options} />
+    </div>
+  );
+}
+
+function Problems({ problems, options }) {
   const { t } = useTranslation();
   const mt = useMenuText();
   const typeName = (role) =>
     mt(options.ingredients.find((one) => one.role === role)?.typeName ?? role);
   return (
-    <div className="viewer-special-refused" role="alert">
-      {t('viewerPlan.special.overlay.refused', { name: mt(pizza.name) })}
-      <ul>
-        {problems.map(({ code, role, ids, max }) => (
-          <li key={`${code}-${role ?? ''}`}>
+    <ul>
+      {problems.map(
+        ({ code, role, id, name, names, max, sizeName, parameter }) => (
+          <li key={`${code}-${role ?? id ?? parameter ?? ''}`}>
             {t(`viewerPlan.special.overlay.problems.${code}`, {
               type: role && typeName(role),
-              count: ids?.length ?? 0,
+              name: name
+                ? mt(name)
+                : t('viewerPlan.special.overlay.removedIngredient', { id }),
+              names: names?.map((one) => mt(one)).join(', '),
               max,
+              size: sizeName && mt(sizeName),
+              parameter:
+                parameter &&
+                t(
+                  `viewerPlan.special.overlay.parameters.${parameter.split('.')[1]}`
+                ),
             })}
           </li>
-        ))}
-      </ul>
-    </div>
+        )
+      )}
+    </ul>
+  );
+}
+
+function TimingNotRead({ kitchen }) {
+  const { t } = useTranslation();
+  return (
+    <p
+      className="message message-error"
+      role="alert"
+      data-testid="special-timing-error"
+    >
+      {t('viewerPlan.special.overlay.timingFailed')}{' '}
+      {errorMessage(t, normalizeError(kitchen.error))}{' '}
+      <button
+        type="button"
+        className="secondary"
+        onClick={() => kitchen.retry()}
+        disabled={kitchen.isReading}
+      >
+        {t('feedback.retry')}
+      </button>
+    </p>
   );
 }
 
@@ -201,10 +269,10 @@ function IngredientGroup({ group, onToggle }) {
   );
 }
 
-function Summary({ summary, onClear }) {
+function Summary({ summary, onClear, children }) {
   const { t } = useTranslation();
   const mt = useMenuText();
-  const { sizeName, ingredients, allergens, missing, isEmpty } = summary;
+  const { sizeName, ingredients, allergens, isEmpty } = summary;
   return (
     <div className="viewer-special-summary">
       <div role="status" data-testid="special-summary">
@@ -219,16 +287,12 @@ function Summary({ summary, onClear }) {
                 ...ingredients.map(({ name }) => mt(name)),
               ].join(' · ')}
         </p>
-        {missing > 0 && (
-          <p className="viewer-special-refused">
-            {t('viewerPlan.special.overlay.missing', { count: missing })}
-          </p>
-        )}
         {ingredients.length > 0 && (
           <div data-testid="special-allergens">
             <AllergenTags allergens={allergens} />
           </div>
         )}
+        {!isEmpty && children}
       </div>
       <button
         type="button"
