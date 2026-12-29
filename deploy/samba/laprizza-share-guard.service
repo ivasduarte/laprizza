@@ -1,0 +1,17 @@
+[Unit]
+Description=LaPrizza – valida os ficheiros escritos na partilha SMB (SYS17)
+After=local-fs.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=deploy
+Group=deploy
+ExecStart=/usr/bin/node /opt/laprizza/bin/laprizza-share-guard.mjs
+Restart=always
+RestartSec=5
+# Sem PrivateTmp/ProtectSystem: as VMs do DEI não permitem mount namespaces.
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

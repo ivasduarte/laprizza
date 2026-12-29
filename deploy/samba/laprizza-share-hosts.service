@@ -1,0 +1,7 @@
+[Unit]
+Description=LaPrizza – aplica a allowlist da SYS03 ao Samba (SYS17)
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/opt/laprizza/bin/laprizza-share-hosts.sh

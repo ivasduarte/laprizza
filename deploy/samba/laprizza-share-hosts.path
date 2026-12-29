@@ -1,0 +1,9 @@
+[Unit]
+Description=LaPrizza – vigia a última allowlist válida da SYS03 para o Samba (SYS17)
+
+[Path]
+PathChanged=/var/lib/laprizza/allowlist/last-valid.conf
+Unit=laprizza-share-hosts.service
+
+[Install]
+WantedBy=multi-user.target
