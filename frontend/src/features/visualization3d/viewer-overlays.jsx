@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProgress } from '@react-three/drei';
 import { CameraView } from './camera-view.js';
@@ -7,6 +8,7 @@ import { Quality } from './adaptive-quality.js';
 /** Toolbar of the 3D viewer: reset, quick views, walls, quality, panels and full screen. */
 export function ViewerToolbar({
   hasLine,
+  hasSpecialPizza,
   onReset,
   onView,
   wallMode,
@@ -104,6 +106,8 @@ export function ViewerToolbar({
         {toggle('map', t('kitchenConfig.viewer.minimap'))}
         {toggle('lighting', t('kitchenConfig.viewer.lighting'))}
         {toggle('help', t('kitchenConfig.viewer.help'))}
+        {hasSpecialPizza &&
+          toggle('special', t('viewerPlan.special.overlay.open'))}
         <button
           type="button"
           className="viewer-tool"
@@ -180,6 +184,32 @@ export function ViewerHelp({ onClose }) {
         <li>{t('kitchenConfig.viewer.helpKeys')}</li>
       </ul>
     </div>
+  );
+}
+
+/** VIS09: frame of the special pizza choices (`children`) on top of the canvas. */
+export function ViewerSpecialPizza({ onClose, children }) {
+  const { t } = useTranslation();
+  const titleId = useId();
+  return (
+    <section
+      className="viewer-special"
+      aria-labelledby={titleId}
+      data-testid="special-overlay"
+    >
+      <div className="viewer-panel-head">
+        <strong id={titleId}>{t('viewerPlan.special.overlay.title')}</strong>
+        <button
+          type="button"
+          className="viewer-card-close"
+          onClick={onClose}
+          aria-label={t('kitchenConfig.viewer.close')}
+        >
+          ✕
+        </button>
+      </div>
+      {children}
+    </section>
   );
 }
 

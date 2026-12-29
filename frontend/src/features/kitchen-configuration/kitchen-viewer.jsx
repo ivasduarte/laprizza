@@ -47,13 +47,15 @@ import { useOperationalMode } from '../visualization3d/operational/use-operation
  * plan, and passes in `latestKitchen` that configuration as last read, for the notes. The
  * plan, its notes and its `planDetails` belong to the demonstration mode: the operational mode only
  * shows the Active plan, in the kitchen as it is now, so there the kitchen is loaded again when it
- * is outdated. `pizzaId` is the pizza to highlight in either mode (WEB08).
+ * is outdated. `pizzaId` is the pizza to highlight in either mode (WEB08). `specialPizza` are the
+ * choices of a special pizza (VIS09), shown on top of the scene in the demonstration mode.
  */
 export default function KitchenViewer({
   withPlayback = false,
   plan = null,
   latestKitchen = null,
   planDetails = null,
+  specialPizza = null,
   pizzaId = null,
 }) {
   const { t } = useTranslation();
@@ -315,6 +317,7 @@ export default function KitchenViewer({
               playback={playback}
               mode={operational.mode}
               pizzaId={pizzaId}
+              specialPizza={isOperational ? null : specialPizza}
               onPlaybackReady={operational.onPlaybackReady}
             />
           </ErrorBoundary>

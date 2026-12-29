@@ -204,6 +204,32 @@ export const web11Messages = {
         notPlaced: 'the special pizza could not be placed in this plan.',
         leave: 'Leave the simulation',
         short: 'Special',
+        overlay: {
+          open: 'Special pizza',
+          title: 'Special pizza',
+          startFrom: 'Start from a pizza of the menu',
+          useRecipe: 'Use recipe',
+          limits: {
+            one: 'choose one',
+            upToOne: 'one at most',
+            any: 'as many as you like',
+          },
+          summary: 'Selection:',
+          nothing: 'nothing chosen yet',
+          noSize: 'no size',
+          clear: 'Clear selection',
+          missing_one: '{{count}} chosen ingredient is no longer available.',
+          missing_other:
+            '{{count}} chosen ingredients are no longer available.',
+          refused:
+            'The recipe of {{name}} cannot be used. The selection did not change:',
+          problems: {
+            TOO_FEW: '{{type}} is missing',
+            TOO_MANY: '{{type}}: {{count}} in the recipe, {{max}} at most',
+            DUPLICATE_INGREDIENT: 'It has repeated ingredients',
+            UNKNOWN_INGREDIENT: 'It has ingredients that are not available',
+          },
+        },
         options: {
           empty:
             'There is nothing to make a special pizza with: at least one active dough and one pizza with a size are needed.',
@@ -518,6 +544,33 @@ export const web11Messages = {
         notPlaced: 'não foi possível colocar a pizza especial neste plano.',
         leave: 'Sair da simulação',
         short: 'Especial',
+        overlay: {
+          open: 'Pizza especial',
+          title: 'Pizza especial',
+          startFrom: 'Partir de uma pizza do menu',
+          useRecipe: 'Usar receita',
+          limits: {
+            one: 'escolher uma',
+            upToOne: 'no máximo um',
+            any: 'quantos quiser',
+          },
+          summary: 'Seleção:',
+          nothing: 'ainda nada escolhido',
+          noSize: 'sem tamanho',
+          clear: 'Limpar seleção',
+          missing_one:
+            '{{count}} ingrediente escolhido já não está disponível.',
+          missing_other:
+            '{{count}} ingredientes escolhidos já não estão disponíveis.',
+          refused:
+            'Não é possível usar a receita de {{name}}. A seleção não mudou:',
+          problems: {
+            TOO_FEW: 'Falta: {{type}}',
+            TOO_MANY: '{{type}}: {{count}} na receita, no máximo {{max}}',
+            DUPLICATE_INGREDIENT: 'Tem ingredientes repetidos',
+            UNKNOWN_INGREDIENT: 'Tem ingredientes que não estão disponíveis',
+          },
+        },
         options: {
           empty:
             'Não há com que fazer uma pizza especial: é preciso pelo menos uma massa ativa e uma pizza com um tamanho.',

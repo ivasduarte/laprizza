@@ -37,7 +37,8 @@
   top: 8px;
   left: 8px;
   right: 8px;
-  z-index: 2;
+  /* Over the playback panel, which reaches the toolbar when the view is short. */
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -380,6 +381,9 @@
   flex-direction: column;
   gap: 6px;
   max-width: calc(100% - 16px);
+  /* Below the toolbar: with the timeline open in a short view it scrolls instead. */
+  max-height: calc(100% - 108px);
+  overflow-y: auto;
   padding: 8px 10px;
   border-radius: 12px;
   background: rgba(20, 12, 10, 0.78);
@@ -547,6 +551,109 @@
 /* WEB11.4: details of the plan, below the viewer; never squeezed by it */
 .viewer-plan-details {
   flex: none;
+}
+
+/* VIS09: size and ingredients of a special pizza, on the right of the canvas */
+.viewer-special {
+  position: absolute;
+  top: 100px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(20rem, calc(100% - 16px));
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(20, 12, 10, 0.92);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  overflow-y: auto;
+  /* At its end the wheel scrolls neither the page nor the scene. */
+  overscroll-behavior: contain;
+}
+
+.viewer-special p,
+.viewer-special ul {
+  margin: 0;
+}
+
+.viewer-special-field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.viewer-special-field label {
+  grid-column: 1 / -1;
+}
+
+.viewer-special-field select {
+  min-width: 0;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #2b1d1a;
+  color: #f3e6d8;
+  font: inherit;
+}
+
+.viewer-special small {
+  color: #cdb8a8;
+}
+
+.viewer-special-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.viewer-special-option,
+.viewer-special-action {
+  border-color: #cdb8a8;
+}
+
+.viewer-special-option.on small {
+  color: inherit;
+}
+
+.viewer-special :is(button, select):focus-visible {
+  outline: 2px solid #f6b92a;
+  outline-offset: 2px;
+}
+
+.viewer-special-refused {
+  color: #ffb4a8;
+}
+
+.viewer-special-refused ul {
+  padding-left: 1.1rem;
+}
+
+.viewer-special-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* The playback controls stay in reach beside the panel; on a phone the panel takes the view. */
+.viewer:has(.viewer-special) .viewer-playback {
+  left: calc((100% - 20rem - 8px) / 2);
+  max-width: calc(100% - 20rem - 24px);
+}
+
+@media (max-width: 48rem) {
+  .viewer-special {
+    top: 8px;
+  }
+
+  .viewer:has(.viewer-special) :is(.viewer-toolbar, .viewer-playback) {
+    visibility: hidden;
+  }
 }
 
 /* WEB10: covers the canvas, which shows nothing without its WebGL context */
