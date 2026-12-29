@@ -80,7 +80,7 @@ stateDiagram-v2
 | Standalone simulation | "Start simulation" (explicit action only)      | Built locally in the shared contract: FIFO arrival order, 10 s assembly, 5 s cooking, starts ≥ 2.5 s apart | "Standalone simulation · FIFO, 5 s baking" (yellow) |
 | AI plan               | `loadPlan(plan)` called by the Web Application | The selected AI plan (`result` of the planning contract 1.1), played as it is                              | "AI plan · `<snapshotId>`" (blue)                   |
 
-A missing or invalid AI plan never starts the standalone mode: the viewer stays in AI mode with the status **Blocked** or **Unavailable** and the reason under the badges.
+A missing or invalid AI plan never starts the standalone mode. With an invalid plan the viewer stays in AI mode, with the status **Blocked** and the reason under the badges. When the plan or its kitchen cannot be read on opening, or one of its versions does not exist, the page shows an error message and does not open the viewer. When a later read fails, the plan stays on screen with a warning that it may be out of date.
 
 ## Playback states
 
@@ -90,7 +90,7 @@ A missing or invalid AI plan never starts the standalone mode: the viewer stays 
 | `running`     | The simulation clock advances and the scene is animated      | Requested every frame |
 | `paused`      | The clock is stopped at the current instant                  | None                  |
 | `blocked`     | The plan or the scene mapping was rejected (reason shown)    | None                  |
-| `unavailable` | Required data is missing or stale (`setUnavailable(reason)`) | None                  |
+| `unavailable` | Set by `setUnavailable(reason)`; no page calls it today      | None                  |
 | `finished`    | No scheduled pending or in-flight work remains               | None                  |
 
 ## Plan checks

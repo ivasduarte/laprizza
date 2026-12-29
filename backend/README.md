@@ -8,9 +8,9 @@ authentication, business endpoints) is designed and implemented by the team.
 
 This back-end uses **Node.js** and **Express** for the REST API. Data persistence is handled by **MongoDB** (via **Mongoose**) due to its flexible document schema.
 
-The codebase follows a strict **[Domain-Driven Design (DDD)](/docs/Sprint%201/DomainModel/DM.puml)**  architecture to ensure a clear separation of concerns across the API, Application, Domain, and Infrastructure layers.
+The codebase follows a strict **[Domain-Driven Design (DDD)](../docs/analysis/domain.md)**  architecture to ensure a clear separation of concerns across the API, Application, Domain, and Infrastructure layers.
 
-For the full architectural justification and UML diagrams, refer to the **[ARC02 Technical Documentation]()**.
+For the full architectural justification and UML diagrams, refer to the **[ARC02 Technical Documentation](../docs/design/architecture.md)**.
 
 ## Requirements
 

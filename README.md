@@ -20,7 +20,7 @@ The project integrates four main technological areas:
 
 ## Architecture & Engineering Practices
 * **Architecture:** Domain-Driven Design (DDD). Domain and business rules are isolated from presentation and persistence mechanisms.
-* **Documentation:** All architectural and domain models are documented using PlantUML.
+* **Documentation:** All architectural and domain models are documented using Mermaid ([ADR-0008](docs/adr/0008-migrate-architectural-documentation-from-plantuml-to-mermaid.md)). PlantUML is used only for the Level 3 views of the Web Application and the WEB10 diagrams, because Mermaid has no ball-and-socket notation.
 * **Testing:** Unit tests utilize a Dummy approach instead of Mockito. Automated tests cover all relevant business rules and invariants.
 * **API:** Business functionality is exposed via standardized REST APIs.
 
@@ -29,7 +29,7 @@ This repository contains the different applications, modules, and documentation 
 
 *(Note to team: Map the specific folder structure here once initialized)*
 * `/backend` - Back-end application and REST APIs in Node.js.
-* `/docs` - User Story documentation, PlantUML diagrams and System Architecture.
+* `/docs` - User Story documentation, Mermaid diagrams and System Architecture.
 
 ## Setup and Development Environment
 
@@ -127,7 +127,7 @@ A User Story can enter a sprint only when:
 3. Unit tests strictly use a **Dummy approach** (no Mockito or mocking libraries allowed).
 4. Code reviewed by the designated peer tester before merging.
 5. No broken build — every commit leaves the system in a valid, compilable, and testable state.
-6. Documentation updated in `/docs` following **DDD architecture** and using **PlantUML** diagrams.
+6. Documentation updated in `/docs` following **DDD architecture** and using **Mermaid** diagrams.
 7. User story closed in GitHub Projects with linked issue, pull request, and commit references.
 8. No unresolved technical doubts related to the implementation.
 9. Bootstrap scripts updated if the US requires initial data (e.g., initial Pizza Component Types in `BCK07`).
@@ -203,7 +203,7 @@ Examples:
 feat(BCK01): add user registration endpoint
 fix(BCK01): reject duplicate emails on registration
 test(BCK01): add dummy repository for user tests
-docs: add domain model diagram for users in PlantUML
+docs: add domain model diagram for users in Mermaid
 ```
  
 ## Sprint 1 Focus
