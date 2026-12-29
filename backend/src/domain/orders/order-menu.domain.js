@@ -54,6 +54,11 @@ export function buildOrderMenu(catalogue) {
         name: pizza.name,
         description: pizza.description ?? '',
         defaultComponentIds: pizza.componentIds.map(String),
+        // VIS09: what keeps the recipe from being made; the name is null when it no longer exists.
+        unavailableComponents: pizza.componentIds
+          .map(String)
+          .filter((id) => !componentById.has(id))
+          .map((id) => ({ id, name: catalogue.componentsById.get(id)?.name ?? null })),
         allergens: allergensOf(defaults.filter(Boolean)),
         sizes,
       };
@@ -72,6 +77,8 @@ export function buildOrderMenu(catalogue) {
         assemblyOrder: t.assemblyOrder,
         minQuantity: t.minQuantity ?? 0,
         maxQuantity: t.maxQuantity ?? null,
+        // VIS09: null for a type the kitchen has no preparation rules for.
+        preparationRole: t.preparationRole ?? null,
       }))
       .sort((a, b) => a.assemblyOrder - b.assemblyOrder),
     components: components
@@ -82,7 +89,12 @@ export function buildOrderMenu(catalogue) {
         allergens: allergensOf([c]),
         prices: (c.sizeConfigurations ?? [])
           .filter((cfg) => activeSize(cfg.pizzaSizeId) && priceFor(c, cfg.pizzaSizeId) !== null)
-          .map((cfg) => ({ sizeId: String(cfg.pizzaSizeId), price: cfg.price })),
+          .map((cfg) => ({
+            sizeId: String(cfg.pizzaSizeId),
+            price: cfg.price,
+            // VIS09: null when not defined, as in the order snapshot.
+            stockUnits: Number.isInteger(cfg.stockUnitsConsumed) ? cfg.stockUnitsConsumed : null,
+          })),
       }))
       .sort(byName),
     currency: 'EUR',

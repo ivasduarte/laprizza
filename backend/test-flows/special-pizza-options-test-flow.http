@@ -1,0 +1,268 @@
+@baseUrl = http://localhost:3000/api/v2
+@managerEmail = admin@laprizza.pt
+@managerPassword = LaPrizzaAdmin_013DI!
+
+# VIS09 - Opções da pizza especial (GET /orders/menu)
+# - Cada tipo de componente traz o seu papel na preparação (preparationRole): DOUGH, SAUCE, CHEESE ou TOPPING;
+#   é null num tipo criado pela equipa, para o qual a cozinha não tem regras de preparação;
+# - Só aparecem componentes ativos, com os tamanhos configurados (prices) e os alergénios;
+# - Cada tamanho configurado traz as unidades de stock (stockUnits); numa massa são as unidades de massa
+#   das regras de tempos, e é null quando não estão definidas;
+# - Cada pizza diz que componentes da receita não estão disponíveis (unavailableComponents), com o nome;
+# - O front end só oferece os componentes cujo tipo tem papel e que têm algum tamanho configurado.
+#
+# Pré-requisitos: servidor com `npm run dev:flows` e seed AI01 (`npm run seed:ai01-demo`).
+# O flow cria uma categoria, um tipo, dois componentes e uma pizza; no fim desativa os produtos e remove o tipo.
+
+@sizeM = de01a0000000000000000002
+@doughId = de01b0000000000000000001
+
+### ==========================================
+### 1: MENU E DADOS DE APOIO
+### ==========================================
+
+### 1.1 Login do Admin (Seeder)
+# @name loginAdmin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{managerEmail}}",
+  "password": "{{managerPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@adminToken = {{loginAdmin.accessToken}}
+
+### 1.2 Menu: os quatro papéis, com os limites dos tipos do sistema (200 OK)
+# @name menuBefore
+GET {{baseUrl}}/orders/menu
+?? status == 200
+?? js ['DOUGH', 'SAUCE', 'CHEESE', 'TOPPING'].every((role) => response.parsedBody.componentTypes.filter((t) => t.preparationRole === role).length === 1) == true
+?? js JSON.stringify(response.parsedBody.componentTypes.filter((t) => t.preparationRole).map((t) => [t.preparationRole, t.minQuantity, t.maxQuantity])) === JSON.stringify([['DOUGH', 1, 1], ['SAUCE', 0, 1], ['CHEESE', 0, 1], ['TOPPING', 0, null]]) == true
+?? js response.parsedBody.pizzas.length > 0 == true
+?? js response.parsedBody.components.every((c) => Array.isArray(c.prices) && Array.isArray(c.allergens)) == true
+
+### Variáveis
+@toppingTypeId = {{menuBefore.componentTypes.find((t) => t.preparationRole === 'TOPPING').id}}
+
+### 1.3 Ordem de montagem livre (200 OK)
+# @name freeOrder
+GET {{baseUrl}}/pizza-component-type
+Authorization: Bearer {{adminToken}}
+?? status == 200
+{{
+  const used = new Set((response.parsedBody ?? []).map((t) => t.assemblyOrder));
+  let order = 20000 + Math.floor(Math.random() * 10000);
+  while (used.has(order)) order += 1;
+  exports.orderType = order;
+}}
+
+### 1.4 POST Categoria (201 Created)
+# @name createCategory
+POST {{baseUrl}}/product-categories
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "{{$randomInt 100000 999999}}"
+}
+?? status == 201
+
+### Variáveis
+@runId = {{createCategory.name}}
+@categoryId = {{createCategory.id}}
+
+### 1.5 POST Tipo de componente da equipa (201 Created)
+# @name createType
+POST {{baseUrl}}/pizza-component-type
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Molho extra {{runId}}",
+  "assemblyOrder": {{orderType}},
+  "minQuantity": 0,
+  "maxQuantity": 1
+}
+?? status == 201
+
+### Variáveis
+@typeId = {{createType.id}}
+
+### 1.6 POST Topping (201 Created)
+# @name createTopping
+POST {{baseUrl}}/products
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Rúcula {{runId}}",
+  "description": "Topping do flow VIS09",
+  "sellable": false,
+  "stockControlled": false,
+  "categoryId": "{{categoryId}}",
+  "pizzaComponentTypeId": "{{toppingTypeId}}"
+}
+?? status == 201
+
+### Variáveis
+@toppingId = {{createTopping.id}}
+
+### 1.7 POST Componente do tipo da equipa (201 Created)
+# @name createDip
+POST {{baseUrl}}/products
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Maionese {{runId}}",
+  "description": "Componente sem papel do flow VIS09",
+  "sellable": false,
+  "stockControlled": false,
+  "categoryId": "{{categoryId}}",
+  "pizzaComponentTypeId": "{{typeId}}"
+}
+?? status == 201
+
+### Variáveis
+@dipId = {{createDip.id}}
+
+### ==========================================
+### 2: O QUE O MENU MOSTRA DE CADA COMPONENTE
+### ==========================================
+
+### 2.1 Sem tamanhos configurados: o topping aparece com prices vazio; o tipo da equipa tem papel null (200 OK)
+GET {{baseUrl}}/orders/menu
+?? status == 200
+?? js response.parsedBody.components.find((c) => c.id === toppingId).prices.length == 0
+?? js response.parsedBody.componentTypes.find((t) => t.id === typeId).preparationRole === null == true
+
+### 2.2 POST Configuração do topping para o tamanho M (201 Created)
+POST {{baseUrl}}/products/{{toppingId}}/size-configurations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "pizzaSizeId": "{{sizeM}}",
+  "price": 0.5,
+  "stockUnitsConsumed": null
+}
+?? status == 201
+
+### 2.3 O topping passa a ter o tamanho M, e só esse (200 OK)
+GET {{baseUrl}}/orders/menu
+?? status == 200
+?? js response.parsedBody.components.find((c) => c.id === toppingId).prices.map((p) => p.sizeId).join() === sizeM == true
+
+### 2.4 Unidades de stock do tamanho: definidas na massa do seed, null no topping sem controlo de stock (200 OK)
+GET {{baseUrl}}/orders/menu
+?? status == 200
+?? js response.parsedBody.components.find((c) => c.id === doughId).prices.find((p) => p.sizeId === sizeM).stockUnits >= 1 == true
+?? js response.parsedBody.components.find((c) => c.id === toppingId).prices[0].stockUnits === null == true
+
+### 2.5 POST Produto da pizza (201 Created)
+# @name createPizzaProduct
+POST {{baseUrl}}/products
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Pizza {{runId}}",
+  "description": "Pizza do flow VIS09",
+  "price": 9,
+  "sellable": true,
+  "stockControlled": false,
+  "categoryId": "{{categoryId}}"
+}
+?? status == 201
+
+### Variáveis
+@pizzaProductId = {{createPizzaProduct.id}}
+
+### 2.6 POST Pizza predefinida com a massa do seed e o topping (201 Created)
+POST {{baseUrl}}/predefined-pizzas
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "productId": "{{pizzaProductId}}",
+  "sizeIds": ["{{sizeM}}"],
+  "componentIds": ["{{doughId}}", "{{toppingId}}"]
+}
+?? status == 201
+
+### 2.7 A receita está completa (200 OK)
+GET {{baseUrl}}/orders/menu
+?? status == 200
+?? js response.parsedBody.pizzas.find((p) => p.productId === pizzaProductId).unavailableComponents.length == 0
+
+### ==========================================
+### 3: COMPONENTES INATIVOS NÃO SÃO OFERECIDOS
+### ==========================================
+
+### 3.1 DELETE Configuração do topping, que impede a desativação (200 OK)
+DELETE {{baseUrl}}/products/{{toppingId}}/size-configurations/{{sizeM}}
+Authorization: Bearer {{adminToken}}
+?? status == 200
+
+### 3.2 PATCH Desativar o topping (200 OK)
+PATCH {{baseUrl}}/products/{{toppingId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+?? status == 200
+
+### 3.3 PATCH Desativar o componente do tipo da equipa (200 OK)
+PATCH {{baseUrl}}/products/{{dipId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+?? status == 200
+
+### 3.4 O menu já não tem nenhum dos dois, nem o tipo sem componentes (200 OK)
+GET {{baseUrl}}/orders/menu
+?? status == 200
+?? js response.parsedBody.components.some((c) => [toppingId, dipId].includes(c.id)) == false
+?? js response.parsedBody.componentTypes.some((t) => t.id === typeId) == false
+
+### 3.5 A pizza diz que o topping da receita não está disponível, com o nome (200 OK)
+GET {{baseUrl}}/orders/menu
+?? status == 200
+?? js response.parsedBody.pizzas.find((p) => p.productId === pizzaProductId).unavailableComponents.map((c) => c.id + c.name).join() === toppingId + createTopping.name == true
+
+### ==========================================
+### 4: LIMPEZA
+### ==========================================
+
+### 4.1 PATCH Desativar a pizza, que sai do menu (200 OK)
+PATCH {{baseUrl}}/products/{{pizzaProductId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+?? status == 200
+
+### 4.2 PATCH Libertar o tipo da equipa, que não se remove enquanto está em uso (200 OK)
+PATCH {{baseUrl}}/products/{{dipId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "pizzaComponentTypeId": null
+}
+?? status == 200
+
+### 4.3 DELETE Tipo da equipa (204 No Content)
+DELETE {{baseUrl}}/pizza-component-type/{{typeId}}
+Authorization: Bearer {{adminToken}}
+?? status == 204

@@ -43,6 +43,7 @@ import {
   ViewerHelp,
   ViewerLoading,
   ViewerObjectList,
+  ViewerSpecialPizza,
   ViewerToolbar,
 } from './viewer-overlays.jsx';
 import { holdPlayback, watchContext } from './context-loss.js';
@@ -449,12 +450,19 @@ function ContextWatch({ onLost, onRestored }) {
   return null;
 }
 
+/** VIS09: the special pizza takes the right side, where the help and the lighting open too. */
+const closedBy = (panel) => {
+  if (panel === 'special') return { help: false, lighting: false };
+  return ['help', 'lighting'].includes(panel) ? { special: false } : {};
+};
+
 export default function KitchenScene({
   config,
   assemblyLine,
   playback = null,
   mode,
   pizzaId = null,
+  specialPizza = null,
   onPlaybackReady,
 }) {
   const { t } = useTranslation();
@@ -493,9 +501,14 @@ export default function KitchenScene({
     map: true,
     help: !readHelpClosed(),
     lighting: false, // VIS06 panel starts hidden: the canvas gets the whole viewer
+    special: false,
   }));
   const togglePanel = (panel) =>
-    setPanels((current) => ({ ...current, [panel]: !current[panel] }));
+    setPanels((current) => ({
+      ...current,
+      ...closedBy(panel),
+      [panel]: !current[panel],
+    }));
   const [fullscreen, toggleFullscreen] = useFullscreen(containerRef);
 
   // Selection (hover outline, info card, focus). Objects register themselves by id.
@@ -840,6 +853,7 @@ export default function KitchenScene({
 
       <ViewerToolbar
         hasLine={Boolean(assemblyLine)}
+        hasSpecialPizza={Boolean(specialPizza)}
         onReset={() => cameraControlsRef.current?.reset()}
         onView={showView}
         wallMode={wallMode}
@@ -877,6 +891,12 @@ export default function KitchenScene({
             togglePanel('help');
           }}
         />
+      )}
+
+      {specialPizza && panels.special && (
+        <ViewerSpecialPizza onClose={() => togglePanel('special')}>
+          {specialPizza}
+        </ViewerSpecialPizza>
       )}
 
       {/* VIS08: playback mode, status, simulation and speed controls */}

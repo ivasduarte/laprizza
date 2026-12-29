@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Products from '../products/products.model.js';
 import PizzaSize from '../pizza-size/pizza-size.model.js';
 import PredefinedPizza from '../predefined-pizza/predefined-pizza.model.js';
+import { preparationRoleOf } from '../../domain/pizza-component-type/pizza-component-types.domain.js';
 import * as componentTypeRepository from '../pizza-component-type/pizza-component-type.repository.js';
 
 const idOf = (value) => (value ? String(value._id ?? value) : null);
@@ -25,6 +26,17 @@ function toComponent(p) {
     allergens: (p.allergenIds ?? [])
       .filter((a) => a && a.name)
       .map((a) => ({ id: String(a._id), name: a.name })),
+  };
+}
+
+function toComponentType(t) {
+  return {
+    id: String(t._id),
+    name: t.name,
+    assemblyOrder: t.assemblyOrder,
+    minQuantity: t.minQuantity ?? 0,
+    maxQuantity: t.maxQuantity ?? null,
+    preparationRole: preparationRoleOf(t),
   };
 }
 
@@ -76,13 +88,7 @@ export async function loadCatalogue({ pizzaProductIds, sizeIds, componentIds }) 
       ]),
     ),
     componentsById: new Map(componentDocs.map((p) => [String(p._id), toComponent(p)])),
-    componentTypes: types.map((t) => ({
-      id: String(t._id),
-      name: t.name,
-      assemblyOrder: t.assemblyOrder,
-      minQuantity: t.minQuantity ?? 0,
-      maxQuantity: t.maxQuantity ?? null,
-    })),
+    componentTypes: types.map(toComponentType),
   };
 }
 
@@ -95,8 +101,9 @@ const DEFAULT_MENU_SOURCES = Object.freeze({
 
 /**
  * WEB08: the whole orderable catalogue for a client building an order, in the same shape as
- * `loadCatalogue` plus the pizza description. Inactive pizzas, sizes and components are not
- * loaded; the domain (`buildOrderMenu`) applies the order rules on top.
+ * `loadCatalogue` plus the pizza description. Inactive pizzas and sizes are not loaded, and
+ * unavailable components only when a recipe has them, so that the menu can name them (VIS09); the
+ * domain (`buildOrderMenu`) applies the order rules on top.
  *
  * @param {typeof DEFAULT_MENU_SOURCES} [sources] - models, replaceable in tests.
  */
@@ -135,6 +142,17 @@ export async function loadMenuCatalogue(sources = DEFAULT_MENU_SOURCES) {
       };
     });
 
+  const loadedIds = new Set(componentDocs.map((c) => String(c._id)));
+  const unavailableIds = validIds(pizzas.flatMap((p) => p.componentIds)).filter(
+    (id) => !loadedIds.has(id),
+  );
+  const unavailableDocs = unavailableIds.length
+    ? await sources.Products.find(
+        { _id: { $in: unavailableIds } },
+        'name isActive pizzaComponentTypeId',
+      ).lean()
+    : [];
+
   return {
     pizzasByProductId: new Map(pizzas.map((p) => [p.productId, p])),
     sizesById: new Map(
@@ -143,13 +161,9 @@ export async function loadMenuCatalogue(sources = DEFAULT_MENU_SOURCES) {
         { id: String(s._id), name: s.name, isActive: s.isActive !== false },
       ]),
     ),
-    componentsById: new Map(componentDocs.map((p) => [String(p._id), toComponent(p)])),
-    componentTypes: types.map((t) => ({
-      id: String(t._id),
-      name: t.name,
-      assemblyOrder: t.assemblyOrder,
-      minQuantity: t.minQuantity ?? 0,
-      maxQuantity: t.maxQuantity ?? null,
-    })),
+    componentsById: new Map(
+      [...componentDocs, ...unavailableDocs].map((p) => [String(p._id), toComponent(p)]),
+    ),
+    componentTypes: types.map(toComponentType),
   };
 }

@@ -9,7 +9,9 @@
  * - Same rules as the AI01 demo seed (scripts/seed-ai01-demo.js): validated with the domain
  *   functions before writing, upsert by fixed _id in its own reserved range ("de02…"), never
  *   overwrites a record with the same name, reuses allergens that already exist.
- * - Writes no stock and no scenarios.
+ * - The doughs are stock controlled, with the dough units of each size: the AI calculates the
+ *   preparation times with them. Each dough gets 50 units of stock, again on every run.
+ * - Writes no scenarios.
  */
 import { pathToFileURL } from 'node:url';
 import { runSeed } from './seed-ai01-demo.js';

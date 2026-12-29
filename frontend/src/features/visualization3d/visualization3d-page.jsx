@@ -16,13 +16,16 @@ import { kitchenOf, lastCheckedAt, refreshFailed } from './plan/plan-model.js';
 import PlanSelector from './plan/plan-selector.jsx';
 import { useSceneTextures } from './use-scene-textures.js';
 import SpecialPizzaForm from './plan/special-pizza-form.jsx';
+import SpecialPizzaOverlay from './plan/special-pizza-overlay.jsx';
+import { clearSelection } from './plan/special-pizza-selection.js';
 import { useSpecialPizza } from './plan/use-special-pizza.js';
 
 /**
  * Animated kitchen (VIS08) with the preparation plan of `?plan=<id>` (WEB11.5), so a plan can be
  * linked and reloaded. Without one the viewer shows the active kitchen and no plan. A special pizza
  * simulation (WEB11.7) takes the place of the plan until it is left; it is never stored.
- * `?pizza=<id>` highlights the pizza chosen in its order (WEB08). The pizzas still to start are
+ * Its size and ingredients can be chosen on top of the scene (VIS09); the choice and its request
+ * are kept while the page is open. `?pizza=<id>` highlights the pizza chosen in its order (WEB08). The pizzas still to start are
  * listed below, whatever the viewer shows (WEB10).
  */
 export default function Visualization3dPage() {
@@ -30,6 +33,8 @@ export default function Visualization3dPage() {
   const canReadPlans = useCan('plans:read');
   const canSimulate = useCan('plans:generate');
   const simulation = useSpecialPizza();
+  const [selection, setSelection] = useState(clearSelection);
+  const [orderKey, setOrderKey] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const planId = canReadPlans ? searchParams.get('plan') : null;
   const [run, setRun] = useState(0);
@@ -117,6 +122,16 @@ export default function Visualization3dPage() {
           plan={shown}
           latestKitchen={kitchen.data ?? null}
           pizzaId={searchParams.get('pizza')}
+          specialPizza={
+            canSimulate && (
+              <SpecialPizzaOverlay
+                selection={selection}
+                onChange={setSelection}
+                orderKey={orderKey}
+                onOrder={setOrderKey}
+              />
+            )
+          }
           planDetails={
             shown && (
               <details className="viewer-plan-details">

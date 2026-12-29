@@ -12,6 +12,23 @@ import {
  */
 
 const session = () => structuredClone(OPERATOR);
+const withSpecialPizza = () => {
+  const operator = session();
+  operator.user.permissions.push('plans:generate');
+  return operator;
+};
+const MENU = {
+  pizzas: [{ productId: 'p1', sizes: [{ sizeId: 's1', name: 'M' }] }],
+  componentTypes: [{ id: 't1', name: 'Dough', preparationRole: 'DOUGH' }],
+  components: [
+    {
+      id: 'c1',
+      name: 'Demo dough',
+      typeId: 't1',
+      prices: [{ sizeId: 's1', price: 1 }],
+    },
+  ],
+};
 const menu = (page, name) =>
   page
     .getByRole('navigation', { name: 'Primary navigation' })
@@ -99,7 +116,10 @@ test.describe('WEB10 viewer lifecycle', () => {
     page,
   }) => {
     await page.addInitScript(countResources);
-    await mockBackend(page, session());
+    await mockBackend(page, withSpecialPizza());
+    await page.route('**/api/v2/orders/menu', (route) =>
+      route.fulfill({ json: MENU })
+    );
     await page.goto('/pizza-queue');
     await expect(page.locator('tbody tr')).toHaveCount(1);
     await expect.poll(async () => (await resources(page)).intervals).toBe(4);
@@ -112,6 +132,12 @@ test.describe('WEB10 viewer lifecycle', () => {
       await expect(playback(page)).toContainText('Running');
       await expect(page.locator('.viewer canvas')).toHaveCount(1);
       await expect.poll(async () => (await resources(page)).contexts).toBe(1);
+      // With the special pizza panel open (VIS09), which must leave nothing behind either.
+      await page
+        .getByRole('toolbar')
+        .getByRole('button', { name: 'Special pizza' })
+        .click();
+      await page.getByRole('button', { name: 'Demo dough' }).click();
       inside ??= (await resources(page)).listeners;
       await expect
         .poll(async () => (await resources(page)).listeners)

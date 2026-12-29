@@ -196,6 +196,7 @@ test('AI08: the special pizza simulation is documented: no key, nothing stored, 
   assert.deepEqual(body.properties.pizza.properties.kind.enum, ['PREDEFINED', 'PERSONALIZED']);
   assert.equal(body.properties.algorithm, generation.properties.algorithm);
   assert.equal(body.properties.horizonSeconds, generation.properties.horizonSeconds);
+  assert.equal(body.properties.requestId.format, 'uuid');
 
   const result = post.responses[200].content['application/json'].schema;
   assert.equal('id' in result.properties, false);

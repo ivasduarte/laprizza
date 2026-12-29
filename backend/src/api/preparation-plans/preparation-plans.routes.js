@@ -55,9 +55,11 @@ const MAX_COMPONENTS = 30;
 
 /**
  * AI08 / VIS10: the special pizza, with the fields of an order item but no quantity, and the
- * options of a generation. Unknown fields are refused.
+ * options of a generation. `requestId` identifies the pizza in the result (VIS09), so the same
+ * request keeps its ids when it is repeated. Unknown fields are refused.
  */
 const simulationSchema = generateSchema.keys({
+  requestId: Joi.string().guid({ version: 'uuidv4', separator: '-' }).lowercase(),
   pizza: Joi.object({
     kind: Joi.string()
       .valid(...Object.values(ItemKind))
@@ -149,7 +151,7 @@ function requireIdempotencyKey(req, _res, next) {
   req.idempotencyKey = key.toLowerCase();
   next();
 }
-/** 
+/**
  * @param {{preparationPlanService?: object, automaticGenerationService?: object,
  *          specialPizzaSimulationService?: object}} [deps]
  * The automatic generation and the special pizza simulation routes exist only when their
@@ -160,7 +162,7 @@ export default function preparationPlansRouterFactory(deps = {}) {
   const automatic = deps.automaticGenerationService;
   const generation = deps.planGenerationService;
   const alert = deps.planningAlertService;
-    const simulation = deps.specialPizzaSimulationService;
+  const simulation = deps.specialPizzaSimulationService;
   const router = Router();
   const canRead = requirePermission(Permission.PLANS_READ);
   const canGenerate = requirePermission(Permission.PLANS_GENERATE);

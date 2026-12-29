@@ -105,24 +105,24 @@
       "allergenIds": ["de02e0000000000000000001"],
       "price": 0,
       "sellable": false,
-      "stockControlled": false,
+      "stockControlled": true,
       "categoryId": "de02ca000000000000000006",
       "componentType": "Base Dough",
       "sizeConfigurations": [
         {
           "pizzaSizeId": "de02a0000000000000000001",
           "price": 4,
-          "stockUnitsConsumed": null
+          "stockUnitsConsumed": 1
         },
         {
           "pizzaSizeId": "de02a0000000000000000002",
           "price": 6,
-          "stockUnitsConsumed": null
+          "stockUnitsConsumed": 2
         },
         {
           "pizzaSizeId": "de02a0000000000000000003",
           "price": 8.5,
-          "stockUnitsConsumed": null
+          "stockUnitsConsumed": 3
         }
       ],
       "aggregate": null
@@ -134,24 +134,24 @@
       "allergenIds": ["de02e0000000000000000001", "de02e0000000000000000007"],
       "price": 0,
       "sellable": false,
-      "stockControlled": false,
+      "stockControlled": true,
       "categoryId": "de02ca000000000000000006",
       "componentType": "Base Dough",
       "sizeConfigurations": [
         {
           "pizzaSizeId": "de02a0000000000000000001",
           "price": 5.1,
-          "stockUnitsConsumed": null
+          "stockUnitsConsumed": 1
         },
         {
           "pizzaSizeId": "de02a0000000000000000002",
           "price": 7.4,
-          "stockUnitsConsumed": null
+          "stockUnitsConsumed": 2
         },
         {
           "pizzaSizeId": "de02a0000000000000000003",
           "price": 10.4,
-          "stockUnitsConsumed": null
+          "stockUnitsConsumed": 3
         }
       ],
       "aggregate": null
@@ -1819,24 +1819,24 @@
       "allergenIds": [],
       "price": 0,
       "sellable": false,
-      "stockControlled": false,
+      "stockControlled": true,
       "categoryId": "de02ca000000000000000006",
       "componentType": "Base Dough",
       "sizeConfigurations": [
         {
           "pizzaSizeId": "de02a0000000000000000001",
           "price": 5,
-          "stockUnitsConsumed": null
+          "stockUnitsConsumed": 1
         },
         {
           "pizzaSizeId": "de02a0000000000000000002",
           "price": 7,
-          "stockUnitsConsumed": null
+          "stockUnitsConsumed": 2
         },
         {
           "pizzaSizeId": "de02a0000000000000000003",
           "price": 10,
-          "stockUnitsConsumed": null
+          "stockUnitsConsumed": 3
         }
       ],
       "aggregate": null
@@ -2466,6 +2466,10 @@
       ]
     }
   ],
-  "stock": [],
+  "stock": [
+    { "productId": "de02b0000000000000000001", "quantity": 50 },
+    { "productId": "de02b0000000000000000002", "quantity": 50 },
+    { "productId": "de02b0000000000000000061", "quantity": 50 }
+  ],
   "scenarios": []
 }

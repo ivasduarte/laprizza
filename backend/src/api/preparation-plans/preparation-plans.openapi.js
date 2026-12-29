@@ -249,6 +249,12 @@ const simulationRequest = {
         componentIds: { type: 'array', items: objectId, minItems: 1, maxItems: 30 },
       },
     },
+    requestId: {
+      type: 'string',
+      format: 'uuid',
+      description:
+        'UUID v4 chosen by the client. The pizza is special-{requestId} and its group special-group-{requestId} in the result, also when the request is repeated. Without it the ids are new each time.',
+    },
     algorithm: generationRequest.properties.algorithm,
     horizonSeconds: generationRequest.properties.horizonSeconds,
   },
@@ -296,7 +302,8 @@ const simulation = {
     },
     specialPizza: {
       type: 'object',
-      description: 'Ids of the special pizza and of its group in the result.',
+      description:
+        'Ids of the special pizza and of its own group in the result, made from requestId when it is given.',
       properties: { pizzaId: { type: 'string' }, groupId: { type: 'string' } },
     },
     queue: {

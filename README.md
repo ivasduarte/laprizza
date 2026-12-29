@@ -87,6 +87,17 @@ From the root of the repository, with Git Bash, Linux or macOS. It starts the AI
 
 It needs `npm ci` in `backend` and `frontend`, SWI-Prolog in the PATH and the `.env` files.
 
+### Run the test flows in a temporary database
+
+`run-flows.sh` runs the `.http` test flows without the shared database. Each full run of the flows leaves unfinished orders, and the planner only plans the 200 oldest ones, so on a shared database the flows end up failing because their new pizzas are left out of the plan.
+
+```bash
+./run-flows.sh                                 # all the flows
+./run-flows.sh orders preparation-execution    # only the flows whose file starts like this
+```
+
+It starts MongoDB in Docker, the back end on port 3100 and the AI service on port 5100, applies the migrations and the seeds, runs the flows and removes everything at the end. It shows the failures and writes the full output to `backend/test-flows-output.txt`. `dev.sh` can stay running. `npm run test:flows` and `npm run test:flows:log`, in `backend`, run the same script. `npm run test:flows:shared` sends the flows to the API on port 3000 and leaves their data in its database, so do not use it with the shared one. It needs `npm ci` in `backend`, `backend/.env`, SWI-Prolog, Docker and Mailpit (`docker compose up -d mailpit`).
+
 ## Testing
 
 The system includes automated tests executed without mocking libraries (using in-memory Dummies) and End-to-End (E2E) test flows.
@@ -97,10 +108,10 @@ Run the tests using the following commands:
 # Run all isolated in-memory application and domain tests
 npm test
 
-# Run all E2E HTTP test flows (requires the server to be running)
+# Run all E2E HTTP test flows in a temporary database (the same as run-flows.sh)
 npm run test:flows
 
-# Run both in-memory tests and E2E test flows sequentially (requires the server to be running)
+# Run both in-memory tests and E2E test flows sequentially
 npm run test:all
 ```
 

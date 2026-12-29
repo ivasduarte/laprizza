@@ -25,7 +25,9 @@ The viewer checks the plan (`validatePlan`) against the operational resources an
 
 A user with `plans:generate` can simulate one more pizza on the same page. `useSpecialPizza` (`plan/use-special-pizza.js`) sends it to `POST /preparation-plans/special-pizza-simulations`, one request at a time, and the simulated plan takes the place of the selected one until the user leaves it. `queue` and `result` of the answer go to the viewer unchanged, and the pizza of `specialPizza.pizzaId` is registered with `special: true`. The simulation is marked in the request form, the playback badge, the timeline and the plan details. It has no id, so it is lost when the page is left, and nothing is stored: no order, plan, execution or stock change. A failure is explained and keeps what was on screen.
 
-The form offers the pizzas and sizes of the order menu. The ingredient buttons (VIS09) and the highlight and tracking in the 3D scene (VIS10) use the same hook: `simulate(toSimulationRequest({ pizzaProductId, sizeId, componentIds }))`.
+The form offers the pizzas and sizes of the order menu, read by `useSpecialPizzaOptions` (`plan/use-special-pizza-options.js`). While they are loading, when they could not be read (with "Try again") or when there is no size or no supported dough, it says so and offers nothing in their place. `plan/special-pizza-options.js` also gives the ingredients: active components whose type has a `preparationRole` in the menu and with at least one configured size.
+
+The size and the ingredients can also be chosen in a panel over the canvas (VIS09), which creates a request without sending it: [Choose a Special Pizza](../special-pizza-selection/README.md). The request has a `requestId`; the endpoint uses it, when it is given, for the ids of the pizza and of its group.
 
 ```mermaid
 sequenceDiagram

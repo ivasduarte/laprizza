@@ -7433,6 +7433,23 @@
                             },
                             "description": "Base recipe; the starting point of a personalized pizza."
                           },
+                          "unavailableComponents": {
+                            "type": "array",
+                            "description": "Components of the recipe that cannot be ordered now. Empty when the recipe is complete.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "nullable": true,
+                                  "description": "null when the component no longer exists."
+                                }
+                              }
+                            }
+                          },
                           "allergens": {
                             "type": "array",
                             "items": {
@@ -7489,6 +7506,18 @@
                           "maxQuantity": {
                             "type": "integer",
                             "nullable": true
+                          },
+                          "preparationRole": {
+                            "type": "string",
+                            "enum": [
+                              "DOUGH",
+                              "SAUCE",
+                              "CHEESE",
+                              "TOPPING",
+                              null
+                            ],
+                            "nullable": true,
+                            "description": "What the kitchen prepares with it; null for a type without preparation rules, which cannot be planned or simulated."
                           }
                         }
                       }
@@ -7531,6 +7560,11 @@
                                 },
                                 "price": {
                                   "type": "number"
+                                },
+                                "stockUnits": {
+                                  "type": "integer",
+                                  "nullable": true,
+                                  "description": "Abstract stock units for the size; for a dough, the dough units of the timing rules. null when not defined."
                                 }
                               }
                             }
@@ -12092,6 +12126,11 @@
                       }
                     }
                   },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "UUID v4 chosen by the client. The pizza is special-{requestId} and its group special-group-{requestId} in the result, also when the request is repeated. Without it the ids are new each time."
+                  },
                   "algorithm": {
                     "type": "object",
                     "required": [
@@ -12217,7 +12256,7 @@
                     },
                     "specialPizza": {
                       "type": "object",
-                      "description": "Ids of the special pizza and of its group in the result.",
+                      "description": "Ids of the special pizza and of its own group in the result, made from requestId when it is given.",
                       "properties": {
                         "pizzaId": {
                           "type": "string"

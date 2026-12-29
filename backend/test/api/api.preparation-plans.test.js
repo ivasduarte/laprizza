@@ -1041,6 +1041,15 @@ test('AI08 API: a predefined special pizza and the generation options are passed
   assert.deepEqual(simulation.simulate.mock.calls[0].arguments[0], body);
 });
 
+test('VIS09 API: the request id of a special pizza is passed on', async (t) => {
+  const { simulation, post, close } = await startSimulation();
+  t.after(close);
+  const requestId = '3f2b8c1e-5d4a-4b6f-9c7d-1a2b3c4d5e6f';
+
+  assert.equal((await post({ pizza: personalized, requestId })).status, 200);
+  assert.equal(simulation.simulate.mock.calls[0].arguments[0].requestId, requestId);
+});
+
 test('AI08 API: an invalid simulation is 400 and never reaches the service', async (t) => {
   const { simulation, post, close } = await startSimulation();
   t.after(close);
@@ -1056,6 +1065,8 @@ test('AI08 API: an invalid simulation is 400 and never reaches the service', asy
     { pizza: { ...personalized, sizeId: 'L' } },
     { pizza: { ...personalized, quantity: 2 } },
     { pizza: personalized, horizonSeconds: 59 },
+    { pizza: personalized, requestId: 'special-1' },
+    { pizza: personalized, requestId: '' },
     { pizza: personalized, delivery: { type: 'TABLE', marker: 'M01' } },
   ];
   for (const body of invalid) {

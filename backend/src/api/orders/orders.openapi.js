@@ -1,5 +1,7 @@
 // OpenAPI paths of the BCK12 orders and pizza preparation feed. Merged into openApiSpec.paths.
 
+import { PreparationRole } from '../../domain/pizza-component-type/pizza-component-types.domain.js';
+
 const errorRef = { $ref: '#/components/schemas/Error' };
 const json = (schema, examples) => ({
   'application/json': { schema, ...(examples ? { examples } : {}) },
@@ -79,7 +81,7 @@ const ref = { type: 'object', properties: { id: { type: 'string' }, name: { type
 const itemSnapshot = {
   type: 'object',
   description:
-    'Order-time snapshot: later catalogue changes never alter it. Price = the predefined pizza\'s own price for the size (ADR-0062) or, without one and for personalized pizzas, the sum of the component size prices (ADR-0060).',
+    "Order-time snapshot: later catalogue changes never alter it. Price = the predefined pizza's own price for the size (ADR-0062) or, without one and for personalized pizzas, the sum of the component size prices (ADR-0060).",
   properties: {
     index: { type: 'integer' },
     kind: { type: 'string', enum: ['PREDEFINED', 'PERSONALIZED'] },
@@ -132,6 +134,22 @@ const orderMenu = {
             items: { type: 'string' },
             description: 'Base recipe; the starting point of a personalized pizza.',
           },
+          unavailableComponents: {
+            type: 'array',
+            description:
+              'Components of the recipe that cannot be ordered now. Empty when the recipe is complete.',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                name: {
+                  type: 'string',
+                  nullable: true,
+                  description: 'null when the component no longer exists.',
+                },
+              },
+            },
+          },
           allergens: { type: 'array', items: ref },
           sizes: {
             type: 'array',
@@ -162,6 +180,13 @@ const orderMenu = {
           assemblyOrder: { type: 'integer' },
           minQuantity: { type: 'integer' },
           maxQuantity: { type: 'integer', nullable: true },
+          preparationRole: {
+            type: 'string',
+            enum: [...Object.values(PreparationRole), null],
+            nullable: true,
+            description:
+              'What the kitchen prepares with it; null for a type without preparation rules, which cannot be planned or simulated.',
+          },
         },
       },
     },
@@ -178,7 +203,16 @@ const orderMenu = {
             type: 'array',
             items: {
               type: 'object',
-              properties: { sizeId: { type: 'string' }, price: { type: 'number' } },
+              properties: {
+                sizeId: { type: 'string' },
+                price: { type: 'number' },
+                stockUnits: {
+                  type: 'integer',
+                  nullable: true,
+                  description:
+                    'Abstract stock units for the size; for a dough, the dough units of the timing rules. null when not defined.',
+                },
+              },
             },
           },
         },

@@ -7,7 +7,9 @@ const PIZZA = 'aaaaaaaaaaaaaaaaaaaa0001';
 const OTHER_PIZZA = 'aaaaaaaaaaaaaaaaaaaa0002';
 const MEDIUM = 'bbbbbbbbbbbbbbbbbbbb0002';
 const DOUGH = 'cccccccccccccccccccc0001';
+const OLD_SAUCE = 'cccccccccccccccccccc0009';
 const T_DOUGH = 'dddddddddddddddddddd0001';
+const T_DIP = 'dddddddddddddddddddd0009';
 const GLUTEN = 'eeeeeeeeeeeeeeeeeeee0001';
 
 const query = (docs) => ({
@@ -17,15 +19,26 @@ const query = (docs) => ({
   lean: async () => docs,
 });
 
-function fakeSources({ pizzas, products, components }) {
+function fakeSources({ pizzas, products, components, unavailable = [] }) {
   return {
     PredefinedPizza: { find: mock.fn(() => query(pizzas)) },
     PizzaSize: { find: mock.fn(() => query([{ _id: MEDIUM, name: 'Medium', isActive: true }])) },
     Products: {
-      find: mock.fn((filter) => query(filter.pizzaComponentTypeId ? components : products)),
+      find: mock.fn((filter) => {
+        if (filter.pizzaComponentTypeId) return query(components);
+        return query(filter._id.$in.includes(OLD_SAUCE) ? unavailable : products);
+      }),
     },
     listComponentTypes: mock.fn(async () => [
-      { _id: T_DOUGH, name: 'Base Dough', assemblyOrder: 1, minQuantity: 1, maxQuantity: 1 },
+      {
+        _id: T_DOUGH,
+        systemKey: 'BASE_DOUGH',
+        name: 'Base Dough',
+        assemblyOrder: 1,
+        minQuantity: 1,
+        maxQuantity: 1,
+      },
+      { _id: T_DIP, name: 'Dip', assemblyOrder: 5 },
     ]),
   };
 }
@@ -94,11 +107,55 @@ test('loads only active data and maps it to the catalogue shape used by the orde
     allergens: [{ id: GLUTEN, name: 'Gluten' }],
   });
   assert.deepEqual(catalogue.componentTypes, [
-    { id: T_DOUGH, name: 'Base Dough', assemblyOrder: 1, minQuantity: 1, maxQuantity: 1 },
+    {
+      id: T_DOUGH,
+      name: 'Base Dough',
+      assemblyOrder: 1,
+      minQuantity: 1,
+      maxQuantity: 1,
+      preparationRole: 'DOUGH',
+    },
+    {
+      id: T_DIP,
+      name: 'Dip',
+      assemblyOrder: 5,
+      minQuantity: 0,
+      maxQuantity: null,
+      preparationRole: null,
+    },
   ]);
 
   const menu = buildOrderMenu(catalogue);
   assert.deepEqual(menu.pizzas[0].sizes, [{ sizeId: MEDIUM, name: 'Medium', price: 9.5 }]); // own size price (ADR-0062)
+});
+
+test('reads the unavailable components of the recipes, only to name them (VIS09)', async () => {
+  const sources = fakeSources({
+    pizzas: [
+      {
+        productId: PIZZA,
+        sizeIds: [MEDIUM],
+        defaultConfiguration: { componentIds: [DOUGH, OLD_SAUCE] },
+        isActive: true,
+      },
+    ],
+    products: [{ _id: PIZZA, name: 'Margherita', isActive: true, sellable: true }],
+    unavailable: [{ _id: OLD_SAUCE, name: 'Old sauce', isActive: false }],
+    components: [dough],
+  });
+
+  const menu = buildOrderMenu(await loadMenuCatalogue(sources));
+
+  assert.equal(sources.Products.find.mock.callCount(), 3);
+  assert.deepEqual(sources.Products.find.mock.calls[2].arguments, [
+    { _id: { $in: [OLD_SAUCE] } },
+    'name isActive pizzaComponentTypeId',
+  ]);
+  assert.deepEqual(menu.pizzas[0].unavailableComponents, [{ id: OLD_SAUCE, name: 'Old sauce' }]);
+  assert.deepEqual(
+    menu.components.map((c) => c.id),
+    [DOUGH],
+  );
 });
 
 test('a predefined pizza whose product no longer exists is left out', async () => {

@@ -29,7 +29,7 @@ export type PostPreparationPlansSpecialPizzaSimulations200 = {
      * @pattern ^[0-9a-fA-F]{24}$
      */
   previousPlanId?: string | null;
-  /** Ids of the special pizza and of its group in the result. */
+  /** Ids of the special pizza and of its own group in the result, made from requestId when it is given. */
   specialPizza?: PostPreparationPlansSpecialPizzaSimulations200SpecialPizza;
   /** The queue that was planned (snapshot.queue of the scheduling contract 1.1), with the special pizza: groups and pizzas with their size and components, as the kitchen viewer needs them. */
   queue?: PostPreparationPlansSpecialPizzaSimulations200Queue;

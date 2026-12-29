@@ -5,6 +5,7 @@
  * Current API version. Application version 0.1.0.
  * OpenAPI spec version: 2.0.0
  */
+import type { GetOrdersMenu200ComponentTypesItemPreparationRole } from './getOrdersMenu200ComponentTypesItemPreparationRole';
 
 export type GetOrdersMenu200ComponentTypesItem = {
   id?: string;
@@ -13,4 +14,9 @@ export type GetOrdersMenu200ComponentTypesItem = {
   minQuantity?: number;
   /** @nullable */
   maxQuantity?: number | null;
+  /**
+     * What the kitchen prepares with it; null for a type without preparation rules, which cannot be planned or simulated.
+     * @nullable
+     */
+  preparationRole?: GetOrdersMenu200ComponentTypesItemPreparationRole;
 };

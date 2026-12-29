@@ -204,6 +204,71 @@ export const web11Messages = {
         notPlaced: 'the special pizza could not be placed in this plan.',
         leave: 'Leave the simulation',
         short: 'Special',
+        overlay: {
+          open: 'Special pizza',
+          title: 'Special pizza',
+          startFrom: 'Start from a pizza of the menu',
+          useRecipe: 'Use recipe',
+          limits: {
+            one: 'choose one',
+            upToOne: 'one at most',
+            any: 'as many as you like',
+          },
+          summary: 'Selection:',
+          nothing: 'nothing chosen yet',
+          noSize: 'no size',
+          clear: 'Clear selection',
+          order: 'Special Order!',
+          orderHint: 'Choose a size and at least a dough first.',
+          ordered: 'Special pizza request created (simulation).',
+          orderedHint: 'It is not a customer order and has not been sent.',
+          bom: 'Valid recipe. Dough units: {{units}}. Ingredients: {{entries}}.',
+          toFix: 'Before it can be ordered:',
+          removedIngredient: 'Ingredient {{id}}',
+          timingFailed:
+            'The preparation times of the kitchen could not be read.',
+          refused:
+            'The recipe of {{name}} cannot be used. The selection did not change:',
+          problems: {
+            SIZE_REQUIRED: 'Choose a size',
+            SIZE_UNAVAILABLE: 'The chosen size is no longer available',
+            TOO_FEW: '{{type}} is missing',
+            TOO_MANY: '{{type}}: {{max}} at most, not {{names}}',
+            DUPLICATE_INGREDIENT: '{{name}} is repeated',
+            UNAVAILABLE: '{{name}} is not available',
+            NO_PREPARATION_ROLE:
+              '{{name}} is of a type that the kitchen has no preparation times for',
+            NO_SIZE: '{{name}} is not configured for any size',
+            SIZE_NOT_CONFIGURED: '{{name}} is not configured for size {{size}}',
+            DOUGH_UNITS_MISSING:
+              '{{name}} has no dough units defined for size {{size}}',
+            TIMING_NOT_READ:
+              'The preparation times of the kitchen were not read yet',
+            NO_ACTIVE_KITCHEN: 'There is no active kitchen configuration',
+            TIMING_RULE_MISSING:
+              'The active kitchen has no preparation times for size {{size}}',
+            TIMING_PARAMETER_MISSING:
+              'Size {{size}} has no valid preparation time: {{parameter}}',
+          },
+          parameters: {
+            doughBaseSeconds: 'dough assembly, base time',
+            doughPerUnitSeconds: 'dough assembly, time per dough unit',
+            sauceBaseSeconds: 'sauce assembly, base time',
+            saucePerDoughUnitSeconds: 'sauce assembly, time per dough unit',
+            perToppingOrCheeseEntrySeconds:
+              'assembly, time per topping or cheese',
+            baseDurationSeconds: 'cooking, base time',
+            perDoughUnitSeconds: 'cooking, time per extra dough unit',
+            perToppingEntrySeconds: 'cooking, time per topping',
+          },
+        },
+        options: {
+          empty:
+            'There is nothing to make a special pizza with: at least one active dough and one pizza with a size are needed.',
+          failed: 'The sizes and ingredients could not be loaded.',
+          outdated:
+            'The sizes and ingredients could not be updated and may have changed.',
+        },
         errors: {
           notPlannable: 'This pizza has components without preparation times',
           sizeWithoutRule:
@@ -511,6 +576,75 @@ export const web11Messages = {
         notPlaced: 'não foi possível colocar a pizza especial neste plano.',
         leave: 'Sair da simulação',
         short: 'Especial',
+        overlay: {
+          open: 'Pizza especial',
+          title: 'Pizza especial',
+          startFrom: 'Partir de uma pizza do menu',
+          useRecipe: 'Usar receita',
+          limits: {
+            one: 'escolher uma',
+            upToOne: 'no máximo um',
+            any: 'quantos quiser',
+          },
+          summary: 'Seleção:',
+          nothing: 'ainda nada escolhido',
+          noSize: 'sem tamanho',
+          clear: 'Limpar seleção',
+          order: 'Pedido especial!',
+          orderHint: 'Escolhe primeiro um tamanho e pelo menos uma massa.',
+          ordered: 'Pedido da pizza especial criado (simulação).',
+          orderedHint:
+            'Não é uma encomenda de cliente e ainda não foi enviado.',
+          bom: 'Receita válida. Unidades de massa: {{units}}. Ingredientes: {{entries}}.',
+          toFix: 'Antes de poder ser pedida:',
+          removedIngredient: 'Ingrediente {{id}}',
+          timingFailed:
+            'Não foi possível ler os tempos de preparação da cozinha.',
+          refused:
+            'Não é possível usar a receita de {{name}}. A seleção não mudou:',
+          problems: {
+            SIZE_REQUIRED: 'Escolha um tamanho',
+            SIZE_UNAVAILABLE: 'O tamanho escolhido já não está disponível',
+            TOO_FEW: 'Falta: {{type}}',
+            TOO_MANY: '{{type}}: no máximo {{max}}, e não {{names}}',
+            DUPLICATE_INGREDIENT: '{{name}}: está repetido',
+            UNAVAILABLE: '{{name}}: não está disponível',
+            NO_PREPARATION_ROLE:
+              '{{name}}: a cozinha não tem tempos de preparação para este tipo',
+            NO_SIZE: '{{name}}: não está configurado para nenhum tamanho',
+            SIZE_NOT_CONFIGURED:
+              '{{name}}: não está configurado para o tamanho {{size}}',
+            DOUGH_UNITS_MISSING:
+              '{{name}}: não tem unidades de massa definidas para o tamanho {{size}}',
+            TIMING_NOT_READ:
+              'Os tempos de preparação da cozinha ainda não foram lidos',
+            NO_ACTIVE_KITCHEN: 'Não há nenhuma configuração de cozinha ativa',
+            TIMING_RULE_MISSING:
+              'A cozinha ativa não tem tempos de preparação para o tamanho {{size}}',
+            TIMING_PARAMETER_MISSING:
+              'O tamanho {{size}} não tem um tempo de preparação válido: {{parameter}}',
+          },
+          parameters: {
+            doughBaseSeconds: 'montagem da massa, tempo base',
+            doughPerUnitSeconds:
+              'montagem da massa, tempo por unidade de massa',
+            sauceBaseSeconds: 'montagem do molho, tempo base',
+            saucePerDoughUnitSeconds:
+              'montagem do molho, tempo por unidade de massa',
+            perToppingOrCheeseEntrySeconds:
+              'montagem, tempo por topping ou queijo',
+            baseDurationSeconds: 'cozedura, tempo base',
+            perDoughUnitSeconds: 'cozedura, tempo por unidade de massa extra',
+            perToppingEntrySeconds: 'cozedura, tempo por topping',
+          },
+        },
+        options: {
+          empty:
+            'Não há com que fazer uma pizza especial: é preciso pelo menos uma massa ativa e uma pizza com um tamanho.',
+          failed: 'Não foi possível carregar os tamanhos e os ingredientes.',
+          outdated:
+            'Não foi possível atualizar os tamanhos e os ingredientes, que podem ter mudado.',
+        },
         errors: {
           notPlannable: 'Esta pizza tem componentes sem tempos de preparação',
           sizeWithoutRule:

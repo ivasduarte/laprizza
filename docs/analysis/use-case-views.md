@@ -36,100 +36,103 @@ This document shows who uses the LaPrizza information system and which business 
       - [Flow Mapping](#flow-mapping-13)
     - [BCK17: Pizza Preparation Progress](#bck17-pizza-preparation-progress)
     - [BCK18: Execution History and Completion](#bck18-execution-history-and-completion)
-      - [Flow Mapping](#flow-mapping-14)
+      - [Flow Mapping](#flow-mapping-15)
     - [WEB01: SPA Setup and Integration](#web01-spa-setup-and-integration)
       - [Use Case Descriptions](#use-case-descriptions)
-      - [Flow Mapping](#flow-mapping-15)
+      - [Flow Mapping](#flow-mapping-16)
     - [WEB02: Consistent Layout and Navigation](#web02-consistent-layout-and-navigation)
       - [Use Case Descriptions](#use-case-descriptions-1)
-      - [Flow Mapping](#flow-mapping-16)
+      - [Flow Mapping](#flow-mapping-17)
     - [WEB03: Role-Based Navigation](#web03-role-based-navigation)
       - [Use Case Descriptions](#use-case-descriptions-2)
-      - [Flow Mapping](#flow-mapping-17)
+      - [Flow Mapping](#flow-mapping-18)
     - [WEB04: User Feedback and Validation](#web04-user-feedback-and-validation)
       - [Use Case Descriptions](#use-case-descriptions-3)
-      - [Flow Mapping](#flow-mapping-18)
+      - [Flow Mapping](#flow-mapping-19)
     - [WEB06: Kitchen Configuration and 3D Integration](#web06-kitchen-configuration-and-3d-integration)
       - [Use Case Descriptions](#use-case-descriptions-4)
-      - [Flow Mapping](#flow-mapping-19)
+      - [Flow Mapping](#flow-mapping-20)
     - [WEB07: Artificial Intelligence Configuration and Execution](#web07-artificial-intelligence-configuration-and-execution)
       - [Use Case Descriptions](#use-case-descriptions-5)
-      - [Flow Mapping](#flow-mapping-20)
+      - [Flow Mapping](#flow-mapping-21)
     - [WEB08: Order and Execution Workspace](#web08-order-and-execution-workspace)
       - [Use Case Descriptions](#use-case-descriptions-6)
-      - [Flow Mapping](#flow-mapping-21)
+      - [Flow Mapping](#flow-mapping-22)
     - [AA01: Local Authentication](#aa01-local-authentication)
       - [Use Case Descriptions](#use-case-descriptions-7)
-      - [Flow Mapping](#flow-mapping-22)
+      - [Flow Mapping](#flow-mapping-23)
     - [AA02: External Identity Provider Integration](#aa02-external-identity-provider-integration)
       - [Use Case Descriptions](#use-case-descriptions-8)
-      - [Flow Mapping](#flow-mapping-23)
+      - [Flow Mapping](#flow-mapping-24)
     - [AA03: Internal Role Resolution](#aa03-internal-role-resolution)
       - [Use Case Descriptions](#use-case-descriptions-9)
-      - [Flow Mapping](#flow-mapping-24)
+      - [Flow Mapping](#flow-mapping-25)
     - [AA04: Secure Session Handling](#aa04-secure-session-handling)
       - [Use Case Descriptions](#use-case-descriptions-10)
-      - [Flow Mapping](#flow-mapping-25)
+      - [Flow Mapping](#flow-mapping-26)
     - [AA05: Authorization Enforcement](#aa05-authorization-enforcement)
       - [Use Case Descriptions](#use-case-descriptions-11)
-      - [Flow Mapping](#flow-mapping-26)
+      - [Flow Mapping](#flow-mapping-27)
     - [AA06: Role Assignment and Activation Invitation](#aa06-role-assignment-and-activation-invitation)
       - [Use Case Descriptions](#use-case-descriptions-12)
-      - [Flow Mapping](#flow-mapping-27)
+      - [Flow Mapping](#flow-mapping-28)
     - [AA07: Secure Account Activation](#aa07-secure-account-activation)
       - [Use Case Descriptions](#use-case-descriptions-13)
-      - [Flow Mapping](#flow-mapping-28)
+      - [Flow Mapping](#flow-mapping-29)
     - [WEB10: Viewer Integration and Session Recovery](#web10-viewer-integration-and-session-recovery)
       - [Use Case Descriptions](#use-case-descriptions-14)
-      - [Flow Mapping](#flow-mapping-29)
+      - [Flow Mapping](#flow-mapping-30)
     - [WEB11: Planning Data and Viewer Timeline Integration](#web11-planning-data-and-viewer-timeline-integration)
       - [Use Case Descriptions](#use-case-descriptions-15)
-      - [Flow Mapping](#flow-mapping-30)
+      - [Flow Mapping](#flow-mapping-31)
     - [VIS01: 3D Module Integration](#vis01-3d-module-integration)
       - [Use Case Descriptions](#use-case-descriptions-16)
-      - [Flow Mapping](#flow-mapping-31)
+      - [Flow Mapping](#flow-mapping-32)
     - [VIS02: Kitchen Layout and Equipment](#vis02-kitchen-layout-and-equipment)
       - [Use Case Descriptions](#use-case-descriptions-17)
-      - [Flow Mapping](#flow-mapping-32)
+      - [Flow Mapping](#flow-mapping-33)
     - [VIS03: Automated Pizza Assembly Line Representation](#vis03-automated-pizza-assembly-line-representation)
       - [Use Case Descriptions](#use-case-descriptions-18)
-      - [Flow Mapping](#flow-mapping-33)
+      - [Flow Mapping](#flow-mapping-34)
     - [VIS04: Textures and Materials](#vis04-textures-and-materials)
       - [Use Case Descriptions](#use-case-descriptions-19)
-      - [Flow Mapping](#flow-mapping-34)
+      - [Flow Mapping](#flow-mapping-35)
     - [VIS05: Scene Lighting](#vis05-scene-lighting)
       - [Use Case Descriptions](#use-case-descriptions-20)
-      - [Flow Mapping](#flow-mapping-35)
+      - [Flow Mapping](#flow-mapping-36)
     - [VIS06: Interactive Light Controls](#vis06-interactive-light-controls)
       - [Use Case Descriptions](#use-case-descriptions-21)
-      - [Flow Mapping](#flow-mapping-36)
+      - [Flow Mapping](#flow-mapping-37)
     - [VIS07: Perspective Camera Interaction](#vis07-perspective-camera-interaction)
       - [Use Case Descriptions](#use-case-descriptions-22)
-      - [Flow Mapping](#flow-mapping-37)
+      - [Flow Mapping](#flow-mapping-38)
     - [VIS08: AI-Directed Pizza Assembly-Line Animation](#vis08-ai-directed-pizza-assembly-line-animation)
       - [Use Case Descriptions](#use-case-descriptions-23)
-      - [Flow Mapping](#flow-mapping-38)
-    - [AI01: Prolog Bill of Materials and Stock Requirements](#ai01-prolog-bill-of-materials-and-stock-requirements)
-      - [Use Case Descriptions](#use-case-descriptions-24)
       - [Flow Mapping](#flow-mapping-39)
-    - [AI02: Prolog Requirements Planning and Supplier Selection](#ai02-prolog-requirements-planning-and-supplier-selection)
-      - [Use Case Descriptions](#use-case-descriptions-25)
+    - [VIS09: Special Pizza Ingredient Selection](#vis09-special-pizza-ingredient-selection)
+      - [Use Case Descriptions](#use-case-descriptions-24)
       - [Flow Mapping](#flow-mapping-40)
-    - [AI05: Artificial Intelligence Service Access](#ai05-artificial-intelligence-service-access)
-      - [Use Case Descriptions](#use-case-descriptions-26)
+    - [AI01: Prolog Bill of Materials and Stock Requirements](#ai01-prolog-bill-of-materials-and-stock-requirements)
+      - [Use Case Descriptions](#use-case-descriptions-25)
       - [Flow Mapping](#flow-mapping-41)
-    - [AI06: Back-End Data and Prolog Knowledge Base](#ai06-back-end-data-and-prolog-knowledge-base)
-      - [Use Case Descriptions](#use-case-descriptions-27)
+    - [AI02: Prolog Requirements Planning and Supplier Selection](#ai02-prolog-requirements-planning-and-supplier-selection)
+      - [Use Case Descriptions](#use-case-descriptions-26)
       - [Flow Mapping](#flow-mapping-42)
-    - [AI07: Prolog Scheduling of Pizza Assembly and Cooking](#ai07-prolog-scheduling-of-pizza-assembly-and-cooking)
-      - [Use Case Descriptions](#use-case-descriptions-28)
+    - [AI05: Artificial Intelligence Service Access](#ai05-artificial-intelligence-service-access)
+      - [Use Case Descriptions](#use-case-descriptions-27)
       - [Flow Mapping](#flow-mapping-43)
-    - [AI10: Complexity of Exhaustive Oven Sequencing](#ai10-complexity-of-exhaustive-oven-sequencing)
-      - [Use Case Descriptions](#use-case-descriptions-29)
+    - [AI06: Back-End Data and Prolog Knowledge Base](#ai06-back-end-data-and-prolog-knowledge-base)
+      - [Use Case Descriptions](#use-case-descriptions-28)
       - [Flow Mapping](#flow-mapping-44)
-    - [GDP04: Privacy Policy Presentation](#gdp04-privacy-policy-presentation)
+    - [AI07: Prolog Scheduling of Pizza Assembly and Cooking](#ai07-prolog-scheduling-of-pizza-assembly-and-cooking)
+      - [Use Case Descriptions](#use-case-descriptions-29)
+      - [Flow Mapping](#flow-mapping-45)
+    - [AI10: Complexity of Exhaustive Oven Sequencing](#ai10-complexity-of-exhaustive-oven-sequencing)
       - [Use Case Descriptions](#use-case-descriptions-30)
       - [Flow Mapping](#flow-mapping-46)
+    - [GDP04: Privacy Policy Presentation](#gdp04-privacy-policy-presentation)
+      - [Use Case Descriptions](#use-case-descriptions-31)
+      - [Flow Mapping](#flow-mapping-47)
 
 ## Actors
 
@@ -1525,6 +1528,44 @@ flowchart LR
 | **VIS08**  | UC5: Control the Playback            | LaPrizza Manager / Employee | [Control the Playback](../flows/assembly-line-animation/control-playback.md)                           |
 
 The playback modes and states, the plan checks, the queue rules, the element catalogue and the notes of the feature are in the [Assembly-Line Animation README](../flows/assembly-line-animation/README.md).
+
+### VIS09: Special Pizza Ingredient Selection
+
+The Manager chooses the size and the ingredients of a special pizza in a panel over the 3D kitchen and creates its request. The request is a simulation that waits in the page: sending it to the AI and following the pizza in the kitchen belong to VIS10.
+
+```plantuml
+@startuml
+title VIS09 - Use Case View
+left to right direction
+
+actor "LaPrizza Manager" as Manager
+
+rectangle "VIS09: Special Pizza Ingredient Selection" {
+    usecase "UC1: Choose the Size and Ingredients" as UC1
+    usecase "UC2: Start from a Menu Pizza" as UC2
+    usecase "UC3: Create the Special Pizza Request" as UC3
+}
+
+Manager -- UC1
+Manager -- UC3
+UC2 ..> UC1 : <<extend>>
+UC3 ..> UC1 : <<include>>
+@enduml
+```
+
+#### Use Case Descriptions
+
+| Use Case | Primary Actor | Description | Main Rules | ADRs |
+| :--- | :--- | :--- | :--- | :--- |
+| **UC1: Choose the Size and Ingredients** | LaPrizza Manager | One button per ingredient, by component type, a size selector, a summary and the allergens of what is chosen. | Needs `plans:generate`, in the demonstration mode. Only active ingredients that the kitchen can prepare are offered. Exactly one dough, at most one sauce and one cheese, any number of toppings. Nothing done in the panel moves the camera. | [ADR-0075](../adr/0075-special-pizza-panel-as-html-over-the-canvas.md) |
+| **UC2: Start from a Menu Pizza** | LaPrizza Manager | Fills the selection with the recipe of a pizza of the menu, which can then be changed. | The size stays if the pizza is offered in it. A recipe that breaks the rules is refused as a whole, with every problem. | - |
+| **UC3: Create the Special Pizza Request** | LaPrizza Manager | "Special Order!" creates the request of a valid selection. | Disabled, with the reasons, while the size, the size configuration of an ingredient or a preparation time is missing. Marked as a simulation, in its own group without a delivery marker. The same selection keeps the same identifier. Nothing is sent: no order, stock change or execution. | - |
+
+#### Flow Mapping
+
+| User Story | Use Case | Primary Actor | Flow Document (SAD) |
+| :--- | :--- | :--- | :--- |
+| **VIS09** | UC1, UC2, UC3 | LaPrizza Manager | [Choose a Special Pizza](../flows/special-pizza-selection/README.md) |
 
 ### AI01: Prolog Bill of Materials and Stock Requirements
 

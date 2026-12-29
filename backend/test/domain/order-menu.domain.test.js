@@ -82,7 +82,7 @@ test('components: active and typed, with per-size prices; types by assembly orde
     false,
   );
   const truffle = menu.components.find((c) => c.id === I.NO_LARGE);
-  assert.deepEqual(truffle.prices, [{ sizeId: I.SMALL, price: 3 }]);
+  assert.deepEqual(truffle.prices, [{ sizeId: I.SMALL, price: 3, stockUnits: 1 }]);
   assert.equal(truffle.typeId, I.T_TOPPING);
   assert.deepEqual(
     menu.componentTypes.map((t) => [t.name, t.minQuantity, t.maxQuantity]),
@@ -92,6 +92,65 @@ test('components: active and typed, with per-size prices; types by assembly orde
       ['Cheese', 0, 1],
       ['Topping', 0, null],
     ],
+  );
+});
+
+test('component types carry their preparation role, null without preparation rules (VIS09)', () => {
+  const catalogue = buildCatalogue();
+  const id = 'dddddddddddddddddddd0009';
+  catalogue.componentTypes = [
+    ...catalogue.componentTypes,
+    { id, name: 'Dip', assemblyOrder: 5, minQuantity: 0, maxQuantity: 1 },
+  ];
+  catalogue.componentsById.set(I.OLIVES, {
+    ...catalogue.componentsById.get(I.OLIVES),
+    componentTypeId: id,
+  });
+  assert.deepEqual(
+    buildOrderMenu(catalogue).componentTypes.map((t) => [t.name, t.preparationRole]),
+    [
+      ['Base Dough', 'DOUGH'],
+      ['Base Sauce', 'SAUCE'],
+      ['Cheese', 'CHEESE'],
+      ['Topping', 'TOPPING'],
+      ['Dip', null],
+    ],
+  );
+});
+
+test('prices carry the stock units of the size, null when not defined (VIS09)', () => {
+  const catalogue = buildCatalogue();
+  const unitsOf = () =>
+    buildOrderMenu(catalogue)
+      .components.find((c) => c.id === I.DOUGH)
+      .prices.map((p) => p.stockUnits);
+  assert.deepEqual(unitsOf(), [1, 2, 3]);
+
+  const dough = catalogue.componentsById.get(I.DOUGH);
+  catalogue.componentsById.set(I.DOUGH, {
+    ...dough,
+    sizeConfigurations: dough.sizeConfigurations.map((c) => ({ ...c, stockUnitsConsumed: null })),
+  });
+  assert.deepEqual(unitsOf(), [null, null, null]);
+});
+
+test('a recipe names its unavailable components, without offering them (VIS09)', () => {
+  const catalogue = buildCatalogue();
+  const unavailable = () => pizzaOf(buildOrderMenu(catalogue), I.MARGHERITA).unavailableComponents;
+  assert.deepEqual(unavailable(), []);
+
+  catalogue.componentsById.set(I.SAUCE, {
+    ...catalogue.componentsById.get(I.SAUCE),
+    isActive: false,
+  });
+  catalogue.componentsById.delete(I.MOZZARELLA);
+  assert.deepEqual(unavailable(), [
+    { id: I.SAUCE, name: 'Tomato sauce' },
+    { id: I.MOZZARELLA, name: null },
+  ]);
+  assert.equal(
+    buildOrderMenu(catalogue).components.some((c) => c.id === I.SAUCE),
+    false,
   );
 });
 
