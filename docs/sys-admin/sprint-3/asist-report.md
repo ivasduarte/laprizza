@@ -462,7 +462,7 @@ Done by: 1241234
 
 Requirement: the shared-resource capability of Sprint 2 (SYS04) implemented with SMB/CIFS or an authenticated NFS configuration, with Linux and Windows connection instructions; authenticated read access and administrator-only write access demonstrated, including denied writes and permission withdrawal; identity mapping, network boundary and access logs documented; backups, credentials and restricted customer data not exposed through the share (Sprint 3 User Stories v1.0, p. 27).
 
-**What was done.** The folder of SYS04 (`/srv/laprizza-shared`, staging back-end VM) is now also an SMB3 share, `\\10.9.22.22\laprizza`, for the team. The website keeps working on the same files. SMB was chosen over NFS because it authenticates each person and has a native Windows client ([ADR-0073](../../adr/0073-shared-folder-over-smb-with-validation-after-the-write.md)).
+**What was done.** The folder of SYS04 (`/srv/laprizza-shared`, staging back-end VM) is now also an SMB3 share, `\\10.9.22.22\laprizza`, for the team. The website keeps working on the same files. SMB was chosen over NFS because it authenticates each person and has a native Windows client ([ADR-0074](../../adr/0074-shared-folder-over-smb-with-validation-after-the-write.md)).
 
 ### Overview
 
@@ -719,4 +719,4 @@ Screenshots in `docs/sys-admin/sprint-3/img/sys17/`. `sys17-test` is a temporary
 - [SYS04 – Shared Resource Folder](../sprint-2/shared-resources/shared-resources.md): the folder, the API and the content rules.
 - [SYS03 – Configurable Allowed Endpoints](../sprint-2/allowed-endpoints/allowed-endpoints.md): the list of approved networks.
 - [SYS08 – Backup Strategy](../sprint-2/backup-strategy/backup-strategy.md): daily backup of the shared folder.
-- [ADR-0073](../../adr/0073-shared-folder-over-smb-with-validation-after-the-write.md): SMB instead of NFS, and validation after the write.
+- [ADR-0074](../../adr/0074-shared-folder-over-smb-with-validation-after-the-write.md): SMB instead of NFS, and validation after the write.
