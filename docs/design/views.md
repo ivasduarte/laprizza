@@ -401,7 +401,7 @@ flowchart TB
 | OIDC/HTTPS      | External Identity Provider | Back-End Application        | OIDC / HTTPS (authorization code + PKCE)  | External login and ID token validation |
 | HTTPS           | Asset Host                 | Web Application (3D viewer) | HTTPS                                     | Models and textures |
 
-**Staging** uses the same processes on DEI VMs that are reachable only through the ISEP VPN (the back end on `laprizza-backend`, the SPA on the front-end VM), with the network allowlist of [SYS02](../sys-admin/sprint-2/network-access-restriction/network-access-restriction.md) and [SYS03](../sys-admin/sprint-2/allowed-endpoints/allowed-endpoints.md), and the database `laprizza` on the same MongoDB server. The Redis cache is optional and is not configured in production (no `REDIS_URL`, [ADR-0016](../adr/0016-introduce-redis-for-caching.md)).
+**Staging** uses the same processes on DEI VMs that are reachable only through the ISEP VPN (the back end on `laprizza-backend`, the SPA on the front-end VM), with the network allowlist of [SYS02](../sys-admin/sprint-2/network-access-restriction/network-access-restriction.md) and [SYS03](../sys-admin/sprint-2/allowed-endpoints/allowed-endpoints.md), and the database `laprizza` on the same MongoDB server. The team also reaches the shared folder of the back-end VM over SMB (TCP 445, same approved networks, [SYS17](../sys-admin/sprint-3/asist-report.md#sys17--authenticated-smb-or-nfs-resource-sharing), [ADR-0074](../adr/0074-shared-folder-over-smb-with-validation-after-the-write.md)). The Redis cache is optional and is not configured in production (no `REDIS_URL`, [ADR-0016](../adr/0016-introduce-redis-for-caching.md)).
 
 ## Level 3
 

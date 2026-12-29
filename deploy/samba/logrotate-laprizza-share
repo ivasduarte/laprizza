@@ -1,0 +1,26 @@
+# LaPrizza – SYS17: cerca de 90 dias, como na SYS05.
+/var/log/laprizza-share.log {
+  weekly
+  rotate 13
+  compress
+  delaycompress
+  missingok
+  notifempty
+  create 640 syslog adm
+  postrotate
+    /usr/lib/rsyslog/rsyslog-rotate
+  endscript
+}
+
+/var/log/samba/laprizza-smbd.log {
+  weekly
+  rotate 13
+  compress
+  delaycompress
+  missingok
+  notifempty
+  create 640 root adm
+  postrotate
+    smbcontrol all reopen-logs || true
+  endscript
+}
