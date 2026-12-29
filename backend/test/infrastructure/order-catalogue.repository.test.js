@@ -8,6 +8,7 @@ const OTHER_PIZZA = 'aaaaaaaaaaaaaaaaaaaa0002';
 const MEDIUM = 'bbbbbbbbbbbbbbbbbbbb0002';
 const DOUGH = 'cccccccccccccccccccc0001';
 const T_DOUGH = 'dddddddddddddddddddd0001';
+const T_DIP = 'dddddddddddddddddddd0009';
 const GLUTEN = 'eeeeeeeeeeeeeeeeeeee0001';
 
 const query = (docs) => ({
@@ -25,7 +26,15 @@ function fakeSources({ pizzas, products, components }) {
       find: mock.fn((filter) => query(filter.pizzaComponentTypeId ? components : products)),
     },
     listComponentTypes: mock.fn(async () => [
-      { _id: T_DOUGH, name: 'Base Dough', assemblyOrder: 1, minQuantity: 1, maxQuantity: 1 },
+      {
+        _id: T_DOUGH,
+        systemKey: 'BASE_DOUGH',
+        name: 'Base Dough',
+        assemblyOrder: 1,
+        minQuantity: 1,
+        maxQuantity: 1,
+      },
+      { _id: T_DIP, name: 'Dip', assemblyOrder: 5 },
     ]),
   };
 }
@@ -94,7 +103,22 @@ test('loads only active data and maps it to the catalogue shape used by the orde
     allergens: [{ id: GLUTEN, name: 'Gluten' }],
   });
   assert.deepEqual(catalogue.componentTypes, [
-    { id: T_DOUGH, name: 'Base Dough', assemblyOrder: 1, minQuantity: 1, maxQuantity: 1 },
+    {
+      id: T_DOUGH,
+      name: 'Base Dough',
+      assemblyOrder: 1,
+      minQuantity: 1,
+      maxQuantity: 1,
+      preparationRole: 'DOUGH',
+    },
+    {
+      id: T_DIP,
+      name: 'Dip',
+      assemblyOrder: 5,
+      minQuantity: 0,
+      maxQuantity: null,
+      preparationRole: null,
+    },
   ]);
 
   const menu = buildOrderMenu(catalogue);

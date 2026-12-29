@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Products from '../products/products.model.js';
 import PizzaSize from '../pizza-size/pizza-size.model.js';
 import PredefinedPizza from '../predefined-pizza/predefined-pizza.model.js';
+import { preparationRoleOf } from '../../domain/pizza-component-type/pizza-component-types.domain.js';
 import * as componentTypeRepository from '../pizza-component-type/pizza-component-type.repository.js';
 
 const idOf = (value) => (value ? String(value._id ?? value) : null);
@@ -25,6 +26,17 @@ function toComponent(p) {
     allergens: (p.allergenIds ?? [])
       .filter((a) => a && a.name)
       .map((a) => ({ id: String(a._id), name: a.name })),
+  };
+}
+
+function toComponentType(t) {
+  return {
+    id: String(t._id),
+    name: t.name,
+    assemblyOrder: t.assemblyOrder,
+    minQuantity: t.minQuantity ?? 0,
+    maxQuantity: t.maxQuantity ?? null,
+    preparationRole: preparationRoleOf(t),
   };
 }
 
@@ -76,13 +88,7 @@ export async function loadCatalogue({ pizzaProductIds, sizeIds, componentIds }) 
       ]),
     ),
     componentsById: new Map(componentDocs.map((p) => [String(p._id), toComponent(p)])),
-    componentTypes: types.map((t) => ({
-      id: String(t._id),
-      name: t.name,
-      assemblyOrder: t.assemblyOrder,
-      minQuantity: t.minQuantity ?? 0,
-      maxQuantity: t.maxQuantity ?? null,
-    })),
+    componentTypes: types.map(toComponentType),
   };
 }
 
@@ -144,12 +150,6 @@ export async function loadMenuCatalogue(sources = DEFAULT_MENU_SOURCES) {
       ]),
     ),
     componentsById: new Map(componentDocs.map((p) => [String(p._id), toComponent(p)])),
-    componentTypes: types.map((t) => ({
-      id: String(t._id),
-      name: t.name,
-      assemblyOrder: t.assemblyOrder,
-      minQuantity: t.minQuantity ?? 0,
-      maxQuantity: t.maxQuantity ?? null,
-    })),
+    componentTypes: types.map(toComponentType),
   };
 }

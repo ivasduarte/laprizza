@@ -136,7 +136,10 @@ test('order menu: Guests and Customers read it, before the /:id route', async ()
     ['Margherita', 'Prosciutto'],
   );
   assert.ok(guest.body.components.length > 0);
-  assert.ok(guest.body.componentTypes.length > 0);
+  assert.deepEqual(
+    guest.body.componentTypes.map((t) => t.preparationRole),
+    ['DOUGH', 'SAUCE', 'CHEESE', 'TOPPING'],
+  );
   assert.equal(JSON.stringify(guest.body).includes('owner'), false);
 
   const customer = await call('GET', '/orders/menu', { persona: 'CUSTOMER' });

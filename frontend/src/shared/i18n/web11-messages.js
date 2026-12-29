@@ -204,6 +204,13 @@ export const web11Messages = {
         notPlaced: 'the special pizza could not be placed in this plan.',
         leave: 'Leave the simulation',
         short: 'Special',
+        options: {
+          empty:
+            'There is nothing to make a special pizza with: at least one active dough and one pizza with a size are needed.',
+          failed: 'The sizes and ingredients could not be loaded.',
+          outdated:
+            'The sizes and ingredients could not be updated and may have changed.',
+        },
         errors: {
           notPlannable: 'This pizza has components without preparation times',
           sizeWithoutRule:
@@ -511,6 +518,13 @@ export const web11Messages = {
         notPlaced: 'não foi possível colocar a pizza especial neste plano.',
         leave: 'Sair da simulação',
         short: 'Especial',
+        options: {
+          empty:
+            'Não há com que fazer uma pizza especial: é preciso pelo menos uma massa ativa e uma pizza com um tamanho.',
+          failed: 'Não foi possível carregar os tamanhos e os ingredientes.',
+          outdated:
+            'Não foi possível atualizar os tamanhos e os ingredientes, que podem ter mudado.',
+        },
         errors: {
           notPlannable: 'Esta pizza tem componentes sem tempos de preparação',
           sizeWithoutRule:

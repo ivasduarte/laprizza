@@ -100,6 +100,28 @@ const simulated = () => {
   };
 };
 
+/** Menu with one dough, which every special pizza needs. */
+const MENU = {
+  pizzas: [
+    {
+      productId: 'p1',
+      name: 'Demo pizza',
+      defaultComponentIds: ['c1'],
+      sizes: [{ sizeId: 's1', name: 'M' }],
+    },
+  ],
+  componentTypes: [{ id: 't1', name: 'Base Dough', preparationRole: 'DOUGH' }],
+  components: [
+    {
+      id: 'c1',
+      name: 'Demo dough',
+      typeId: 't1',
+      allergens: [],
+      prices: [{ sizeId: 's1', price: 1 }],
+    },
+  ],
+};
+
 /** Logs in as a Manager and opens the plan; returns the writes sent to the API afterwards. */
 async function openPlan(
   page,
@@ -133,15 +155,7 @@ async function openPlan(
       ...lineContent,
     },
   });
-  await json('/orders/menu', {
-    pizzas: [
-      {
-        productId: 'p1',
-        name: 'Demo pizza',
-        sizes: [{ sizeId: 's1', name: 'M' }],
-      },
-    ],
-  });
+  await json('/orders/menu', MENU);
   const writes = [];
   page.on('request', (sent) => {
     const { pathname } = new URL(sent.url());
@@ -315,6 +329,64 @@ test('special pizza: is played as a marked simulation and left again', async ({
   expect(operational(writes)).toEqual([
     '/preparation-plans/special-pizza-simulations',
   ]);
+});
+
+test('special pizza options: loading, failure without invented options, and retry (VIS09)', async ({
+  page,
+}) => {
+  await openPlan(page);
+  let answer;
+  const held = new Promise((resolve) => {
+    answer = resolve;
+  });
+  let isDown = true;
+  await page.route(`${API}/orders/menu`, async (route) => {
+    await held;
+    await route.fulfill(isDown ? { status: 503, json: {} } : { json: MENU });
+  });
+  await page.reload();
+  const special = page
+    .locator('details')
+    .filter({ hasText: 'Special pizza (simulation)' });
+  await special.locator('summary').click();
+  await expect(special.locator('.loading-placeholder')).toBeVisible();
+
+  answer();
+  const failure = special.getByTestId('special-options-error');
+  await expect(failure).toContainText(
+    'The sizes and ingredients could not be loaded.',
+    { timeout: 15_000 }
+  );
+  await expect(special.getByRole('combobox')).toHaveCount(0);
+
+  isDown = false;
+  await failure.getByRole('button', { name: 'Try again' }).click();
+  await expect(special.getByRole('option', { name: 'Demo pizza' })).toHaveCount(
+    1
+  );
+  await expect(failure).toHaveCount(0);
+});
+
+test('special pizza options: empty when no supported dough is active (VIS09)', async ({
+  page,
+}) => {
+  await openPlan(page);
+  await page.route(`${API}/orders/menu`, (route) =>
+    route.fulfill({
+      json: {
+        ...MENU,
+        componentTypes: [{ ...MENU.componentTypes[0], preparationRole: null }],
+      },
+    })
+  );
+  await page.reload();
+  await page.getByText('Special pizza (simulation)').click();
+  await expect(
+    page.getByText('There is nothing to make a special pizza with')
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Simulate special pizza' })
+  ).toHaveCount(0);
 });
 
 test('operational mode: shows only the Active plan, never the chosen one', async ({

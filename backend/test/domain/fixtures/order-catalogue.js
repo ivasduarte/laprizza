@@ -31,10 +31,38 @@ const cfg = (sizeId, price, stockUnitsConsumed) => ({
 const all = (s, m, l) => [cfg(I.SMALL, ...s), cfg(I.MEDIUM, ...m), cfg(I.LARGE, ...l)];
 
 export const COMPONENT_TYPES = [
-  { id: I.T_DOUGH, name: 'Base Dough', assemblyOrder: 1, minQuantity: 1, maxQuantity: 1 },
-  { id: I.T_SAUCE, name: 'Base Sauce', assemblyOrder: 2, minQuantity: 0, maxQuantity: 1 },
-  { id: I.T_CHEESE, name: 'Cheese', assemblyOrder: 3, minQuantity: 0, maxQuantity: 1 },
-  { id: I.T_TOPPING, name: 'Topping', assemblyOrder: 4, minQuantity: 0, maxQuantity: null },
+  {
+    id: I.T_DOUGH,
+    name: 'Base Dough',
+    assemblyOrder: 1,
+    minQuantity: 1,
+    maxQuantity: 1,
+    preparationRole: 'DOUGH',
+  },
+  {
+    id: I.T_SAUCE,
+    name: 'Base Sauce',
+    assemblyOrder: 2,
+    minQuantity: 0,
+    maxQuantity: 1,
+    preparationRole: 'SAUCE',
+  },
+  {
+    id: I.T_CHEESE,
+    name: 'Cheese',
+    assemblyOrder: 3,
+    minQuantity: 0,
+    maxQuantity: 1,
+    preparationRole: 'CHEESE',
+  },
+  {
+    id: I.T_TOPPING,
+    name: 'Topping',
+    assemblyOrder: 4,
+    minQuantity: 0,
+    maxQuantity: null,
+    preparationRole: 'TOPPING',
+  },
 ];
 
 export const COMPONENTS = [

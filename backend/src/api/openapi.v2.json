@@ -7489,6 +7489,18 @@
                           "maxQuantity": {
                             "type": "integer",
                             "nullable": true
+                          },
+                          "preparationRole": {
+                            "type": "string",
+                            "enum": [
+                              "DOUGH",
+                              "SAUCE",
+                              "CHEESE",
+                              "TOPPING",
+                              null
+                            ],
+                            "nullable": true,
+                            "description": "What the kitchen prepares with it; null for a type without preparation rules, which cannot be planned or simulated."
                           }
                         }
                       }

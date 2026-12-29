@@ -72,6 +72,8 @@ export function buildOrderMenu(catalogue) {
         assemblyOrder: t.assemblyOrder,
         minQuantity: t.minQuantity ?? 0,
         maxQuantity: t.maxQuantity ?? null,
+        // VIS09: null for a type the kitchen has no preparation rules for.
+        preparationRole: t.preparationRole ?? null,
       }))
       .sort((a, b) => a.assemblyOrder - b.assemblyOrder),
     components: components

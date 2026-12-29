@@ -107,6 +107,7 @@ export * from './getOrdersMenu200ComponentsItem';
 export * from './getOrdersMenu200ComponentsItemAllergensItem';
 export * from './getOrdersMenu200ComponentsItemPricesItem';
 export * from './getOrdersMenu200ComponentTypesItem';
+export * from './getOrdersMenu200ComponentTypesItemPreparationRole';
 export * from './getOrdersMenu200PizzasItem';
 export * from './getOrdersMenu200PizzasItemAllergensItem';
 export * from './getOrdersMenu200PizzasItemSizesItem';

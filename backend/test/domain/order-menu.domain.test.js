@@ -95,6 +95,29 @@ test('components: active and typed, with per-size prices; types by assembly orde
   );
 });
 
+test('component types carry their preparation role, null without preparation rules (VIS09)', () => {
+  const catalogue = buildCatalogue();
+  const id = 'dddddddddddddddddddd0009';
+  catalogue.componentTypes = [
+    ...catalogue.componentTypes,
+    { id, name: 'Dip', assemblyOrder: 5, minQuantity: 0, maxQuantity: 1 },
+  ];
+  catalogue.componentsById.set(I.OLIVES, {
+    ...catalogue.componentsById.get(I.OLIVES),
+    componentTypeId: id,
+  });
+  assert.deepEqual(
+    buildOrderMenu(catalogue).componentTypes.map((t) => [t.name, t.preparationRole]),
+    [
+      ['Base Dough', 'DOUGH'],
+      ['Base Sauce', 'SAUCE'],
+      ['Cheese', 'CHEESE'],
+      ['Topping', 'TOPPING'],
+      ['Dip', null],
+    ],
+  );
+});
+
 test('a recipe using an unavailable component cannot be priced', () => {
   const catalogue = buildCatalogue();
   catalogue.componentsById.set(I.HAM, { ...catalogue.componentsById.get(I.HAM), isActive: false });
