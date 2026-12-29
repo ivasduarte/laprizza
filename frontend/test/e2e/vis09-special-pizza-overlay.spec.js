@@ -381,6 +381,120 @@ test.describe('VIS09 special pizza overlay', () => {
     ).toEqual([]);
   });
 
+  test('without the menu service it offers nothing, until it is read again', async ({
+    page,
+  }) => {
+    const { writes } = await openViewer(page);
+    let isDown = true;
+    await page.route('**/api/v2/orders/menu', (route) =>
+      isDown ? route.fulfill({ status: 503, json: {} }) : route.fallback()
+    );
+    await page.reload();
+    await toggle(page).click();
+    const failure = overlay(page).getByTestId('special-options-error');
+    await expect(failure).toContainText(
+      'The sizes and ingredients could not be loaded.'
+    );
+    await expect(overlay(page).getByRole('combobox')).toHaveCount(0);
+    await expect(button(page, 'Special Order!')).toHaveCount(0);
+
+    isDown = false;
+    await failure.getByRole('button', { name: 'Try again' }).click();
+    await expect(failure).toHaveCount(0);
+    await button(page, 'Thin').click();
+    await overlay(page).getByLabel('Size').selectOption('s1');
+    await button(page, 'Special Order!').click();
+    await expect(page.getByTestId('special-order')).toBeVisible();
+
+    // Down again: what was read stays, with a warning, and so does the selection.
+    isDown = true;
+    await button(page, 'Close').click();
+    await toggle(page).click();
+    await expect(failure).toContainText('may have changed');
+    expect(await pressed(page)).toEqual(['Thin']);
+    await expect(page.getByTestId('special-order')).toBeVisible();
+    expect(writes).toEqual([]);
+  });
+
+  test('starts again when the page is entered again', async ({ page }) => {
+    await openViewer(page);
+    const request = page.getByTestId('special-order');
+    const choose = async () => {
+      await button(page, 'Thin').click();
+      await overlay(page).getByLabel('Size').selectOption('s1');
+      await button(page, 'Special Order!').click();
+      return request.locator('small').textContent();
+    };
+    await toggle(page).click();
+    const first = await choose();
+
+    const menu = page.getByRole('navigation', { name: 'Primary navigation' });
+    await menu.getByRole('link', { name: 'Home' }).click();
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await expect(overlay(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(page.locator('.viewer canvas')).toHaveCount(1);
+    await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(overlay(page)).toHaveCount(0);
+
+    await toggle(page).click();
+    await expect(summary(page)).toContainText('nothing chosen yet');
+    await expect(overlay(page).getByLabel('Size')).toHaveValue('');
+    await expect(request).toHaveCount(0);
+    // The same choices are now another pizza.
+    expect(await choose()).not.toBe(first);
+  });
+
+  test('a menu pizza replaces the choices, can be changed and cleared, with its allergens', async ({
+    page,
+  }) => {
+    await openViewer(page);
+    await toggle(page).click();
+    const size = overlay(page).getByLabel('Size');
+    const from = overlay(page).getByLabel('Start from a pizza of the menu');
+    const allergens = page
+      .getByTestId('special-allergens')
+      .getByRole('listitem');
+    const order = button(page, 'Special Order!');
+    const request = page.getByTestId('special-order');
+
+    await size.selectOption('s1');
+    await button(page, 'Thick').click();
+    await button(page, 'Salame').click();
+    await expect(allergens).toHaveText([/Gluten$/]);
+
+    // The recipe replaces the ingredients and keeps the size.
+    await from.selectOption('p1');
+    await button(page, 'Use recipe').click();
+    await expect
+      .poll(() => pressed(page))
+      .toEqual(['Thin', 'Passata', 'Provolone', 'Rucola']);
+    await expect(size).toHaveValue('s1');
+    await expect(allergens).toHaveText([/Gluten$/, /Lactose$/]);
+    await order.click();
+    await expect(request).toBeVisible();
+
+    // Changing it is another request, with the allergens of what is left.
+    await button(page, 'Provolone').click();
+    await expect(allergens).toHaveText([/Gluten$/]);
+    await expect(request).toHaveCount(0);
+    await button(page, 'Thin').click();
+    await expect(allergens).toHaveCount(0);
+    await expect(order).toBeDisabled();
+
+    await button(page, 'Provolone').click();
+    await expect(allergens).toHaveText([/Lactose$/]);
+    await button(page, 'Clear selection').click();
+    expect(await pressed(page)).toEqual([]);
+    await expect(size).toHaveValue('');
+    await expect(allergens).toHaveCount(0);
+    await expect(order).toBeDisabled();
+
+    // After clearing, the recipe can be used again.
+    await button(page, 'Use recipe').click();
+    await expect(allergens).toHaveText([/Gluten$/, /Lactose$/]);
+  });
+
   test('works with the keyboard, and never moves the camera', async ({
     page,
   }) => {
