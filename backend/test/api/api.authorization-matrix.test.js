@@ -49,6 +49,7 @@ async function startServer() {
     planGenerationRepository: stub(),
     planAmendmentRepository: stub(),
     sharedResourcesStorage: stub(),
+    privacyPolicyRepository: stub(),
     databaseHealthProbe: stub(),
     versionInfo: {},
   };

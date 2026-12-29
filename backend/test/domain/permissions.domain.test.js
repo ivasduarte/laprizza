@@ -113,6 +113,7 @@ test('base roles follow Table 1', () => {
     'plans:save',
     'preparations:progress',
     'preparations:start',
+    'privacy:publish',
     'products:read',
     'products:write',
     'resources:read',
@@ -172,6 +173,13 @@ test('SYS04: every base role reads the shared folder; only ADMINISTRATOR writes 
     const permissions = permissionsFor([role]);
     assert.ok(hasPermission(permissions, 'resources:read'), role);
     assert.equal(hasPermission(permissions, 'resources:write'), role === Roles.ADMINISTRATOR, role);
+  }
+});
+
+test('GDP04: only the Manager publishes the Privacy Policy', () => {
+  for (const role of Object.values(Roles)) {
+    const allowed = hasPermission(permissionsFor([role]), Permission.PRIVACY_PUBLISH);
+    assert.equal(allowed, role === Roles.MANAGER, role);
   }
 });
 

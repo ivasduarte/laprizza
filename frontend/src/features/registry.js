@@ -237,6 +237,14 @@ export const features = [
     load: () => import('./orders/my-orders-page.jsx'),
   },
   {
+    // GDP04: public, linked from the footer of every page.
+    id: 'privacy-policy',
+    path: '/privacy-policy',
+    labelKey: 'nav.privacyPolicy',
+    showInNav: false,
+    load: () => import('./privacy-policy/privacy-policy-page.jsx'),
+  },
+  {
     id: 'customers',
     path: '/customers',
     labelKey: 'nav.customers',

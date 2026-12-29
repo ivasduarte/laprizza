@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import Users from './users/users.model.js';
 import RoleChange from './users/role-change.model.js';
 
@@ -6,6 +8,8 @@ import KitchenConfiguration from './kitchen-configuration/kitchen-configuration.
 import PizzaComponentType, {
   NAME_COLLATION,
 } from './pizza-component-type/pizza-component-type.model.js';
+
+import PrivacyPolicyVersion from './privacy-policy/privacy-policy.model.js';
 
 import { passwordHasher } from './security/password-hasher.js';
 import {
@@ -79,6 +83,31 @@ export async function seedInitialAccount() {
     }),
   );
   console.log('Initial Administrator account created successfully.');
+}
+
+const readPolicySeed = (language) =>
+  readFile(new URL(`../../seed/privacy-policy.${language}.md`, import.meta.url), 'utf8');
+
+/**
+ * GDP04: publishes version 1 of the Privacy Policy when none exists, so the site always shows one.
+ * It never changes a published version; later ones are published by the Manager in the page.
+ */
+export async function seedInitialPrivacyPolicy() {
+  if (await PrivacyPolicyVersion.exists({})) return;
+
+  const [en, pt] = await Promise.all([readPolicySeed('en'), readPolicySeed('pt')]);
+  try {
+    await PrivacyPolicyVersion.create({
+      version: 1,
+      content: { en: en.trim(), pt: pt.trim() },
+      publishedByProcess: 'initial-privacy-policy-seed',
+      publishedAt: new Date(),
+    });
+    console.log('Privacy Policy version 1 published by the seeder.');
+  } catch (err) {
+    // Another instance published version 1 at the same time.
+    if (err.code !== DUPLICATE_KEY_ERROR_CODE) throw err;
+  }
 }
 
 export async function seedInitialPizzaComponentTypes() {

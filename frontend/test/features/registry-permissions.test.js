@@ -50,6 +50,8 @@ const PUBLIC = [
   'activate-account',
   'catalogue',
   'pizza-quiz',
+  // GDP04: readable before and after the login
+  'privacy-policy',
 ];
 
 describe('Registry permissions (WEB03)', () => {

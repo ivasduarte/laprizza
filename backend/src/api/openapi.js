@@ -17,6 +17,7 @@ import {
   executionHistorySchemas,
 } from './preparation-executions/execution-history.openapi.js';
 import { planAmendmentsPaths } from './plan-amendments/plan-amendments.openapi.js';
+import { privacyPolicyPaths } from './privacy-policy/privacy-policy.openapi.js';
 import { externalAuthPaths } from './auth/external-auth.openapi.js';
 import { activationPaths } from './auth/activation.openapi.js';
 import { usersPaths, adminUserSchema } from './users/users.openapi.js';
@@ -1827,6 +1828,7 @@ const baseSpec = {
     ...executionHistoryPaths,
     ...preparationPlansPaths,
     ...planAmendmentsPaths,
+    ...privacyPolicyPaths,
     '/kitchen-configurations': {
       get: {
         summary: 'List kitchen configurations (MANAGER)',

@@ -1,0 +1,66 @@
+@baseUrl = http://localhost:3000/api/v2
+@devPassword = LaPrizzaDev_013DI!
+
+# Política de Privacidade (GDP04): leitura pública; só o MANAGER publica.
+# Este fluxo NUNCA publica: uma versão publicada não pode ser apagada e a BD é a da aplicação.
+# A publicação com sucesso (201) está em test/api/api.privacy-policy.test.js.
+# Contas: npm run seed:dev-users -- --confirm (ver shared-resources-test-flow.http).
+
+### 1. GET Histórico sem sessão (200)
+GET {{baseUrl}}/privacy-policy/versions
+?? status == 200
+
+### 2. GET Versão com formato inválido (400)
+GET {{baseUrl}}/privacy-policy/versions/abc
+?? status == 400
+
+### 3. GET Versão inexistente (404)
+GET {{baseUrl}}/privacy-policy/versions/999999
+?? status == 404
+
+### 4. POST Publicar sem sessão (401)
+POST {{baseUrl}}/privacy-policy/versions
+Content-Type: application/json
+
+{ "basedOnVersion": 999999, "content": { "en": "# Test", "pt": "# Teste" } }
+?? status == 401
+
+### 5.1 Login do Employee
+# @name loginPolicyEmployee
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "employee@laprizza.pt", "password": "{{devPassword}}" }
+?? status == 200
+
+### 5.2 POST Publicar como Employee (403)
+POST {{baseUrl}}/privacy-policy/versions
+Authorization: Bearer {{loginPolicyEmployee.accessToken}}
+Content-Type: application/json
+
+{ "basedOnVersion": 999999, "content": { "en": "# Test", "pt": "# Teste" } }
+?? status == 403
+
+### 6.1 Login do Manager
+# @name loginPolicyManager
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "manager@laprizza.pt", "password": "{{devPassword}}" }
+?? status == 200
+
+### 6.2 POST Texto português em falta (400)
+POST {{baseUrl}}/privacy-policy/versions
+Authorization: Bearer {{loginPolicyManager.accessToken}}
+Content-Type: application/json
+
+{ "basedOnVersion": 999999, "content": { "en": "# Test" } }
+?? status == 400
+
+### 6.3 POST Baseado numa versão que não é a atual (409, nada é publicado)
+POST {{baseUrl}}/privacy-policy/versions
+Authorization: Bearer {{loginPolicyManager.accessToken}}
+Content-Type: application/json
+
+{ "basedOnVersion": 999999, "content": { "en": "# Test", "pt": "# Teste" } }
+?? status == 409

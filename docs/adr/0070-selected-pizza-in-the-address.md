@@ -1,6 +1,6 @@
 # Selected Pizza in the Address of the Web Application
 
-- Status: proposed
+- Status: accepted
 - Deciders: Development Team
 - Date: 2026-12-28
 

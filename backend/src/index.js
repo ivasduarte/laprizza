@@ -5,6 +5,7 @@ import {
   seedInitialAccount,
   seedInitialPizzaComponentTypes,
   seedInitialKitchenConfigurations,
+  seedInitialPrivacyPolicy,
 } from './infrastructure/seeder.js';
 import { dummyPostalCodeValidator } from './infrastructure/external/postal-code.validator.js';
 import { openApiSpecs } from './api/openapi.js';
@@ -47,6 +48,7 @@ import systemRouterFactory from './api/system/system.routes.js';
 import forecastRouterFactory from './api/forecast/forecast.routes.js';
 import supplierScenarioRouterFactory from './api/supplier-scenario/supplier-scenario.routes.js';
 import sharedResourcesRouterFactory from './api/shared-resources/shared-resources.routes.js';
+import privacyPolicyRouterFactory from './api/privacy-policy/privacy-policy.routes.js';
 import planningRouterFactory, {
   createDefaultSchedulePlanningService,
 } from './api/planning/planning.routes.js';
@@ -266,6 +268,8 @@ export function createApp(config = loadConfig(), repos = {}) {
   api.use('/catalogue', publicLimiter);
   // BCK12: Guests also quote and submit orders.
   api.use('/orders', publicLimiter);
+  // GDP04: the Privacy Policy is public.
+  api.use('/privacy-policy', publicLimiter);
 
   api.use('/auth', authRouterFactory(auth));
   api.use('/users', usersRouterFactory({ usersService: auth.usersService }));
@@ -366,6 +370,7 @@ export function createApp(config = loadConfig(), repos = {}) {
     supplierScenarioRouterFactory(repos.supplierScenarioRepository, repos.aiDataRepository),
   );
   api.use('/shared-resources', sharedResourcesRouterFactory(repos.sharedResourcesStorage));
+  api.use('/privacy-policy', privacyPolicyRouterFactory(repos.privacyPolicyRepository));
   const scheduleDeps = {
     orderRepository: repos.orderRepository,
     pizzaComponentTypeRepository:
@@ -611,6 +616,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     await seedInitialAccount();
     await seedInitialPizzaComponentTypes();
     await seedInitialKitchenConfigurations();
+    await seedInitialPrivacyPolicy();
     await reconcilePreparationPlans();
 
     const app = createApp(config);

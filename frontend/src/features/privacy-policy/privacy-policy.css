@@ -1,0 +1,30 @@
+.policy-text {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.policy-text > * {
+  margin: 0;
+}
+
+.policy-text ul {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+}
+
+/* Long texts wrap, also in the last column (entity.css keeps it on one line). */
+.policy-text th,
+.policy-text .entity-table-scroll td,
+.policy-text .entity-table-scroll td:last-child {
+  min-width: 11rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+}
+
+.policy-form textarea {
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+}
