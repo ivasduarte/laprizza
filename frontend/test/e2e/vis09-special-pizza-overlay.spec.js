@@ -109,6 +109,24 @@ const toggle = (page) =>
     .getByRole('toolbar')
     .getByRole('button', { name: 'Special pizza', exact: true });
 
+/** WCAG contrast between the text of an element and its own opaque background. */
+const contrast = (locator) =>
+  locator.evaluate((element) => {
+    const { color, backgroundColor } = getComputedStyle(element);
+    const luminance = (rgb) => {
+      const [r, g, b] = rgb
+        .match(/[\d.]+/g)
+        .slice(0, 3)
+        .map((value) => value / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [dark, light] = [color, backgroundColor]
+      .map(luminance)
+      .sort((x, y) => x - y);
+    return (light + 0.05) / (dark + 0.05);
+  });
+
 /** The camera position, once it has stopped moving. */
 async function settledCamera(page) {
   let last;
@@ -395,6 +413,7 @@ test.describe('VIS09 special pizza overlay', () => {
     await expect(failure).toContainText(
       'The sizes and ingredients could not be loaded.'
     );
+    expect(await contrast(failure)).toBeGreaterThan(4.5);
     await expect(overlay(page).getByRole('combobox')).toHaveCount(0);
     await expect(button(page, 'Special Order!')).toHaveCount(0);
 
@@ -411,6 +430,7 @@ test.describe('VIS09 special pizza overlay', () => {
     await button(page, 'Close').click();
     await toggle(page).click();
     await expect(failure).toContainText('may have changed');
+    expect(await contrast(failure)).toBeGreaterThan(4.5);
     expect(await pressed(page)).toEqual(['Thin']);
     await expect(page.getByTestId('special-order')).toBeVisible();
     expect(writes).toEqual([]);

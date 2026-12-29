@@ -578,6 +578,11 @@
   margin: 0;
 }
 
+/* The messages keep their light background, so not the light text of the viewer. */
+.viewer-special .message {
+  color: var(--color-text);
+}
+
 .viewer-special-field {
   display: grid;
   grid-template-columns: 1fr auto;
