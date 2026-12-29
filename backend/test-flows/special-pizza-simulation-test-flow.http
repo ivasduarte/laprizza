@@ -87,6 +87,18 @@ GET {{baseUrl}}/stock
 Authorization: Bearer {{managerToken}}
 ?? status == 200
 
+### 1.7 Encomendas antes da simulação (200 OK)
+# @name ordersBefore
+GET {{baseUrl}}/orders
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
+### 1.8 Histórico de execuções antes da simulação (200 OK)
+# @name executionsBefore
+GET {{baseUrl}}/preparation-executions
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
 ### ==========================================
 ### 2: SIMULAÇÃO (POST /preparation-plans/special-pizza-simulations)
 ### ==========================================
@@ -221,6 +233,33 @@ GET {{baseUrl}}/stock
 Authorization: Bearer {{managerToken}}
 ?? status == 200
 ?? js JSON.stringify(response.parsedBody) === JSON.stringify(stockBefore) == true
+
+### 3.5 Nenhuma encomenda nova nem alterada (200 OK, igual ao passo 1.7)
+GET {{baseUrl}}/orders
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js JSON.stringify(response.parsedBody) === JSON.stringify(ordersBefore) == true
+
+### 3.6 Nenhuma execução nova (200 OK, igual ao passo 1.8)
+GET {{baseUrl}}/preparation-executions
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js JSON.stringify(response.parsedBody) === JSON.stringify(executionsBefore) == true
+
+### 3.7 A pizza especial não é uma pizza da fila: não tem execução (400 Bad Request)
+GET {{baseUrl}}/pizza-queue/{{specialOrder.specialPizza.pizzaId}}/execution
+Authorization: Bearer {{managerToken}}
+?? status == 400
+
+### 3.8 Nem pode ser iniciada (400 Bad Request, nada é gravado)
+POST {{baseUrl}}/pizza-queue/{{specialOrder.specialPizza.pizzaId}}/start
+Authorization: Bearer {{employeeToken}}
+Idempotency-Key: {{$guid}}
+Content-Type: application/json
+
+{ "employeeId": "emp-1" }
+?? status == 400
+?? js response.parsedBody.error.message == Invalid ID format
 
 ### ==========================================
 ### 4: VALIDAÇÕES E PERMISSÕES (nada é calculado)

@@ -45,6 +45,15 @@ A missing value is never replaced by a default. A recipe of the menu that breaks
 
 Creating the request calls no endpoint: `Visualization3dPage` keeps it in memory. Sending it to the AI and the highlight and tracking in the 3D scene are part of VIS10, with the same hook: `simulate(order.body)`.
 
+A special pizza has no operational effect: no order, stock change, execution, delivery marker or plan. Each level has a test for it:
+
+| Level | Test | What it checks |
+| --- | --- | --- |
+| Panel | `frontend/test/e2e/vis09-special-pizza-overlay.spec.js` | Every request of the browser, whatever its method, from opening the panel to leaving the page: only reads (`GET`), apart from the session |
+| Request | `frontend/test/features/visualization3d-special-pizza-order.test.js` | Creating the request calls nothing; sending it calls only the simulation endpoint |
+| Back end | `backend/test/api/special-pizza-side-effects.test.js` | The whole application with repositories that only answer reads: a simulated, repeated, refused or failed special pizza calls no other method |
+| Real system | `backend/test-flows/special-pizza-simulation-test-flow.http` | Orders, queue, stock, executions, plans and the Active plan are the same before and after; the special pizza has no execution and cannot be started |
+
 ```mermaid
 sequenceDiagram
     autonumber

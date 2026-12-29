@@ -1,4 +1,4 @@
-import { describe, it, mock } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveBom } from '../../src/features/visualization3d/plan/special-pizza-bom.js';
 import { toSpecialPizzaOptions } from '../../src/features/visualization3d/plan/special-pizza-options.js';
@@ -12,6 +12,7 @@ import {
   selectSize,
   toggleIngredient,
 } from '../../src/features/visualization3d/plan/special-pizza-selection.js';
+import { plansApi } from '../../src/features/visualization3d/plan/plan-api.js';
 import { messages } from '../../src/shared/i18n/message.js';
 
 const component = (id, typeId) => ({
@@ -77,6 +78,8 @@ const orderOf = (selection, key = { selection, requestId: 'id-1' }) =>
   );
 
 describe('special pizza order (VIS09)', () => {
+  afterEach(() => mock.restoreAll());
+
   it('is a simulation in its own group, ready for the AI', () => {
     const order = orderOf(startFrom('other', 'l'));
     const { bom, ...rest } = order;
@@ -125,6 +128,25 @@ describe('special pizza order (VIS09)', () => {
     const selection = startFrom('other', 'm');
     assert.equal(orderOf(selection, null), null);
     assert.equal(orderOf(selectSize(selection, null)), null);
+  });
+
+  it('calls nothing when it is created, and only the simulation when it is sent', async () => {
+    const send = mock.method(globalThis, 'fetch', async () =>
+      Response.json({ simulated: true })
+    );
+    const selection = startFrom('other', 'm');
+    const { body } = orderOf(selection, orderKeyOf(null, selection, ids()));
+    assert.equal(send.mock.callCount(), 0);
+
+    await plansApi.simulate(body);
+    assert.equal(send.mock.callCount(), 1);
+    const [url, init] = send.mock.calls[0].arguments;
+    assert.match(
+      String(url),
+      /\/preparation-plans\/special-pizza-simulations$/
+    );
+    assert.equal(init.method, 'POST');
+    assert.deepEqual(JSON.parse(init.body), body);
   });
 
   it('has its texts in every language', () => {

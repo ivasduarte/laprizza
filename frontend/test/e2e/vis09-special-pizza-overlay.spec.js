@@ -331,6 +331,56 @@ test.describe('VIS09 special pizza overlay', () => {
     expect(writes).toEqual([]);
   });
 
+  test('changes nothing in the restaurant: the whole journey only reads', async ({
+    page,
+  }) => {
+    // Every request of the browser, whatever its method: the mocked API only records the POST ones.
+    const requests = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.startsWith('/api/'))
+        requests.push({
+          method: request.method(),
+          path: pathname.replace(/^\/api\/v\d+/, ''),
+        });
+    });
+    await openViewer(page);
+    await toggle(page).click();
+    const order = button(page, 'Special Order!');
+    const request = page.getByTestId('special-order');
+    await overlay(page)
+      .getByLabel('Start from a pizza of the menu')
+      .selectOption('p1');
+    await button(page, 'Use recipe').click();
+    await overlay(page).getByLabel('Size').selectOption('s1');
+    await order.click();
+    await order.click();
+    await expect(request).toHaveCount(1);
+    const id = await request.locator('small').textContent();
+
+    // Neither the queue nor the plan of the viewer has it.
+    await expect(page.getByText(id)).toHaveCount(1);
+    await expect(page.locator('.viewer-timeline-bar.special')).toHaveCount(0);
+    await expect(page.getByTestId('playback-simulation')).toHaveCount(0);
+
+    await button(page, 'Salame').click();
+    await order.click();
+    await button(page, 'Clear selection').click();
+    await button(page, 'Close').click();
+    const menu = page.getByRole('navigation', { name: 'Primary navigation' });
+    await menu.getByRole('link', { name: 'Home' }).click();
+    await expect(page.locator('.viewer')).toHaveCount(0);
+
+    const paths = requests.map(({ path }) => path);
+    expect(paths).toContain('/orders/menu');
+    expect(paths).toContain('/kitchen-configurations/active');
+    expect(
+      requests.filter(
+        ({ method, path }) => method !== 'GET' && !path.startsWith('/auth/')
+      )
+    ).toEqual([]);
+  });
+
   test('works with the keyboard, and never moves the camera', async ({
     page,
   }) => {
