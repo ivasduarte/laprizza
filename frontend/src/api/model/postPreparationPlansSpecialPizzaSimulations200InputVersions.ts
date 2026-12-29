@@ -12,4 +12,8 @@ export type PostPreparationPlansSpecialPizzaSimulations200InputVersions = {
   resourceConfigVersion?: number;
   /** @nullable */
   ruleVersion?: number | null;
+  /** @nullable */
+  layoutVersion?: number | null;
+  /** @nullable */
+  assemblyLineVersion?: number | null;
 };

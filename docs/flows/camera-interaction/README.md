@@ -89,7 +89,7 @@ The browser context menu is disabled on the canvas, so the right button only orb
 - **Clean-up:** on unmount, the `change` and `contextmenu` listeners are removed and `controls.dispose()` is called; R3F disposes the renderer and stops the frame loop. React `StrictMode` mounts the component twice in development: the controls are created inside the effect, so the first instance is disposed before the second one is created.
 - **No active configuration:** `KitchenViewer` shows "No active kitchen configuration to display." and no scene or camera is created (WEB06, [ADR-0030](../../adr/0030-active-configuration-endpoint-and-no-fallback-policy.md)).
 - **Access:** the viewer is shown on `/visualization3d` and `/kitchen-configurations`, which both require the `kitchen:read` permission (Manager).
-- **No persistence:** the camera position is kept only in memory and no endpoint is called.
+- **Kept for the tab (WEB10):** the camera position is saved in `sessionStorage` (`camera-memory.js`), so a reload shows the same view. It is used only in the same kitchen and layout version, and no endpoint is called.
 
 ## Related ADRs
 

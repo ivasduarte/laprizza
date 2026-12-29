@@ -35,3 +35,8 @@
   background: #c8231a;
   color: #ffffff;
 }
+
+.viewer-replan {
+  flex-basis: 100%;
+  margin: 0;
+}

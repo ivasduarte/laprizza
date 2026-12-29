@@ -321,6 +321,28 @@
       "required": ["configurationId", "position", "rotation"],
       "additionalProperties": false
     },
+    "layoutVersion": {
+      "description": "Version of the layout, set by the back end (WEB10).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "layoutHistory": {
+      "description": "Immutable layouts of every version, set by the back end (WEB10). They were valid when recorded, so they are not validated again.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "recordedAt": { "type": "string", "format": "date-time" },
+          "dimensions": { "type": "object" },
+          "elements": { "type": "array", "items": { "type": "object" } },
+          "walls": { "type": "array", "items": { "type": "object" } },
+          "floor": { "type": "object" },
+          "assemblyLine": { "type": "object" }
+        },
+        "required": ["version", "recordedAt", "dimensions", "elements"]
+      }
+    },
     "resourceConfigVersion": {
       "description": "Monotonically increasing version of operationalResources and preparationDefinitions (BCK13 / BCK14).",
       "type": "integer",

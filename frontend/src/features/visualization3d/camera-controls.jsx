@@ -11,6 +11,7 @@ import {
   easeInOut,
   isCameraPositionAllowed,
 } from './camera-view.js';
+import { readCamera, rememberCamera } from './camera-memory.js';
 import { prefersReducedMotion as reducedMotion } from '../../shared/a11y/a11y-store.js';
 
 /** Duration of a quick-view or focus transition (seconds). */
@@ -57,15 +58,22 @@ function moveTo(controls, view) {
  * VIS07: mouse control of the PerspectiveCamera.
  * Left drag pans along the floor, right drags orbits around the target, the wheel dollies.
  * All limits come from `setup`; when it changes the controls are rebuilt
- * and the view starts again from the floor centre.
+ * and the view starts again from the floor centre, or from where the camera was in that same view
+ * (`viewKey`, see cameraViewKey), so that a reload does not lose it (WEB10).
  */
-export default function CameraControls({ setup, ref, onPoseChange }) {
+export default function CameraControls({
+  setup,
+  viewKey = null,
+  ref,
+  onPoseChange,
+}) {
   const camera = useThree((state) => state.camera);
   const invalidate = useThree((state) => state.invalidate);
   const flightRef = useRef(null);
   const domElement = useThree((state) => state.gl.domElement);
   const scene = useThree((state) => state.scene);
   const controlsRef = useRef(null);
+  const memoryRef = useRef(null);
 
   useEffect(() => {
     camera.fov = CAMERA_FOV;
@@ -133,9 +141,24 @@ export default function CameraControls({ setup, ref, onPoseChange }) {
     controls.addEventListener('change', invalidate);
     domElement.addEventListener('contextmenu', onContextMenu);
     moveTo(controls, setup);
+    // The limits of the controls also apply to the restored position.
+    const saved = readCamera(viewKey);
+    if (saved) moveTo(controls, saved);
     controlsRef.current = controls;
 
+    const memory = rememberCamera(viewKey, () => ({
+      position: camera.position,
+      target: controls.target,
+    }));
+    memoryRef.current = memory;
+    controls.addEventListener('change', memory.changed);
+    window.addEventListener('pagehide', memory.flush);
+
     return () => {
+      memory.flush();
+      memoryRef.current = null;
+      window.removeEventListener('pagehide', memory.flush);
+      controls.removeEventListener('change', memory.changed);
       controls.removeEventListener('change', onChange);
       controls.removeEventListener('start', invalidate);
       controls.removeEventListener('change', invalidate);
@@ -143,7 +166,7 @@ export default function CameraControls({ setup, ref, onPoseChange }) {
       controls.dispose();
       controlsRef.current = null;
     };
-  }, [camera, domElement, scene, setup, invalidate]);
+  }, [camera, domElement, scene, setup, viewKey, invalidate]);
 
   // Damping needs one update per frame. A negative priority keeps R3F's own rendering.
   // With the on-demand frame loop, a frame is requested while the camera still moves
@@ -180,6 +203,7 @@ export default function CameraControls({ setup, ref, onPoseChange }) {
         if (!controls) return;
         flightRef.current = null;
         moveTo(controls, setup);
+        memoryRef.current?.forget();
         controls.userData?.lastAllowed.position.copy(controls.object.position);
         controls.userData?.lastAllowed.target.copy(controls.target);
         invalidate();

@@ -2806,6 +2806,18 @@ const baseSpec = {
                 properties: { material: { $ref: '#/components/schemas/Material' } },
               },
               assemblyLine: { $ref: '#/components/schemas/KitchenAssemblyLinePlacement' },
+              layoutVersion: {
+                type: 'integer',
+                minimum: 1,
+                readOnly: true,
+                description: 'Version of the layout; it grows when the layout changes (WEB10).',
+              },
+              layoutHistory: {
+                type: 'array',
+                readOnly: true,
+                description: 'Immutable layout of every version (WEB10).',
+                items: { $ref: '#/components/schemas/KitchenLayoutSnapshot' },
+              },
               resourceConfigVersion: {
                 type: 'integer',
                 minimum: 1,
@@ -2930,6 +2942,20 @@ const baseSpec = {
             items: { type: 'string' },
             example: [],
           },
+        },
+      },
+      KitchenLayoutSnapshot: {
+        type: 'object',
+        description: 'Layout of a kitchen in one of its versions (WEB10).',
+        required: ['version', 'recordedAt', 'dimensions', 'elements'],
+        properties: {
+          version: { type: 'integer', minimum: 1, example: 1 },
+          recordedAt: { type: 'string', format: 'date-time' },
+          dimensions: { type: 'object' },
+          walls: { type: 'array', items: { type: 'object' } },
+          floor: { type: 'object' },
+          elements: { type: 'array', items: { type: 'object' } },
+          assemblyLine: { $ref: '#/components/schemas/KitchenAssemblyLinePlacement' },
         },
       },
       ResourceConfigSnapshot: {
@@ -3187,6 +3213,29 @@ const baseSpec = {
             },
           },
           elements: { type: 'array', items: { $ref: '#/components/schemas/AssemblyLineElement' } },
+          layoutVersion: {
+            type: 'integer',
+            minimum: 1,
+            readOnly: true,
+            description: 'Version of the layout; it grows when the layout changes (WEB10).',
+          },
+          layoutHistory: {
+            type: 'array',
+            readOnly: true,
+            description: 'Immutable layout of every version (WEB10).',
+            items: { $ref: '#/components/schemas/AssemblyLineLayoutSnapshot' },
+          },
+        },
+      },
+      AssemblyLineLayoutSnapshot: {
+        type: 'object',
+        description: 'Layout of an assembly line in one of its versions (WEB10).',
+        required: ['version', 'recordedAt', 'dimensions', 'elements'],
+        properties: {
+          version: { type: 'integer', minimum: 1, example: 1 },
+          recordedAt: { type: 'string', format: 'date-time' },
+          dimensions: { type: 'object' },
+          elements: { type: 'array', items: { type: 'object' } },
         },
       },
       AssemblyLineConfigurationInput: {

@@ -11,6 +11,7 @@ import { quizMessages } from './quiz-messages.js';
 import { vis08Messages } from './vis08-messages.js';
 import { web11Messages } from './web11-messages.js';
 import { operationalModeMessages } from './operational-mode-messages.js';
+import { pendingFeedMessages } from './pending-feed-messages.js';
 import { pizzaProgressMessages } from './pizza-progress-messages.js';
 
 const baseMessages = {
@@ -728,6 +729,7 @@ const baseMessages = {
         'Access denied. You do not have permission to view the kitchen configurations.',
       viewer: {
         empty: 'No active kitchen configuration to display.',
+        loadFailed: 'The active kitchen configuration could not be loaded.',
         showing: 'Showing',
         resetView: 'Reset view',
       },
@@ -786,6 +788,8 @@ const baseMessages = {
       errors: {
         invalid: 'The assembly line is invalid. Fix the listed errors.',
         notFound: 'The assembly line was not found.',
+        conflict:
+          'Someone else changed this assembly line meanwhile. Load it again and repeat the change.',
         referenced:
           'This line is used by one or more kitchen configurations. Remove it from those kitchens before deleting it.',
         default: 'The assembly line operation could not be completed.',
@@ -1585,6 +1589,7 @@ const baseMessages = {
         'Acesso negado. Não tem permissão para ver as configurações de cozinha.',
       viewer: {
         empty: 'Não há nenhuma configuração de cozinha ativa para mostrar.',
+        loadFailed: 'Não foi possível carregar a configuração de cozinha ativa.',
         showing: 'A mostrar',
         resetView: 'Repor vista',
       },
@@ -1642,6 +1647,8 @@ const baseMessages = {
       errors: {
         invalid: 'A linha de montagem é inválida. Corrija os erros indicados.',
         notFound: 'A linha de montagem não foi encontrada.',
+        conflict:
+          'Outra pessoa alterou esta linha de montagem entretanto. Carregue-a de novo e repita a alteração.',
         referenced:
           'Esta linha está a ser usada por uma ou mais configurações de cozinha. Retire-a dessas cozinhas antes de a eliminar.',
         default: 'Não foi possível concluir a operação na linha de montagem.',
@@ -1748,6 +1755,7 @@ export const messages = Object.fromEntries(
       vis08Messages,
       web11Messages,
       operationalModeMessages,
+      pendingFeedMessages,
       pizzaProgressMessages,
     ].reduce(
       (merged, extra) => mergeMessages(merged, extra[language] ?? {}),

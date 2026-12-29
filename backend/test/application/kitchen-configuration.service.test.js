@@ -95,6 +95,36 @@ test('N3: updateConfiguration throws 409 when a concurrent update bumps __v', as
   );
 });
 
+test('WEB10: a layout change makes a new layout version and leaves the resource version', async (t) => {
+  t.mock.method(mockRepo, 'findById', async () => ({ _id: '123', content: validContent }));
+  const update = t.mock.method(mockRepo, 'update', async (id, data) => ({ _id: id, ...data }));
+  const [oven] = validContent.elements;
+  const moved = { ...validContent, elements: [{ ...oven, position: { x: 2, y: 0, z: 0 } }] };
+
+  await service.updateConfiguration(
+    '123',
+    { content: { ...moved, layoutVersion: 50, layoutHistory: [] } },
+    mockRepo,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    async () => {},
+  );
+
+  const { content } = update.mock.calls[0].arguments[1];
+  assert.equal(content.resourceConfigVersion, 1);
+  assert.equal(content.layoutVersion, 2);
+  assert.deepEqual(
+    content.layoutHistory.map(({ version, elements }) => [version, elements[0].position.x]),
+    [
+      [1, 0],
+      [2, 2],
+    ],
+  );
+  assert.deepEqual(content.layoutHistory[0].walls, validContent.walls);
+});
+
 test('validateConfigurationContent validates dry-run data', async () => {
   const result = await service.validateConfigurationContent(validContent);
   assert.equal(result.valid, true);

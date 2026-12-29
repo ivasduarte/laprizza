@@ -15,6 +15,10 @@ import {
   validateKitchenConfigurationContent,
 } from '../../domain/kitchen-configuration/kitchen-configuration.domain.js';
 
+import {
+  KITCHEN_LAYOUT_FIELDS,
+  withLayoutVersion,
+} from '../../domain/layout/layout-version.domain.js';
 import { DomainError } from '../../domain/domain-error.js';
 import { AppError } from '../app-error.js';
 
@@ -270,7 +274,11 @@ export async function createConfiguration(
       );
     }
 
-    const preparedContent = applyResourceConfigVersioning(data?.content ?? {});
+    const preparedContent = withLayoutVersion(
+      applyResourceConfigVersioning(data?.content ?? {}),
+      null,
+      KITCHEN_LAYOUT_FIELDS,
+    );
 
     const context = await resolveValidationContext(
       preparedContent,
@@ -328,7 +336,11 @@ export async function updateConfiguration(
         updateData.content?.preparationRuleVersions,
       );
 
-      const versionedContent = applyResourceConfigVersioning(updateData.content, config.content);
+      const versionedContent = withLayoutVersion(
+        applyResourceConfigVersioning(updateData.content, config.content),
+        config.content,
+        KITCHEN_LAYOUT_FIELDS,
+      );
 
       const context = await resolveValidationContext(
         versionedContent,

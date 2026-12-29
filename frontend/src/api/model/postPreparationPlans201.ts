@@ -36,7 +36,7 @@ export type PostPreparationPlans201 = {
   /** @minimum 1 */
   horizonSeconds?: number;
   algorithm?: PostPreparationPlans201Algorithm;
-  /** Versions of the inputs used (kitchen configuration, rules, snapshot). */
+  /** Versions of the inputs used (kitchen configuration, resources, rules, layout, assembly line, snapshot). */
   inputVersions?: PostPreparationPlans201InputVersions;
   /** @nullable */
   correlationId?: string | null;

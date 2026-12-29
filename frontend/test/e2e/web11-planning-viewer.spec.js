@@ -31,7 +31,13 @@ const planned = snapshot.kitchenConfiguration;
 const layout = fixture('kitchen-configurations/valid-standard-layout.json');
 const [oven] = layout.elements;
 
-const kitchen = (resourceConfigVersion = planned.resourceConfigVersion) => ({
+const PLANNED_VERSION = planned.resourceConfigVersion;
+const plannedResources = planned.operationalResources.map((resource) => ({
+  ...resource,
+  elementId: ELEMENT_OF[resource.id],
+}));
+/** `content` replaces parts of the kitchen the plan was calculated with. */
+const kitchen = (content) => ({
   id: planned.id,
   name: 'Demo kitchen',
   isActive: true,
@@ -41,15 +47,23 @@ const kitchen = (resourceConfigVersion = planned.resourceConfigVersion) => ({
       oven,
       { ...oven, id: 'oven-02', position: { ...oven.position, x: -2 } },
     ],
-    resourceConfigVersion,
+    resourceConfigVersion: PLANNED_VERSION,
     preparationRuleVersions: [{ version: result.versions.ruleVersion }],
     resourceAvailabilityOverrides: planned.resourceAvailabilityOverrides,
-    operationalResources: planned.operationalResources.map((resource) => ({
-      ...resource,
-      elementId: ELEMENT_OF[resource.id],
-    })),
+    operationalResources: plannedResources,
     assemblyLine: { configurationId: 'line-1' },
+    ...content,
   },
+});
+/** The kitchen after oven 2 was removed; the history has the given versions. */
+const changedKitchen = (...versions) => ({
+  resourceConfigVersion: PLANNED_VERSION + 1,
+  operationalResources: plannedResources.filter(({ id }) => id !== 'oven-2'),
+  resourceConfigHistory: versions.map((version) => ({
+    version,
+    operationalResources: plannedResources,
+    preparationDefinitions: [],
+  })),
 });
 const plan = {
   id: PLAN_ID,
@@ -59,7 +73,11 @@ const plan = {
   feasible: true,
   createdAt: '2026-12-10T10:00:00Z',
   algorithm: result.algorithm,
-  inputVersions: result.versions,
+  inputVersions: {
+    ...result.versions,
+    layoutVersion: 1,
+    assemblyLineVersion: 1,
+  },
   input: { request, snapshot },
   result,
 };
@@ -85,7 +103,7 @@ const simulated = () => {
 /** Logs in as a Manager and opens the plan; returns the writes sent to the API afterwards. */
 async function openPlan(
   page,
-  { resources, plans = [plan], permissions = [] } = {}
+  { kitchenContent, lineContent, plans = [plan], permissions = [] } = {}
 ) {
   const session = {
     ...SESSIONS.MANAGER,
@@ -105,11 +123,15 @@ async function openPlan(
   await json('/preparation-plans', plans);
   await json('/preparation-plans?*', plans);
   for (const one of plans) await json(`/preparation-plans/${one.id}`, one);
-  await json(`/kitchen-configurations/${planned.id}`, kitchen(resources));
+  await json(`/kitchen-configurations/${planned.id}`, kitchen(kitchenContent));
+  await json('/kitchen-configurations/active', kitchen(kitchenContent));
   await json('/assembly-line-configurations/line-1', {
     id: 'line-1',
     name: 'Demo line',
-    content: fixture('assembly-line-configurations/valid-vis03-line.json'),
+    content: {
+      ...fixture('assembly-line-configurations/valid-vis03-line.json'),
+      ...lineContent,
+    },
   });
   await json('/orders/menu', {
     pizzas: [
@@ -169,13 +191,101 @@ test('multi-table plan: plays it with parallel ovens and shows its metrics', asy
   expect(operational(writes)).toEqual([]);
 });
 
-test('stale plan: is blocked when the kitchen resources changed', async ({
+test('old plan: plays with the resources it was calculated with', async ({
   page,
 }) => {
-  await openPlan(page, { resources: planned.resourceConfigVersion + 1 });
-  await expect(status(page)).toHaveText('Blocked');
-  await expect(page.locator('.viewer-playback-reason')).toContainText(
-    'The kitchen resources changed since this plan was calculated'
+  await openPlan(page, { kitchenContent: changedKitchen(PLANNED_VERSION) });
+  await expect(status(page)).toHaveText('Running');
+  await expect(page.getByTestId('plan-notes')).toContainText(
+    'The kitchen resources changed. The plan is shown with the resources it was calculated with.'
+  );
+});
+
+test('old plan: is not shown when its version of the kitchen is not available', async ({
+  page,
+}) => {
+  await openPlan(page, {
+    kitchenContent: changedKitchen(PLANNED_VERSION + 1),
+  });
+  await expect(page.getByTestId('viewer-version-unavailable')).toContainText(
+    `version ${PLANNED_VERSION} of the resources of "Demo kitchen", which is not available`
+  );
+  await expect(
+    page.getByRole('link', { name: 'Generate a new plan' })
+  ).toHaveAttribute('href', '/ai?tab=preparation');
+  await expect(page.locator('canvas')).toHaveCount(0);
+  await expect(page.getByTestId('viewer-playback')).toHaveCount(0);
+});
+
+for (const [part, contents, reason] of [
+  [
+    'layout',
+    { kitchenContent: { layoutVersion: 3, layoutHistory: [{ version: 2 }] } },
+    'version 1 of the layout',
+  ],
+  [
+    'assembly line',
+    { lineContent: { layoutVersion: 2, layoutHistory: [] } },
+    'version 1 of the assembly line',
+  ],
+]) {
+  test(`old plan: is not shown when its version of the ${part} is not available`, async ({
+    page,
+  }) => {
+    await openPlan(page, contents);
+    await expect(page.getByTestId('viewer-version-unavailable')).toContainText(
+      reason
+    );
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await expect(page.getByTestId('viewer-playback')).toHaveCount(0);
+  });
+}
+
+test('old plan: is never the plan of the operational mode', async ({
+  page,
+}) => {
+  await openPlan(page, {
+    kitchenContent: changedKitchen(PLANNED_VERSION),
+    plans: [{ ...plan, status: 'ACTIVE', active: true }],
+    permissions: ['preparations:progress'],
+  });
+  await expect(status(page)).toHaveText('Running');
+  await expect(page.getByRole('radio', { name: 'Operational' })).toBeDisabled();
+  await expect(page.getByTestId('kitchen-mode')).toContainText(
+    'The kitchen resources changed after the active plan was calculated'
+  );
+});
+
+test('old plan: plays in its own layout, with the line the kitchen had', async ({
+  page,
+}) => {
+  const { elements, assemblyLine, dimensions, walls } = kitchen().content;
+  // Now the kitchen is empty and has another line.
+  await page.route(`${API}/assembly-line-configurations/line-2`, (route) =>
+    route.fulfill({
+      json: {
+        id: 'line-2',
+        name: 'New line',
+        content: { dimensions, elements: [] },
+      },
+    })
+  );
+  await openPlan(page, {
+    kitchenContent: {
+      elements: [],
+      assemblyLine: { ...assemblyLine, configurationId: 'line-2' },
+      layoutVersion: 2,
+      layoutHistory: [
+        { version: 1, elements, assemblyLine, dimensions, walls },
+      ],
+    },
+  });
+  await expect(status(page)).toHaveText('Running');
+  await expect(page.getByTestId('viewer-assembly-line')).toHaveText(
+    'Demo line'
+  );
+  await expect(page.getByTestId('plan-notes')).toContainText(
+    'The kitchen layout or its assembly line changed'
   );
 });
 

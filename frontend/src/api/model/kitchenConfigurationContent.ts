@@ -9,6 +9,7 @@ import type { KitchenAssemblyLinePlacement } from './kitchenAssemblyLinePlacemen
 import type { KitchenConfigurationContentDimensions } from './kitchenConfigurationContentDimensions';
 import type { KitchenConfigurationContentFloor } from './kitchenConfigurationContentFloor';
 import type { KitchenConfigurationContentWallsItem } from './kitchenConfigurationContentWallsItem';
+import type { KitchenLayoutSnapshot } from './kitchenLayoutSnapshot';
 import type { OperationalResource } from './operationalResource';
 import type { PreparationDefinition } from './preparationDefinition';
 import type { PreparationRuleVersion } from './preparationRuleVersion';
@@ -29,6 +30,13 @@ export type KitchenConfigurationContent = {
   /** Kitchen floor (VIS04). */
   floor?: KitchenConfigurationContentFloor;
   assemblyLine?: KitchenAssemblyLinePlacement;
+  /**
+     * Version of the layout; it grows when the layout changes (WEB10).
+     * @minimum 1
+     */
+  readonly layoutVersion?: number;
+  /** Immutable layout of every version (WEB10). */
+  readonly layoutHistory?: readonly KitchenLayoutSnapshot[];
   /**
      * Monotonically increasing version of operationalResources and preparationDefinitions (BCK13).
      * @minimum 1

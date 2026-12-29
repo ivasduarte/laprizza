@@ -23,7 +23,7 @@ const ELEMENT_OF = {
   'oven-1': 'oven-01',
   'oven-2': 'oven-02',
 };
-const KITCHEN = {
+export const KITCHEN = {
   id: 'kc-demo',
   name: 'Demo kitchen',
   active: true,
@@ -50,13 +50,14 @@ const KITCHEN = {
       ),
   },
 };
-const PLAN = {
+export const PLAN = {
   id: 'plan-1',
   status: 'ACTIVE',
   active: true,
   planVersion: 1,
   planOrigin: example.result.planOrigin,
   result: example.result,
+  inputVersions: example.result.versions,
   input: { snapshot: example.snapshot },
 };
 
@@ -80,10 +81,27 @@ export const OPERATOR = staff([
 
 /** @returns {{writes: object[], state: object, recordElsewhere: Function}} The requests
  *   received, what to simulate next and an event recorded by someone else. */
-export async function mockBackend(page, session, { plans = [PLAN] } = {}) {
+export async function mockBackend(
+  page,
+  session,
+  { plans = [PLAN], kitchen = KITCHEN } = {}
+) {
   const writes = [];
   const accepted = new Set(); // keys: a refused request can be sent again
-  const state = { loseAnswer: false, refusal: null, reads: 0 };
+  /** `kitchen`: the active configuration; `plans`: the stored plans. Both can change later. */
+  const state = {
+    loseAnswer: false,
+    refusal: null,
+    reads: 0,
+    plans,
+    kitchen,
+    /** Pizzas of the queue besides the started one, and the failure of its reads, if any. */
+    waiting: [],
+    queueFailure: null,
+    queueReads: 0,
+    /** The whole service answers 503, except the session. */
+    down: false,
+  };
   const at = '2026-12-10T10:00:00.000Z';
   const activity = (stage, resource) => ({
     stage,
@@ -125,6 +143,9 @@ export async function mockBackend(page, session, { plans = [PLAN] } = {}) {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace('/api/v2', '');
     const json = (body, status = 200) => route.fulfill({ status, json: body });
+    if (state.down && !path.startsWith('/auth/')) {
+      return json({ error: { status: 503, code: 'UNAVAILABLE' } }, 503);
+    }
     if (request.method() === 'POST' && !path.startsWith('/auth/')) {
       const key = request.headers()['idempotency-key'];
       const event = path.replace(`/pizza-queue/${PIZZA}/`, '');
@@ -152,14 +173,18 @@ export async function mockBackend(page, session, { plans = [PLAN] } = {}) {
       case '/auth/me':
         return json(session.user);
       case '/kitchen-configurations/active':
-        return json(KITCHEN);
+      case `/kitchen-configurations/${state.kitchen.id}`:
+        return json(state.kitchen);
       case '/assembly-line-configurations/line-1':
         return json({ id: 'line-1', name: 'Line', content: lineContent });
       case '/preparation-plans':
-        return json(plans);
-      case '/preparation-plans/plan-1':
-        return json(PLAN);
+        return json(state.plans);
       case '/pizza-queue':
+        state.queueReads += 1;
+        if (state.queueFailure) {
+          const { status, code } = state.queueFailure;
+          return json({ error: { status, code } }, status);
+        }
         // BCK18: a completed pizza leaves the queue.
         if (execution.completedAt) return json([]);
         return json([
@@ -167,14 +192,22 @@ export async function mockBackend(page, session, { plans = [PLAN] } = {}) {
             workItemId: PIZZA,
             acceptanceSeq: 1,
             status: 'IN_PROGRESS',
+            order: { id: 'order-1' },
+            group: { id: 'order-1' },
             item: { pizza: { name: 'Margherita' }, size: { name: 'M' } },
           },
+          ...state.waiting,
         ]);
       case `/pizza-queue/${PIZZA}/execution`:
         state.reads += 1;
         return json(execution);
-      default:
+      default: {
+        const plan = state.plans.find(
+          ({ id }) => path === `/preparation-plans/${id}`
+        );
+        if (plan) return json(plan);
         return json({ error: { status: 404, code: 'NOT_FOUND' } }, 404);
+      }
     }
   });
   /** Someone else records the event, without a request of this page. */

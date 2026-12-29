@@ -1,21 +1,16 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useGetPizzaQueue } from '../../../api/generated/orders/orders';
 import { useMenuText } from '../../../shared/i18n/use-menu-text.js';
-import QueryState from '../../../shared/ui/entity/query-state.jsx';
 import '../../../shared/ui/entity/entity.css';
-import {
-  QUEUE_REFRESH_MS,
-  QUEUE_STATUSES,
-  queueStatusParam,
-} from '../../orders/order-views.js';
+import PendingFeedState from '../../orders/pending-feed-state.jsx';
+import { usePendingFeed } from '../../orders/use-pending-feed.js';
 import ConfirmTransitionDialog from '../../orders/progress/confirm-transition-dialog.jsx';
 import PizzaProgressAction from '../../orders/progress/pizza-progress-action.jsx';
 import PizzaProgressState from '../../orders/progress/pizza-progress-state.jsx';
 import { plannedCooking } from '../../orders/progress/pizza-progress.js';
 import { usePizzaProgress } from '../../orders/progress/use-pizza-progress.js';
-import { operationalWork } from './operational-mode.js';
+import { ReportingBlock, operationalWork } from './operational-mode.js';
 import { useReportingBlock } from './use-reporting-block.js';
 import './operational.css';
 
@@ -41,11 +36,8 @@ export default function OperationalPanel({
     plan?.result?.versions?.snapshotId
   );
 
-  const queue = useGetPizzaQueue(
-    { status: queueStatusParam(QUEUE_STATUSES) },
-    { query: { refetchInterval: QUEUE_REFRESH_MS } }
-  );
-  const rows = queue.data ?? [];
+  const feed = usePendingFeed();
+  const rows = feed.pizzas;
   const progress = usePizzaProgress(rows);
   const { started, waiting } = operationalWork(rows, progress.executions, plan);
 
@@ -53,7 +45,11 @@ export default function OperationalPanel({
     ? t(`kitchenConfig.viewer.operational.unavailable.${unavailable}`)
     : viewerBlock
       ? t(`kitchenConfig.viewer.operational.blocked.${viewerBlock}`)
-      : null;
+      : feed.lastSyncAt && !feed.isCurrent
+        ? t(
+            `kitchenConfig.viewer.operational.blocked.${ReportingBlock.NOT_CURRENT}`
+          )
+        : null;
 
   function onRecorded(...event) {
     progress.onRecorded(...event);
@@ -79,8 +75,8 @@ export default function OperationalPanel({
           {blockedText}
         </p>
       )}
-      <QueryState
-        query={queue}
+      <PendingFeedState
+        feed={feed}
         isEmpty={started.length === 0}
         emptyText={t('kitchenConfig.viewer.operational.empty')}
       >
@@ -130,7 +126,7 @@ export default function OperationalPanel({
                         execution={execution}
                         outsidePlan={!plannedCooking(plan, row.workItemId)}
                         disabled={
-                          Boolean(blockedText) || queue.isError || failed
+                          Boolean(blockedText) || !feed.isCurrent || failed
                         }
                         onOpen={setConfirming}
                       />
@@ -141,7 +137,7 @@ export default function OperationalPanel({
             </tbody>
           </table>
         </div>
-      </QueryState>
+      </PendingFeedState>
       {waiting > 0 && (
         <p className="entity-hint">
           {t('kitchenConfig.viewer.operational.waiting', { count: waiting })}{' '}

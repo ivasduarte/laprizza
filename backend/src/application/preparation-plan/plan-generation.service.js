@@ -103,6 +103,8 @@ function inputVersionsOf({ meta, kitchenConfiguration }) {
     kitchenConfigurationId: kitchenConfiguration.id,
     resourceConfigVersion: kitchenConfiguration.resourceConfigVersion,
     ruleVersion: kitchenConfiguration.activeRuleVersion?.version ?? null,
+    layoutVersion: kitchenConfiguration.layoutVersion ?? null,
+    assemblyLineVersion: kitchenConfiguration.assemblyLineVersion ?? null,
   };
 }
 

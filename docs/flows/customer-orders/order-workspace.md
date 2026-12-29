@@ -25,7 +25,7 @@ The start of a pizza and its progress are recorded in the pizza queue: see [UC7]
 | `/my-orders` (`my-orders-page.jsx`) | `orders:read:own` | Own orders of the account, or the orders submitted in this browser tab by a Guest | 15 s, open order |
 | `/orders` (`orders-page.jsx`) | `orders:read` | Orders by state and marker, and the detail of one with its pizzas | 10 s, open order |
 | `/pizza-queue` (`pizza-queue-page.jsx`) | `orders:queue:read` | One row per pizza, by arrival, with the next step | 10 s |
-| `/visualization3d` | `kitchen:read` | Plan being played, with the selected pizza highlighted | 15 s, plan |
+| `/visualization3d` | `kitchen:read`; `orders:queue:read` for the waiting pizzas | Plan being played, with the selected pizza highlighted, and the pizzas waiting to start | 15 s, plan; 10 s, waiting pizzas |
 
 A page or action without its permission is not shown, and the API refuses the request too.
 

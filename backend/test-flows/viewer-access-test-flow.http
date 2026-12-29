@@ -1,0 +1,186 @@
+@baseUrl = http://localhost:3000/api/v2
+@devPassword = LaPrizzaDev_013DI!
+
+# WEB10 (640) - Acesso aos dados do viewer 3D (/visualization3d)
+# - o guard da SPA só evita mostrar a página: é a API que recusa os pedidos;
+# - Guest: 401; Customer e Administrator: 403; Employee e Manager: 200;
+# - o flow só faz leituras (além dos logins).
+#
+# Pré-requisitos: servidor com `npm run dev:flows` e contas de desenvolvimento
+# (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword).
+
+### ==========================================
+### 1: AUTENTICAÇÃO
+### ==========================================
+
+### 1.1 Login do Employee
+# @name loginEmployee
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "employee@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@employeeToken = {{loginEmployee.accessToken}}
+
+### 1.2 Login do Manager
+# @name loginManager
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "manager@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@managerToken = {{loginManager.accessToken}}
+
+### 1.3 Login do Customer
+# @name loginCustomer
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@customerToken = {{loginCustomer.accessToken}}
+
+### 1.4 Login do Administrator
+# @name loginAdministrator
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "administrator@laprizza.pt",
+  "password": "{{devPassword}}"
+}
+?? status == 200
+
+### Variáveis
+@administratorToken = {{loginAdministrator.accessToken}}
+
+### ==========================================
+### 2: GUEST (401)
+### ==========================================
+
+### 2.1 Cozinhas
+GET {{baseUrl}}/kitchen-configurations
+?? status == 401
+
+### 2.2 Linhas de montagem
+GET {{baseUrl}}/assembly-line-configurations
+?? status == 401
+
+### 2.3 Planos de preparação
+GET {{baseUrl}}/preparation-plans
+?? status == 401
+
+### 2.4 Fila de pizzas
+GET {{baseUrl}}/pizza-queue
+?? status == 401
+
+### ==========================================
+### 3: CUSTOMER (403)
+### ==========================================
+
+### 3.1 Cozinhas
+GET {{baseUrl}}/kitchen-configurations
+Authorization: Bearer {{customerToken}}
+?? status == 403
+
+### 3.2 Linhas de montagem
+GET {{baseUrl}}/assembly-line-configurations
+Authorization: Bearer {{customerToken}}
+?? status == 403
+
+### 3.3 Planos de preparação
+GET {{baseUrl}}/preparation-plans
+Authorization: Bearer {{customerToken}}
+?? status == 403
+
+### 3.4 Fila de pizzas
+GET {{baseUrl}}/pizza-queue
+Authorization: Bearer {{customerToken}}
+?? status == 403
+
+### ==========================================
+### 4: ADMINISTRATOR (403)
+### ==========================================
+
+### 4.1 Cozinhas
+GET {{baseUrl}}/kitchen-configurations
+Authorization: Bearer {{administratorToken}}
+?? status == 403
+
+### 4.2 Linhas de montagem
+GET {{baseUrl}}/assembly-line-configurations
+Authorization: Bearer {{administratorToken}}
+?? status == 403
+
+### 4.3 Planos de preparação
+GET {{baseUrl}}/preparation-plans
+Authorization: Bearer {{administratorToken}}
+?? status == 403
+
+### 4.4 Fila de pizzas
+GET {{baseUrl}}/pizza-queue
+Authorization: Bearer {{administratorToken}}
+?? status == 403
+
+### ==========================================
+### 5: EMPLOYEE (200)
+### ==========================================
+
+### 5.1 Cozinhas
+GET {{baseUrl}}/kitchen-configurations
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+
+### 5.2 Linhas de montagem
+GET {{baseUrl}}/assembly-line-configurations
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+
+### 5.3 Planos de preparação
+GET {{baseUrl}}/preparation-plans
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+
+### 5.4 Fila de pizzas
+GET {{baseUrl}}/pizza-queue
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+
+### ==========================================
+### 6: MANAGER (200)
+### ==========================================
+
+### 6.1 Cozinhas
+GET {{baseUrl}}/kitchen-configurations
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
+### 6.2 Linhas de montagem
+GET {{baseUrl}}/assembly-line-configurations
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
+### 6.3 Planos de preparação
+GET {{baseUrl}}/preparation-plans
+Authorization: Bearer {{managerToken}}
+?? status == 200
+
+### 6.4 Fila de pizzas
+GET {{baseUrl}}/pizza-queue
+Authorization: Bearer {{managerToken}}
+?? status == 200

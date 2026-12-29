@@ -7,8 +7,8 @@
 #   elementId, durações da IA, trabalho em paralelo e as pizzas da fila com que o plano foi calculado;
 # - Gerar, repetir ou simular nunca altera encomendas, fila nem stock;
 # - Deixa tudo pronto para a demonstração no browser (docs/flows/planning-viewer-integration/demo-scenarios.md):
-#   uma cozinha ativa com linha de montagem completa, três mesas, um plano ANTIGO (bloqueado no visualizador,
-#   porque os recursos mudaram) e um plano ATUAL, que é o mais recente.
+#   uma cozinha ativa com linha de montagem completa, três mesas, um plano ANTIGO (reproduzido com
+#   a versão 1 dos recursos, a do plano) e um plano ATUAL, que é o mais recente.
 #
 # Pré-requisitos:
 # - servidor com `npm run dev:flows`; migração `npm run migrate:up`;
@@ -236,7 +236,7 @@ Authorization: Bearer {{managerToken}}
 ?? status == 200
 
 ### ==========================================
-### 3: PLANO ANTIGO (fica bloqueado no visualizador)
+### 3: PLANO ANTIGO (o visualizador usa a versão dos recursos com que foi calculado)
 ### ==========================================
 
 ### 3.1 Gerar um plano com a versão 1 dos recursos (201 Created, PROPOSED)
@@ -250,10 +250,15 @@ Idempotency-Key: {{oldPlanKey}}
 ?? status == 201
 ?? js response.parsedBody.inputVersions.resourceConfigVersion == 1
 
-### 3.2 O forno 2 passa a ter 2 lugares (200 OK, versão 2 dos recursos)
+### 3.2 O forno 2 passa a ter 2 lugares e muda de sítio (200 OK, versão 2 dos recursos e do layout)
 {{
   exports.newKitchenBody = JSON.stringify({
-    content: { ...kitchenContent, operationalResources: resourcesOf(2) },
+    content: {
+      ...kitchenContent,
+      elements: kitchenContent.elements.map((e) =>
+        e.id === 'oven-mesh-02' ? { ...e, position: { ...e.position, x: 3 } } : e),
+      operationalResources: resourcesOf(2),
+    },
   });
 }}
 PATCH {{baseUrl}}/kitchen-configurations/{{kitchenId}}
@@ -263,6 +268,23 @@ Content-Type: application/json
 {{newKitchenBody}}
 ?? status == 200
 ?? js response.parsedBody.content.resourceConfigVersion == 2
+?? js response.parsedBody.content.layoutVersion == 2
+
+### 3.3 A linha de montagem fica mais alta (WEB10, 200 OK, versão 2 da linha)
+{{
+  const { layoutVersion, layoutHistory, ...content } = createLine.content;
+  exports.newLineBody = JSON.stringify({
+    content: { ...content, dimensions: { ...content.dimensions, height: content.dimensions.height + 0.1 } },
+  });
+}}
+PATCH {{baseUrl}}/assembly-line-configurations/{{createLine.id}}
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{{newLineBody}}
+?? status == 200
+?? js response.parsedBody.content.layoutVersion == 2
+?? js response.parsedBody.content.layoutHistory[0].dimensions.height === createLine.content.dimensions.height == true
 
 ### ==========================================
 ### 4: PLANO ATUAL (o que o visualizador reproduz)
@@ -305,6 +327,8 @@ Authorization: Bearer {{managerToken}}
 ?? js response.parsedBody.result.simulation == false
 ?? js response.parsedBody.inputVersions.kitchenConfigurationId === kitchenId == true
 ?? js response.parsedBody.inputVersions.resourceConfigVersion == 2
+?? js response.parsedBody.inputVersions.layoutVersion == 2
+?? js response.parsedBody.inputVersions.assemblyLineVersion == 2
 # As pizzas da sequência são as atividades do plano e são conhecidas na fila com que foi calculado
 ?? js response.parsedBody.result.dispatchSequence.every((id) => response.parsedBody.result.activities.some((a) => a.pizzaId === id)) == true
 ?? js response.parsedBody.result.dispatchSequence.every((id) => response.parsedBody.input.snapshot.queue.pizzas.some((p) => p.id === id)) == true
@@ -328,11 +352,32 @@ Authorization: Bearer {{managerToken}}
 # Só o trabalho por iniciar: uma pizza já iniciada por outro flow mantém o funcionário da cozinha onde começou
 ?? js plan.result.activities.filter((a) => a.assembly.state === 'planned').every((a) => [a.assembly.employeeId, a.cooking.ovenId].every((id) => response.parsedBody.content.operationalResources.some((r) => r.id === id && r.elementId))) == true
 
-### 4.5 O plano antigo já não corresponde aos recursos da cozinha (200 OK, bloqueado no visualizador)
+### 4.5 O plano antigo continua ligado à versão 1 dos recursos, do layout e da linha (200 OK)
+# @name oldPlanRead
 GET {{baseUrl}}/preparation-plans/{{oldPlan.id}}
 Authorization: Bearer {{managerToken}}
 ?? status == 200
 ?? js response.parsedBody.inputVersions.resourceConfigVersion == 1
+?? js response.parsedBody.inputVersions.layoutVersion == 1
+?? js response.parsedBody.inputVersions.assemblyLineVersion == 1
+
+### 4.6 A cozinha guarda essas versões, com que o visualizador reproduz o plano antigo (WEB10, 200 OK)
+{{
+  // Como no visualizador: os recursos da versão pedida no histórico, sem aproximações.
+  exports.versionOf = (content, version) =>
+    content.resourceConfigHistory.find((entry) => entry.version === version);
+  exports.ovenSlots = (entry) => entry.operationalResources.find((r) => r.id === 'oven-2').capacity;
+}}
+GET {{baseUrl}}/kitchen-configurations/{{kitchenId}}
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js response.parsedBody.content.resourceConfigVersion == 2
+?? js ovenSlots(versionOf(response.parsedBody.content, oldPlanRead.inputVersions.resourceConfigVersion)) == 1
+?? js ovenSlots(versionOf(response.parsedBody.content, 2)) == 2
+# O layout de cada versão: o forno 2 estava em x = 2 e está em x = 3
+?? js response.parsedBody.content.layoutHistory.map((l) => l.elements.find((e) => e.id === 'oven-mesh-02').position.x).join() == 2,3
+# Os recursos dessa versão são os mesmos com que a IA calculou o plano antigo
+?? js oldPlanRead.input.snapshot.kitchenConfiguration.operationalResources.every((r) => versionOf(response.parsedBody.content, 1).operationalResources.some((h) => h.id === r.id && h.capacity === r.capacity && h.elementId === r.elementId)) == true
 
 ### ==========================================
 ### 5: PIZZA ESPECIAL (simulação)

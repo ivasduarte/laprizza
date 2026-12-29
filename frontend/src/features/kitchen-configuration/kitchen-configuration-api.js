@@ -4,11 +4,11 @@ export const kitchenConfigurationApi = {
   list(options) {
     return api.get('/kitchen-configurations', options);
   },
-  getById(id) {
-    return api.get(`/kitchen-configurations/${id}`);
+  getById(id, options) {
+    return api.get(`/kitchen-configurations/${id}`, options);
   },
-  getActive() {
-    return api.get('/kitchen-configurations/active');
+  getActive(options) {
+    return api.get('/kitchen-configurations/active', options);
   },
   create(data) {
     return api.post('/kitchen-configurations', data);

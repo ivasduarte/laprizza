@@ -135,6 +135,26 @@ export function ViewerLoading() {
   );
 }
 
+/**
+ * WEB10: the browser took the WebGL context away. It usually gives it back; the button starts a new
+ * one without waiting.
+ */
+export function ViewerContextLost({ onReload }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className="viewer-context-lost"
+      role="alert"
+      data-testid="viewer-context-lost"
+    >
+      <p>{t('kitchenConfig.viewer.contextLost.text')}</p>
+      <button type="button" className="secondary small" onClick={onReload}>
+        {t('kitchenConfig.viewer.contextLost.reload')}
+      </button>
+    </div>
+  );
+}
+
 /** Mouse and keyboard help of the viewer. */
 export function ViewerHelp({ onClose }) {
   const { t } = useTranslation();

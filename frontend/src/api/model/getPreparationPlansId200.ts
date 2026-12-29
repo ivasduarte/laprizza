@@ -36,7 +36,7 @@ export type GetPreparationPlansId200 = {
   /** @minimum 1 */
   horizonSeconds?: number;
   algorithm?: GetPreparationPlansId200Algorithm;
-  /** Versions of the inputs used (kitchen configuration, rules, snapshot). */
+  /** Versions of the inputs used (kitchen configuration, resources, rules, layout, assembly line, snapshot). */
   inputVersions?: GetPreparationPlansId200InputVersions;
   /** @nullable */
   correlationId?: string | null;

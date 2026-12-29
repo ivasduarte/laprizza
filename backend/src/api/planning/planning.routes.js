@@ -5,13 +5,11 @@ import { joiDetails } from '../middleware/joi-details.js';
 import { requirePermission } from '../middleware/authorization.middleware.js';
 import { Permission } from '../../domain/auth/permissions.domain.js';
 import { createPlanningService } from '../../application/planning/planning.service.js';
+import { toPlanningKitchen } from '../../application/planning/planning-kitchen.js';
 import { createSchedulePlanningService } from '../../application/planning/schedule-planning.service.js';
 import { createListExecutions } from '../../application/preparation-execution/execution-port.js';
 import { createPizzaQueueService } from '../../application/orders/pizza-queue.service.js';
-import {
-  getSnapshot,
-  toSnapshotKitchenConfiguration,
-} from '../../application/ai-data/ai-data.service.js';
+import { getSnapshot } from '../../application/ai-data/ai-data.service.js';
 import { createAiServiceClient } from '../../infrastructure/ai-service/ai-service.client.js';
 import { createDefaultAiDataRepository } from '../ai-data/ai-data.routes.js';
 import * as defaultPlanningRunRepository from '../../infrastructure/planning-run/planning-run.repository.js';
@@ -106,7 +104,10 @@ export function createDefaultSchedulePlanningService(deps = {}) {
     loadKitchenConfiguration:
       deps.loadKitchenConfiguration ??
       (async () =>
-        toSnapshotKitchenConfiguration(await aiDataRepository.getActiveKitchenConfiguration())),
+        toPlanningKitchen(
+          await aiDataRepository.getActiveKitchenConfiguration(),
+          deps.assemblyLineRepository,
+        )),
     aiServiceClient: aiServiceClientFrom(deps),
     listExecutions: createListExecutions({ orderRepository: deps.orderRepository }),
   });

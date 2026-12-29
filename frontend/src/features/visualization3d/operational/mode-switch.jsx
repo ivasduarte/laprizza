@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KitchenMode } from './operational-mode.js';
+import ReplanAction from '../plan/replan-action.jsx';
+import { KitchenMode, needsReplanning } from './operational-mode.js';
 import './operational.css';
 
 /**
@@ -37,6 +38,7 @@ export default function ModeSwitch({ mode, unavailable, onChange }) {
           ? t(`kitchenConfig.viewer.operational.unavailable.${unavailable}`)
           : t(`kitchenConfig.viewer.operational.hint.${mode}`)}
       </p>
+      {needsReplanning(unavailable) && <ReplanAction />}
     </fieldset>
   );
 }

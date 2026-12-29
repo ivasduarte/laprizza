@@ -45,12 +45,33 @@ test.describe('Kitchen Configuration Page E2E', () => {
     );
   });
 
-  test('RBAC: an Employee has no access to the kitchen (MANAGER only)', async ({
+  test('RBAC: an Employee reads the kitchen but cannot change it', async ({
     page,
   }) => {
-    let kitchenRequests = 0;
-        await page.route('**/api/v2/auth/login', async (route) => {
+    await page.route('**/api/v2/auth/login', async (route) => {
       await route.fulfill({ json: mockEmployeeSession });
+    });
+    await page.route('**/api/v2/kitchen-configurations', async (route) => {
+      await route.fulfill({ json: mockConfigs });
+    });
+
+    await loginAndOpenKitchenConfigs(page, 'emp@laprizza.pt');
+
+    await expect(
+      page.getByRole('heading', { name: 'Automated Line' })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'View' }).first()
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^(Create New|Edit|Activate|Delete)$/ })
+    ).toHaveCount(0);
+  });
+
+  test('RBAC: a Customer has no access to the kitchen', async ({ page }) => {
+    let kitchenRequests = 0;
+    await page.route('**/api/v2/auth/login', async (route) => {
+      await route.fulfill({ json: SESSIONS.CUSTOMER });
     });
     await page.route('**/api/v2/kitchen-configurations**', async (route) => {
       kitchenRequests += 1;
@@ -58,7 +79,7 @@ test.describe('Kitchen Configuration Page E2E', () => {
     });
 
     await page.goto('/login');
-    await page.fill('input[type="email"]', 'emp@laprizza.pt');
+    await page.fill('input[type="email"]', 'customer@laprizza.pt');
     await page.fill('input[type="password"]', 'StrongPassword123!');
     await Promise.all([
       page.waitForResponse('**/api/v2/auth/login'),

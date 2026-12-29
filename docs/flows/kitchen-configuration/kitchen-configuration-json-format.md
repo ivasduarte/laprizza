@@ -13,6 +13,8 @@ A configuration stored in the Back-End has this shape (the `content` is the docu
     "dimensions": {},
     "walls": [],
     "elements": [],
+    "layoutVersion": 1,
+    "layoutHistory": [],
     "resourceConfigVersion": 1,
     "resourceConfigHistory": [],
     "operationalResources": [],
@@ -33,6 +35,8 @@ classDiagram
         floor : Floor [required by the domain]
         assemblyLine : AssemblyLinePlacement [optional]
         elements : Element[] [required]
+        layoutVersion : integer >= 1 [system-maintained, WEB10]
+        layoutHistory : KitchenLayoutSnapshot[] [system-maintained, WEB10]
         resourceConfigVersion : integer >= 1 [system-maintained, A3]
         resourceConfigHistory : ResourceConfigSnapshot[] [system-maintained, A3]
         operationalResources : OperationalResource[] [optional, BCK13.1]
@@ -172,6 +176,7 @@ classDiagram
 | `material.colorMap`                                  | string                         | Required, asset reference                                                                                                                                                                                                                                                                                                 |
 | `material.roughnessMap`, `bumpMap`, `normalMap`      | string                         | At least one of them, asset references                                                                                                                                                                                                                                                                                    |
 | `material.color`, `roughness`, `metalness`, `repeat` |                                | Optional                                                                                                                                                                                                                                                                                                                  |
+| `layoutVersion`, `layoutHistory[]` | integer, Snapshot[] | System-maintained immutable versions of `dimensions`, `walls`, `floor`, `elements` and `assemblyLine` (WEB10, [ADR-0072](../../adr/0072-replay-a-plan-in-its-own-versions.md)). A new version when one of them changes on update; missing means version 1 |
 | `resourceConfigVersion`, `resourceConfigHistory[]`   | integer, Snapshot[]            | System-maintained immutable versioning of `operationalResources` and `preparationDefinitions` (increments automatically whenever either list changes on update, allowing historical replay via `?resourceConfigVersion=<n>`)                                                                                              |
 | `operationalResources[]`                             | OperationalResource[]          | Optional (BCK13.1). Scheduling resources (`ASSEMBLY_EMPLOYEE` with `capacity = 1`, `OVEN` with `capacity >= 1` pizza slots; finishing employees are excluded). Optional `elementId` maps to an existing 3D element in `elements[]` or the placed `assemblyLine` without making the 3D scene an independent authority      |
 | `preparationDefinitions[]`                           | PreparationDefinition[]        | Optional (BCK13.2). Preparation steps (`stage`: `ASSEMBLY` or `COOKING`, `durationSeconds` or `null`, `requiredResourceType`, optional `resourceIds`, BOM `componentTypeIds`, and acyclic `dependsOn` precedence IDs)                                                                                                     |

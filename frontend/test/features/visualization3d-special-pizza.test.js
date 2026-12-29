@@ -24,7 +24,7 @@ const simulated = () => {
   return {
     simulated: true,
     feasible: true,
-    inputVersions: result.versions,
+    inputVersions: { ...result.versions, layoutVersion: 1 },
     specialPizza: { pizzaId: 'ord-0002-0-0', groupId: 'grp-t02' },
     queue: snapshot.queue,
     result,

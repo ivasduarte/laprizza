@@ -7,10 +7,14 @@ import { errorMessage } from '../../shared/api/error-text.js';
 import { useCan } from '../../shared/auth/use-can.js';
 import Loading from '../../shared/ui/feedback/loading.jsx';
 import PlanDetails from '../ai/preparation/plan-details.jsx';
+import FeedStatusIndicator from '../orders/feed-status-indicator.jsx';
+import { formatDateTime } from '../orders/order-format.js';
+import PendingPizzasPanel from '../orders/pending-pizzas-panel.jsx';
 import KitchenViewer from '../kitchen-configuration/kitchen-viewer.jsx';
 import { PLAN_REFRESH_MS, planKeys, plansApi } from './plan/plan-api.js';
-import { kitchenOf, refreshFailed } from './plan/plan-model.js';
+import { kitchenOf, lastCheckedAt, refreshFailed } from './plan/plan-model.js';
 import PlanSelector from './plan/plan-selector.jsx';
+import { useSceneTextures } from './use-scene-textures.js';
 import SpecialPizzaForm from './plan/special-pizza-form.jsx';
 import { useSpecialPizza } from './plan/use-special-pizza.js';
 
@@ -18,16 +22,18 @@ import { useSpecialPizza } from './plan/use-special-pizza.js';
  * Animated kitchen (VIS08) with the preparation plan of `?plan=<id>` (WEB11.5), so a plan can be
  * linked and reloaded. Without one the viewer shows the active kitchen and no plan. A special pizza
  * simulation (WEB11.7) takes the place of the plan until it is left; it is never stored.
- * `?pizza=<id>` highlights the pizza chosen in its order (WEB08).
+ * `?pizza=<id>` highlights the pizza chosen in its order (WEB08). The pizzas still to start are
+ * listed below, whatever the viewer shows (WEB10).
  */
 export default function Visualization3dPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const canReadPlans = useCan('plans:read');
   const canSimulate = useCan('plans:generate');
   const simulation = useSpecialPizza();
   const [searchParams, setSearchParams] = useSearchParams();
   const planId = canReadPlans ? searchParams.get('plan') : null;
   const [run, setRun] = useState(0);
+  useSceneTextures();
 
   const plan = useQuery({
     queryKey: planKeys.plan(planId),
@@ -57,6 +63,7 @@ export default function Visualization3dPage() {
       }}
     >
       <h1>{t('nav.visualization3d')}</h1>
+      <FeedStatusIndicator />
 
       {canReadPlans && (
         <PlanSelector
@@ -92,7 +99,13 @@ export default function Visualization3dPage() {
           kitchen.isError ||
           refreshFailed(kitchen)) && (
           <div className="message message-warning" role="alert">
-            {t('viewerPlan.refreshFailed')}
+            {t('viewerPlan.refreshFailed')}{' '}
+            {t('viewerPlan.lastChecked', {
+              time: formatDateTime(
+                lastCheckedAt(simulation.plan ? [kitchen] : [plan, kitchen]),
+                i18n.language
+              ),
+            })}
           </div>
         )}
 
@@ -114,6 +127,8 @@ export default function Visualization3dPage() {
           }
         />
       )}
+
+      <PendingPizzasPanel />
     </div>
   );
 }

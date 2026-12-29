@@ -55,6 +55,7 @@ import executionHistoryRouterFactory from './api/preparation-executions/executio
 import ordersRouterFactory, { pizzaQueueRouterFactory } from './api/orders/orders.routes.js';
 import preparationPlansRouterFactory from './api/preparation-plans/preparation-plans.routes.js';
 import planAmendmentsRouterFactory from './api/plan-amendments/plan-amendments.routes.js';
+import { toPlanningKitchen } from './application/planning/planning-kitchen.js';
 import { createMissingWorkService } from './application/plan-amendment/missing-work.service.js';
 import { createPlanAmendmentService } from './application/plan-amendment/plan-amendment.service.js';
 import { createPizzaQueueService } from './application/orders/pizza-queue.service.js';
@@ -371,6 +372,8 @@ export function createApp(config = loadConfig(), repos = {}) {
       repos.pizzaComponentTypesRepository || repos.pizzaComponentTypeRepository,
     aiServiceClient: repos.aiServiceClient,
     aiDataRepository: repos.aiDataRepository,
+    assemblyLineRepository:
+      repos.assemblyLineConfigurationRepository || repos.assemblyLineRepository || undefined,
     aiServiceConfig: config.aiService,
   };
   const schedulePlanningService =
@@ -533,7 +536,7 @@ export function createApp(config = loadConfig(), repos = {}) {
                 ...scheduleDeps,
                 aiDataRepository,
                 loadKitchenConfiguration: async () =>
-                  toSnapshotKitchenConfiguration(kitchenDocument),
+                  toPlanningKitchen(kitchenDocument, scheduleDeps.assemblyLineRepository),
               }),
               planRepository: repos.preparationPlanRepository,
               controlRepository: repos.activePlanControlRepository,

@@ -30,6 +30,25 @@
     }
   },
   "properties": {
+    "layoutVersion": {
+      "description": "Version of the layout, set by the back end (WEB10).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "layoutHistory": {
+      "description": "Immutable layouts of every version, set by the back end (WEB10). They were valid when recorded, so they are not validated again.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "integer", "minimum": 1 },
+          "recordedAt": { "type": "string", "format": "date-time" },
+          "dimensions": { "type": "object" },
+          "elements": { "type": "array", "items": { "type": "object" } }
+        },
+        "required": ["version", "recordedAt", "dimensions", "elements"]
+      }
+    },
     "dimensions": {
       "description": "Footprint of the line (bounding box in local coordinates).",
       "type": "object",

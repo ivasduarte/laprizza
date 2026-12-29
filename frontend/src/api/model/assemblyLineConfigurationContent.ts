@@ -7,6 +7,7 @@
  */
 import type { AssemblyLineConfigurationContentDimensions } from './assemblyLineConfigurationContentDimensions';
 import type { AssemblyLineElement } from './assemblyLineElement';
+import type { AssemblyLineLayoutSnapshot } from './assemblyLineLayoutSnapshot';
 
 /**
  * Line definition in its own local coordinate system (origin at the line origin). dimensions is the footprint of the line; element transforms are relative to the line origin.
@@ -14,4 +15,11 @@ import type { AssemblyLineElement } from './assemblyLineElement';
 export interface AssemblyLineConfigurationContent {
   dimensions: AssemblyLineConfigurationContentDimensions;
   elements: AssemblyLineElement[];
+  /**
+     * Version of the layout; it grows when the layout changes (WEB10).
+     * @minimum 1
+     */
+  readonly layoutVersion?: number;
+  /** Immutable layout of every version (WEB10). */
+  readonly layoutHistory?: readonly AssemblyLineLayoutSnapshot[];
 }

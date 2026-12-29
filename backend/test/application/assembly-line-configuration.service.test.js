@@ -31,7 +31,11 @@ test('createConfiguration saves valid configuration and returns DTO without an a
 
   const dto = await service.createConfiguration({ name: 'Test', content: validContent }, mockRepo);
 
-  assert.deepEqual(create.mock.calls[0].arguments[0], { name: 'Test', content: validContent });
+  const [saved] = create.mock.calls[0].arguments;
+  assert.equal(saved.name, 'Test');
+  assert.deepEqual(saved.content.elements, validContent.elements);
+  assert.equal(saved.content.layoutVersion, 1);
+  assert.equal(saved.content.layoutHistory.length, 1);
   assert.deepEqual(dto, { id: '123', name: 'Test', content: validContent });
 });
 
@@ -98,12 +102,48 @@ test('updateConfiguration rejects a blank name with 400', async (t) => {
 });
 
 test('updateConfiguration throws 404 if the line is deleted before saving', async (t) => {
-  t.mock.method(mockRepo, 'findById', async () => ({ _id: '123', content: validContent }));
+  const found = [{ _id: '123', content: validContent }, null];
+  t.mock.method(mockRepo, 'findById', async () => found.shift());
   t.mock.method(mockRepo, 'update', async () => null);
 
   await assert.rejects(
     async () => await service.updateConfiguration('123', { name: 'Line B' }, mockRepo),
     (err) => err instanceof AppError && err.status === 404,
+  );
+});
+
+test('WEB10: updateConfiguration refuses a concurrent change instead of losing a layout version', async (t) => {
+  t.mock.method(mockRepo, 'findById', async () => ({ _id: '123', __v: 4, content: validContent }));
+  const update = t.mock.method(mockRepo, 'update', async () => null);
+
+  await assert.rejects(
+    async () => await service.updateConfiguration('123', { name: 'Line B' }, mockRepo),
+    (err) => err.status === 409 && err.code === 'ASSEMBLY_LINE_CONFIGURATION_UPDATE_CONFLICT',
+  );
+  assert.equal(update.mock.calls[0].arguments[2], 4);
+});
+
+test('WEB10: updateConfiguration records a new layout version, never the one of the request', async (t) => {
+  t.mock.method(mockRepo, 'findById', async () => ({ _id: '123', content: validContent }));
+  const update = t.mock.method(mockRepo, 'update', async (id, data) => ({ _id: id, ...data }));
+  const kitchens = { findReferencingAssemblyLine: async () => [] };
+  const wider = { ...validContent, dimensions: { width: 13, length: 30, height: 4 } };
+
+  await service.updateConfiguration(
+    '123',
+    { content: { ...wider, layoutVersion: 50, layoutHistory: [] } },
+    mockRepo,
+    kitchens,
+  );
+
+  const { content } = update.mock.calls[0].arguments[1];
+  assert.equal(content.layoutVersion, 2);
+  assert.deepEqual(
+    content.layoutHistory.map(({ version, dimensions }) => [version, dimensions.width]),
+    [
+      [1, 12],
+      [2, 13],
+    ],
   );
 });
 

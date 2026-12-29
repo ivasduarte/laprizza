@@ -4,6 +4,10 @@ import {
   createAssemblyLineConfigurationData,
   validateAssemblyLineConfigurationContent,
 } from '../../domain/assembly-line-configuration/assembly-line-configuration.domain.js';
+import {
+  ASSEMBLY_LINE_LAYOUT_FIELDS,
+  withLayoutVersion,
+} from '../../domain/layout/layout-version.domain.js';
 import { DomainError } from '../../domain/domain-error.js';
 import { AppError } from '../app-error.js';
 
@@ -47,7 +51,10 @@ export async function getConfigurationById(id, assemblyLineRepo = defaultAssembl
 export async function createConfiguration(data, assemblyLineRepo = defaultAssemblyLineRepo) {
   try {
     const validData = createAssemblyLineConfigurationData(data.name, data.content);
-    const newConfig = await assemblyLineRepo.create(validData);
+    const newConfig = await assemblyLineRepo.create({
+      ...validData,
+      content: withLayoutVersion(validData.content, null, ASSEMBLY_LINE_LAYOUT_FIELDS),
+    });
     return toAssemblyLineConfigurationDto(newConfig);
   } catch (error) {
     if (error instanceof DomainError) throw toAppError(error);
@@ -58,6 +65,7 @@ export async function createConfiguration(data, assemblyLineRepo = defaultAssemb
 /**
  * Content changes are fully validated before being saved, including checking that no
  * referencing kitchen configuration loses 3D elements mapped to operational resources (A7).
+ * A concurrent update is refused, so no version of the layout is ever lost (WEB10).
  */
 export async function updateConfiguration(
   id,
@@ -99,15 +107,27 @@ export async function updateConfiguration(
         }
       }
 
-      dataToSave.content = validatedContent;
+      dataToSave.content = withLayoutVersion(
+        validatedContent,
+        config.content,
+        ASSEMBLY_LINE_LAYOUT_FIELDS,
+      );
     }
   } catch (error) {
     if (error instanceof AppError) throw error;
     if (error instanceof DomainError) throw toAppError(error);
     throw error;
   }
-  const updatedConfig = await assemblyLineRepo.update(id, dataToSave);
-  if (!updatedConfig) throw new AppError(NOT_FOUND_MESSAGE, 404);
+  const updatedConfig = await assemblyLineRepo.update(id, dataToSave, config.__v);
+  if (!updatedConfig) {
+    if (!(await assemblyLineRepo.findById(id))) throw new AppError(NOT_FOUND_MESSAGE, 404);
+    throw new AppError(
+      'Concurrent assembly line configuration update conflict; please retry.',
+      409,
+      null,
+      'ASSEMBLY_LINE_CONFIGURATION_UPDATE_CONFLICT',
+    );
+  }
   return toAssemblyLineConfigurationDto(updatedConfig);
 }
 

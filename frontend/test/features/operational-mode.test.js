@@ -5,7 +5,9 @@ import {
   KitchenMode,
   ReportingBlock,
   Unavailable,
-  isPlanOfKitchen,
+  isSceneOutdated,
+  isSceneStale,
+  needsReplanning,
   operationalWork,
   reportingBlock,
   unavailability,
@@ -70,38 +72,97 @@ function viewerWithPlan() {
 
 describe('Operational mode: when it can be used (BCK17)', () => {
   const ready = { isPending: false, isError: false, plan };
-  const scene = { kitchen, assemblyLine: line };
+  const active = (data = kitchen) => ({ isPending: false, error: null, data });
+  const scene = { kitchen, assemblyLine: line, planKitchenId: null };
+  const changed = {
+    ...kitchen,
+    content: { ...kitchen.content, resourceConfigVersion: 4 },
+  };
+  const other = { ...kitchen, id: 'other' };
 
-  it('needs the Active plan and its kitchen loaded', () => {
-    assert.equal(unavailability(ready, scene), null);
-    assert.equal(
-      unavailability({ ...ready, plan: null, isPending: true }, scene),
-      Unavailable.LOADING
-    );
-    assert.equal(
-      unavailability({ ...ready, isError: true }, scene),
-      Unavailable.FAILED
-    );
-    assert.equal(
-      unavailability({ ...ready, plan: null }, scene),
-      Unavailable.NO_ACTIVE_PLAN
-    );
-    assert.equal(
-      unavailability(ready, { ...scene, assemblyLine: null }),
-      Unavailable.NO_ASSEMBLY_LINE
-    );
+  it('needs the Active plan, the active kitchen and its assembly line', () => {
+    const cases = [
+      [ready, active(), scene, null],
+      [
+        { ...ready, plan: null, isPending: true },
+        active(),
+        scene,
+        Unavailable.LOADING,
+      ],
+      [ready, { isPending: true, error: null }, scene, Unavailable.LOADING],
+      [{ ...ready, isError: true }, active(), scene, Unavailable.FAILED],
+      [
+        ready,
+        { ...active(), error: { status: 500 } },
+        scene,
+        Unavailable.FAILED,
+      ],
+      [
+        ready,
+        { ...active(), error: { status: 404 } },
+        scene,
+        Unavailable.NO_ACTIVE_KITCHEN,
+      ],
+      [{ ...ready, plan: null }, active(), scene, Unavailable.NO_ACTIVE_PLAN],
+      [
+        ready,
+        active(),
+        { ...scene, assemblyLine: null },
+        Unavailable.NO_ASSEMBLY_LINE,
+      ],
+    ];
+    for (const [plans, kitchens, shown, expected] of cases) {
+      assert.equal(unavailability(plans, kitchens, shown), expected);
+      assert.equal(needsReplanning(expected), false);
+    }
   });
 
-  it('refuses a plan of another kitchen or of other resources', () => {
-    const changed = {
+  it('asks for a new plan when the active configuration is not the one of the plan (WEB10)', () => {
+    // The kitchen on screen is still the one of the plan: only the active one counts.
+    const reasons = [
+      [other, Unavailable.KITCHEN_REPLACED],
+      [changed, Unavailable.RESOURCES_CHANGED],
+    ];
+    for (const [data, expected] of reasons) {
+      const reason = unavailability(ready, active(data), scene);
+      assert.equal(reason, expected);
+      assert.equal(needsReplanning(reason), true);
+    }
+  });
+
+  it('a change of the layout does not ask for a new plan (WEB10)', () => {
+    const moved = {
       ...kitchen,
-      content: { ...kitchen.content, resourceConfigVersion: 4 },
+      content: { ...kitchen.content, layoutVersion: 7 },
     };
-    assert.equal(isPlanOfKitchen(plan, { ...kitchen, id: 'other' }), false);
+    assert.equal(unavailability(ready, active(moved), scene), null);
+  });
+
+  it('is not used over the kitchen of another plan (WEB10)', () => {
+    const shown = { ...scene, kitchen: other, planKitchenId: 'other' };
+    const reason = unavailability(ready, active(), shown);
+    assert.equal(reason, Unavailable.OTHER_KITCHEN);
+    assert.equal(needsReplanning(reason), false);
+  });
+
+  it('an outdated scene does not block a plan of the active kitchen: it is loaded again (WEB10)', () => {
+    const placed = {
+      ...kitchen,
+      content: { ...kitchen.content, assemblyLine: { configurationId: 'l' } },
+    };
+    const old = { ...scene, kitchen: other, assemblyLine: null };
+    assert.equal(unavailability(ready, active(placed), old), null);
     assert.equal(
-      unavailability(ready, { ...scene, kitchen: changed }),
-      Unavailable.OTHER_KITCHEN
+      unavailability(ready, active(), old),
+      Unavailable.NO_ASSEMBLY_LINE
     );
+    assert.equal(isSceneOutdated(other, kitchen), true);
+    assert.equal(isSceneOutdated(kitchen, changed), true);
+    assert.equal(isSceneOutdated(kitchen, kitchen), false);
+    // A periodic read made before the scene was loaded is not newer.
+    assert.equal(isSceneOutdated(changed, kitchen), false);
+    assert.equal(isSceneOutdated(null, kitchen), false);
+    assert.equal(isSceneOutdated(kitchen, undefined), false);
   });
 });
 
@@ -252,5 +313,33 @@ describe('Operational mode: only a confirmation sends progress (BCK17)', () => {
     viewer.startStandalone();
     while (viewer.frame(0.1));
     assert.equal(fetchMock.mock.callCount(), 0);
+  });
+});
+
+describe('Active kitchen on screen (WEB10)', () => {
+  const kitchen = { id: 'kc-1', content: { layoutVersion: 2 } };
+
+  it('is stale when the kitchen, its resources or its layout changed', () => {
+    const changed = (content) => ({ id: 'kc-1', content });
+    assert.equal(isSceneStale(kitchen, { ...kitchen, id: 'kc-2' }), true);
+    assert.equal(
+      isSceneStale(
+        kitchen,
+        changed({ layoutVersion: 2, resourceConfigVersion: 2 })
+      ),
+      true
+    );
+    assert.equal(isSceneStale(kitchen, changed({ layoutVersion: 3 })), true);
+    // Only the layout: the execution goes on with the scene that is loaded.
+    assert.equal(
+      isSceneOutdated(kitchen, changed({ layoutVersion: 3 })),
+      false
+    );
+  });
+
+  it('is current with the same versions, or while the active one is not known', () => {
+    assert.equal(isSceneStale(kitchen, kitchen), false);
+    assert.equal(isSceneStale(kitchen, undefined), false);
+    assert.equal(isSceneStale(null, undefined), false);
   });
 });

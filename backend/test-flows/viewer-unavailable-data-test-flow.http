@@ -1,0 +1,71 @@
+@baseUrl = http://localhost:3000/api/v2
+@devPassword = LaPrizzaDev_013DI!
+
+# WEB10 (645) - Dados em falta no viewer 3D
+# - um plano, uma cozinha ou uma linha que não existe dá 404: o viewer explica o motivo e não mostra outro no seu lugar;
+# - os dados que o viewer volta a ler para saber se ainda são atuais estão disponíveis ao Employee;
+# - o flow só faz leituras (além do login).
+#
+# Pré-requisitos: servidor com `npm run dev:flows`, seed AI01 (`npm run seed:ai01-demo`) e contas de
+# desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword).
+
+@missingId = 507f1f77bcf86cd799439fff
+
+### 1.1 Login do Employee
+# @name loginEmployee
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "employee@laprizza.pt", "password": "{{devPassword}}" }
+?? status == 200
+
+### Variáveis
+@employeeToken = {{loginEmployee.accessToken}}
+
+### ==========================================
+### 2: DADOS EM FALTA
+### ==========================================
+
+### 2.1 Plano que não existe (404)
+GET {{baseUrl}}/preparation-plans/{{missingId}}
+Authorization: Bearer {{employeeToken}}
+?? status == 404
+
+### 2.2 Cozinha que não existe (404)
+GET {{baseUrl}}/kitchen-configurations/{{missingId}}
+Authorization: Bearer {{employeeToken}}
+?? status == 404
+
+### 2.3 Linha de montagem que não existe (404)
+GET {{baseUrl}}/assembly-line-configurations/{{missingId}}
+Authorization: Bearer {{employeeToken}}
+?? status == 404
+
+### ==========================================
+### 3: DADOS PARA SABER SE O ECRÃ AINDA É ATUAL
+### ==========================================
+
+### 3.1 Cozinha ativa, com as versões que o viewer compara (200 OK)
+# @name activeKitchen
+GET {{baseUrl}}/kitchen-configurations/active
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js Boolean(response.parsedBody.id && response.parsedBody.content) == true
+
+### 3.2 A mesma cozinha pelo ID, na mesma versão (200 OK)
+GET {{baseUrl}}/kitchen-configurations/{{activeKitchen.id}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js response.parsedBody.content.layoutVersion === activeKitchen.content.layoutVersion == true
+?? js response.parsedBody.content.resourceConfigVersion === activeKitchen.content.resourceConfigVersion == true
+
+### 3.3 Plano ativo: um, ou nenhum (200 OK)
+GET {{baseUrl}}/preparation-plans?status=ACTIVE
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js response.parsedBody.filter((plan) => plan.active).length <= 1 == true
+
+### 3.4 Fila de pizzas (200 OK)
+GET {{baseUrl}}/pizza-queue?status=QUEUED,IN_PROGRESS
+Authorization: Bearer {{employeeToken}}
+?? status == 200

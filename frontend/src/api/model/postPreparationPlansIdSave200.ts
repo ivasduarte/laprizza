@@ -36,7 +36,7 @@ export type PostPreparationPlansIdSave200 = {
   /** @minimum 1 */
   horizonSeconds?: number;
   algorithm?: PostPreparationPlansIdSave200Algorithm;
-  /** Versions of the inputs used (kitchen configuration, rules, snapshot). */
+  /** Versions of the inputs used (kitchen configuration, resources, rules, layout, assembly line, snapshot). */
   inputVersions?: PostPreparationPlansIdSave200InputVersions;
   /** @nullable */
   correlationId?: string | null;

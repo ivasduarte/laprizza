@@ -548,3 +548,24 @@
 .viewer-plan-details {
   flex: none;
 }
+
+/* WEB10: covers the canvas, which shows nothing without its WebGL context */
+.viewer-context-lost {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: rgba(20, 8, 6, 0.85);
+  color: #ffffff;
+  text-align: center;
+}
+
+.viewer-context-lost p {
+  margin: 0;
+  max-width: 32rem;
+}

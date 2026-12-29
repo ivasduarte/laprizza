@@ -68,7 +68,8 @@ const plan = {
     inputVersions: {
       type: 'object',
       additionalProperties: true,
-      description: 'Versions of the inputs used (kitchen configuration, rules, snapshot).',
+      description:
+        'Versions of the inputs used (kitchen configuration, resources, rules, layout, assembly line, snapshot).',
     },
     correlationId: nullable({ type: 'string' }),
     generatedBy: nullable({ ...objectId, description: 'null when the system generated it.' }),
@@ -285,6 +286,8 @@ const simulation = {
         kitchenConfigurationId: { type: 'string' },
         resourceConfigVersion: { type: 'integer' },
         ruleVersion: nullable({ type: 'integer' }),
+        layoutVersion: nullable({ type: 'integer' }),
+        assemblyLineVersion: nullable({ type: 'integer' }),
       },
     },
     previousPlanId: {

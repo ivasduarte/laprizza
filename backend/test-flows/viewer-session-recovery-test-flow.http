@@ -1,0 +1,103 @@
+@baseUrl = http://localhost:3000/api/v2
+@devPassword = LaPrizzaDev_013DI!
+
+# WEB10 (647) - Fim da sessão e recuperação no viewer 3D
+# - depois do logout, os dados do viewer são recusados com 401 e a sessão não se renova;
+# - com um novo login, o viewer lê a mesma fila e a mesma cozinha: recuperar a sessão não cria nem perde pizzas;
+# - o flow só faz leituras (além dos logins e do logout).
+# A renovação do token com sucesso não é testada aqui: o httpyac não reenvia cookies "Secure" por
+# http://localhost (ver auth-test-flow.http). Está coberta em web10-pending-feed.spec.js.
+#
+# Pré-requisitos: servidor com `npm run dev:flows`, seed AI01 (`npm run seed:ai01-demo`) e contas de
+# desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword).
+
+@feed = /pizza-queue?status=QUEUED,IN_PROGRESS
+
+### ==========================================
+### 1: SESSÃO ATIVA
+### ==========================================
+
+### 1.1 Login do Employee (200 OK)
+# @name firstLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "employee@laprizza.pt", "password": "{{devPassword}}" }
+?? status == 200
+
+### Variáveis
+@firstToken = {{firstLogin.accessToken}}
+
+### 1.2 Fila de pizzas (200 OK)
+# @name feedBefore
+GET {{baseUrl}}{{feed}}
+Authorization: Bearer {{firstToken}}
+?? status == 200
+
+### 1.3 Cozinha ativa (200 OK)
+# @name kitchenBefore
+GET {{baseUrl}}/kitchen-configurations/active
+Authorization: Bearer {{firstToken}}
+?? status == 200
+
+### ==========================================
+### 2: A SESSÃO TERMINA
+### ==========================================
+
+### 2.1 Logout (204 No Content)
+POST {{baseUrl}}/auth/logout
+Authorization: Bearer {{firstToken}}
+?? status == 204
+
+### 2.2 A fila é recusada (401)
+GET {{baseUrl}}{{feed}}
+Authorization: Bearer {{firstToken}}
+?? status == 401
+
+### 2.3 Os planos são recusados (401)
+GET {{baseUrl}}/preparation-plans
+Authorization: Bearer {{firstToken}}
+?? status == 401
+
+### 2.4 A cozinha ativa é recusada (401)
+GET {{baseUrl}}/kitchen-configurations/active
+Authorization: Bearer {{firstToken}}
+?? status == 401
+
+### 2.5 A sessão terminada não se renova (401)
+POST {{baseUrl}}/auth/refresh
+?? status == 401
+
+### ==========================================
+### 3: NOVA SESSÃO
+### ==========================================
+
+### 3.1 Novo login (200 OK)
+# @name secondLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "employee@laprizza.pt", "password": "{{devPassword}}" }
+?? status == 200
+
+### Variáveis
+@secondToken = {{secondLogin.accessToken}}
+
+### 3.2 A mesma fila, sem pizzas repetidas (200 OK)
+GET {{baseUrl}}{{feed}}
+Authorization: Bearer {{secondToken}}
+?? status == 200
+?? js JSON.stringify(response.parsedBody) === JSON.stringify(feedBefore) == true
+?? js new Set(response.parsedBody.map((row) => row.workItemId)).size === response.parsedBody.length == true
+
+### 3.3 A mesma cozinha, na mesma versão (200 OK)
+GET {{baseUrl}}/kitchen-configurations/active
+Authorization: Bearer {{secondToken}}
+?? status == 200
+?? js response.parsedBody.id === kitchenBefore.id == true
+?? js response.parsedBody.content.resourceConfigVersion === kitchenBefore.content.resourceConfigVersion == true
+
+### 3.4 O token antigo continua recusado (401)
+GET {{baseUrl}}{{feed}}
+Authorization: Bearer {{firstToken}}
+?? status == 401

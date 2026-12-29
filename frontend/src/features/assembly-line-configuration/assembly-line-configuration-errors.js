@@ -1,6 +1,6 @@
 /**
  * Maps API errors to user-friendly translation keys.
- * 409 only happens on delete: the line is referenced by a kitchen configuration.
+ * 409: the line is referenced by a kitchen configuration, or someone else changed it meanwhile.
  *
  * Kept free of imports so it can be unit tested with `node --test`.
  */
@@ -13,7 +13,9 @@ export function getAssemblyLineErrorKey(error) {
     case 404:
       return 'assemblyLine.errors.notFound';
     case 409:
-      return 'assemblyLine.errors.referenced';
+      return error.code === 'ASSEMBLY_LINE_CONFIGURATION_UPDATE_CONFLICT'
+        ? 'assemblyLine.errors.conflict'
+        : 'assemblyLine.errors.referenced';
     default:
       return 'assemblyLine.errors.default';
   }

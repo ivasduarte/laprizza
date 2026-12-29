@@ -79,51 +79,54 @@ This document shows who uses the LaPrizza information system and which business 
     - [AA07: Secure Account Activation](#aa07-secure-account-activation)
       - [Use Case Descriptions](#use-case-descriptions-13)
       - [Flow Mapping](#flow-mapping-28)
-    - [WEB11: Planning Data and Viewer Timeline Integration](#web11-planning-data-and-viewer-timeline-integration)
+    - [WEB10: Viewer Integration and Session Recovery](#web10-viewer-integration-and-session-recovery)
       - [Use Case Descriptions](#use-case-descriptions-14)
       - [Flow Mapping](#flow-mapping-29)
-    - [VIS01: 3D Module Integration](#vis01-3d-module-integration)
+    - [WEB11: Planning Data and Viewer Timeline Integration](#web11-planning-data-and-viewer-timeline-integration)
       - [Use Case Descriptions](#use-case-descriptions-15)
       - [Flow Mapping](#flow-mapping-30)
-    - [VIS02: Kitchen Layout and Equipment](#vis02-kitchen-layout-and-equipment)
+    - [VIS01: 3D Module Integration](#vis01-3d-module-integration)
       - [Use Case Descriptions](#use-case-descriptions-16)
       - [Flow Mapping](#flow-mapping-31)
-    - [VIS03: Automated Pizza Assembly Line Representation](#vis03-automated-pizza-assembly-line-representation)
+    - [VIS02: Kitchen Layout and Equipment](#vis02-kitchen-layout-and-equipment)
       - [Use Case Descriptions](#use-case-descriptions-17)
       - [Flow Mapping](#flow-mapping-32)
-    - [VIS04: Textures and Materials](#vis04-textures-and-materials)
+    - [VIS03: Automated Pizza Assembly Line Representation](#vis03-automated-pizza-assembly-line-representation)
       - [Use Case Descriptions](#use-case-descriptions-18)
       - [Flow Mapping](#flow-mapping-33)
-    - [VIS05: Scene Lighting](#vis05-scene-lighting)
+    - [VIS04: Textures and Materials](#vis04-textures-and-materials)
       - [Use Case Descriptions](#use-case-descriptions-19)
       - [Flow Mapping](#flow-mapping-34)
-    - [VIS06: Interactive Light Controls](#vis06-interactive-light-controls)
+    - [VIS05: Scene Lighting](#vis05-scene-lighting)
       - [Use Case Descriptions](#use-case-descriptions-20)
       - [Flow Mapping](#flow-mapping-35)
-    - [VIS07: Perspective Camera Interaction](#vis07-perspective-camera-interaction)
+    - [VIS06: Interactive Light Controls](#vis06-interactive-light-controls)
       - [Use Case Descriptions](#use-case-descriptions-21)
       - [Flow Mapping](#flow-mapping-36)
-    - [VIS08: AI-Directed Pizza Assembly-Line Animation](#vis08-ai-directed-pizza-assembly-line-animation)
+    - [VIS07: Perspective Camera Interaction](#vis07-perspective-camera-interaction)
       - [Use Case Descriptions](#use-case-descriptions-22)
       - [Flow Mapping](#flow-mapping-37)
-    - [AI01: Prolog Bill of Materials and Stock Requirements](#ai01-prolog-bill-of-materials-and-stock-requirements)
+    - [VIS08: AI-Directed Pizza Assembly-Line Animation](#vis08-ai-directed-pizza-assembly-line-animation)
       - [Use Case Descriptions](#use-case-descriptions-23)
       - [Flow Mapping](#flow-mapping-38)
-    - [AI02: Prolog Requirements Planning and Supplier Selection](#ai02-prolog-requirements-planning-and-supplier-selection)
+    - [AI01: Prolog Bill of Materials and Stock Requirements](#ai01-prolog-bill-of-materials-and-stock-requirements)
       - [Use Case Descriptions](#use-case-descriptions-24)
       - [Flow Mapping](#flow-mapping-39)
-    - [AI05: Artificial Intelligence Service Access](#ai05-artificial-intelligence-service-access)
+    - [AI02: Prolog Requirements Planning and Supplier Selection](#ai02-prolog-requirements-planning-and-supplier-selection)
       - [Use Case Descriptions](#use-case-descriptions-25)
       - [Flow Mapping](#flow-mapping-40)
-    - [AI06: Back-End Data and Prolog Knowledge Base](#ai06-back-end-data-and-prolog-knowledge-base)
+    - [AI05: Artificial Intelligence Service Access](#ai05-artificial-intelligence-service-access)
       - [Use Case Descriptions](#use-case-descriptions-26)
       - [Flow Mapping](#flow-mapping-41)
-    - [AI07: Prolog Scheduling of Pizza Assembly and Cooking](#ai07-prolog-scheduling-of-pizza-assembly-and-cooking)
+    - [AI06: Back-End Data and Prolog Knowledge Base](#ai06-back-end-data-and-prolog-knowledge-base)
       - [Use Case Descriptions](#use-case-descriptions-27)
       - [Flow Mapping](#flow-mapping-42)
-    - [AI10: Complexity of Exhaustive Oven Sequencing](#ai10-complexity-of-exhaustive-oven-sequencing)
+    - [AI07: Prolog Scheduling of Pizza Assembly and Cooking](#ai07-prolog-scheduling-of-pizza-assembly-and-cooking)
       - [Use Case Descriptions](#use-case-descriptions-28)
       - [Flow Mapping](#flow-mapping-43)
+    - [AI10: Complexity of Exhaustive Oven Sequencing](#ai10-complexity-of-exhaustive-oven-sequencing)
+      - [Use Case Descriptions](#use-case-descriptions-29)
+      - [Flow Mapping](#flow-mapping-44)
 
 ## Actors
 
@@ -1095,6 +1098,69 @@ flowchart LR
 
 The REST API summary, the business rules and the element catalogue of the feature are in the [Account Activation README](../flows/account-activation/README.md).
 
+### WEB10: Viewer Integration and Session Recovery
+
+The 3D Visualization page shows the kitchen of the plan and the pizzas still to start, and keeps telling the user whether what is on screen is current. When the connection, the session or the plan fails, the page says why, blocks the recording of progress and recovers without repeating a pizza. Reading never changes orders, executions or stock.
+
+```plantuml
+@startuml
+title WEB10 - Use Case View
+left to right direction
+
+actor "Guest" as Guest
+actor "Employee" as Employee
+actor "LaPrizza Manager" as Manager
+actor "3D Visualization Module" as Viz3D <<system>>
+
+Manager --|> Employee
+
+rectangle "WEB10: Viewer Integration and Session Recovery" {
+    usecase "UC1: Open the Viewer with a Valid Session" as UC1
+    usecase "UC2: Follow the Pending Pizzas" as UC2
+    usecase "UC3: Recover from a Connection\nor Session Failure" as UC3
+    usecase "UC4: Handle an Incompatible Plan" as UC4
+    usecase "UC5: Restore the View after a Reload" as UC5
+}
+rectangle "WEB11: Planning Data and Viewer Timeline Integration" {
+    usecase "UC1: Generate a Plan\nfrom the Current Queue" as Generate
+}
+
+Guest -- UC1
+Employee -- UC1
+Employee -- UC2
+Employee -- UC4
+Employee -- UC5
+Manager -- Generate
+UC1 -- Viz3D
+UC5 -- Viz3D
+UC3 ..> UC2 : <<extend>>
+UC5 ..> UC1 : <<extend>>
+Generate ..> UC4 : <<extend>>
+@enduml
+```
+
+The Manager can do everything the Employee can in this story. Only the Manager can generate the new plan of UC4.
+
+#### Use Case Descriptions
+
+| Use Case | Primary Actor | Description | Main Rules | ADRs |
+| :--- | :--- | :--- | :--- | :--- |
+| **UC1: Open the Viewer with a Valid Session** | LaPrizza Manager / Employee / Guest | Opens `/visualization3d`, with or without a plan and a pizza in the address. | A Guest logs in first and returns to the same address. Without `kitchen:read` the page is denied and asks for no data. Leaving the page cancels the pending requests and releases the 3D scene. When the browser takes the 3D view away, the playback is paused and continues at the same instant. | [ADR-0039](../adr/0039-adoption-of-r3f-for-3d-module-integration.md), [ADR-0054](../adr/0054-permission-driven-navigation-in-the-web-application.md) |
+| **UC2: Follow the Pending Pizzas** | LaPrizza Manager / Employee | Lists the pizzas still to start, by arrival, with the state of the connection and the time of the last successful read. | Needs `orders:queue:read`. Read every 10 seconds, and not while the tab is hidden. One row per pizza, however many times it is received. | [ADR-0071](../adr/0071-polling-for-the-pending-order-feed.md) |
+| **UC3: Recover from a Connection or Session Failure** | LaPrizza Manager / Employee | Keeps the last pizzas with a warning, tries again by itself and shows the current state after the first successful read. | The wait grows from 2 to 60 seconds, and "Resync" reads at once. With old data no progress can be recorded. An expired token is renewed unnoticed; an ended session asks for a login; a lost permission hides the pizzas. | [ADR-0043](../adr/0043-secure-session-handling-in-the-api-and-the-spa.md), [ADR-0071](../adr/0071-polling-for-the-pending-order-feed.md) |
+| **UC4: Handle an Incompatible Plan** | LaPrizza Manager / Employee | Shows why the Active plan can no longer be executed, or why a chosen plan cannot be shown, and offers a new plan. | The Active plan is executed only in the active kitchen, with the resource version it was calculated with; the back end makes the same check. An older plan is shown only in its own versions. Who cannot generate plans is told to ask a Manager. | [ADR-0072](../adr/0072-replay-a-plan-in-its-own-versions.md) |
+| **UC5: Restore the View after a Reload** | LaPrizza Manager / Employee | Shows the same plan from the same camera position after the page is reloaded. | The plan is in the address and the camera position in the session storage of the tab, with the id of the kitchen and its layout version. All the data is read again. The playback starts from the beginning, in the demonstration mode. Nothing personal and no token is stored. | - |
+
+#### Flow Mapping
+
+| User Story | Use Case | Primary Actor | Flow Document (SAD) |
+| :--- | :--- | :--- | :--- |
+| **WEB10** | UC1: Open the Viewer with a Valid Session | LaPrizza Manager / Employee / Guest | [Role-Based Navigation](../flows/role-based-navigation/README.md), [Lifecycle of the Viewer](../flows/planning-viewer-integration/README.md#lifecycle-of-the-viewer-web10) |
+| **WEB10** | UC2: Follow the Pending Pizzas | LaPrizza Manager / Employee | [Pending Pizzas in the Viewer](../flows/planning-viewer-integration/README.md#pending-pizzas-in-the-viewer-web10) |
+| **WEB10** | UC3: Recover from a Connection or Session Failure | LaPrizza Manager / Employee | [Failure and Recovery](../flows/planning-viewer-integration/README.md#failure-and-recovery-web10), [Missing and Old Data](../flows/planning-viewer-integration/README.md#missing-and-old-data-in-the-viewer-web10) |
+| **WEB10** | UC4: Handle an Incompatible Plan | LaPrizza Manager / Employee | [Incompatible Plans and Replanning](../flows/planning-viewer-integration/README.md#incompatible-plans-and-replanning-web10) |
+| **WEB10** | UC5: Restore the View after a Reload | LaPrizza Manager / Employee | [Restore after a Reload](../flows/planning-viewer-integration/README.md#restore-after-a-reload-web10) |
+
 ### WEB11: Planning Data and Viewer Timeline Integration
 
 A Manager generates a preparation plan from the current queue and kitchen, reads its metrics and plays it in the 3D kitchen. The AI service calculates every time and assignment and the back end validates and stores the plan; the Web Application shows the values unchanged and never writes orders, executions or stock.
@@ -1133,7 +1199,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **UC1: Generate a Plan from the Current Queue** | LaPrizza Manager | Shows the waiting orders and the active kitchen, and generates a plan with the chosen method and horizon. | The back end reads the data again when it calculates. The plan is only PROPOSED. A repeated request never creates two plans. Orders left out are listed with their reason. |
 | **UC2: Read the Details and Metrics of a Plan** | LaPrizza Manager / Employee | Identifiers, versions, method, time origin, objective, tables, activities and diagnostics. | Values of the AI result, unchanged. Totals in the priority order of the objective. Offsets become clock times only through the plan origin. |
-| **UC3: Play a Plan in the 3D Kitchen** | LaPrizza Manager / Employee | Chooses a plan and plays it in the kitchen it was calculated with. | Blocked when the resources changed or the plan is invalid; a warning when the rules, the availability or its state changed. Checked every 15 seconds. Never replaced by the standalone simulation. |
+| **UC3: Play a Plan in the 3D Kitchen** | LaPrizza Manager / Employee | Chooses a plan and plays it in the kitchen it was calculated with. | Shown with the resources, the layout and the assembly line of its own versions; not shown when one of them does not exist, and blocked when the plan is invalid. A warning when the resources, the layout, the rules, the availability or its state changed. Checked every 15 seconds. The Active plan is not executed when the active kitchen or its resources are not the ones it was calculated with: the reason and a way to plan again are shown. Never replaced by the standalone simulation. |
 | **UC4: Simulate a Special Pizza** | LaPrizza Manager | Adds one synthetic pizza to the current work and plays the resulting plan. | Always marked as a simulation. Nothing is stored: no order, plan, execution or stock change. |
 
 #### Flow Mapping

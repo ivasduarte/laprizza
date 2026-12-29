@@ -34,6 +34,13 @@ test('getAssemblyLineErrorKey maps each API status to its translation key', () =
     'assemblyLine.errors.referenced'
   );
   assert.equal(
+    getAssemblyLineErrorKey({
+      status: 409,
+      code: 'ASSEMBLY_LINE_CONFIGURATION_UPDATE_CONFLICT',
+    }),
+    'assemblyLine.errors.conflict'
+  );
+  assert.equal(
     getAssemblyLineErrorKey({ status: 500 }),
     'assemblyLine.errors.default'
   );

@@ -5,6 +5,7 @@ export const planKeys = Object.freeze({
   list: ['preparation-plans', 'list'],
   plan: (id) => ['preparation-plans', 'plan', id],
   kitchen: (id) => ['preparation-plans', 'kitchen', id],
+  line: (id) => ['preparation-plans', 'assembly-line', id],
   menu: ['preparation-plans', 'special-pizza-menu'],
 });
 
@@ -22,6 +23,12 @@ export const plansApi = {
   getKitchen: (id, signal) =>
     api.get(
       `/kitchen-configurations/${encodeURIComponent(id)}`,
+      silent(signal)
+    ),
+  /** Assembly line of a plan whose kitchen has another one now (`kitchen:read`). */
+  getLine: (id, signal) =>
+    api.get(
+      `/assembly-line-configurations/${encodeURIComponent(id)}`,
       silent(signal)
     ),
   /** Pizzas and sizes that can be ordered now: the same ones that can be simulated. */

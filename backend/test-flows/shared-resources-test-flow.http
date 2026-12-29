@@ -8,6 +8,10 @@
 
 # Documentos partilhados (SYS04): todas as roles leem; só o ADMINISTRATOR grava e remove.
 # O admin@laprizza.pt é Administrator (seeder ou migração AA06).
+#
+# Pré-requisito: back end arrancado com `./dev-flows.sh` (ou `npm run dev:flows`), que usa a pasta shared-data do
+# projeto. Com `./dev.sh` vale a SHARED_DIR do .env; se for a pasta da VM (/srv/laprizza-shared), que não existe no
+# computador local, os 8 pedidos que gravam e leem ficheiros falham com 500 ou 404.
 
 ### ==========================================
 ### 1: AUTENTICAÇÃO E PREPARAÇÃO

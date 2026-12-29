@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useThree } from '@react-three/fiber';
-import {
-  MeshStandardMaterial,
-  RepeatWrapping,
-  SRGBColorSpace,
-  TextureLoader,
-} from 'three';
+import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
+import { textureCache } from './use-scene-textures.js';
 
 /**
  * Materials of the 3D objects (VIS04). The material of each object comes from the back
@@ -18,7 +14,8 @@ import {
  * - textures are only loaded when the JSON references them (1k JPGs from public/textures);
  * - each file is downloaded once and cached by URL (textureCache); the per-object copies
  *   needed for `repeat` share the same image source, so it is uploaded to the GPU once;
- * - materials and texture copies are disposed when the object leaves the scene;
+ * - materials and texture copies are disposed when the object leaves the scene, and the cached
+ *   textures when the last viewer leaves the page (useSceneTextures);
  * - while textures load, the object is drawn with its plain material (no empty frame).
  *
  * A texture that cannot be loaded never throws: the object keeps its plain material and a
@@ -53,26 +50,6 @@ function usePlainMaterial(spec, fallbackColor) {
   return material;
 }
 
-const textureLoader = new TextureLoader();
-
-/** url -> Promise<Texture | null>; a failed load is dropped so a later mount retries it. */
-const textureCache = new Map();
-
-function loadTexture(url) {
-  if (!textureCache.has(url)) {
-    const pending = textureLoader.loadAsync(url).catch((error) => {
-      textureCache.delete(url);
-      console.warn(
-        `[VIS04] Texture ${url} could not be loaded; using the plain material.`,
-        error
-      );
-      return null;
-    });
-    textureCache.set(url, pending);
-  }
-  return textureCache.get(url);
-}
-
 /**
  * Loads the maps of `spec` ({ slot: url }). Returns the loaded textures by slot, or null
  * while they load, when the spec has no textures or when any of them failed.
@@ -96,18 +73,20 @@ function useLoadedTextures(spec) {
     const entries = Object.entries(JSON.parse(key));
     if (entries.length === 0) return undefined;
     let cancelled = false;
-    Promise.all(entries.map(([, url]) => loadTexture(url))).then((textures) => {
-      if (cancelled) return;
-      const complete = textures.every(Boolean);
-      setLoaded({
-        key,
-        textures: complete
-          ? Object.fromEntries(
-              entries.map(([slot], index) => [slot, textures[index]])
-            )
-          : null,
-      });
-    });
+    Promise.all(entries.map(([, url]) => textureCache.load(url))).then(
+      (textures) => {
+        if (cancelled) return;
+        const complete = textures.every(Boolean);
+        setLoaded({
+          key,
+          textures: complete
+            ? Object.fromEntries(
+                entries.map(([slot], index) => [slot, textures[index]])
+              )
+            : null,
+        });
+      }
+    );
     return () => {
       cancelled = true;
     };

@@ -2,9 +2,9 @@ import { useTranslation } from 'react-i18next';
 import { planNotes } from './plan-model.js';
 
 /** What the plan on screen is (a preview, never the execution) and why it may be out of date. */
-export default function PlanNotes({ plan, kitchen }) {
+export default function PlanNotes({ plan, kitchen, line }) {
   const { t } = useTranslation();
-  const notes = planNotes(plan, kitchen);
+  const notes = planNotes(plan, kitchen, line);
   return (
     <div data-testid="plan-notes">
       <p className="entity-hint">{t('viewerPlan.preview')}</p>

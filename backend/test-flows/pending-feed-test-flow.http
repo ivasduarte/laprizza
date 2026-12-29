@@ -1,0 +1,135 @@
+@baseUrl = http://localhost:3000/api/v2
+@devPassword = LaPrizzaDev_013DI!
+
+# WEB10 (643, 644) - Fila de pizzas pendentes (GET /pizza-queue), como o viewer 3D a lê
+# - 401 sem sessão ou com um token inválido, 403 sem a permissão orders:queue:read;
+# - cada leitura devolve a fila completa, por ordem de chegada, com uma linha por pizza (workItemId);
+# - ler nunca altera a fila, e a resposta não tem dados do cliente.
+#
+# Pré-requisitos:
+# - servidor com `npm run dev:flows`; migração `npm run migrate:up`;
+# - seed AI01 (`npm run seed:ai01-demo`) e contas de desenvolvimento (`npm run seed:dev-users`, SEED_DEV_PASSWORD = @devPassword).
+# Pode ser corrido várias vezes: cria uma encomenda sem marcador, que fica na fila.
+
+@margherita = de01b000000000000000000b
+@sizeM = de01a0000000000000000002
+@feed = /pizza-queue?status=QUEUED,IN_PROGRESS
+
+### ==========================================
+### 1: AUTENTICAÇÃO
+### ==========================================
+
+### 1.1 Login do Employee
+# @name loginEmployee
+{{
+  exports.orderKey = require('crypto').randomUUID();
+}}
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "employee@laprizza.pt", "password": "{{devPassword}}" }
+?? status == 200
+
+### Variáveis
+@employeeToken = {{loginEmployee.accessToken}}
+
+### 1.2 Login do Customer
+# @name loginCustomer
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "customer@laprizza.pt", "password": "{{devPassword}}" }
+?? status == 200
+
+### Variáveis
+@customerToken = {{loginCustomer.accessToken}}
+
+### ==========================================
+### 2: LEITURAS RECUSADAS
+### ==========================================
+
+### 2.1 Sem sessão (401)
+GET {{baseUrl}}{{feed}}
+?? status == 401
+
+### 2.2 Token inválido (401)
+GET {{baseUrl}}{{feed}}
+Authorization: Bearer invalid-token
+?? status == 401
+
+### 2.3 Customer, sem a permissão (403)
+GET {{baseUrl}}{{feed}}
+Authorization: Bearer {{customerToken}}
+?? status == 403
+
+### 2.4 Estado desconhecido (400)
+GET {{baseUrl}}/pizza-queue?status=UNKNOWN
+Authorization: Bearer {{employeeToken}}
+?? status == 400
+
+### ==========================================
+### 3: UMA ENCOMENDA NOVA ENTRA NA FILA
+### ==========================================
+
+### 3.1 Fila antes da encomenda (200 OK)
+# @name feedBefore
+GET {{baseUrl}}{{feed}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+
+### 3.2 Um Guest encomenda 2 Margheritas M (201 Created)
+# @name newOrder
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Idempotency-Key: {{orderKey}}
+
+{
+  "delivery": { "type": "NON_TABLE" },
+  "items": [{ "kind": "PREDEFINED", "pizzaProductId": "{{margherita}}", "sizeId": "{{sizeM}}", "quantity": 2 }]
+}
+?? status == 201
+
+### 3.3 As 2 pizzas entram na fila, por ordem de chegada (200 OK)
+# @name feedAfter
+GET {{baseUrl}}{{feed}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js newOrder.order.pizzas.every(({ id }) => response.parsedBody.filter((row) => row.workItemId === id && row.status === 'QUEUED').length === 1) == true
+?? js new Set(response.parsedBody.map((row) => row.workItemId)).size === response.parsedBody.length == true
+?? js response.parsedBody.every((row, i, all) => i === 0 || all[i - 1].acceptanceSeq < row.acceptanceSeq) == true
+?? js response.parsedBody.every((row) => Boolean(row.item.pizza.name && row.item.size.name && row.enqueuedAt && row.order.id)) == true
+
+### 3.4 Sem dados do cliente (200 OK)
+GET {{baseUrl}}{{feed}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js /"(customerId|customer|email|phone|contact)"/.test(JSON.stringify(response.parsedBody)) == false
+
+### 3.5 Repetir a leitura dá a mesma fila (200 OK)
+GET {{baseUrl}}{{feed}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js JSON.stringify(response.parsedBody) === JSON.stringify(feedAfter) == true
+
+### ==========================================
+### 4: REPETIÇÕES NÃO CRIAM UMA SEGUNDA PIZZA (644)
+### ==========================================
+
+### 4.1 O Guest perde a resposta e repete a encomenda, com a mesma chave (200 OK)
+# @name repeatedOrder
+POST {{baseUrl}}/orders
+Content-Type: application/json
+Idempotency-Key: {{orderKey}}
+
+{
+  "delivery": { "type": "NON_TABLE" },
+  "items": [{ "kind": "PREDEFINED", "pizzaProductId": "{{margherita}}", "sizeId": "{{sizeM}}", "quantity": 2 }]
+}
+?? status == 200
+?? js response.parsedBody.order.id === newOrder.order.id == true
+
+### 4.2 A fila tem as mesmas pizzas, com os mesmos IDs e a mesma ordem (200 OK)
+GET {{baseUrl}}{{feed}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js JSON.stringify(response.parsedBody.map((row) => [row.workItemId, row.acceptanceSeq])) === JSON.stringify(feedAfter.map((row) => [row.workItemId, row.acceptanceSeq])) == true

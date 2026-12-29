@@ -66,12 +66,12 @@ stateDiagram-v2
 | Demonstration | The standalone simulation, or a plan given to the viewer | Nothing |
 | Operational | The Active plan, loaded when the mode starts and when another plan becomes active | Only the transitions that the user confirms in the operational panel ([UC8 - Record the Progress of a Pizza](../customer-orders/record-progress.md)) |
 
-- The operational mode needs an Active plan made for the kitchen on screen and a kitchen with an assembly line (`unavailability`).
+- The operational mode needs an Active plan made for the active kitchen configuration and its current resources, and an assembly line (`unavailability`). When the plan no longer fits, it is blocked and a new plan is offered ([Incompatible plans and replanning](../planning-viewer-integration/README.md#incompatible-plans-and-replanning-web10)).
 - A transition can be confirmed only while the Active plan is on screen at 1× and not paused (`reportingBlock`). A plan that finished playing does not block it, because the real work may be late.
 - The simulation buttons are not shown in the operational mode, and simulated pizzas never appear in its panel. Each mode has its own playback.
 - The events of the viewer are never sent to the back end: the animation does not prove that a pizza was made.
 - Leaving or reloading the page returns to demonstration.
-- Tests: `operational-mode.test.js` and `e2e/bck17-operational-mode.spec.js`.
+- Tests: `operational-mode.test.js`, `e2e/bck17-operational-mode.spec.js` and `e2e/web10-incompatible-plan.spec.js`.
 
 ## Playback modes
 

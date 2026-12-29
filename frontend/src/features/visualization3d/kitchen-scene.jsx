@@ -1,4 +1,12 @@
-import { Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, useGLTF } from '@react-three/drei';
@@ -16,6 +24,7 @@ import { Surface, WithMaterial } from './scene-materials.jsx';
 import LightingControls from './lighting-controls.jsx';
 import { DEFAULT_LIGHTING } from './lighting-defaults.js';
 import CameraControls from './camera-controls.jsx';
+import { cameraViewKey } from './camera-memory.js';
 import {
   CAMERA_BLOCKER,
   CAMERA_FOV,
@@ -30,11 +39,13 @@ import SceneEnvironment from './scene-environment.jsx';
 import { HighlightBox, InfoCard, Selectable } from './scene-selection.jsx';
 import { boxOf } from './selection-box.js';
 import {
+  ViewerContextLost,
   ViewerHelp,
   ViewerLoading,
   ViewerObjectList,
   ViewerToolbar,
 } from './viewer-overlays.jsx';
+import { holdPlayback, watchContext } from './context-loss.js';
 import { useFullscreen } from './use-fullscreen.js';
 import { lineElementIds, stationDetails } from './station-details.js';
 import ViewerMinimap from './viewer-minimap.jsx';
@@ -419,6 +430,25 @@ function InvalidateOn({ value }) {
   return null;
 }
 
+/** Tells when the WebGL context is lost and restored, and draws again (WEB10). */
+function ContextWatch({ onLost, onRestored }) {
+  const canvas = useThree((state) => state.gl.domElement);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(
+    () =>
+      watchContext(canvas, {
+        onLost,
+        onRestored: () => {
+          onRestored();
+          // The frame loop runs on demand: without a request nothing is drawn again.
+          invalidate();
+        },
+      }),
+    [canvas, invalidate, onLost, onRestored]
+  );
+  return null;
+}
+
 export default function KitchenScene({
   config,
   assemblyLine,
@@ -431,6 +461,20 @@ export default function KitchenScene({
   const labelFor = useElementLabel();
   const containerRef = useRef(null);
   const keysId = useId();
+
+  // WEB10: `canvasRun` replaces the canvas; `restores` renders again what was drawn only once.
+  const [contextLost, setContextLost] = useState(false);
+  const [canvasRun, setCanvasRun] = useState(0);
+  const [restores, setRestores] = useState(0);
+  const onContextLost = useCallback(() => setContextLost(true), []);
+  const onContextRestored = useCallback(() => {
+    setContextLost(false);
+    setRestores((count) => count + 1);
+  }, []);
+  useEffect(
+    () => (contextLost && playback ? holdPlayback(playback) : undefined),
+    [contextLost, playback]
+  );
 
   // VIS06: light settings edited through the lil-gui panel.
   const [lighting, setLighting] = useState(DEFAULT_LIGHTING);
@@ -647,6 +691,7 @@ export default function KitchenScene({
         {t('kitchenConfig.viewer.keys')}
       </p>
       <Canvas
+        key={canvasRun}
         shadows
         frameloop="demand"
         dpr={settings.dpr}
@@ -671,6 +716,7 @@ export default function KitchenScene({
         {/* Distant fog: depth on large kitchens, matching the background gradient */}
         <fog attach="fog" args={[FOG_COLOR, far * 0.7, far * 1.4]} />
         <InvalidateOn value={lighting} />
+        <ContextWatch onLost={onContextLost} onRestored={onContextRestored} />
 
         {/* VIS05: fixed scene lighting */}
         <SceneLighting
@@ -680,12 +726,13 @@ export default function KitchenScene({
           lineFocus={lineFocus}
           lighting={lighting}
         />
-        {settings.environment && <SceneEnvironment />}
+        {settings.environment && <SceneEnvironment key={restores} />}
 
         {/* VIS07: left drag pans, right drag orbits, wheel dollies (limited to the kitchen) */}
         <CameraControls
           ref={cameraControlsRef}
           setup={cameraSetup}
+          viewKey={cameraViewKey(config)}
           onPoseChange={onPoseChange}
         />
         {qualityChoice === Quality.AUTO && (
@@ -838,6 +885,15 @@ export default function KitchenScene({
       )}
 
       <ViewerLoading />
+
+      {contextLost && (
+        <ViewerContextLost
+          onReload={() => {
+            setContextLost(false);
+            setCanvasRun((count) => count + 1);
+          }}
+        />
+      )}
 
       {/* VIS06: lighting controls (lil-gui). Hidden by default, opened from the toolbar. */}
       <LightingControls onChange={setLighting} visible={panels.lighting} />

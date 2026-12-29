@@ -2,7 +2,7 @@
 
 This section describes the architecture through the views listed below, chosen to answer the concerns of stakeholders mentioned in 1.2 and 1.3. Technologies are shown only in the [Level 2 Physical View](#level-2-physical-view); the other views describe responsibilities, structure and interactions independently of the technology used.
 
-The structural diagrams use the UML interface notation: a small circle (lollipop) joined by a solid line to an element is an interface **provided** by that element, with the interface name on the line; a dotted arrow from an element to a circle means that element **requires** (uses) the interface. The Level 2 Process View (sequence diagram) and the Level 3 Development Views (code dependencies) keep their own notation.
+The structural diagrams use the UML interface notation: a small circle (lollipop) joined by a solid line to an element is an interface **provided** by that element, with the interface name on the line; a dotted arrow from an element to a circle means that element **requires** (uses) the interface. The views written in PlantUML draw the same notation as ball-and-socket: the circle is the provided interface and the half circle that receives it is the required one. The Level 2 Process View (sequence diagram) and the Level 3 Development Views (code dependencies) keep their own notation.
 
 These views are:
 
@@ -497,61 +497,62 @@ The feature modules are shown as one component because they all relate to the ot
 
 This view shows the components of the Web Application, including the 3D kitchen viewer, and how they relate to the other containers.
 
-```mermaid
-flowchart TB
-    user(["<b>System User</b><br/>[Person]"])
+```plantuml
+@startuml
+title LaPrizza - Level 3 Logical View (C4 Component) - Web Application
+!pragma layout smetana
+skinparam componentStyle rectangle
 
-    subgraph spa["Web Application [Container]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
-        iUI@{ shape: sm-circ }
-        shell["<b>App Shell & Navigation</b><br/>[Component]<br/>Layout, menu and routes built<br/>from the page catalogue."]
-        iGuard@{ shape: sm-circ }
-        iPages@{ shape: sm-circ }
-        guard["<b>Session & Route Guard</b><br/>[Component]<br/>Session, refresh, permissions<br/>and protected routes."]
-        pages["<b>Feature Pages</b><br/>[Component]<br/>Lists, forms, details<br/>and the AI page."]
-        iViewer@{ shape: sm-circ }
-        iCommon@{ shape: sm-circ }
-        viewer["<b>3D Kitchen Viewer</b><br/>[Component]<br/>3D scene of the active kitchen."]
-        common["<b>Shared UI</b><br/>[Component]<br/>Translations, validation,<br/>toasts and confirmations."]
-        iClient@{ shape: sm-circ }
-        client["<b>API Client</b><br/>[Component]<br/>Only access to the back end."]
-    end
+actor "System User\n[Person]" as user
 
-    iApi@{ shape: sm-circ }
-    iAssets@{ shape: sm-circ }
-    backend["<b>Back-End Application</b><br/>[Container]"]
-    assets["<b>Asset Host</b><br/>[External System]"]
+rectangle "Web Application [Container]" {
+    component "App Shell & Navigation\n[Component]" as shell
+    component "Session & Route Guard\n[Component]" as guard
+    component "Feature Pages\n[Component]" as pages
+    component "3D Kitchen Viewer\n[Component]" as viewer
+    component "Pending Pizza Feed\n[Component]" as feed
+    component "Shared UI\n[Component]" as common
+    component "API Client\n[Component]" as client
 
-    user -.-> iUI
-    iUI ---|"User Interface"| shell
-    shell -.-> iGuard
-    shell -.-> iPages
-    iGuard ---|"Route Protection"| guard
-    iPages ---|"Pages"| pages
-    pages -.->|"visualization page"| iViewer
-    pages -.-> iCommon
-    iViewer ---|"3D Scene"| viewer
-    iCommon ---|"Shared Widgets"| common
-    pages -.-> iClient
-    viewer -.-> iClient
-    guard -.->|"/auth"| iClient
-    iClient ---|"API Calls"| client
-    client -.->|"/api/v2"| iApi
-    viewer -.-> iAssets
-    iApi ---|"Back-End API"| backend
-    iAssets ---|"Asset Delivery"| assets
+    interface " " as iGuard
+    interface " " as iPages
+    interface " " as iViewer
+    interface " " as iFeed
+    interface " " as iCommon
+    interface " " as iClient
+}
 
-    classDef person fill:#08427b,stroke:#073b6f,color:#fff
-    classDef container fill:#438dd5,stroke:#3c7fc0,color:#fff
-    classDef component fill:#85bbf0,stroke:#5d9fd8,color:#000
-    classDef external fill:#999999,stroke:#8a8a8a,color:#fff
-    classDef iface fill:#ffffff,stroke:#444444,stroke-width:2px
+component "Back-End Application\n[Container]" as backend
+component "Asset Host\n[External System]" as assets
+interface " " as iUI
+interface " " as iApi
+interface " " as iAssets
 
-    class user person
-    class backend container
-    class assets external
-    class shell,guard,pages,viewer,client,common component
-    class iUI,iGuard,iPages,iViewer,iCommon,iClient,iApi,iAssets iface
-    style spa fill:none,stroke:#888,stroke-dasharray:5 5
+user --( iUI
+iUI -- shell : User Interface
+shell --( iGuard
+iGuard -- guard : Route Protection
+shell --( iPages
+iPages -- pages : Pages
+pages --( iViewer
+iViewer -- viewer : 3D Scene
+pages --( iFeed
+viewer --( iFeed
+iFeed -- feed : Pending Pizzas
+pages --( iCommon
+viewer --( iCommon
+feed --( iCommon
+iCommon -- common : Shared Widgets
+guard --( iClient
+pages --( iClient
+viewer --( iClient
+feed --( iClient
+iClient -- client : API Calls
+client --( iApi
+iApi -- backend : Back-End API
+viewer --( iAssets
+iAssets -- assets : Asset Delivery
+@enduml
 ```
 
 #### Element Catalogue
@@ -561,7 +562,8 @@ flowchart TB
 | App Shell & Navigation | Component       | Starts the application (request cache, session, translations, theme) and builds the menu and the routes from the page catalogue, where every page is declared once with its path, label, whether it needs a session, the permission it needs and how it is loaded; each page is loaded only when opened ([ADR-0054](../adr/0054-permission-driven-navigation-in-the-web-application.md)) |
 | Session & Route Guard  | Component       | Keeps the session, refreshes the access token, exposes the permissions of the session to the pages and blocks the pages the user may not open ([ADR-0043](../adr/0043-secure-session-handling-in-the-api-and-the-spa.md)) |
 | Feature Pages          | Component       | One component per page: lists, forms, details and the AI page (WEB07) |
-| 3D Kitchen Viewer      | Component       | Fetches the active kitchen configuration and its assembly line, and renders them with lighting, shadows, textures and camera controls (VIS02-VIS07) ([ADR-0039](../adr/0039-adoption-of-r3f-for-3d-module-integration.md), [ADR-0044](../adr/0044-scene-lighting-setup.md), [ADR-0045](../adr/0045-lighting-controls-with-lil-gui.md), [ADR-0050](../adr/0050-perspective-camera-controls-with-limits-derived-from-the-kitchen.md)) |
+| 3D Kitchen Viewer      | Component       | Fetches the active kitchen configuration, or the one of the chosen plan in the versions it was calculated with, and its assembly line; renders them with lighting, shadows, textures and camera controls (VIS02-VIS07); plays the plan (VIS08) and holds the operational mode, which records the progress of the pizzas (BCK17) and stops when the Active plan does not fit the active kitchen, and keeps the camera position for the tab (WEB10) ([ADR-0039](../adr/0039-adoption-of-r3f-for-3d-module-integration.md), [ADR-0044](../adr/0044-scene-lighting-setup.md), [ADR-0045](../adr/0045-lighting-controls-with-lil-gui.md), [ADR-0050](../adr/0050-perspective-camera-controls-with-limits-derived-from-the-kitchen.md)) |
+| Pending Pizza Feed     | Component       | Reads the pizzas in preparation or still to start with one shared request, keeps one row per pizza, tries again after a failure and tells whether the data is current (WEB10) ([ADR-0071](../adr/0071-polling-for-the-pending-order-feed.md)) |
 | API Client             | Component       | The only way to the back end: base URL `/api/v2`, timeouts, error normalization, request cache and calls generated from the API contract ([ADR-0010](../adr/0010-generate-dynamic-http-client-with-orval.md)) |
 | Shared UI              | Component       | Translations (EN/PT, [ADR-0019](../adr/0019-internationalization-of-the-web-application-%28english-and-portuguese%29.md)), client-side form checks, toasts, confirmation dialogs and common widgets ([ADR-0055](../adr/0055-ui-consistency-and-input-validation-after-the-sprint-2-review.md)) |
 | Back-End Application   | Container       | External to this view; API |
@@ -574,9 +576,10 @@ flowchart TB
 | User Interface   | App Shell & Navigation | System User                                         | Menu, routes and pages |
 | Route Protection | Session & Route Guard  | App Shell & Navigation                              | Access rule of each route, from the page catalogue |
 | Pages            | Feature Pages          | App Shell & Navigation                              | The page of each route, loaded when opened |
-| 3D Scene         | 3D Kitchen Viewer      | Feature Pages (visualization page)                  | The 3D scene of the active kitchen |
-| Shared Widgets   | Shared UI              | Feature Pages                                       | Translations, form checks, toasts and confirmations |
-| API Calls        | API Client             | Feature Pages, 3D Kitchen Viewer, Session & Route Guard | Generated calls and API modules (`/auth` for the guard) |
+| 3D Scene         | 3D Kitchen Viewer      | Feature Pages (visualization and kitchen configuration pages) | The 3D scene of the active kitchen, or of the kitchen of a plan |
+| Pending Pizzas   | Pending Pizza Feed     | Feature Pages (visualization page), 3D Kitchen Viewer (operational mode) | Pizzas, state of the connection, time of the last successful read and "Resync" |
+| Shared Widgets   | Shared UI              | Feature Pages, 3D Kitchen Viewer, Pending Pizza Feed | Translations, form checks, toasts and confirmations |
+| API Calls        | API Client             | Feature Pages, 3D Kitchen Viewer, Pending Pizza Feed, Session & Route Guard | Generated calls and API modules (`/auth` for the guard) |
 | Back-End API     | Back-End Application   | API Client                                          | Every call of the Web Application, including the 3D viewer, under `/api/v2` |
 | Asset Delivery   | Asset Host             | 3D Kitchen Viewer                                   | Models and textures referenced by URL/URI ([ADR-0026](../adr/0026-asset-references-strategy.md)) |
 
@@ -727,48 +730,53 @@ flowchart LR
 
 This view shows how the code of the Web Application is decomposed into modules and which module may use which. The pages are organized by feature ([ADR-0007](../adr/0007-web-application-%28spa%29-technology-and-structure.md)); the dependencies below are the ones found in the imports of the code.
 
-```mermaid
-flowchart LR
-    subgraph web["Web Application [Container]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
-        subgraph entry["<b>entry</b> [Module]"]
-            Boot["<b>Bootstrap & Routes</b><br/>[Element]<br/>Starts the providers and<br/>builds the routes."]
-        end
-        subgraph features["<b>features</b> [Module]"]
-            Registry["<b>Feature Registry</b><br/>[Element]<br/>Path, permission and lazy<br/>loader of every page."]
-            Pages["<b>Feature Folders</b><br/>[Element]<br/>Page, form, detail, API module<br/>and error mapping of each page."]
-            Viewer["<b>3D Viewer</b><br/>[Element]<br/>3D scene of the active kitchen."]
-        end
-        subgraph shared["<b>shared</b> [Module]"]
-            Http["<b>HTTP Client</b><br/>[Element]<br/>Base URL, timeouts, errors<br/>and the request cache."]
-            Auth["<b>Session & Guard</b><br/>[Element]<br/>Session, refresh, permissions<br/>and the route guard."]
-            Ui["<b>UI, Forms & Feedback</b><br/>[Element]<br/>Layout, widgets, validation,<br/>toasts and translations."]
-        end
-        subgraph api["<b>api</b> [Module]"]
-            Generated["<b>Generated Client</b><br/>[Element]<br/>Calls and types generated<br/>from the API contract."]
-            Mutator["<b>Client Adapter</b><br/>[Element]<br/>Sends the generated calls<br/>through the HTTP Client."]
-        end
-    end
+```plantuml
+@startuml
+title LaPrizza - Level 3 Development View - Web Application
+!pragma layout smetana
+left to right direction
+skinparam componentStyle rectangle
 
-    entry -.->|"imports"| Registry
-    entry -.->|"imports"| shared
-    Registry -.->|"lazy import"| Pages
-    Registry -.->|"lazy import"| Viewer
-    Pages -.->|"imports"| shared
-    Pages -.->|"imports"| Generated
-    Pages -.->|"imports (exceptions)"| Pages
-    Viewer -.->|"imports"| shared
-    Generated -.->|"imports"| Mutator
-    Mutator -.->|"imports"| Http
-    Ui -.->|"imports (menu, breadcrumbs)"| Registry
+package "Web Application [Container]" {
+    package "entry [Module]" as entry {
+        component "Bootstrap & Routes\n[Element]" as Boot
+    }
+    package "features [Module]" as features {
+        component "Feature Registry\n[Element]" as Registry
+        component "Feature Folders\n[Element]" as Pages
+        [3D Viewer\n<<Element>>] as Viewer
+    }
+    package "shared [Module]" as shared {
+        component "HTTP Client\n[Element]" as Http
+        component "Session & Guard\n[Element]" as Auth
+        component "UI, Forms & Feedback\n[Element]" as Ui
+    }
+    package "api [Module]" as api {
+        component "Generated Client\n[Element]" as Generated
+        component "Client Adapter\n[Element]" as Mutator
+    }
+}
 
-    classDef component fill:#85bbf0,stroke:#5d9fd8,color:#000
-
-    class Boot,Registry,Pages,Viewer,Http,Auth,Ui,Generated,Mutator component
-    style web fill:none,stroke:#888,stroke-dasharray:5 5
-    style entry fill:none,stroke:#888,stroke-dasharray:5 5
-    style features fill:none,stroke:#888,stroke-dasharray:5 5
-    style shared fill:none,stroke:#888,stroke-dasharray:5 5
-    style api fill:none,stroke:#888,stroke-dasharray:5 5
+Boot ..> Registry : <<import>>
+Boot ..> Http : <<import>>
+Boot ..> Auth : <<import>>
+Boot ..> Ui : <<import>>
+Registry ..> Pages : <<lazy import>>
+Registry ..> Viewer : <<lazy import>>
+Pages ..> Http : <<import>>
+Pages ..> Auth : <<import>>
+Pages ..> Ui : <<import>>
+Pages ..> Generated : <<import>>
+Pages ..> Viewer : <<import>>
+Viewer ..> Pages : <<import>>
+Viewer ..> Http : <<import>>
+Viewer ..> Auth : <<import>>
+Viewer ..> Ui : <<import>>
+Viewer ..> Generated : <<import>>
+Generated ..> Mutator : <<import>>
+Mutator ..> Http : <<import>>
+Ui ..> Registry : <<import>>\n(menu, breadcrumbs)
+@enduml
 ```
 
 #### Element Catalogue
@@ -778,9 +786,9 @@ flowchart LR
 | **entry**    |                      | Starting point of the Web Application |
 |              | Bootstrap & Routes   | Starts the request cache, the session, the translations and the theme, and builds one route per page of the Feature Registry, each one behind the route guard |
 | **features** |                      | One folder per page, plus the registry |
-|              | Feature Registry     | Declares the 23 pages (path, label, whether a session is needed, permission and lazy loader) and builds the menu from them ([ADR-0054](../adr/0054-permission-driven-navigation-in-the-web-application.md)) |
+|              | Feature Registry     | Declares the 28 pages (path, label, whether a session is needed, permission and lazy loader) and builds the menu from them ([ADR-0054](../adr/0054-permission-driven-navigation-in-the-web-application.md)) |
 |              | Feature Folders      | One folder per page with its page, form, detail, API module and error mapping; the AI page (WEB07) has its own sub-folders for forecasts, suppliers, planning, runs and the parts they share |
-|              | 3D Viewer            | Scene, lighting, controls, camera, models and textures of the kitchen, and the viewer that fetches the active configuration (VIS02-VIS07) |
+|              | 3D Viewer            | Scene, lighting, controls, camera, models and textures of the kitchen, the playback of a plan (VIS08), the choice of the plan (WEB11) and the operational mode (BCK17, WEB10). Its integration component, `KitchenViewer`, is in the kitchen configuration folder |
 | **shared**   |                      | Code used by every feature; holds no page |
 |              | HTTP Client          | Base URL `/api/v2`, timeouts, normalized API errors, the request cache and its invalidation |
 |              | Session & Guard      | Session store, token refresh, permissions of the session, route guard, and the helpers of external login and account activation |
@@ -800,9 +808,17 @@ flowchart LR
 | From (feature)              | To (feature)                | What is reused |
 | :-------------------------- | :-------------------------- | :------------- |
 | Kitchen configuration       | Assembly line configuration | API module, section and picker of the assembly line |
-| Assembly line configuration | Kitchen configuration       | Configuration form |
-| Kitchen configuration       | 3D Viewer                   | The kitchen scene, rendered by the viewer |
-| 3D Viewer                   | Kitchen configuration       | The viewer, embedded by the visualization page |
+| Assembly line configuration | Kitchen configuration       | Configuration form and layout details |
+| Kitchen configuration       | 3D Viewer                   | Kitchen scene, playback, versions of the plan, operational mode, walls and textures, used by `KitchenViewer` and the form |
+| Kitchen configuration       | AI                          | Number and date formats |
+| 3D Viewer                   | Kitchen configuration       | `KitchenViewer`, embedded by the visualization page, and the floor plan |
+| 3D Viewer                   | Orders                      | Pending pizza feed, progress of a pizza and formats |
+| 3D Viewer                   | AI                          | Details and metrics of a plan |
+| AI                          | Orders                      | Pizzas of the queue, for the inputs of a plan |
+| Orders                      | Catalogue, Products         | Pictures of the pizzas and product references |
+| Home                        | Catalogue, Pizza quiz, Products, Stock, Users | Parts shown in the home page |
+| Pizza quiz                  | Catalogue, Products         | Menu cards and product references |
+| Predefined pizzas           | Products                    | Product references |
 | Products                    | Product size configurations | Size configurations shown in the product page |
 | Product size configurations | Products                    | Product references and error mapping |
 | Catalogue                   | Products                    | Product references |
@@ -934,6 +950,17 @@ These flows run in the browser, inside the Web Application: the 3D Kitchen Viewe
 
 The rules, the lighting and camera parameters and the element catalogues are in the READMEs of [Assembly Line](../flows/assembly-line/README.md), [Textures and Materials](../flows/textures-and-materials/README.md), [Scene Lighting](../flows/scene-lighting/README.md) and [Camera Interaction](../flows/camera-interaction/README.md).
 
+The page of the viewer joins the plan, the pending pizzas and the session:
+
+| Use Case | Interaction | Containers involved | ADRs |
+| :------- | :---------- | :------------------ | :--- |
+| [WEB11 UC1-UC4 - Planning Data in the Viewer](../flows/planning-viewer-integration/README.md#from-the-queue-to-the-3d-kitchen) | The Manager generates a plan from the queue and plays it in the 3D kitchen, or plays a special pizza that is never stored | Web Application, Back-End Application, AI Scheduling Module | [ADR-0072](../adr/0072-replay-a-plan-in-its-own-versions.md) |
+| [WEB10 UC1 - Open the Viewer with a Valid Session](../flows/planning-viewer-integration/README.md#lifecycle-of-the-viewer-web10) | The route guard checks the session and `kitchen:read`; leaving the page cancels the requests and releases the scene | Web Application, Back-End Application | [ADR-0054](../adr/0054-permission-driven-navigation-in-the-web-application.md) |
+| [WEB10 UC2 - Follow the Pending Pizzas](../flows/planning-viewer-integration/README.md#pending-pizzas-in-the-viewer-web10) | The page reads the queue every 10 s with one shared request and keeps one row per pizza | Web Application, Back-End Application | [ADR-0071](../adr/0071-polling-for-the-pending-order-feed.md) |
+| [WEB10 UC3 - Recover from a Connection or Session Failure](../flows/planning-viewer-integration/README.md#failure-and-recovery-web10) | The last pizzas stay with a warning, the recording is blocked and the read is repeated with a growing wait; an expired token is renewed and an ended session asks for a login | Web Application, Back-End Application | [ADR-0043](../adr/0043-secure-session-handling-in-the-api-and-the-spa.md), [ADR-0071](../adr/0071-polling-for-the-pending-order-feed.md) |
+| [WEB10 UC4 - Handle an Incompatible Plan](../flows/planning-viewer-integration/README.md#incompatible-plans-and-replanning-web10) | The Active plan is compared with the active kitchen and its resource version; when they differ the execution stops, with the reason and a way to plan again | Web Application, Back-End Application | [ADR-0072](../adr/0072-replay-a-plan-in-its-own-versions.md) |
+| [WEB10 UC5 - Restore the View after a Reload](../flows/planning-viewer-integration/README.md#restore-after-a-reload-web10) | The plan comes from the address and the camera position from the session storage; the plan, the kitchen and the queue are read again | Web Application, Back-End Application | - |
+
 #### AI Planning Flows
 
 All the use cases below involve the Web Application, the Back-End Application and the Database; UC9 also involves the AI Scheduling Module.
@@ -1037,6 +1064,7 @@ The error contract and the shared components are in the [User Feedback and Valid
 | Consistency and availability of the active configuration | Two Managers activate different kitchen configurations at the same time, a Manager tries to delete the active configuration, or no configuration is active: there is never more than one active configuration, the active one cannot be deleted, and a missing active configuration is reported explicitly (404) instead of being hidden | At most one active configuration enforced by the database, with ordered updates that deactivate the previous configuration and activate the new one, restoring the previous one if the second step fails; a concurrent activation answers 409 ([ADR-0028](../adr/0028-atomic-activation-strategy.md)); deletion of the active configuration is rejected and edits are validated again ([ADR-0029](../adr/0029-rules-for-editing-and-deleting-the-active-configuration.md)); dedicated endpoint with a strict 404 and no fallback layout ([ADR-0030](../adr/0030-active-configuration-endpoint-and-no-fallback-policy.md)); the viewer is reloaded after an activation ([ADR-0032](../adr/0032-viewer-reload-mechanism-in-the-frontend.md)) | Sprint 2 (WEB06) |
 | Validation of imported content | A Manager imports a file that is not valid, does not follow the expected structure or breaks a physical rule (for example duplicated equipment ids): it is rejected with the exact property paths and nothing is stored | File read and parsed in the browser ([ADR-0031](../adr/0031-import-approach.md)); schema validation of the structure, with path-based errors, plus domain rules for the business invariants ([ADR-0027](../adr/0027-content-validation-strategy.md)); configuration stored as one free-form document, so its structure is guaranteed by the domain validation, not by the persistence ([ADR-0025](../adr/0025-strorage-model-of-kitchen-configurations.md)) | Sprint 2 (WEB06) |
 | Load time of the 3D viewer | The 3D viewer loads the active kitchen layout: it needs one request to the Back-End Application and fetches its assets directly | Self-contained configuration with URL/URI asset references, without secondary requests to the Back-End Application ([ADR-0026](../adr/0026-asset-references-strategy.md)); configuration read as a single document ([ADR-0025](../adr/0025-strorage-model-of-kitchen-configurations.md)) | Sprint 2 (WEB06); not measured |
+| Currency and recovery of the viewer data | The API stops answering, the network fails or the session ends while the 3D page is open: old data is never shown as current, nothing is recorded with it, and the page shows the current state after the first successful read, without a repeated pizza and without a reload | Each read brings the complete queue, with one row per pizza id; the data is live for 30 s after a successful read; the wait after failures grows up to 60 s with a random part ([ADR-0071](../adr/0071-polling-for-the-pending-order-feed.md)); the token is renewed by the API Client ([ADR-0043](../adr/0043-secure-session-handling-in-the-api-and-the-spa.md)); the back end checks the plan again on every start and cooking | Sprint 3 (WEB10); covered by end-to-end tests with a simulated back end |
 
 **Trade-offs and limitations**
 
@@ -1046,4 +1074,7 @@ The error contract and the shared components are in the [User Feedback and Valid
 - **No multi-document transactions:** the database runs as a single standalone server (in production, the DEI server shared with staging), so multi-document transactions are not available. The activation of a kitchen configuration and the AA06/AA07 operations use ordered conditional updates with compensation instead ([ADR-0028](../adr/0028-atomic-activation-strategy.md), [ADR-0051](../adr/0051-administrator-role-role-change-records-and-activation-invitations.md), [ADR-0052](../adr/0052-account-activation-method-session-and-oidc-transaction.md)). A failure between two updates is undone by the compensation, but a reader can briefly see the intermediate state (no configuration active).
 - **Duplicated asset URLs:** self-contained URL/URIs keep the viewer fast and the back end simple, but the same URL is repeated in several configurations and a changed URL must be updated by hand ([ADR-0026](../adr/0026-asset-references-strategy.md)).
 - **New 3D properties:** the configuration is stored as a free-form document and validated by the schema in the domain, so a property required by the viewer needs a schema update, not a database migration ([ADR-0025](../adr/0025-strorage-model-of-kitchen-configurations.md)).
+- **Polling vs push:** the pending pizzas are read every 10 s, which needs no change in the back end or the proxy and recovers by itself; the cost is a delay of up to 10 s and requests without news ([ADR-0071](../adr/0071-polling-for-the-pending-order-feed.md)).
+- **View state in the browser:** the camera position is kept in the session storage of the tab and the plan in the address, so no endpoint is needed; the cost is that neither follows the user to another browser.
+- **Queue limit:** one answer has 500 pizzas at most. Above that the page says that the list may be incomplete.
 - **Viewer reload:** reloading the viewer gives a clean 3D scene after an activation or an edit of the active configuration, at the cost of a brief loading flicker ([ADR-0032](../adr/0032-viewer-reload-mechanism-in-the-frontend.md)).

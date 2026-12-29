@@ -227,8 +227,27 @@ export const web11Messages = {
       notFound: 'This plan does not exist.',
       refreshFailed:
         'It was not possible to check whether this plan is still up to date. It may have changed. Trying again shortly.',
+      lastChecked: 'Last checked: {{time}}.',
+      sceneOutdated:
+        'The active kitchen changed after it was loaded here: this is not the current one.',
+      loadCurrent: 'Load the current kitchen',
       kitchenUnavailable:
         'The kitchen configuration of this plan could not be loaded, so it cannot be played.',
+      kitchenGone:
+        'The kitchen configuration of this plan no longer exists, so it cannot be played.',
+      versionUnavailable: {
+        unknown:
+          'This plan does not say which version of "{{name}}" it was calculated with, so it is not shown.',
+        resources:
+          'This plan was calculated with version {{version}} of the resources of "{{name}}", which is not available. It is not shown with other resources.',
+        layout:
+          'This plan was calculated with version {{version}} of the layout of "{{name}}", which is not available. It is not shown in another layout.',
+        line: 'This plan was calculated with version {{version}} of the assembly line of "{{name}}", which is not available. It is not shown with another one.',
+      },
+      replan: {
+        action: 'Generate a new plan',
+        askManager: 'Ask a manager to generate and activate a new plan.',
+      },
       moreProblems_one: '(and {{count}} more problem)',
       moreProblems_other: '(and {{count}} more problems)',
       notes: {
@@ -236,6 +255,12 @@ export const web11Messages = {
         expired: 'Its time to be confirmed ended.',
         kitchenNotActive:
           'Its kitchen configuration is no longer the active one.',
+        resourcesChanged:
+          'The kitchen resources changed. The plan is shown with the resources it was calculated with.',
+        layoutChanged:
+          'The kitchen layout or its assembly line changed. The plan is shown in the layout it was calculated with.',
+        layoutUnknown:
+          'This plan does not say which layout it was calculated with, so it is shown in the current one.',
         rulesChanged: 'The preparation time rules changed.',
         availabilityChanged: 'The availability of employees or ovens changed.',
       },
@@ -509,14 +534,39 @@ export const web11Messages = {
       notFound: 'Este plano não existe.',
       refreshFailed:
         'Não foi possível verificar se este plano continua atualizado. Pode ter mudado. Nova tentativa dentro de momentos.',
+      lastChecked: 'Última verificação: {{time}}.',
+      sceneOutdated:
+        'A cozinha ativa mudou depois de ser carregada aqui: esta não é a atual.',
+      loadCurrent: 'Carregar a cozinha atual',
       kitchenUnavailable:
         'Não foi possível carregar a configuração de cozinha deste plano, por isso não pode ser reproduzido.',
+      kitchenGone:
+        'A configuração de cozinha deste plano já não existe, por isso não pode ser reproduzido.',
+      versionUnavailable: {
+        unknown:
+          'Este plano não indica com que versão de "{{name}}" foi calculado, por isso não é mostrado.',
+        resources:
+          'Este plano foi calculado com a versão {{version}} dos recursos de "{{name}}", que não está disponível. Não é mostrado com outros recursos.',
+        layout:
+          'Este plano foi calculado com a versão {{version}} do layout de "{{name}}", que não está disponível. Não é mostrado noutro layout.',
+        line: 'Este plano foi calculado com a versão {{version}} da linha de montagem de "{{name}}", que não está disponível. Não é mostrado com outra.',
+      },
+      replan: {
+        action: 'Gerar um novo plano',
+        askManager: 'Peça a um gestor para gerar e ativar um novo plano.',
+      },
       moreProblems_one: '(e mais {{count}} problema)',
       moreProblems_other: '(e mais {{count}} problemas)',
       notes: {
         superseded: 'Foi substituído por outro plano.',
         expired: 'O prazo para o confirmar terminou.',
         kitchenNotActive: 'A sua configuração de cozinha já não é a ativa.',
+        resourcesChanged:
+          'Os recursos da cozinha mudaram. O plano é mostrado com os recursos com que foi calculado.',
+        layoutChanged:
+          'O layout da cozinha ou a sua linha de montagem mudou. O plano é mostrado no layout com que foi calculado.',
+        layoutUnknown:
+          'Este plano não indica com que layout foi calculado, por isso é mostrado no atual.',
         rulesChanged: 'As regras de tempos de preparação mudaram.',
         availabilityChanged:
           'A disponibilidade de funcionários ou fornos mudou.',

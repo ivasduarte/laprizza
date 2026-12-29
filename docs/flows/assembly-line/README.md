@@ -47,6 +47,7 @@ The line is a configuration of its own (`Assembly Line Configurations`), describ
 | Property | Rule |
 |---|---|
 | `dimensions` | `width`, `length`, `height` greater than zero: the footprint of the line |
+| `layoutVersion`, `layoutHistory[]` | Set by the back end (WEB10, [ADR-0072](../../adr/0072-replay-a-plan-in-its-own-versions.md)): immutable versions of `dimensions` and `elements`, a new one when they change; missing means version 1 |
 | `elements[].type` | VIS03 components: `counter`, `receiving-platform`, `crust-dispenser`, `conveyor-belt`, `robotic-arm`, `wood-fired-oven` (the generic `equipment`, `assembly-line`, `decoration`, `tool` are kept for compatibility) |
 | `elements[].id` | Unique in the line; the viewer names the 3D group after it, so Sprint 3 can find each component |
 | `elements[].position`, `rotation`, `scale` | In the line frame (metres, degrees): x along the line from left to right, y up, z from the wall towards the kitchen; inside the line dimensions (x from `-width/2` to `width/2`, z from `0` to `length`, y from `0` to `height`) |
@@ -61,7 +62,7 @@ The SPA proposes a new line with the VIS03 arrangement (`default-assembly-line.j
 | `GET /assembly-line-configurations/{id}` | `kitchen:read` | 200 | 400 (invalid id), 404 |
 | `POST /assembly-line-configurations/validate` | `kitchen:write` | 200 `{ "valid": true }` (nothing stored) | 400 with the property path of each violation |
 | `POST /assembly-line-configurations` | `kitchen:write` | 201 | 400 |
-| `PATCH /assembly-line-configurations/{id}` | `kitchen:write` | 200 | 400, 404 |
+| `PATCH /assembly-line-configurations/{id}` | `kitchen:write` | 200 | 400, 404, 409 (changed by someone else meanwhile) |
 | `DELETE /assembly-line-configurations/{id}` | `kitchen:write` | 204 | 404, 409 (referenced by a kitchen configuration) |
 
 Paths under `/api/v2`. `kitchen:read` is granted to the Manager and the Employee, `kitchen:write` only to the Manager.

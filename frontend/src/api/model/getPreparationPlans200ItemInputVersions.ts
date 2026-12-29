@@ -7,6 +7,6 @@
  */
 
 /**
- * Versions of the inputs used (kitchen configuration, rules, snapshot).
+ * Versions of the inputs used (kitchen configuration, resources, rules, layout, assembly line, snapshot).
  */
 export type GetPreparationPlans200ItemInputVersions = { [key: string]: unknown };

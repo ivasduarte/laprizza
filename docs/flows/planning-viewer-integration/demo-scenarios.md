@@ -26,8 +26,9 @@ Use the pizzas and sizes of the AI01 seed (S and M), also for the special pizza.
 | 1   | Regular plan with several tables | `/ai?tab=preparation`, "Generate plan", then "View this plan in the 3D kitchen"   | The tables, both totals in priority order and the activities. In the viewer, the crusts, arms and ovens follow the timeline                                                     |
 | 2   | Parallel use of the ovens        | In the same plan choose 10× and watch the ovens and the timeline                  | Several oven slots cook at the same time, for the durations of the plan. A bake of 60 s takes 6 s. "Pause" and "Resume" keep the instant                                        |
 | 3   | Special pizza                    | "Special pizza (simulation)", choose a pizza and a size, "Simulate special pizza" | Its position, oven and cooking time; bars marked "Special" and the badge "Simulation". "Leave the simulation" returns to the previous plan. No order, plan or stock was created |
-| 4   | Invalid or stale plan            | Choose the old plan in "Preparation plan" (the one before the most recent)        | **Blocked**: the kitchen resources changed since the plan was calculated. The viewer never replaces it with the standalone simulation                                           |
+| 4   | Plan of an old kitchen version   | Choose the old plan in "Preparation plan" (the one before the most recent)        | It plays with the resources and the layout it was calculated with (one slot in oven 2, and the oven and the line as they were) and warns that both changed. If that version did not exist, the plan would not be shown                 |
 | 5   | Leaving and returning            | Go to another page and return                                                     | One scene and one playback, from the start of the plan                                                                                                                          |
+| 6   | Incompatible plan | With an active plan, choose "Operational" and change the capacity of an oven in another tab | In about 10 seconds the recording is blocked, the reason is shown and "Generate a new plan" opens the plan form. It continues after the new plan is activated (with the API, until WEB09) |
 
 Below 10 frames per second the playback is slower than the speed shown. On a slow computer choose the quality "Normal" in the viewer.
 
@@ -38,5 +39,6 @@ Below 10 frames per second the playback is slower than the speed shown. On a slo
 | 1        | `multi-table plan`                                                   | Sections 2 and 4                            |
 | 2        | `multi-table plan`; speed in `visualization3d-ai-plan-speed.test.js` | Step 4.3                                    |
 | 3        | `special pizza`                                                      | Sections 5 and 6                            |
-| 4        | `stale plan`                                                         | Sections 3 and 4.5                          |
+| 4        | `old plan` (three tests)                                             | Section 3, steps 4.5 and 4.6                |
 | 5        | `leaving and returning`                                              | -                                           |
+| 6        | `web10-incompatible-plan.spec.js` | `planning-viewer-incompatible-plan-test-flow.http` |

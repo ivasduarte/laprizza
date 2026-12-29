@@ -39,7 +39,13 @@ function setup({ result = calculated(), activeRuleVersion = { version: 2 }, opti
           request: { planOrigin: planOrigin.toISOString(), algorithm, simulation: false },
           snapshot: {
             meta: { snapshotId: 'snap-1' },
-            kitchenConfiguration: { id: 'kc-1', resourceConfigVersion: 3, activeRuleVersion },
+            kitchenConfiguration: {
+              id: 'kc-1',
+              resourceConfigVersion: 3,
+              activeRuleVersion,
+              layoutVersion: 5,
+              assemblyLineVersion: 4,
+            },
             queue: { groups: [{ id: 'g1' }], pizzas: [{ id: 'p1' }, { id: 'p2' }] },
           },
         },
@@ -77,6 +83,8 @@ test('BCK14: stores the calculated plan with the input and the versions it used'
     kitchenConfigurationId: 'kc-1',
     resourceConfigVersion: 3,
     ruleVersion: 2,
+    layoutVersion: 5,
+    assemblyLineVersion: 4,
   });
   assert.equal(stored.input.snapshot.queue.pizzas.length, 2);
   assert.deepEqual(stored.result.dispatchSequence, ['p2', 'p1']);
