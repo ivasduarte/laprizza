@@ -284,6 +284,53 @@ test.describe('VIS09 special pizza overlay', () => {
     ]);
   });
 
+  test('creates the request of a valid selection, and sends nothing', async ({
+    page,
+  }) => {
+    const { writes } = await openViewer(page);
+    await toggle(page).click();
+    const order = button(page, 'Special Order!');
+    const request = page.getByTestId('special-order');
+    const size = overlay(page).getByLabel('Size');
+    await expect(order).toBeDisabled();
+    await expect(order).toHaveAccessibleDescription(
+      'Choose a size and at least a dough first.'
+    );
+
+    await button(page, 'Thin').click();
+    await expect(order).toBeDisabled();
+    await expect(order).toHaveAccessibleDescription(/Choose a size/);
+    await size.selectOption('s1');
+    await expect(order).toBeEnabled();
+    await expect(request).toHaveCount(0);
+    await order.click();
+    await expect(request).toContainText(
+      'Special pizza request created (simulation). It is not a customer order and has not been sent.'
+    );
+    const id = request.locator('small');
+    await expect(id).toHaveText(/^special-[0-9a-f-]{36}$/);
+    const first = await id.textContent();
+
+    // The same selection is the same pizza, also after closing the panel.
+    await order.click();
+    await expect(id).toHaveText(first);
+    await button(page, 'Close').click();
+    await toggle(page).click();
+    await expect(id).toHaveText(first);
+
+    // Another selection is another pizza.
+    await button(page, 'Rucola').click();
+    await expect(request).toHaveCount(0);
+    await order.press('Enter');
+    await expect(id).toHaveText(/^special-/);
+    await expect(id).not.toHaveText(first);
+
+    await size.selectOption('');
+    await expect(order).toBeDisabled();
+    await expect(request).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+
   test('works with the keyboard, and never moves the camera', async ({
     page,
   }) => {

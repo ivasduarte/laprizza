@@ -82,12 +82,14 @@ export function createSpecialPizzaSimulationService({
 
   /**
    * @param {{pizza: {kind: 'PREDEFINED'|'PERSONALIZED', pizzaProductId: string, sizeId: string,
-   *          componentIds?: string[]}, algorithm?: object, horizonSeconds?: number}} params
+   *          componentIds?: string[]}, requestId?: string, algorithm?: object,
+   *          horizonSeconds?: number}} params - requestId: gives the ids of the pizza and of its
+   *          group (VIS09); a new one without it.
    * @returns {Promise<object>} The simulated plan, with the id of the special pizza and its group.
    */
-  async function simulate({ pizza, algorithm, horizonSeconds }) {
+  async function simulate({ pizza, requestId, algorithm, horizonSeconds }) {
     const item = await withRoles(await resolveItem(pizza));
-    const id = newId();
+    const id = requestId ?? newId();
     const specialPizza = { pizzaId: `special-${id}`, groupId: `special-group-${id}` };
     const plan = await simulatePlan({
       simulatedPizzas: [{ id: specialPizza.pizzaId, groupId: specialPizza.groupId, item }],

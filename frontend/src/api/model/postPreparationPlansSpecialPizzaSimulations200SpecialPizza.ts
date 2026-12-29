@@ -7,7 +7,7 @@
  */
 
 /**
- * Ids of the special pizza and of its group in the result.
+ * Ids of the special pizza and of its own group in the result, made from requestId when it is given.
  */
 export type PostPreparationPlansSpecialPizzaSimulations200SpecialPizza = {
   pizzaId?: string;

@@ -640,6 +640,17 @@
   border-top: 1px solid rgba(255, 255, 255, 0.2);
 }
 
+.viewer-special-order {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.viewer-special-order small {
+  overflow-wrap: anywhere;
+}
+
 /* The playback controls stay in reach beside the panel; on a phone the panel takes the view. */
 .viewer:has(.viewer-special) .viewer-playback {
   left: calc((100% - 20rem - 8px) / 2);

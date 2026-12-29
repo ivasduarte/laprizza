@@ -5,6 +5,7 @@
 #
 #   ./run-flows.sh                                   all the flows
 #   ./run-flows.sh orders preparation-execution      only the flows whose file starts like this
+#   npm run test:flows                               the same, from backend
 #
 # Run it with Git Bash, Linux or macOS, from any folder. The full output is in
 # backend/test-flows-output.txt. The exit code is 0 only when every request succeeded.

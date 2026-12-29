@@ -77,6 +77,21 @@ test('AI08: a personalized special pizza is resolved like an order and simulated
   assert.equal(simulation.simulated, true);
 });
 
+test('VIS09: the request id gives the ids of the pizza and of its group, every time', async () => {
+  const { service, simulatePlan } = setup();
+  const expected = { pizzaId: 'special-req-1', groupId: 'special-group-req-1' };
+  for (let times = 0; times < 2; times += 1) {
+    const { specialPizza } = await service.simulate({ pizza: personalized(), requestId: 'req-1' });
+    assert.deepEqual(specialPizza, expected);
+  }
+  for (const {
+    arguments: [params],
+  } of simulatePlan.mock.calls) {
+    const [{ id, groupId }] = params.simulatedPizzas;
+    assert.deepEqual({ pizzaId: id, groupId }, expected);
+  }
+});
+
 test('AI08: a predefined pizza uses its own components', async () => {
   const { service, simulatePlan } = setup();
   await service.simulate({

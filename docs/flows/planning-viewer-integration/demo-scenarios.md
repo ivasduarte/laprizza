@@ -17,7 +17,7 @@ The flow creates and activates a kitchen with a complete assembly line, two empl
 
 Each run adds three orders to the queue, and the plan includes every pending order. Use a new database for the presentation: with the orders left by the other test flows the plan lasts more than an hour and the three tables come last. If one of those orders has a pizza already started in another kitchen, the viewer also blocks the plan, because this kitchen does not have that employee.
 
-Use the pizzas and sizes of the AI01 seed (S and M), also for the special pizza. The doughs of the menu seed (`npm run seed:menu`) have no dough units per size, so no kitchen can have timing rules for those sizes and their orders are left out of the plan, with a warning. A proposed plan can only be confirmed for 90 seconds after its data was read; later it still plays, with a warning. Generate another one to demonstrate it without the warning.
+Use the pizzas and sizes of the AI01 seed (S and M), also for the special pizza. The doughs of the menu seed (`npm run seed:menu`) use 1, 2 and 3 dough units in the small, medium and family sizes, with 50 units in stock of each dough (set again whenever the seed runs). To plan those pizzas the active kitchen needs timing rules for the sizes of that seed (without them the orders are left out of the plan, with a warning). A proposed plan can only be confirmed for 90 seconds after its data was read; later it still plays, with a warning. Generate another one to demonstrate it without the warning.
 
 ## Scenarios
 

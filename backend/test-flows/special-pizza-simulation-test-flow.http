@@ -17,7 +17,7 @@
 # - uma cozinha ativa com recursos BCK13 e regras AI07: correr antes o plan-amendments-test-flow.http,
 #   que a cria e deixa também um plano Active (sem plano Active a simulação funciona na mesma,
 #   com previousPlanId null e sem comparison). Essa cozinha só tem regras de tempos para os tamanhos
-#   S e M: o tamanho L serve para o caso de erro 4.8;
+#   S e M: o tamanho L serve para o caso de erro 4.9;
 # - serviço Prolog (ai-scheduling) a correr e AI_SERVICE_KEY igual nos dois lados.
 
 @margherita = de01b000000000000000000b
@@ -29,6 +29,7 @@
 @cogumelos = de01b0000000000000000005
 @sizeM = de01a0000000000000000002
 @sizeL = de01a0000000000000000003
+@requestId = 3f2b8c1e-5d4a-4b6f-9c7d-1a2b3c4d5e6f
 
 ### ==========================================
 ### 1: AUTENTICAÇÃO E ESTADO ANTES DA SIMULAÇÃO
@@ -153,6 +154,45 @@ Content-Type: application/json
 ?? js response.parsedBody.algorithm.name == exhaustive
 ?? js response.parsedBody.horizonSeconds == 900
 
+### 2.4 Pedido do painel 3D (VIS09): o requestId dá o id da pizza e do grupo, sem marcador de entrega (200 OK)
+# @name specialOrder
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "requestId": "{{requestId}}",
+  "pizza": {
+    "kind": "PERSONALIZED",
+    "pizzaProductId": "{{margherita}}",
+    "sizeId": "{{sizeM}}",
+    "componentIds": ["{{massa}}", "{{fiambre}}"]
+  }
+}
+?? status == 200
+?? js response.parsedBody.simulated == true
+?? js response.parsedBody.specialPizza.pizzaId == special-{{requestId}}
+?? js response.parsedBody.specialPizza.groupId == special-group-{{requestId}}
+?? js response.parsedBody.queue.pizzas.filter((p) => p.groupId === response.parsedBody.specialPizza.groupId).length == 1
+?? js response.parsedBody.queue.groups.find((g) => g.id === response.parsedBody.specialPizza.groupId).deliveryMarker == null
+
+### 2.5 O mesmo pedido repetido mantém os ids (200 OK)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "requestId": "{{requestId}}",
+  "pizza": {
+    "kind": "PERSONALIZED",
+    "pizzaProductId": "{{margherita}}",
+    "sizeId": "{{sizeM}}",
+    "componentIds": ["{{massa}}", "{{fiambre}}"]
+  }
+}
+?? status == 200
+?? js JSON.stringify(response.parsedBody.specialPizza) === JSON.stringify(specialOrder.specialPizza) == true
+
 ### ==========================================
 ### 3: NADA FOI GRAVADO NEM ALTERADO
 ### ==========================================
@@ -273,7 +313,19 @@ Content-Type: application/json
 ?? status == 400
 ?? js response.parsedBody.error.code == VALIDATION_ERROR
 
-### 4.8 Tamanho sem regra de tempos na cozinha ativa (422 AI_INVALID_DATA, missing_size_rule; nada é inventado)
+### 4.8 requestId que não é um UUID v4 (400 VALIDATION_ERROR)
+POST {{baseUrl}}/preparation-plans/special-pizza-simulations
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "requestId": "special-1",
+  "pizza": { "kind": "PREDEFINED", "pizzaProductId": "{{margherita}}", "sizeId": "{{sizeM}}" }
+}
+?? status == 400
+?? js response.parsedBody.error.details.some((d) => d.field === 'requestId') == true
+
+### 4.9 Tamanho sem regra de tempos na cozinha ativa (422 AI_INVALID_DATA, missing_size_rule; nada é inventado)
 POST {{baseUrl}}/preparation-plans/special-pizza-simulations
 Authorization: Bearer {{managerToken}}
 Content-Type: application/json

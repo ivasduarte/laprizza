@@ -21,14 +21,19 @@ test('the menu data passes all validations in its own _id range', () => {
   assert.throws(() => validateSeedData(clone()), SeedError); // not the AI01 demo range
 });
 
-test('69 menu products, 18 predefined pizzas, 3 sizes, no stock and no scenarios', () => {
+test('69 menu products, 18 predefined pizzas, 3 sizes, stock of the doughs and no scenarios', () => {
   assert.equal(menuProducts.length, 69);
   assert.equal(data.predefinedPizzas.length, 18);
   assert.deepEqual(
     data.sizes.map((s) => s.name),
     ['Pequena', 'Média', 'Familiar'],
   );
-  assert.deepEqual(data.stock, []);
+  const doughs = data.products.filter((p) => p.componentType === 'Base Dough');
+  assert.equal(doughs.length, 3);
+  assert.deepEqual(
+    data.stock,
+    doughs.map((p) => ({ productId: p._id, quantity: 50 })),
+  );
   assert.deepEqual(data.scenarios, []);
 });
 
@@ -104,13 +109,18 @@ test('the starters use the latest descriptions; the garlic bread also declares m
   assert.match(byName(data.products, 'Pão de Atum e Camarão').description, /^Base com queijo/);
 });
 
-test('ingredients are not sold, have no stock control and a price for every size', () => {
+test('ingredients are not sold and have a price for every size; only the doughs control stock', () => {
   const ingredients = data.products.filter((p) => p.componentType);
   assert.equal(ingredients.length, 30);
   for (const p of ingredients) {
+    const isDough = p.componentType === 'Base Dough';
     assert.equal(p.sellable, false);
-    assert.equal(p.stockControlled, false);
-    assert.equal(p.sizeConfigurations.length, 3, p.name);
+    assert.equal(p.stockControlled, isDough, p.name);
+    assert.deepEqual(
+      p.sizeConfigurations.map((c) => c.stockUnitsConsumed),
+      isDough ? [1, 2, 3] : [null, null, null],
+      p.name,
+    );
   }
 });
 
