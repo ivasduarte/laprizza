@@ -442,6 +442,14 @@
   color: #cdb8a8;
 }
 
+.viewer-playback-note {
+  align-self: center;
+  margin: 0;
+  color: #f6d58a;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
 .viewer-playback-reason {
   margin: 0;
   max-width: 32rem;

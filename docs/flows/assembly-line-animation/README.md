@@ -80,7 +80,7 @@ stateDiagram-v2
 | Standalone simulation | "Start simulation" (explicit action only)      | Built locally in the shared contract: FIFO arrival order, 10 s assembly, 5 s cooking, starts ≥ 2.5 s apart | "Standalone simulation · FIFO, 5 s baking" (yellow) |
 | AI plan               | `loadPlan(plan)` called by the Web Application | The selected AI plan (`result` of the planning contract 1.1), played as it is                              | "AI plan · `<snapshotId>`" (blue)                   |
 
-A missing or invalid AI plan never starts the standalone mode: the viewer stays in AI mode with the status **Blocked** or **Unavailable** and the reason under the badges.
+A missing or invalid AI plan never starts the standalone mode. With an invalid plan the viewer stays in AI mode, with the status **Blocked** and the reason under the badges. When the plan or its kitchen cannot be read on opening, or one of its versions does not exist, the page shows an error message and does not open the viewer. When a later read fails, the plan stays on screen with a warning that it may be out of date.
 
 ## Playback states
 
@@ -90,7 +90,7 @@ A missing or invalid AI plan never starts the standalone mode: the viewer stays 
 | `running`     | The simulation clock advances and the scene is animated      | Requested every frame |
 | `paused`      | The clock is stopped at the current instant                  | None                  |
 | `blocked`     | The plan or the scene mapping was rejected (reason shown)    | None                  |
-| `unavailable` | Required data is missing or stale (`setUnavailable(reason)`) | None                  |
+| `unavailable` | Set by `setUnavailable(reason)`; no page calls it today      | None                  |
 | `finished`    | No scheduled pending or in-flight work remains               | None                  |
 
 ## Plan checks
@@ -105,6 +105,7 @@ A missing or invalid AI plan never starts the standalone mode: the viewer stays 
 | `INFEASIBLE`                                                    | `diagnostics.feasible` is true (otherwise the AI errors are shown)                                                  |
 | `VERSION_MISMATCH`                                              | `kitchenConfigurationId` and `resourceConfigVersion` match the loaded configuration (replanning required)           |
 | `INVALID_ACTIVITY`, `DUPLICATE_PIZZA`, `UNKNOWN_PIZZA`          | Each pizza has an assembly and a cooking activity, is planned once and is known to the viewer                       |
+| `REJECTED_PIZZA`                                                | The data of the pizza is valid: group, size and components (units can be `null`, except in the dough)               |
 | `INVALID_INTERVAL`                                              | Offsets ≥ 0, duration > 0, `end = start + duration`, known state                                                    |
 | `BEFORE_RELEASE`, `COOKING_BEFORE_ASSEMBLY`                     | Assembly not before the release; cooking not before the assembly ends                                               |
 | `UNKNOWN_RESOURCE`, `WRONG_RESOURCE_TYPE`, `INVALID_SLOT`       | Employee and oven ids exist with the right type; slot within `1..capacity`                                          |
@@ -125,6 +126,7 @@ Every value is a share of the AI duration of the activity, so the animation fits
 | Belt                 | Linear until the planned assembly end; stop point = end of the belt or one diameter behind every earlier crust still on the belt                                                                        |
 | No room to wait      | If waiting leaves less than 50% of the assembly for the belt, the crust goes at once and passes 12 cm over a slower crust                                                                               |
 | Ingredients          | Each sauce, cheese or topping BOM entry once, by an arm of its role, when the crust is under it; the arm dips for a third of the time under it (0.3 s to 1.5 s)                                         |
+| Wait for the oven    | The crust stays at its stop point until its planned cooking start, also when it was assembled before the plan origin; with a full belt, new crusts share the belt entry                                 |
 | Transfer to the oven | At the planned cooking start, within 20% of the cooking (at most 1.5 s): arc to an oven in line, L-shaped path along the branch belt to an oven beside it, high arc to an oven elsewhere in the kitchen |
 | Cooking              | One indicator per slot above the oven: raw to baked colour and a bar over the AI cooking duration                                                                                                       |
 | Ready                | At the planned cooking end the slot empties and the pizza leaves the scene                                                                                                                              |
@@ -148,8 +150,9 @@ Every value is a share of the AI duration of the activity, so the animation fits
 - **Acceleration changes only the presentation:** the speed factor (1× to 20× in the panel, up to 60× in the clock) scales every activity consistently and keeps the current instant; the plan, its units and its values are not changed and no operational event is generated.
 - **Replanning:** loading a plan while another one plays keeps the current instant; a fresh plan starts at its first activity that is not completed, so completed work is not replayed. Work started before the plan origin keeps its real, negative offsets (contract 1.1): the playback joins it at the origin, already in progress, and the timeline cuts its bar there. A planned activity before the origin is rejected. Every tween is rebuilt from the new plan, so the scene shows each object where the new plan puts it.
 - **Stop:** the playback reaches `finished` only after the last planned cooking ends (no scheduled pending or in-flight work).
-- **One crust per spot:** crusts never share the platform or the belt entry, and a crust never moves through another one (see the queue table).
-- **Employees without human models:** the employee assembling a pizza is a label over its crust and a row of the timeline, in the same colour.
+- **One crust per spot:** crusts never share the platform or, unless the belt is full, the belt entry, and a crust never moves through another one (see the queue table).
+- **Employees without human models:** the employee assembling a pizza is a label over its crust and a row of the timeline, in the same colour. Labels of crusts at the same point are placed apart, so all of them can be read.
+- **Assembled pizzas waiting for an oven:** a pizza assembled before the plan origin stands on the belt from the start, with its ingredients, until its cooking starts; its assembly has no bar in the timeline, only its cooking. The panel says how many pizzas are assembled and not yet cooking at the simulated instant (`waitingForOven`), whether they were assembled before or during the plan, because all of them are on the belt. The count comes from the plan in the three modes (standalone, AI plan and operational), never from the real executions, and is hidden at zero.
 - **On-demand rendering:** the canvas keeps `frameloop="demand"`; the `PlaybackDriver` requests a frame from `useFrame` only while the playback runs, and the status or plan changes request one.
 - **Clean-up:** leaving the route disposes the playback (`useKitchenPlayback`): animation tweens, frame and event listeners, pizza actors, slot indicators, labels and their textures are released. A disposed playback accepts subscriptions without emitting (React `StrictMode` remounts children before parents) and rejects commands.
 - **Errors stay in the viewer:** a rendering error of the 3D scene is caught by an error boundary around `KitchenScene`, which shows the error and a "Reload the viewer" button; the rest of the SPA keeps working.
@@ -209,7 +212,7 @@ The diagrams show only containers. The table lists the front-end modules inside 
 | `animations/arm-animation.js`                                          | Module of the 3D Visualization  | tween.js, Three.js             | Arm dips (shoulder and elbow) and ingredient meshes (sauce, cheese, toppings)                                                                               | UC3                |
 | `animations/oven-animation.js`                                         | Module of the 3D Visualization  | tween.js, Three.js             | Transfer paths into the ovens and slot indicators                                                                                                           | UC3, UC4           |
 | `animations/employee-markers.js`, `timeline-model.js`                  | Modules of the 3D Visualization | Three.js `Sprite`, JavaScript  | Employee labels over the crusts; rows and bars of the timeline; employee colours                                                                            | UC4                |
-| `playback-panel.jsx`, `playback-timeline.jsx`, `use-playback-state.js` | Modules of the Web Application  | React                          | Mode and status badges, reason, simulated time, buttons, speed presets, timeline                                                                            | UC1, UC4, UC5      |
+| `playback-panel.jsx`, `playback-timeline.jsx`, `use-playback-state.js` | Modules of the Web Application  | React                          | Mode and status badges, reason, simulated time, pizzas waiting for an oven, buttons, speed presets, timeline                                                | UC1, UC4, UC5      |
 | `shared/ui/feedback/error-boundary.js`                                 | Module of the Web Application   | React                          | Keeps a viewer error inside the viewer                                                                                                                      | All                |
 | `shared/i18n/vis08-messages.js`                                        | Module of the Web Application   | i18next                        | Texts of the playback panel and timeline in English and Portuguese                                                                                          | UC1, UC4, UC5      |
 

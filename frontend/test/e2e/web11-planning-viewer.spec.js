@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { test, expect as baseExpect } from './support/test.js';
 import { SESSIONS } from './support/sessions.js';
-import { sharedExample } from '../support/schedule-example.js';
+import {
+  assembledExample,
+  sharedExample,
+} from '../support/schedule-example.js';
 
 /**
  * WEB11 plan playback in the 3D viewer (mocked API, real scene): the demonstration scenarios of
@@ -203,6 +206,128 @@ test('multi-table plan: plays it with parallel ovens and shows its metrics', asy
     '52 s'
   );
   expect(operational(writes)).toEqual([]);
+});
+
+/** The plan with these stock units in every topping of its pizzas. */
+const planWithToppingUnits = (stockUnits) => {
+  const queue = structuredClone(snapshot.queue);
+  for (const { components } of queue.pizzas)
+    for (const component of components)
+      if (component.role === 'TOPPING') component.stockUnits = stockUnits;
+  return { ...plan, input: { request, snapshot: { ...snapshot, queue } } };
+};
+
+test('component without stock control: the plan opens and plays', async ({
+  page,
+}) => {
+  // The back end stores no stock units (null) for a component without stock control.
+  await openPlan(page, { plans: [planWithToppingUnits(null)] });
+  await expect(status(page)).toHaveText('Running');
+  await expect(page.getByText(/The data of pizza .* is missing/)).toHaveCount(
+    0
+  );
+  // Every pizza is drawn, except the one that was ready before the plan origin.
+  await expect(page.locator('.viewer-timeline-oven')).toHaveCount(
+    result.activities.filter(({ cooking }) => cooking.endOffset > 0).length
+  );
+});
+
+test('pizzas assembled before the plan: the panel says they wait for an oven', async ({
+  page,
+}) => {
+  const assembled = assembledExample(2);
+  await openPlan(page, {
+    plans: [
+      {
+        ...plan,
+        input: {
+          request,
+          snapshot: { ...snapshot, queue: assembled.snapshot.queue },
+        },
+        result: assembled.result,
+      },
+    ],
+  });
+  await expect(status(page)).toHaveText('Running');
+  const notice = page.getByTestId('playback-waiting-oven');
+  await expect(notice).toHaveText('2 assembled pizzas waiting for an oven');
+
+  await page.getByRole('radio', { name: '20×', exact: true }).click();
+  await expect(status(page)).toHaveText('Finished');
+  await expect(notice).toHaveCount(0);
+});
+
+/** Requests that only the viewer sends, when it loads its kitchen. */
+const kitchenLoads = (page) => {
+  const loads = [];
+  page.on('request', (sent) => {
+    if (/configurations\/(active|line-1)$/.test(sent.url()))
+      loads.push(sent.url());
+  });
+  return loads;
+};
+/** The radio button is visually hidden, so the page is used through its label. */
+const chooseLanguage = async (page, title) => {
+  await page.getByTitle(title, { exact: true }).click();
+  await expect(page.getByRole('radio', { name: title })).toBeChecked();
+};
+
+test('another language: a paused plan stays at its instant, only the texts change', async ({
+  page,
+}) => {
+  await openPlan(page);
+  await expect(status(page)).toHaveText('Running');
+  const time = page.getByTestId('playback-time');
+  await expect(time).toHaveText('t = 00:03');
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(status(page)).toHaveText('Paused');
+  const paused = await time.textContent();
+  const loads = kitchenLoads(page);
+
+  await chooseLanguage(page, 'Português');
+  await expect(status(page)).toHaveText('Em pausa');
+  await expect(
+    page.getByRole('button', { name: 'Retomar', exact: true })
+  ).toBeVisible();
+  // A kitchen loaded again would start the plan from the beginning within this time.
+  await page.waitForTimeout(3000);
+  await expect(status(page)).toHaveText('Em pausa');
+  await expect(time).toHaveText(paused);
+  expect(loads).toEqual([]);
+});
+
+test('another language: the reason a line is not shown is translated, without loading it again', async ({
+  page,
+}) => {
+  await openPlan(page);
+  await page.route(`${API}/assembly-line-configurations/line-1`, (route) =>
+    route.fulfill({
+      status: 404,
+      json: { error: { status: 404, code: 'NOT_FOUND' } },
+    })
+  );
+  await page.goto('/visualization3d');
+  await expect(
+    page.getByText('The assembly line was not found.')
+  ).toBeVisible();
+  const loads = kitchenLoads(page);
+
+  await chooseLanguage(page, 'Português');
+  await expect(
+    page.getByText('A linha de montagem não foi encontrada.')
+  ).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(loads).toEqual([]);
+});
+
+test('pizza with invalid data: the plan is blocked and the reason is explained', async ({
+  page,
+}) => {
+  await openPlan(page, { plans: [planWithToppingUnits(0)] });
+  await expect(status(page)).toHaveText('Blocked');
+  await expect(page.getByTestId('viewer-playback')).toContainText(
+    /Pizza ord-\S+ cannot be shown: its ingredients are not valid\./
+  );
 });
 
 test('old plan: plays with the resources it was calculated with', async ({

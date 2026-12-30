@@ -20,7 +20,7 @@ The project integrates four main technological areas:
 
 ## Architecture & Engineering Practices
 * **Architecture:** Domain-Driven Design (DDD). Domain and business rules are isolated from presentation and persistence mechanisms.
-* **Documentation:** Architecture follows the C4 model and its views. Most diagrams are in Mermaid ([ADR-0008](docs/adr/0008-migrate-architectural-documentation-from-plantuml-to-mermaid.md)); the most recent ones are in PlantUML. Decisions are recorded as ADRs in [`docs/adr`](docs/adr).
+* **Documentation:** Architecture follows the C4 model and its views. Most diagrams are in Mermaid ([ADR-0008](docs/adr/0008-migrate-architectural-documentation-from-plantuml-to-mermaid.md)); the most recent ones and the Level 3 views of the Web Application are in PlantUML, because Mermaid has no ball-and-socket notation. Decisions are recorded as ADRs in [`docs/adr`](docs/adr).
 * **Testing:** Unit tests use the test runner and the mocks of Node.js (`node:test`), with no external mocking library ([ADR-0033](docs/adr/0033-mock-based-unit-testing.md)). There are also integration tests, `.http` test flows and Playwright E2E tests.
 * **API:** Business functionality is exposed via a versioned REST API, described in OpenAPI. The current version is `v2`; `v1` is deprecated but still available.
 

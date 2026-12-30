@@ -39,6 +39,15 @@ export function pizzaPhase(activity, simTime) {
   return PizzaPhase.WAITING;
 }
 
+/**
+ * How many pizzas are assembled and still wait for their oven at `simTime`: the
+ * crusts standing on the belt, also those assembled before the plan origin.
+ */
+export const waitingForOven = (plan, simTime) =>
+  (plan?.activities ?? []).filter(
+    (activity) => pizzaPhase(activity, simTime) === PizzaPhase.WAITING_OVEN
+  ).length;
+
 /** Progress (0..1) of an activity interval at `simTime`. */
 export function activityProgress(interval, simTime) {
   const progress = (simTime - interval.startOffset) / interval.duration;

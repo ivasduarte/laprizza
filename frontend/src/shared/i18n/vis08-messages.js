@@ -17,6 +17,8 @@ export const vis08Messages = {
           speed: 'Speed',
           timeline: 'Timeline',
           timelineEmpty: 'No planned activities to show.',
+          waitingOven_one: '{{count}} assembled pizza waiting for an oven',
+          waitingOven_other: '{{count}} assembled pizzas waiting for an oven',
           status: {
             idle: 'Idle',
             running: 'Running',
@@ -46,6 +48,8 @@ export const vis08Messages = {
           speed: 'Velocidade',
           timeline: 'Linha temporal',
           timelineEmpty: 'Sem atividades planeadas para mostrar.',
+          waitingOven_one: '{{count}} pizza já montada à espera de forno',
+          waitingOven_other: '{{count}} pizzas já montadas à espera de forno',
           status: {
             idle: 'Parado',
             running: 'A decorrer',

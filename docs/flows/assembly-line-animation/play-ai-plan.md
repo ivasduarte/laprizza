@@ -1,15 +1,15 @@
 # VIS08 UC2 - Play the Selected AI Plan
 
-| Attribute        | Value                                                                                                                                                                                                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C4 view          | Dynamic diagram, Level 2 (Container)                                                                                                                                                                                                                                            |
-| SAD view         | Process View, Level 2                                                                                                                                                                                                                                                           |
-| Containers       | Web Application, 3D Visualization                                                                                                                                                                                                                                               |
-| Endpoints        | None called by the viewer. The Web Application obtains the pizzas and the selected plan from the back end (WEB10, WEB11) and passes them through the `KitchenViewer` API.                                                                                                       |
-| Allowed roles    | Users with the `kitchen:read` permission (MANAGER, EMPLOYEE), who see the playback on `/visualization3d`                                                                                                                                                                        |
-| Success response | `loadPlan` returns `{ ok: true, problems: [] }` and the plan plays (mode "AI plan")                                                                                                                                                                                             |
-| Error handling   | Invalid, infeasible or incompatible plan, unknown pizza or resource, missing 3D element: `{ ok: false, problems }`, status **Blocked** with the first reason. Missing or stale data: `setUnavailable(reason)`, status **Unavailable**. Never a fallback to the standalone mode. |
-| ADRs             | [ADR-0062](../../adr/0062-plan-driven-playback-with-tween-js-on-a-shared-simulation-clock.md)                                                                                                                                                                                   |
+| Attribute        | Value                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C4 view          | Dynamic diagram, Level 2 (Container)                                                                                                                                                                                                                                                                                                                                                                                        |
+| SAD view         | Process View, Level 2                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Containers       | Web Application, 3D Visualization                                                                                                                                                                                                                                                                                                                                                                                           |
+| Endpoints        | None called by the viewer. The Web Application obtains the pizzas and the selected plan from the back end (WEB10, WEB11) and passes them through the `KitchenViewer` API.                                                                                                                                                                                                                                                   |
+| Allowed roles    | Users with the `kitchen:read` permission (MANAGER, EMPLOYEE), who see the playback on `/visualization3d`                                                                                                                                                                                                                                                                                                                    |
+| Success response | `loadPlan` returns `{ ok: true, problems: [] }` and the plan plays (mode "AI plan")                                                                                                                                                                                                                                                                                                                                         |
+| Error handling   | Invalid, infeasible or incompatible plan, unknown pizza or resource, missing 3D element: `{ ok: false, problems }`, status **Blocked** with the first reason. On opening, a plan or kitchen that cannot be read, or a version that does not exist: the page shows an error message and does not open the viewer. A later read that fails: the plan stays on screen with a warning. Never a fallback to the standalone mode. |
+| ADRs             | [ADR-0062](../../adr/0062-plan-driven-playback-with-tween-js-on-a-shared-simulation-clock.md)                                                                                                                                                                                                                                                                                                                               |
 
 ## Description
 
@@ -60,6 +60,7 @@ sequenceDiagram
     participant viz as 3D Visualization<br/>[Container: WebGL, Three.js, tween.js]
 
     Note over spa: Pizzas and selected plan obtained from the back end (WEB10, WEB11)
+    Note over spa: Plan or kitchen that cannot be read, or version that does not exist:<br/>error message, the viewer is not opened
     activate spa
     spa->>viz: whenSceneReady(listener)
     viz-->>spa: Animations attached (or the kitchen cannot be mapped)
@@ -87,9 +88,8 @@ sequenceDiagram
         Note over viz: The plan is played as in UC3 - Watch the Pizza Preparation
     end
     deactivate viz
-    opt Data missing or stale later (WEB10)
-        spa->>viz: setUnavailable(reason)
-        viz-->>spa: Status "unavailable" + reason
+    opt A later read of the plan or its kitchen fails (every 15 s)
+        spa->>spa: Keep the plan on screen, warn that it may be out of date
     end
     deactivate spa
 ```

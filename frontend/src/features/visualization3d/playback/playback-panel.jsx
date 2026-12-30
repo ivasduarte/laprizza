@@ -5,6 +5,7 @@ import { ViewerMode, ViewerStatus } from './kitchen-viewer-api.js';
 import { SPEED_PRESETS } from './simulation-clock.js';
 import { createSimulatedPizza, formatSimTime } from './simulated-pizzas.js';
 import { timeAt } from '../../ai/preparation/plan-details-model.js';
+import { waitingForOven } from './playback-scheduler.js';
 import { usePlaybackState } from './use-playback-state.js';
 import PlaybackTimeline from './playback-timeline.jsx';
 
@@ -45,6 +46,8 @@ export default function PlaybackPanel({
 
   // The same instant as in the details of the plan: its origin plus the simulated time.
   const planTime = standalone ? null : timeAt(playback.plan, state.simTime);
+
+  const waiting = waitingForOven(playback.plan, state.simTime);
 
   const addPizza = () => {
     playback.upsertPizzas([createSimulatedPizza(nextPizza.current)]);
@@ -99,6 +102,13 @@ export default function PlaybackPanel({
           </span>
         )}
       </div>
+
+      {/* Not a live region: the count changes often while the plan plays. */}
+      {waiting > 0 && (
+        <p className="viewer-playback-note" data-testid="playback-waiting-oven">
+          {t('kitchenConfig.viewer.playback.waitingOven', { count: waiting })}
+        </p>
+      )}
 
       {reason && (
         <p className="viewer-playback-reason" role="alert">

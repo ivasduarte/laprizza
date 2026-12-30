@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { createInstance } from 'i18next';
 import { ViewerEventType as E } from '../../src/features/visualization3d/playback/kitchen-viewer-api.js';
 import {
   PizzaPhase,
@@ -7,9 +8,14 @@ import {
   createPlaybackScheduler,
   planEvents,
   pizzaPhase,
+  waitingForOven,
 } from '../../src/features/visualization3d/playback/playback-scheduler.js';
 import { createSimulationClock } from '../../src/features/visualization3d/playback/simulation-clock.js';
-import { waitingExample } from '../support/schedule-example.js';
+import { i18nOptions } from '../../src/shared/i18n/i18n-options.js';
+import {
+  assembledExample,
+  waitingExample,
+} from '../support/schedule-example.js';
 
 // Shared example: emp-1 assembles P1 0-55 then P3 55-96; emp-2 assembles P2 0-63;
 // oven-1 cooks P1 (slot 1) 55-135 and P2 (slot 2) 63-153; oven-2 cooks P3 96-156.
@@ -166,5 +172,62 @@ describe('pizza phase and activity progress (VIS08)', () => {
     const scheduler = createPlaybackScheduler(plan(), { emit: () => {} });
     assert.equal(scheduler.phaseOf(P2, 100), PizzaPhase.COOKING);
     assert.equal(scheduler.phaseOf('nope', 100), null);
+  });
+});
+
+describe('pizzas waiting for an oven (VIS08)', () => {
+  it('is zero without a plan or while nothing is assembled', () => {
+    assert.equal(waitingForOven(null, 0), 0);
+    assert.equal(waitingForOven(plan(), 0), 0);
+  });
+
+  it('counts the pizzas assembled before the plan until each one cooks', () => {
+    const { result } = assembledExample(3); // cooking from 156, 216 and 276
+    const at = (simTime) => waitingForOven(result, simTime);
+    assert.equal(at(0), 3);
+    assert.equal(at(155.9), 3);
+    assert.equal(at(156), 2);
+    assert.equal(at(216), 1);
+    assert.equal(at(276), 0);
+  });
+
+  it('counts a pizza assembled during the plan from its end to its cooking', () => {
+    const late = plan(({ activities }) => {
+      const { cooking } = activities.find(({ pizzaId }) => pizzaId === P3);
+      cooking.startOffset += 10;
+      cooking.endOffset += 10;
+    });
+    assert.deepEqual(
+      [95.9, 96, 105.9, 106].map((simTime) => waitingForOven(late, simTime)),
+      [0, 1, 1, 0]
+    );
+  });
+
+  it('does not count a pizza in the oven or ready', () => {
+    assert.equal(waitingForOven(plan(), 100), 0); // three cooking
+    assert.equal(waitingForOven(plan(), 1000), 0); // all ready
+  });
+
+  it('is told in English and Portuguese, in the singular and the plural', async () => {
+    const texts = {
+      en: [
+        '1 assembled pizza waiting for an oven',
+        '13 assembled pizzas waiting for an oven',
+      ],
+      pt: [
+        '1 pizza já montada à espera de forno',
+        '13 pizzas já montadas à espera de forno',
+      ],
+    };
+    for (const [lng, expected] of Object.entries(texts)) {
+      const i18n = createInstance();
+      await i18n.init({ ...i18nOptions, lng });
+      assert.deepEqual(
+        [1, 13].map((count) =>
+          i18n.t('kitchenConfig.viewer.playback.waitingOven', { count })
+        ),
+        expected
+      );
+    }
   });
 });

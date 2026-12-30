@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { createInstance } from 'i18next';
 import {
   PlanNote,
   kitchenOf,
@@ -14,6 +15,7 @@ import {
   toViewerInput,
 } from '../../src/features/visualization3d/plan/plan-model.js';
 import { createKitchenPlayback } from '../../src/features/visualization3d/playback/kitchen-playback.js';
+import { RejectReason } from '../../src/features/visualization3d/playback/pizza-registry.js';
 import { ProblemCode } from '../../src/features/visualization3d/playback/plan-validator.js';
 import { MappingProblem } from '../../src/features/visualization3d/playback/scene-mapping.js';
 import { messages } from '../../src/shared/i18n/message.js';
@@ -308,6 +310,27 @@ describe('plan texts and options (WEB11)', () => {
         assert.ok(viewerPlan.problems[code], `${language}: ${code}`);
       for (const note of Object.values(PlanNote))
         assert.ok(viewerPlan.notes[note], `${language}: ${note}`);
+    }
+  });
+
+  it('explains every reason to reject a pizza in every language', async () => {
+    for (const [language, translation] of Object.entries(messages)) {
+      const i18n = createInstance();
+      await i18n.init({
+        lng: language,
+        resources: { [language]: { translation } },
+        interpolation: { escapeValue: false },
+      });
+      for (const reason of Object.values(RejectReason)) {
+        const explained = translation.viewerPlan.rejectReasons[reason];
+        assert.ok(explained, `${language}: ${reason}`);
+        const text = i18n.t('viewerPlan.problems.REJECTED_PIZZA', {
+          pizzaId: 'ord-1-1',
+          reason,
+        });
+        assert.ok(text.includes('ord-1-1'), text);
+        assert.ok(text.endsWith(`: ${explained}.`), text);
+      }
     }
   });
 });

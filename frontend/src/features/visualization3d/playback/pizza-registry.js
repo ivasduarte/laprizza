@@ -21,6 +21,8 @@ export const RejectReason = Object.freeze({
 
 export function createPizzaRegistry() {
   const pizzas = new Map();
+  // Why the pizzas that are not known were rejected, by id.
+  const rejections = new Map();
   let arrivals = 0;
 
   return {
@@ -37,8 +39,10 @@ export function createPizzaRegistry() {
         const reason = rejectReason(item, pizzas.get(item?.id));
         if (reason) {
           outcome.rejected.push({ id: item?.id, reason });
+          if (!pizzas.has(item?.id)) rejections.set(item?.id, reason);
           continue;
         }
+        rejections.delete(item.id);
         const known = pizzas.get(item.id);
         if (known) {
           pizzas.set(item.id, freeze(item, known.arrival));
@@ -61,6 +65,10 @@ export function createPizzaRegistry() {
     ids() {
       return new Set(pizzas.keys());
     },
+    /** Reason of the last rejection by id (for validatePlan's rejectedPizzas). */
+    rejections() {
+      return new Map(rejections);
+    },
     /** Pizzas in arrival order: acceptance sequence, then order first seen. */
     inArrivalOrder() {
       return [...pizzas.values()].sort(byArrival);
@@ -70,6 +78,7 @@ export function createPizzaRegistry() {
     },
     clear() {
       pizzas.clear();
+      rejections.clear();
       arrivals = 0;
     },
   };
@@ -86,15 +95,19 @@ function rejectReason(item, known) {
   return null;
 }
 
-/** One dough with positive units; every component has an id and a known role. */
+/**
+ * One dough with positive units; every component has an id and a known role. The units of the
+ * others are positive too, or null when the component has no stock control.
+ */
 function validComponents(components) {
   if (!Array.isArray(components)) return false;
   const valid = components.every(
     (c) =>
       isNonEmptyString(c?.id) &&
       ROLES.has(c.role) &&
-      Number.isInteger(c.stockUnits) &&
-      c.stockUnits > 0
+      (isPositiveUnits(c.stockUnits) ||
+        // The back end sends null for a component without stock control.
+        (c.role !== ComponentRole.DOUGH && c.stockUnits === null))
   );
   const doughs = components.filter((c) => c?.role === ComponentRole.DOUGH);
   return valid && doughs.length === 1;
@@ -116,5 +129,7 @@ function byArrival(a, b) {
   const seqB = b.acceptanceSeq ?? Number.POSITIVE_INFINITY;
   return seqA - seqB || a.arrival - b.arrival;
 }
+
+const isPositiveUnits = (value) => Number.isInteger(value) && value > 0;
 
 const isNonEmptyString = (value) => typeof value === 'string' && value !== '';
