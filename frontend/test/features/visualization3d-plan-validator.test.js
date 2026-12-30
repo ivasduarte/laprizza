@@ -312,8 +312,8 @@ describe('plan validator (VIS08)', () => {
         Object.assign(pizza(p, 'ord-0002-0-0').cooking, {
           ovenId: 'oven-1',
           slot: 1,
-          startOffset: 135,
-          endOffset: 195,
+          startOffset: 153,
+          endOffset: 213,
         });
       }),
       { resources }

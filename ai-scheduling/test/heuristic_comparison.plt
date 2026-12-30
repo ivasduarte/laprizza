@@ -63,15 +63,24 @@ test(summary_of_two_datasets) :-
 
 :- begin_tests(comparison_reference).
 
-% Why the difference is not an "optimality gap": here every sequence gives 120/30, but starting the
-% cooking of a 30 s later is feasible and gives 120/0. No sequence of the decoder produces it.
+% Why the difference is not an "optimality gap": the best of the six sequences waits 210 s, but 190 s
+% is feasible. There b, assembled first, waits for the slot of c and leaves the other one to a. The
+% decoder never does it: b takes the free slot as soon as it is assembled.
 test(best_enumerated_is_not_a_global_optimum) :-
+    I = instance([group(g, 0)],
+                 [pizza(a, g, 0, 30, 120), pizza(b, g, 0, 90, 90), pizza(c, g, 0, 40, 60)],
+                 [employee(e1, 0), employee(e2, 0)], [oven(o, 2, 0)]),
+    exhaustive_best(I, R, []), assertion(R.evaluated-R.best.waiting == 6-210),
+    Better = [op(c, g, e2, 0, 40, o, 1, 40, 100), op(b, g, e1, 0, 90, o, 1, 100, 190),
+              op(a, g, e2, 40, 70, o, 2, 70, 190)],
+    check_schedule(I, Better, Problems), assertion(Problems == []),
+    objective(I, Better, Key), assertion(Key == 190-90).
+
+% With the post-optimization, the best sequence also starts a cooking later when that helps (AI12.15).
+test(the_reference_closes_the_gaps) :-
     I = instance([group(g, 0)], [pizza(a, g, 0, 30, 60), pizza(b, g, 0, 30, 90)],
                  [employee(e1, 0), employee(e2, 0)], [oven(o, 2, 0)]),
-    exhaustive_best(I, R, []), assertion(R.best.waiting-R.best.gap == 120-30),
-    Delayed = [op(a, g, e1, 0, 30, o, 1, 60, 120), op(b, g, e2, 0, 30, o, 2, 30, 120)],
-    check_schedule(I, Delayed, Problems), assertion(Problems == []),
-    objective(I, Delayed, Key), assertion(Key == 120-0).
+    exhaustive_best(I, R, []), assertion(R.best.waiting-R.best.gap == 120-0).
 
 test(label_of_the_results) :-
     small_row(Row),

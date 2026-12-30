@@ -2,6 +2,7 @@
 % The heuristics of AI12 only decide the order of the pizzas. Everything else is shared, so they
 % are compared with each other and with the exhaustive search on the same rules:
 %   - instance, durations, availability and decoder: schedule_model.pl (AI07);
+%   - cookings started later to close the readiness gaps: readiness_gap.pl (AI12.15);
 %   - objective: schedule_key/3 and schedule_key_better/2 of schedule_model.pl, the same key as
 %     exhaustive.pl (total table waiting, then total readiness gap);
 %   - protection of the accepted orders: schedule_replan.pl (AI08).
@@ -22,6 +23,7 @@
 :- module(schedule_heuristic, [ heuristic_problem/3, problem_pizzas/2, problem_groups/2,
                                 start_sequence/2,
                                 decode_sequence/3, evaluate_sequence/3, better_evaluation/2,
+                                better_sequence/4,
                                 tie_key/3, sort_pizzas/4, run_heuristic/3 ]).
 
 :- use_module(library(apply)).
@@ -30,6 +32,7 @@
 :- use_module(library(pairs)).
 :- use_module(schedule_model).
 :- use_module(schedule_replan).
+:- use_module(readiness_gap).
 
 :- meta_predicate sort_pizzas(+, 2, +, -),
                   run_heuristic(3, +, -).
@@ -65,9 +68,10 @@ problem_groups(problem(instance(Groups, _, _, _), _, _, _), Groups).
 % --- decoder and evaluator ------------------------------------------------------------------
 
 % decode_sequence(+Problem, +Sequence, -Schedule): the only way from a sequence to a schedule.
+% The readiness gaps are already closed (AI12.15).
 % The sequence may be partial (insertion construction): only its pizzas are scheduled.
-decode_sequence(problem(_, Prepared, _, _), Sequence, Schedule) :-
-    decode_prepared(Prepared, Sequence, Schedule).
+decode_sequence(problem(instance(Groups, _, _, _), Prepared, _, _), Sequence, Schedule) :-
+    decode_closing_gaps(Prepared, Groups, Sequence, Schedule).
 
 % evaluate_sequence(+Problem, +Sequence, -Evaluation)
 %   Evaluation = evaluation(Rejected-Key, Schedule)
@@ -88,6 +92,16 @@ better_evaluation(evaluation(R1-K1, _), evaluation(R2-K2, _)) :-
     (   R1 < R2 -> true
     ;   R1 =:= R2, schedule_key_better(K1, K2)
     ).
+
+% better_sequence(+Problem, +Sequence, +Evaluation0, -Evaluation): the sequence is strictly better
+% than Evaluation0. Same answer as evaluate_sequence/3 and then better_evaluation/2, but the gaps are
+% only closed when the waiting is not already worse, which is most of the time of a search.
+better_sequence(problem(instance(Groups, _, _, _), Prepared, _, Protection), Sequence,
+                evaluation(Rejected0-Key0, _), evaluation(Rejected-Key, Schedule)) :-
+    decode_prepared(Prepared, Sequence, Schedule0),
+    (   meets_deadlines(Protection, Schedule0) -> Rejected = 0 ; Rejected = 1 ),
+    (   Rejected < Rejected0 -> Best = none ; Rejected =:= Rejected0, Best = Key0 ),
+    improving_schedule(Prepared, Groups, Schedule0, Best, Key, Schedule).
 
 % --- deterministic ties ---------------------------------------------------------------------
 

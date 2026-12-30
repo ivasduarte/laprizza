@@ -282,7 +282,7 @@
         "c"
       ],
       "totalWaitingSeconds": 562,
-      "totalReadinessGapSeconds": 156,
+      "totalReadinessGapSeconds": 153,
       "planFinishSeconds": 200,
       "tables": {
         "grp-t1": {
@@ -291,7 +291,7 @@
         },
         "grp-t2": {
           "waiting": 198,
-          "gap": 97
+          "gap": 94
         },
         "grp-t3": {
           "waiting": 170,
@@ -323,8 +323,8 @@
           "ovenId": "oven-1",
           "slot": 2,
           "cooking": [
-            41,
-            101
+            44,
+            104
           ]
         },
         {
@@ -372,9 +372,9 @@
       ]
     },
     "exhaustive": {
-      "note": "Optimum found by complete enumeration of the 120 sequences and cross-checked with an independent implementation of the decoder (not calculated by hand). Two sequences tie on both objectives.",
+      "note": "Optimum found by complete enumeration of the 120 sequences and cross-checked with an independent implementation of the decoder and of the delays (not calculated by hand). Two sequences tie on both objectives.",
       "totalWaitingSeconds": 467,
-      "totalReadinessGapSeconds": 48,
+      "totalReadinessGapSeconds": 16,
       "planFinishSeconds": 217,
       "optimalSequences": [
         [
@@ -397,11 +397,11 @@
       "tables": {
         "grp-t1": {
           "waiting": 217,
-          "gap": 6
+          "gap": 0
         },
         "grp-t2": {
           "waiting": 143,
-          "gap": 42
+          "gap": 16
         },
         "grp-t3": {
           "waiting": 107,

@@ -6,6 +6,7 @@
 :- use_module(library(apply)).
 :- use_module('../schedule_model').
 :- use_module('../exhaustive').
+:- use_module('../readiness_gap').
 
 % Instance where the minimum total waiting (sum over tables) is reached by sequences with
 % different readiness gaps, and the first of them in enumeration order does NOT have the
@@ -29,7 +30,7 @@ six(instance([group(t1, 0), group(t2, 15), group(t3, 30)],
 reference_best(I, Best, Keys) :-
     I = instance(Groups, Pizzas, _, _),
     prepare(I, P),
-    findall(W-G, ( permutation(Pizzas, S), decode_prepared(P, S, Sc),
+    findall(W-G, ( permutation(Pizzas, S), decode_closing_gaps(P, Groups, S, Sc),
                    objective_key(Groups, Sc, W-G) ), Keys),
     msort(Keys, [Best|_]).
 
@@ -60,7 +61,8 @@ test(best_schedule_is_feasible_and_consistent) :-
     I = instance(_, Pizzas, _, _),
     findall(P, ( member(Id, R.best.sequence), member(P, Pizzas), P = pizza(Id, _, _, _, _) ),
             Seq),
-    decode(I, Seq, S),
+    prepare(I, Prepared), I = instance(Groups, _, _, _),
+    decode_closing_gaps(Prepared, Groups, Seq, S),
     check_schedule(I, S, Problems),
     assertion(Problems == []),
     M = R.best.metrics,

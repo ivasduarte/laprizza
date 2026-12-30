@@ -132,7 +132,7 @@ describe('plan details: metrics (WEB11)', () => {
   it('lists the totals in the priority order of the AI', () => {
     assert.deepEqual(objectiveRows(examplePlan().result), [
       { key: 'totalWaitingSeconds', priority: 1, value: 439 },
-      { key: 'totalReadinessGapSeconds', priority: 2, value: 52 },
+      { key: 'totalReadinessGapSeconds', priority: 2, value: 34 },
     ]);
   });
 
@@ -148,7 +148,7 @@ describe('plan details: metrics (WEB11)', () => {
       ]),
       [
         ['M03', 'ord-0000', 140, 34],
-        ['M07', 'ord-0001', 153, 18],
+        ['M07', 'ord-0001', 153, 0],
         ['M12', 'ord-0002', 146, 0],
       ]
     );

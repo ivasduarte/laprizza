@@ -40,7 +40,7 @@ const line = {
     '../../../backend/test/domain/fixtures/assembly-line-configurations/valid-vis03-line.json'
   ),
 };
-// Example plan: P1 oven-1#1 55-135, P2 oven-1#2 63-153, P3 oven-2#1 96-156.
+// Example plan: P1 oven-1#1 73-153, P2 oven-1#2 63-153, P3 oven-2#1 96-156.
 const P1 = 'ord-0001-0-0';
 const P2 = 'ord-0001-1-0';
 const P3 = 'ord-0002-0-0';
@@ -145,11 +145,11 @@ describe('transfer into the oven (VIS08)', () => {
     const { playback, actors, ovens } = setup();
     playback.loadPlan(structuredClone(example.result));
     const oven = ovens.get('oven-1');
-    playTo(playback, 55 + MAX_TRANSFER / 2);
+    playTo(playback, 73 + MAX_TRANSFER / 2);
     const p1 = actors.get(P1);
     assert.equal(p1.visible, true);
     assert.ok(p1.position.y > oven.mouth.y); // on its arc
-    playTo(playback, 55 + MAX_TRANSFER + 0.1);
+    playTo(playback, 73 + MAX_TRANSFER + 0.1);
     assert.equal(p1.visible, false); // inside the oven
     assert.ok(close(p1.position.x, oven.inside.x));
   });
@@ -353,9 +353,9 @@ describe('oven slots (VIS08)', () => {
   it('fills the AI slot over the AI cooking duration', () => {
     const { playback, slot } = setup();
     playback.loadPlan(structuredClone(example.result));
-    playTo(playback, 54);
+    playTo(playback, 72);
     assert.equal(progressOf(slot('oven-1', 1)), 0);
-    playTo(playback, 95); // half of 55-135
+    playTo(playback, 113); // half of 73-153
     assert.ok(close(progressOf(slot('oven-1', 1)), 0.5, 1e-3));
   });
 
@@ -370,16 +370,18 @@ describe('oven slots (VIS08)', () => {
   it('empties the slot and ends the pizza when baking completes', () => {
     const { playback, actors, slot } = setup();
     playback.loadPlan(structuredClone(example.result));
-    playTo(playback, 136);
+    playTo(playback, 152);
+    assert.ok(progressOf(slot('oven-1', 1)) > 0);
+    playTo(playback, 154);
     assert.equal(progressOf(slot('oven-1', 1)), 0);
     assert.equal(actors.get(P1), null);
-    assert.ok(progressOf(slot('oven-1', 2)) > 0); // P2 still cooking until 153
+    assert.notEqual(actors.get(P3), null); // still cooking until 156
   });
 
   it('shows the cooking progress at once when a plan is loaded mid-way', () => {
     const { playback, slot } = setup();
     playback.loadPlan(structuredClone(example.result));
-    playTo(playback, 95);
+    playTo(playback, 113);
     playback.loadPlan(structuredClone(example.result));
     assert.ok(close(progressOf(slot('oven-1', 1)), 0.5, 1e-3));
   });

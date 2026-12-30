@@ -137,7 +137,7 @@ From the results of the [comparison](./heuristic-comparison.md) and of the [scal
 
 | Datasets | Insertion wins | Constructive wins | Equal |
 | -------- | --: | --: | --: |
-| 23 small, 4 to 9 pizzas | 20 | 1 | 2 |
+| 23 small, 4 to 9 pizzas | 19 | 1 | 3 |
 | 12 large, 20 to 200 pizzas | 12 | 0 | 0 |
 
 The constructive rule wins in `small-n9-s3`: 1020 s of waiting against 1026 s. The mode therefore changes little in these datasets, and its cost is also small: less than 1 ms with 200 pizzas.

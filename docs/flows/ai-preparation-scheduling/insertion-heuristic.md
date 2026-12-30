@@ -19,7 +19,7 @@ The heuristic builds a sequence by inserting one pizza at a time and then improv
 3. **Choice.** The better of the start and the built sequence goes to the local search.
 4. **Local search.** The first neighbour that is strictly better replaces the sequence, and the search starts again from it.
 
-"Better" is always [`better_evaluation/2`](./heuristic-interface.md#evaluation). On a tie, the first sequence found is kept. The positions of an insertion are tried from the end to the beginning, so equal positions keep the order of the start.
+"Better" is always the order of [`better_evaluation/2`](./heuristic-interface.md#evaluation), checked with `better_sequence/4`. On a tie, the first sequence found is kept. The positions of an insertion are tried from the end to the beginning, so equal positions keep the order of the start.
 
 | Neighbourhood | Change | Neighbours for N pizzas |
 | ------------- | ------ | ----------------------: |
@@ -78,20 +78,20 @@ interface -> model : decode_prepared/3, schedule_key/3
 model --> interface : schedule and key
 interface --> insertion : start and its evaluation
 loop Each pizza and each position, within the budget
-  insertion -> interface : evaluate_sequence(Problem, Partial, Evaluation)
+  insertion -> interface : better_sequence(Problem, Partial, Best, Evaluation)
   interface -> model : decode_prepared/3, schedule_key/3
   model --> interface : schedule and key
-  interface --> insertion : Evaluation
+  interface --> insertion : Evaluation, or false
 end
-insertion -> interface : evaluate_sequence(Problem, Built, Evaluation)
+insertion -> interface : better_sequence(Problem, Built, Start, Evaluation)
 interface -> model : decode_prepared/3, schedule_key/3
 model --> interface : schedule and key
-interface --> insertion : Evaluation
+interface --> insertion : Evaluation, or false
 loop Each neighbour, until a local optimum or the end of the budget
-  insertion -> interface : evaluate_sequence(Problem, Neighbour, Evaluation)
+  insertion -> interface : better_sequence(Problem, Neighbour, Best, Evaluation)
   interface -> model : decode_prepared/3, schedule_key/3
   model --> interface : schedule and key
-  interface --> insertion : Evaluation
+  interface --> insertion : Evaluation, or false
 end
 insertion --> interface : Sequence, Search
 interface -> model : decode_prepared/3, schedule_key/3
@@ -129,7 +129,7 @@ It takes 16 evaluations.
 
 - **Construction:** N(N + 1) / 2 evaluations of partial sequences.
 - **Local search:** at most (N − 1)(3N − 4) / 2 evaluations for each replacement and for the last pass (N ≥ 2). The number of replacements is not known in advance, which is why there is a budget.
-- **One evaluation:** one decoding, O(N · R) for R resources (employees and oven slots) without busy periods, plus the objective, O(N log N).
+- **One evaluation:** one decoding, O(N · R) for R resources (employees and oven slots) without busy periods, plus the objective and the [Readiness-Gap Post-Optimization](./readiness-gap.md), O(N log N) each.
 
 ## Guarantees and limits
 

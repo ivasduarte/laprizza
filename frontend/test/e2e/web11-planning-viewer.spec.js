@@ -200,7 +200,7 @@ test('multi-table plan: plays it with parallel ovens and shows its metrics', asy
     '439 s'
   );
   await expect(page.getByTestId('plan-totalReadinessGapSeconds')).toContainText(
-    '52 s'
+    '34 s'
   );
   expect(operational(writes)).toEqual([]);
 });

@@ -162,7 +162,7 @@ test(two_pizzas_for_one_employee) :-
                      overlap('emp-1', 1, 'ord-0001-1-0', 'ord-0002-0-0')]).
 test(two_pizzas_in_one_slot) :-
     changed([activity("ord-0001-1-0"), cooking, slot], 1, Vs),
-    assertion(Vs == [overlap('oven-1', 1, 'ord-0001-0-0', 'ord-0001-1-0')]).
+    assertion(Vs == [overlap('oven-1', 1, 'ord-0001-1-0', 'ord-0001-0-0')]).
 % ord-0000-1-0 is still in slot 1 of oven-1 until 20 s.
 test(planned_pizza_in_the_slot_of_a_started_one) :-
     changed([activity("ord-0001-0-0"), cooking],

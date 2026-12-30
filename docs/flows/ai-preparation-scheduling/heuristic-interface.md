@@ -15,7 +15,7 @@ A heuristic only decides the order of the pizzas. The instance, the decoder, the
 
 ## Components
 
-The diagram leaves out Best of Both, drawn in [its own document](./best-of-both.md#components).
+The diagram leaves out Best of Both and the Readiness Gap, drawn in [Best of Both](./best-of-both.md#components) and in [Readiness-Gap Post-Optimization](./readiness-gap.md#the-same-step-in-every-method).
 
 ```plantuml
 @startuml
@@ -53,7 +53,7 @@ plan --( iInsertion
 iInsertion -- insertion : insertion_local_search,\ndefault_max_evaluations
 constructive --( iShared
 insertion --( iShared
-iShared -- heuristic : evaluate_sequence,\nbetter_evaluation, sort_pizzas
+iShared -- heuristic : evaluate_sequence,\nbetter_sequence, sort_pizzas
 plan --( iSearch
 iSearch -- search : exhaustive_best
 plan --( iSnapshot
@@ -89,9 +89,10 @@ The parameters of a heuristic, such as a budget, are the first arguments of the 
 | `heuristic_problem(+Instance, +Protection, -Problem)` | Validates the instance and prepares the resources once |
 | `problem_pizzas/2`, `problem_groups/2` | Pizzas in acceptance order, and the table groups |
 | `start_sequence(+Problem, -Sequence)` | A sequence that is always allowed: the acceptance order or, when replanning, the stable sequence |
-| `decode_sequence(+Problem, +Sequence, -Schedule)` | Decoder of AI07. Also accepts a partial sequence |
+| `decode_sequence(+Problem, +Sequence, -Schedule)` | Decoder of AI07, then the [Readiness-Gap Post-Optimization](./readiness-gap.md). Also accepts a partial sequence |
 | `evaluate_sequence(+Problem, +Sequence, -Evaluation)` | Decodes and calculates the key |
 | `better_evaluation(+A, +B)` | Succeeds only when A is strictly better |
+| `better_sequence(+Problem, +Sequence, +B, -A)` | The two above in one step: evaluates the sequence and succeeds only when it is strictly better than B. Faster, because the gaps are not closed when the waiting is already worse |
 | `tie_key/3`, `sort_pizzas(+Problem, :Rule, +Pizzas, -Sorted)` | Sorts by the rule of the heuristic, then by the tie key |
 | `run_heuristic(:Heuristic, +Problem, -solution(Sequence, Schedule, Search))` | Runs, checks and decodes |
 
@@ -143,6 +144,8 @@ model --> plan : no problems, metrics
 plan --> caller : Result (contract 1.1)
 @enduml
 ```
+
+After each `decode_prepared/3`, the Heuristic Interface closes the readiness gaps with `readiness_gap.pl`. That call is drawn in [Readiness-Gap Post-Optimization](./readiness-gap.md#the-same-step-in-every-method), and not here, to keep the diagram short.
 
 `plan_with_heuristic/4` starts at step 3 with a closure given by the caller. Only the tests use it.
 
@@ -255,7 +258,7 @@ stop
 
 - **Accepted orders.** A sequence that delays an accepted order is replaced by the stable sequence, which always meets the deadlines, and `search.protectionFallback` is `true`.
 - **Invalid answers.** No answer, or a sequence that is not a permutation of the pizzas, is `heuristic_failure(no_answer | not_a_permutation)`, never a plan.
-- **Same decoder limits.** The best sequence is the best under this decoder, not the global optimum ([AI10, section 5](../../ai-report/ai10-exhaustive-oven-sequencing.md#5-best-permutation-under-a-fixed-decoder-vs-the-global-optimum)).
+- **Same decoder limits.** The best sequence is the best under this decoder and the post-optimization of the gaps, not the global optimum ([AI10, section 5](../../ai-report/ai10-exhaustive-oven-sequencing.md#5-best-permutation-under-a-fixed-decoder-vs-the-global-optimum)).
 
 ## Tests
 
@@ -263,7 +266,7 @@ stop
 
 | Suite | Checks |
 | ----- | ------ |
-| `heuristic_decoder` | Same schedules as `decode/3`, every sequence feasible with several slots, busy periods and started work, partial sequence, invalid instance |
+| `heuristic_decoder` | Same schedules as `decode/3` with the gaps closed, every sequence feasible with several slots, busy periods and started work, partial sequence, invalid instance |
 | `heuristic_evaluator` | Hand-calculated objective, order of the criteria, blocked work, same minimum as the exhaustive search over 720 sequences |
 | `heuristic_ties` | The three fields of the tie, and every input order giving the same result |
 | `heuristic_run` | One pizza, nothing to sequence, repeated runs, invalid answers, protection of the accepted orders |

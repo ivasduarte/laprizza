@@ -252,6 +252,23 @@ Content-Type: application/json
 ?? js response.parsedBody.best.length >= 1
 ?? js response.parsedBody.plans.filter((p) => response.parsedBody.best.includes(p.algorithm.name)).every((b) => response.parsedBody.plans.every((p) => b.result.objective.totalWaitingSeconds <= p.result.objective.totalWaitingSeconds)) == true
 
+### 3.10 AI12 - Intervalo das mesas: a primeira pizza só fica pronta antes se já começou ou se o lugar do forno é preciso a seguir (200 OK)
+POST {{baseUrl}}/planning/schedule/comparison
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithms": [
+    { "name": "baseline" },
+    { "name": "exhaustive", "parameters": { "timeLimitSeconds": 2 } },
+    { "name": "constructive" },
+    { "name": "insertion-local-search", "parameters": { "timeLimitSeconds": 2 } }
+  ]
+}
+?? status == 200
+?? js response.parsedBody.plans.every((p) => p.error === null && p.result.diagnostics.feasible) == true
+?? js response.parsedBody.plans.every(({ result: r }) => r.tables.every((t) => t.readinessGapSeconds === 0 || t.completedPizzas > 0 || r.activities.some((a) => a.groupId === t.groupId && a.cooking.endOffset === t.firstReadyOffset && (a.cooking.state !== 'planned' || r.activities.some((b) => b.cooking.ovenId === a.cooking.ovenId && b.cooking.slot === a.cooking.slot && b.cooking.startOffset === a.cooking.endOffset))))) == true
+
 ### ==========================================
 ### 4: VALIDAÇÕES E ACESSO
 ### ==========================================

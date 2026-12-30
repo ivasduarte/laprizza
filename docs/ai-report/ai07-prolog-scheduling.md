@@ -79,6 +79,8 @@ All algorithms use the same instance, durations, decoder and objective ("use the
 
 `decode/3` dispatches the pizzas in sequence order; each one is fully assigned before the next is considered. Assembly is ready at the release; the employee is chosen by **best fit** (among those free at the ready time, the one that became free last; if none is free, the one free first; ties by declaration order). Cooking is ready at the end of assembly; the slot is chosen by the same rule over all slots. Each activity starts at max(ready time, resource free time). The rule is deterministic, so each sequence has exactly one schedule, and the schedule satisfies C1–C5 by construction.
 
+After the decoder, every algorithm starts some cookings later, only when that makes the total readiness gap smaller. The assemblies, the slots, the order in each slot and the waiting of each table stay the same ([Readiness-Gap Post-Optimization](../flows/ai-preparation-scheduling/readiness-gap.md)).
+
 ### 4.2 Baseline
 
 The acceptance order (`acceptanceSeq`), decoded once: a reproducible reference, the same order in which the client submissions were accepted.
@@ -89,7 +91,7 @@ The acceptance order (`acceptanceSeq`), decoded once: a reproducible reference, 
 
 ### 4.4 Search restriction
 
-The best sequence is the best **under the fixed best-fit decoder**, not the global optimum of the multi-resource problem: the decoder never delays a pizza on purpose, never fills an earlier idle gap with a later pizza and always applies the same resource rule ([AI10, section 5](./ai10-exhaustive-oven-sequencing.md#5-best-permutation-under-a-fixed-decoder-vs-the-global-optimum)). The plan states it in `algorithm.restriction`.
+The best sequence is the best **under the fixed best-fit decoder**, not the global optimum of the multi-resource problem: the decoder never keeps a slot free for a later pizza, never fills an earlier idle gap with a later pizza and always applies the same resource rule ([AI10, section 5](./ai10-exhaustive-oven-sequencing.md#5-best-permutation-under-a-fixed-decoder-vs-the-global-optimum)). The plan states it in `algorithm.restriction`.
 
 ### 4.5 Verification
 
@@ -105,10 +107,10 @@ Hand-calculated cases (fixtures `scenario-small-exhaustive.json` and `scenario-m
 
 | Case | Resources | Pizzas / tables | Baseline (Σ W, Σ Gap, finish) | Exhaustive (Σ W, Σ Gap, finish) | Evaluated |
 |---|---|---|---|---|---:|
-| Small exhaustive | 1 employee, 1 oven × 3 slots | 3 pizzas; M07 with 2, M12 with 1 (two separate topping entries) | 333, 28, 204 | **319, 28**, 184 | 6 / 6 |
-| Multi-resource | 2 employees, ovens with 2 and 1 slots | 5 pizzas; M07 and M12 with 2, M15 with 1 confirmed 30 s later; dough 1, 2 and 3 | 562, 156, 200 | **467, 48**, 217 | 120 / 120 |
+| Small exhaustive | 1 employee, 1 oven × 3 slots | 3 pizzas; M07 with 2, M12 with 1 (two separate topping entries) | 333, 5, 204 | **319, 0**, 184 | 6 / 6 |
+| Multi-resource | 2 employees, ovens with 2 and 1 slots | 5 pizzas; M07 and M12 with 2, M15 with 1 confirmed 30 s later; dough 1, 2 and 3 | 562, 153, 200 | **467, 16**, 217 | 120 / 120 |
 
-- **Tie in total waiting resolved by the readiness gap** (small case): `b1, p1, m1` and `b1, m1, p1` both wait 319 s in total; the first has a gap of 28 s against 41 s and is selected.
+- **Readiness gap closed** (small case): `p1` starts cooking 28 s later, together with `m1`, and the gap of the table goes from 28 s to 0 s with the same waiting. `b1, p1, m1` and `b1, m1, p1` are then equal on both objectives, and the first one is kept.
 - **Simultaneous cooking** (multi-resource baseline): from 113 s to 135 s three pizzas cook at once, in both ovens.
 - **Waiting versus finish time**: in the multi-resource case the exhaustive plan reduces the total waiting by 95 s but finishes 17 s later; the objective is table waiting, not the makespan.
 - **Duration and metric checks**: the tests compare the durations, every activity of the baseline, every one of the 6 sequences of the small case and the table metrics with the hand calculation; the 120-sequence optimum was cross-checked with an independent implementation of the decoder.

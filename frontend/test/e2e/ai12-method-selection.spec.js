@@ -27,7 +27,7 @@ const SEARCH = {
       {
         name: 'constructive',
         totalWaitingSeconds: 439,
-        totalReadinessGapSeconds: 52,
+        totalReadinessGapSeconds: 34,
         status: 'complete',
         evaluated: 1,
       },
@@ -213,7 +213,7 @@ test('AI12: best of both shows which heuristic won and the values of each one', 
   await generate(page);
 
   await expect(page.getByTestId('plan-candidate-constructive')).toHaveText(
-    'Chosen: Shortest tables first (waiting 439 s, gap 52 s)'
+    'Chosen: Shortest tables first (waiting 439 s, gap 34 s)'
   );
   await expect(
     page.getByTestId('plan-candidate-insertion-local-search')

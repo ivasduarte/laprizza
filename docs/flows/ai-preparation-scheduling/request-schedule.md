@@ -27,7 +27,7 @@ This is the scheduling calculation itself, as seen by its only caller, the back 
    - applies the availability overrides to the employees and ovens (see the [README](./README.md#resource-availability));
    - sorts the pizzas by `acceptanceSeq` and rejects a repeated one.
    Every problem is collected and reported together: 422 `AI_INVALID_DATA`, `kind: "snapshot"`. The instance is then validated by `validate_instance/1` (for example no available employee, an empty group, a release before the confirmation): 422, `kind: "instance"`. Problems keep their structure as `{ code, arguments }`.
-5. **Algorithm run.** `baseline` decodes the acceptance order once (`decode/3`). `exhaustive` runs `exhaustive_best/3` with the time limit and decodes the best sequence; a search that evaluated nothing in time answers 422 `AI_SEARCH_BUDGET_EXHAUSTED`. `constructive`, `insertion-local-search` and `best-of-both` run through `run_heuristic/3` ([Heuristic Interface](./heuristic-interface.md)).
+5. **Algorithm run.** `baseline` decodes the acceptance order once (`decode_closing_gaps/4`: the decoder and then the [Readiness-Gap Post-Optimization](./readiness-gap.md)). `exhaustive` runs `exhaustive_best/3` with the time limit and decodes the best sequence; a search that evaluated nothing in time answers 422 `AI_SEARCH_BUDGET_EXHAUSTED`. `constructive`, `insertion-local-search` and `best-of-both` run through `run_heuristic/3` ([Heuristic Interface](./heuristic-interface.md)).
 6. **Check and result.** `check_schedule/3` verifies the schedule independently of the decoder. A rejected schedule is an internal error (500), never a plan. `schedule_metrics/3` and `result_dict/10` build the plan: versions, algorithm (with its restriction and, except for `baseline`, the search status), dispatch sequence, activities (with the `releaseOffset` of each pizza), tables, objective and diagnostics (availability notes and timeout as warnings).
 
 ## Diagram
@@ -47,6 +47,7 @@ sequenceDiagram
         participant plan as Schedule Plan<br/>[Component: Prolog rules]
         participant snap as Schedule Snapshot<br/>[Component: Prolog rules]
         participant model as Schedule Model<br/>[Component: Prolog rules]
+        participant gap as Readiness Gap<br/>[Component: Prolog rules]
         participant search as Exhaustive Search<br/>[Component: Prolog rules]
         participant heuristic as Heuristic Interface<br/>[Component: Prolog rules]
     end
@@ -81,19 +82,23 @@ sequenceDiagram
         snap-->>plan: Instance and Info, or schedule_error(invalid_snapshot(Problems))
         deactivate snap
         alt baseline
-          plan->>model: decode(Instance, AcceptanceOrder, Schedule)
-          activate model
-          model-->>plan: Schedule
-          deactivate model
+          plan->>gap: decode_closing_gaps(Prepared, Groups, AcceptanceOrder, Schedule)
+          activate gap
+          gap->>model: decode_prepared/3
+          model-->>gap: Schedule of the decoder
+          gap-->>plan: Schedule
+          deactivate gap
         else exhaustive
           plan->>search: exhaustive_best(Instance, Result, [time_limit(L)])
           activate search
           search-->>plan: complete / timed_out with best or bestEvaluated, evaluated, theoretical
           deactivate search
-          plan->>model: decode(Instance, BestSequence, Schedule)
-          activate model
-          model-->>plan: Schedule
-          deactivate model
+          plan->>gap: decode_closing_gaps(Prepared, Groups, BestSequence, Schedule)
+          activate gap
+          gap->>model: decode_prepared/3
+          model-->>gap: Schedule of the decoder
+          gap-->>plan: Schedule
+          deactivate gap
         else constructive / insertion-local-search / best-of-both
           plan->>heuristic: run_heuristic(Heuristic, Problem, Solution)
           activate heuristic

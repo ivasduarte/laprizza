@@ -3,7 +3,7 @@
   "basedOn": "schedule-example.json",
   "cases": {
     "newWork": {
-      "description": "A new order (grp-t03, confirmed 10:00:20) arrives while the example plan is active. The accepted orders keep their times; the new pizza goes after them.",
+      "description": "A new order (grp-t03, confirmed 10:00:20) arrives while the example plan is active. The accepted orders are ready at the same time; the new pizza goes after them. It uses the slot at 135, so ord-0001-0-0 cannot wait for ord-0001-1-0 as before.",
       "addGroups": [
         { "id": "grp-t03", "orderId": "ord-0003", "deliveryMarker": "M21", "confirmedAt": "2026-12-10T10:00:20+00:00" }
       ],
@@ -43,10 +43,16 @@
           "removedGroups": [],
           "addedPizzas": ["ord-0003-0-0"],
           "removedPizzas": [],
-          "previous": { "totalWaitingSeconds": 299, "totalReadinessGapSeconds": 18 },
+          "previous": { "totalWaitingSeconds": 299, "totalReadinessGapSeconds": 0 },
           "revised": { "totalWaitingSeconds": 299, "totalReadinessGapSeconds": 18 },
           "delayedGroups": [],
-          "affectedPizzas": [],
+          "affectedPizzas": [
+            { "pizzaId": "ord-0001-0-0", "changes": ["cookingStart"],
+              "previous": { "assembly": { "employeeId": "emp-1", "startOffset": 0, "endOffset": 55 },
+                            "cooking": { "ovenId": "oven-1", "slot": 1, "startOffset": 73, "endOffset": 153 } },
+              "revised": { "assembly": { "employeeId": "emp-1", "startOffset": 0, "endOffset": 55 },
+                           "cooking": { "ovenId": "oven-1", "slot": 1, "startOffset": 55, "endOffset": 135 } } }
+          ],
           "previousPlanStillFeasible": true
         }
       }
@@ -79,7 +85,7 @@
           "delayedGroups": ["grp-t01", "grp-t02"],
           "deltas": { "grp-t01": 72, "grp-t02": 54 },
           "changes": {
-            "ord-0001-0-0": ["oven"],
+            "ord-0001-0-0": ["oven", "cookingStart"],
             "ord-0001-1-0": ["oven", "slot", "cookingStart"],
             "ord-0002-0-0": ["oven", "cookingStart"]
           },
@@ -98,15 +104,15 @@
         "baseline": {
           "dispatchSequence": ["ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"],
           "activities": [
-            { "pizzaId": "ord-0001-0-0", "employeeId": "emp-1", "assembly": [0, 55], "ovenId": "oven-1", "slot": 1, "cooking": [55, 135] },
+            { "pizzaId": "ord-0001-0-0", "employeeId": "emp-1", "assembly": [0, 55], "ovenId": "oven-1", "slot": 1, "cooking": [79, 159] },
             { "pizzaId": "ord-0001-1-0", "employeeId": "emp-1", "assembly": [55, 118], "ovenId": "oven-1", "slot": 2, "cooking": [118, 208] },
             { "pizzaId": "ord-0002-0-0", "employeeId": "emp-1", "assembly": [118, 159], "ovenId": "oven-1", "slot": 1, "cooking": [159, 219] }
           ],
           "totalWaitingSeconds": 417,
-          "totalReadinessGapSeconds": 73,
+          "totalReadinessGapSeconds": 49,
           "planFinishSeconds": 219,
           "tables": {
-            "grp-t01": { "waiting": 208, "gap": 73 },
+            "grp-t01": { "waiting": 208, "gap": 49 },
             "grp-t02": { "waiting": 209, "gap": 0 }
           }
         },

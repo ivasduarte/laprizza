@@ -47,6 +47,7 @@
                             prepare/2, decode/3, decode_prepared/3,
                             objective/3, objective_key/3, key_better/2,
                             schedule_key/3, schedule_key_better/2,
+                            group_ready_times/3, earliest_start/5,
                             schedule_metrics/3, check_schedule/3,
                             op_dict/2, group_parts/4, fixed_ops/2, op_blocked/2 ]).
 

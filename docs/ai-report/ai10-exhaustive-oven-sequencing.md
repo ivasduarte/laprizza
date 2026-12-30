@@ -130,9 +130,11 @@ Reading the table:
 
 The exhaustive result is the best **permutation under this decoder**, not necessarily the optimum of the full multi-resource scheduling problem:
 
-- The decoder is greedy. It never delays a pizza on purpose and never lets a later pizza in the sequence use an idle gap left before an earlier one, so some feasible schedules (for example, keeping an oven slot free for a pizza of a nearly finished table) cannot be produced by any permutation.
+- The decoder is greedy. It never keeps a slot free for a later pizza and never lets a later pizza in the sequence use an idle gap left before an earlier one, so some feasible schedules (for example, keeping an oven slot free for a pizza of a nearly finished table) cannot be produced by any permutation.
 - The resource rule is fixed (best fit, ties by declaration order). A schedule that needs a different employee or slot choice for the same sequence is outside the search space.
 - One permutation orders both stages. Schedules in which the cooking order differs from the assembly order only appear when the decoder itself produces that difference (different employees finishing at different times).
+
+The results of section 4 measure the decoder alone. Since AI12, the plans and the comparisons also delay some cookings to make the readiness gap smaller, with the same total waiting ([Readiness-Gap Post-Optimization](../flows/ai-preparation-scheduling/readiness-gap.md)). The benchmark of AI10 leaves that step out (`close_gaps(false)`), so its values can still be reproduced.
 
 Proving global optimality would require searching start times and resource assignments too, for example with constraint programming (`clpfd`) or branch and bound over all assignments. That is outside the scope of AI10. The heuristics (AI12) are compared against the best *enumerated* reference and report a gap to that reference, not an optimality gap ([results](./ai12-scheduling-heuristics.md#51-quality)).
 

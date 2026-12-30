@@ -1848,7 +1848,7 @@ pm --> UC3
 
 | Use Case | Primary Actor | Description | Main Rules | ADRs |
 | :--- | :--- | :--- | :--- | :--- |
-| **UC1: Compare with the Exhaustive Search** | Developer | Runs every method on datasets of 4 to 9 pizzas and writes the differences to the best enumerated sequence. | Same instance, decoder and objective. Without a complete enumeration nothing is compared. | [ADR-0068](../adr/0068-streamed-exhaustive-enumeration-with-a-shared-decoder.md) |
+| **UC1: Compare with the Exhaustive Search** | Developer | Runs every method on datasets of 4 to 9 pizzas and writes the differences to the best enumerated sequence. | Same instance, decoder, post-optimization of the readiness gap and objective. Without a complete enumeration nothing is compared. | [ADR-0068](../adr/0068-streamed-exhaustive-enumeration-with-a-shared-decoder.md), [ADR-0076](../adr/0076-readiness-gap-post-optimization-in-every-evaluation.md) |
 | **UC2: Measure the Scalability** | Developer | Runs every method on datasets of 20 to 200 pizzas and writes times and feasibility. | The results are separate from the quality comparison. | - |
 | **UC3: Consult the Results** | Project Manager | Reads the results, the recommended method and the limitations. | The difference is a gap to best enumerated, not an optimality gap. | - |
 

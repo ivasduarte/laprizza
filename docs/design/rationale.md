@@ -67,6 +67,7 @@ A decision is architecturally significant when its cost of change is high. One A
 | [0072](../adr/0072-replay-a-plan-in-its-own-versions.md) | Replay a Plan in Its Own Resource and Layout Versions | Proposed | Level 3 Process View (3D Visualization Flows) |
 | [0074](../adr/0074-shared-folder-over-smb-with-validation-after-the-write.md) | Shared Folder over SMB with Validation after the Write | Accepted | Level 2 Physical View |
 | [0075](../adr/0075-special-pizza-panel-as-html-over-the-canvas.md) | Special-Pizza Panel as HTML over the Canvas | Proposed | Level 3 Logical View (Web Application); <br> Level 3 Process View (3D Visualization Flows) |
+| [0076](../adr/0076-readiness-gap-post-optimization-in-every-evaluation.md) | Readiness-Gap Post-Optimization in Every Evaluation | Proposed | Level 3 Logical View (AI Scheduling Module) |
 
 ## Analysis Results
 

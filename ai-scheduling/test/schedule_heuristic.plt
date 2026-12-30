@@ -9,6 +9,7 @@
 :- use_module(library(yall)).
 :- use_module('../schedule_model').
 :- use_module('../schedule_heuristic').
+:- use_module('../readiness_gap').
 :- use_module('../schedule_plan').
 :- use_module('../exhaustive').
 :- use_module('../benchmark/benchmark_instances').
@@ -59,11 +60,13 @@ not_a_list(_, none, _{}).
 
 :- begin_tests(heuristic_decoder).
 
-test(same_schedule_as_the_decoder_of_ai07) :-
+% The decoder of AI07 and then the delays of AI12.15, which have their own tests.
+test(same_schedule_as_the_decoder_with_the_gaps_closed) :-
     forall(member(Name, [small, busy, started, blocked]),
            ( call(Name, I), problem(Name, Pr), problem_pizzas(Pr, Ps),
              forall(permutation(Ps, S),
-                    ( decode_sequence(Pr, S, Got), decode(I, S, Expected),
+                    ( decode_sequence(Pr, S, Got), prepare(I, Prepared), I = instance(Groups, _, _, _),
+                      decode_closing_gaps(Prepared, Groups, S, Expected),
                       assertion(Got == Expected) )) )).
 
 test(every_sequence_gives_a_feasible_schedule) :-

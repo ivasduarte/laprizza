@@ -128,12 +128,14 @@ test(all_six_sequences_match_the_hand_calculation) :-
             Expected),
     assertion(Got == Expected).
 
-test(a_tie_in_total_waiting_is_resolved_by_the_readiness_gap) :-
+% Since AI12.15 the two best sequences also have the same gap (0). The tie of the waiting resolved by the
+% gap is in exhaustive.plt (tie_on_waiting_is_resolved_by_gap).
+test(the_first_of_two_equal_sequences_is_kept) :-
     scenario('small-exhaustive', Doc),
     findall(W-G, ( member(S, Doc.expected.everySequence), W = S.waiting, G = S.gap ), Pairs),
-    msort(Pairs, [W1-G1, W2-G2|_]),
-    assertion(W1 == W2),                        % the two best sequences tie on total waiting (319) ...
-    assertion(G1 < G2),                         % ... the smaller gap (28 < 41) is the better one
+    Pairs = [W1-G1, W2-G2|Others],              % in enumeration order of the best ones
+    assertion(W1-G1 == W2-G2),
+    forall(member(Other, Others), assertion(key_better(W1-G1, Other))),
     plan(Doc, "exhaustive", _{ timeLimitSeconds: 10 }, R),
     assertion(R.objective.totalWaitingSeconds-R.objective.totalReadinessGapSeconds == W1-G1).
 

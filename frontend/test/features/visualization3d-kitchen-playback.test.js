@@ -86,7 +86,7 @@ describe('kitchen playback: AI plan (VIS08)', () => {
     viewer.setSpeed(20);
     playToEnd(viewer);
     assert.deepEqual(ready(events), [
-      [135, 'ord-0001-0-0'],
+      [153, 'ord-0001-0-0'],
       [153, 'ord-0001-1-0'],
       [156, 'ord-0002-0-0'],
     ]);
@@ -107,7 +107,7 @@ describe('kitchen playback: AI plan (VIS08)', () => {
     playToEnd(viewer);
     assert.deepEqual(ready(events), [
       [20, 'ord-0000-1-0'], // in the oven since -60
-      [135, 'ord-0001-0-0'],
+      [153, 'ord-0001-0-0'],
       [153, 'ord-0001-1-0'],
       [156, 'ord-0002-0-0'],
     ]);
@@ -172,8 +172,8 @@ describe('kitchen playback: AI plan (VIS08)', () => {
       .map((e) => [e.type, e.simTime]);
     assert.deepEqual(ofFirst, [
       [E.ASSEMBLY_FINISHED, 25],
-      [E.COOKING_STARTED, 55],
-      [E.PIZZA_READY, 135],
+      [E.COOKING_STARTED, 73],
+      [E.PIZZA_READY, 153],
     ]);
   });
 

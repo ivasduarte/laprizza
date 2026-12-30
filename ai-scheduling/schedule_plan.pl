@@ -55,6 +55,7 @@
 :- use_module(insertion).
 :- use_module(best_of_both).
 :- use_module(exhaustive).
+:- use_module(readiness_gap).
 
 :- meta_predicate plan_with_heuristic(+, +, 3, -).
 
@@ -226,7 +227,7 @@ dict_keys(Dict, Keys) :-
 run_algorithm(baseline, _, Instance, Protection, Sequence, Schedule, none) :-
     protected_instance(Instance, Protection, Ordered),
     instance_pizzas(Ordered, Sequence),
-    decode(Instance, Sequence, Schedule).
+    sequence_schedule(Instance, Sequence, Schedule).
 run_algorithm(exhaustive, Params, Instance, Protection, Sequence, Schedule, Search) :-
     Limit = Params.timeLimitSeconds,
     protected_instance(Instance, Protection, Ordered),
@@ -241,7 +242,7 @@ run_algorithm(exhaustive, Params, Instance, Protection, Sequence, Schedule, Sear
     ),
     instance_pizzas(Instance, Pizzas),
     findall(P, ( member(Id, Entry.sequence), member(P, Pizzas), arg(1, P, Id) ), Sequence),
-    decode(Instance, Sequence, Schedule),
+    sequence_schedule(Instance, Sequence, Schedule),
     Search0 = _{ status: Result.status, theoreticalPermutations: Result.theoretical,
                  evaluated: Result.evaluated, bestOfAllPermutations: Complete },
     (   Result.status == complete -> Complete = true ; Complete = false ),
@@ -253,6 +254,12 @@ run_algorithm(exhaustive, Params, Instance, Protection, Sequence, Schedule, Sear
 run_algorithm(heuristic(_, _, Heuristic), _, Instance, Protection, Sequence, Schedule, Search) :-
     heuristic_problem(Instance, Protection, Problem),
     run_heuristic(Heuristic, Problem, solution(Sequence, Schedule, Search)).
+
+% sequence_schedule(+Instance, +Sequence, -Schedule): decoded, with the readiness gaps closed (AI12.15).
+sequence_schedule(Instance, Sequence, Schedule) :-
+    prepare(Instance, Prepared),
+    Instance = instance(Groups, _, _, _),
+    decode_closing_gaps(Prepared, Groups, Sequence, Schedule).
 
 % --- result ---------------------------------------------------------------------------------
 

@@ -75,9 +75,11 @@ The diagram leaves out the two heuristics, drawn in [Heuristic Interface](./heur
 
 ## Gap to best enumerated, not optimality gap
 
-The enumeration finds the best **sequence** for the shared decoder. That is not a proof of the global optimum, because the decoder never delays a pizza on purpose.
+The enumeration finds the best **sequence** for the shared decoder. That is not a proof of the global optimum, because the decoder never keeps an oven slot free for a pizza that comes later.
 
-Example, checked by a test: one table with two pizzas, 30 s of assembly each and 60 s and 90 s of cooking, two employees and two slots. Every sequence gives 120 s of waiting and 30 s of readiness gap. Starting the shorter cooking 30 s later is also feasible and gives 120 s and 0 s.
+Example, checked by a test: one table with three pizzas, two employees and two slots. Assembly and cooking are `a` 30 and 120 s, `b` 90 and 90 s, `c` 40 and 60 s. The best of the 6 sequences waits 210 s. A plan with 190 s is feasible: `b` waits 10 s for the slot of `c`, and `a` takes the other slot at 70 s. The decoder never does it, because `b` takes the free slot as soon as it is assembled.
+
+Every sequence, the reference included, already has the [Readiness-Gap Post-Optimization](./readiness-gap.md).
 
 The results therefore say "gap to best enumerated". When the enumeration does not finish within the limit there is no reference, and the dataset is listed apart without differences.
 
@@ -85,14 +87,14 @@ The results therefore say "gap to best enumerated". When the enumeration does no
 
 | Pizzas | N! | Sequences evaluated | Mean time of one enumeration (ms) |
 | -----: | --: | --: | --: |
-| 4 | 24 | 24 | 0.130 |
-| 5 | 120 | 120 | 0.600 |
-| 6 | 720 | 720 | 3.957 |
-| 7 | 5,040 | 5,040 | 31.776 |
-| 8 | 40,320 | 40,320 | 285.073 |
-| 9 | 362,880 | 362,880 | 2,915.772 |
+| 4 | 24 | 24 | 0.162 |
+| 5 | 120 | 120 | 0.669 |
+| 6 | 720 | 720 | 4.177 |
+| 7 | 5,040 | 5,040 | 32.956 |
+| 8 | 40,320 | 40,320 | 295.006 |
+| 9 | 362,880 | 362,880 | 2,972.536 |
 
-The number of evaluated sequences is N! in every dataset, so no sequence was left out. With 10 pizzas one enumeration would take about 32 s (estimated), and each dataset needs six.
+The number of evaluated sequences is N! in every dataset, so no sequence was left out. With 10 pizzas one enumeration would take about 33 s (estimated), and each dataset needs six.
 
 ## Results
 
@@ -101,11 +103,11 @@ Run of 2026-12-30, SWI-Prolog 11.1.2, Apple M5 Pro. Every dataset and table is i
 | Method | Equal to the best enumerated | Mean waiting difference (s) | Largest (s) | Mean (%) | Largest (%) |
 | ------ | --: | --: | --: | --: | --: |
 | Acceptance order | 1 of 23 | 42.2 | 160 | 5.9 | 15.9 |
-| Constructive | 2 of 23 | 53.4 | 256 | 8.2 | 34.4 |
+| Constructive | 3 of 23 | 53.4 | 256 | 8.2 | 34.4 |
 | Insertion with local search | 20 of 23 | 2.2 | 26 | 0.3 | 4.2 |
 
-- **Insertion** misses the reference in `ai10-n8` (+6 s), `small-n6-s3` (+26 s) and `small-n9-s3` (+18 s). It stopped in a local optimum in all datasets, never because of the budget. With 9 pizzas it takes 1.7 ms, against 2.9 s of the enumeration.
-- **Constructive** takes at most about 0.03 ms, but on average it is worse than the acceptance order in these datasets. It puts the tables with less work first and ignores when they were confirmed, so a large table confirmed early can wait for later ones.
+- **Insertion** misses the reference in `ai10-n8` (+6 s), `small-n6-s3` (+26 s) and `small-n9-s3` (+18 s). It stopped in a local optimum in all datasets, never because of the budget. With 9 pizzas it takes 2.0 ms, against 3.0 s of the enumeration.
+- **Constructive** takes at most about 0.04 ms, but on average it is worse than the acceptance order in these datasets. It puts the tables with less work first and ignores when they were confirmed, so a large table confirmed early can wait for later ones.
 - With 4 pizzas the insertion heuristic saves no time: it evaluates 24 to 37 sequences, and the enumeration 24.
 
 ## Limits of these results
@@ -115,4 +117,4 @@ Run of 2026-12-30, SWI-Prolog 11.1.2, Apple M5 Pro. Every dataset and table is i
 
 ## Tests
 
-`ai-scheduling/test/heuristic_comparison.plt` (12 tests, included in `./run-tests.sh`): hand-calculated differences of the totals and of each table, zero reference, summary, the example above, label, enumeration that does not finish, statistics, and the committed results equal to the ones of the current code up to 6 pizzas (times excluded).
+`ai-scheduling/test/heuristic_comparison.plt` (13 tests, included in `./run-tests.sh`): hand-calculated differences of the totals and of each table, zero reference, summary, the example above, label, enumeration that does not finish, statistics, and the committed results equal to the ones of the current code up to 6 pizzas (times excluded).

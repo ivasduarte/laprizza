@@ -105,7 +105,7 @@ repeat_run(I, Budget, Seq, T) :-
 timed_run(I, Budget, R, Seconds) :-
     garbage_collect,
     get_time(T0),
-    exhaustive_best(I, R, [time_limit(Budget)]),
+    exhaustive_best(I, R, [time_limit(Budget), close_gaps(false)]),
     get_time(T1),
     Seconds is T1 - T0.
 

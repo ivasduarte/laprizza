@@ -53,7 +53,7 @@ describe('Plan and execution of a pizza (WEB08)', () => {
     assert.equal(assembly.planVersion, 3);
     assert.equal(assembly.planned.end.toISOString(), at(55));
     assert.deepEqual(assembly.planned.resource, { employeeId: 'emp-1' });
-    assert.equal(cooking.planned.start.toISOString(), at(55));
+    assert.equal(cooking.planned.start.toISOString(), at(73));
     assert.deepEqual(cooking.planned.resource, { ovenId: 'oven-1', slot: 1 });
     assert.equal(cooking.startDelay, null);
   });

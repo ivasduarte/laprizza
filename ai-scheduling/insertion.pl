@@ -48,8 +48,7 @@ insertion_local_search(Options, Problem, Sequence, Search) :-
     evaluate_sequence(Problem, Start, StartEvaluation),
     construct(Problem, Budget, Start, Built),
     (   spend_last(Budget),
-        evaluate_sequence(Problem, Built, BuiltEvaluation),
-        better_evaluation(BuiltEvaluation, StartEvaluation)
+        better_sequence(Problem, Built, StartEvaluation, BuiltEvaluation)
     ->  Sequence0 = Built, Evaluation0 = BuiltEvaluation
     ;   Sequence0 = Start, Evaluation0 = StartEvaluation
     ),
@@ -84,8 +83,10 @@ insertion(P, Partial, Candidate) :-
 best_candidate([], _, _, best(S, E), best(S, E, continue)).
 best_candidate([C|Cs], Problem, Budget, Best0, Best) :-
     (   spend_reserving_one(Budget)
-    ->  evaluate_sequence(Problem, C, E),
-        (   Best0 = best(_, E0), \+ better_evaluation(E, E0) -> Best1 = Best0 ; Best1 = best(C, E) ),
+    ->  (   Best0 = best(_, E0)
+        ->  ( better_sequence(Problem, C, E0, E) -> Best1 = best(C, E) ; Best1 = Best0 )
+        ;   evaluate_sequence(Problem, C, E), Best1 = best(C, E)
+        ),
         best_candidate(Cs, Problem, Budget, Best1, Best)
     ;   Best0 = best(S, E0)
     ->  Best = best(S, E0, stop)
@@ -98,8 +99,7 @@ local_search(Problem, Budget, Sequence0, Evaluation0, Count0, Sequence, Count, S
     (   neighbour(Sequence0, Candidate),
         (   \+ spend(Budget)
         ->  Step = exhausted
-        ;   evaluate_sequence(Problem, Candidate, Evaluation),
-            better_evaluation(Evaluation, Evaluation0),
+        ;   better_sequence(Problem, Candidate, Evaluation0, Evaluation),
             Step = better
         )
     ->  true

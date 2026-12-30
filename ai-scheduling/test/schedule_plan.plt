@@ -103,7 +103,7 @@ test(release_before_the_origin_is_offset_zero) :-
 
 test(table_metrics_are_per_order_group) :-
     body(B), plan_schedule(B, R),
-    assertion(maplist(table_values, R.tables, [153-18, 146-0])).
+    assertion(maplist(table_values, R.tables, [153-0, 146-0])).
 
 test(the_result_changes_nothing_in_the_request) :-
     body(B), with_output_to(string(Before), json_write_dict(current_output, B, [width(0)])),
@@ -135,7 +135,7 @@ test(started_work_keeps_its_real_times_before_the_origin) :-
     assertion(InOven.assembly.state-InOven.cooking.state == completed-in_progress),
     assertion(InOven.cooking.startOffset-InOven.cooking.endOffset == -60-20),
     assertion(R.objective.totalWaitingSeconds == 439),        % 140 + 153 + 146
-    assertion(R.objective.totalReadinessGapSeconds == 52).    % 34 + 18 + 0
+    assertion(R.objective.totalReadinessGapSeconds == 34).    % 34 + 0 + 0
 
 test(waiting_pizzas_have_the_same_activities_without_the_started_order) :-
     shared_body(_, B), body(B0), plan_schedule(B, R), plan_schedule(B0, R0),
@@ -157,8 +157,7 @@ test(complete_search_is_better_than_the_baseline_on_the_lexicographic_objective)
     body(B0), with_algorithm("exhaustive", _{ timeLimitSeconds: 5 }, B0, B),
     plan_schedule(B, R), plan_schedule(B0, Base),
     assertion(R.objective.totalWaitingSeconds == 287),
-    assertion(R.objective.totalReadinessGapSeconds == 33),
-    % lower waiting wins even though the readiness gap is larger (299 / 18 for the baseline)
+    assertion(R.objective.totalReadinessGapSeconds == 0),
     assertion(Base.objective.totalWaitingSeconds == 299),
     assertion(R.objective.totalWaitingSeconds < Base.objective.totalWaitingSeconds),
     assertion(R.dispatchSequence == ['ord-0001-1-0', 'ord-0002-0-0', 'ord-0001-0-0']),
@@ -536,7 +535,7 @@ test(new_orders_never_delay_an_accepted_order) :-
     with_replan("NEW_WORK", ["ord-0001-0-0", "ord-0001-1-0"], B0, B),
     plan_schedule(B, R),
     last_ready(R, 'grp-t01', Last), assertion(Last == 153),
-    assertion(R.objective.totalWaitingSeconds-R.objective.totalReadinessGapSeconds == 299-18),
+    assertion(R.objective.totalWaitingSeconds-R.objective.totalReadinessGapSeconds == 299-0),
     assertion(R.algorithm.search.rejectedByProtection == 4),
     assertion(R.algorithm.search.evaluated == 6),
     assertion(sub_string(R.algorithm.restriction, _, _, _, "delay an accepted order")).
@@ -594,7 +593,7 @@ test(invalid_replan_is_reported_together) :-
 % ---------------------------------------------------------------------------------------------
 % AI08 (#561): comparison with the previous plan and the new table fields (contract 1.1)
 % ---------------------------------------------------------------------------------------------
-% The previous plan is the shared example result (origin 10:00:00, totals 299 / 18).
+% The previous plan is the shared example result (origin 10:00:00, totals 299 / 0).
 
 previous_example(Origin, Reason, B0, B) :-
     fixture(Doc),
@@ -620,7 +619,7 @@ test(same_plan_compares_equal) :-
     assertion(C.sameGroups == ['grp-t01', 'grp-t02']),
     assertion(C.addedGroups-C.removedGroups == []-[]),
     assertion(C.addedPizzas-C.removedPizzas == []-[]),
-    assertion(same_json(C.previous, _{ totalWaitingSeconds: 299, totalReadinessGapSeconds: 18 })),
+    assertion(same_json(C.previous, _{ totalWaitingSeconds: 299, totalReadinessGapSeconds: 0 })),
     assertion(same_json(C.revised, C.previous)),
     assertion(C.affectedPizzas == []),
     assertion(C.delayedGroups == []),
@@ -660,7 +659,7 @@ test(new_and_removed_work_is_listed) :-
     assertion(C.addedGroups == ['grp-t02']),
     assertion(C.addedPizzas == ['ord-0002-0-0']),
     assertion(C.removedPizzas == ['ord-9999-0-0']),
-    assertion(same_json(C.previous, _{ totalWaitingSeconds: 153, totalReadinessGapSeconds: 18 })).
+    assertion(same_json(C.previous, _{ totalWaitingSeconds: 153, totalReadinessGapSeconds: 0 })).
 
 test(protected_groups_show_their_deadline) :-
     exhaustive_body(B0), with_replan("NEW_WORK", ["ord-0001-0-0", "ord-0001-1-0"], B0, B),

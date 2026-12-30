@@ -86,7 +86,7 @@ The exhaustive search evaluates N! sequences. The enumeration was completed once
 | 4 to 6 | 24 to 720 | up to 0.004 s |
 | 7 | 5,040 | 0.03 s |
 | 8 | 40,320 | 0.3 s |
-| 9 | 362,880 | 2.9 s |
+| 9 | 362,880 | 3.0 s |
 | 10 | 3,628,800 | about 32 s (estimated: 2.9 × 10 × 10/9) |
 
 With 10 pizzas, three seeds and repeated runs would take several minutes, so `small` stops at 9.

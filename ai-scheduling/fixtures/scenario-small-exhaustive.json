@@ -175,7 +175,7 @@
           "m1"
         ],
         "waiting": 319,
-        "gap": 28
+        "gap": 0
       },
       {
         "sequence": [
@@ -184,7 +184,7 @@
           "p1"
         ],
         "waiting": 319,
-        "gap": 41
+        "gap": 0
       },
       {
         "sequence": [
@@ -193,7 +193,7 @@
           "b1"
         ],
         "waiting": 333,
-        "gap": 28
+        "gap": 5
       },
       {
         "sequence": [
@@ -202,7 +202,7 @@
           "b1"
         ],
         "waiting": 333,
-        "gap": 41
+        "gap": 5
       },
       {
         "sequence": [
@@ -211,7 +211,7 @@
           "p1"
         ],
         "waiting": 347,
-        "gap": 96
+        "gap": 60
       },
       {
         "sequence": [
@@ -220,7 +220,7 @@
           "m1"
         ],
         "waiting": 360,
-        "gap": 83
+        "gap": 60
       }
     ],
     "baseline": {
@@ -230,12 +230,12 @@
         "b1"
       ],
       "totalWaitingSeconds": 333,
-      "totalReadinessGapSeconds": 28,
+      "totalReadinessGapSeconds": 5,
       "planFinishSeconds": 204,
       "tables": {
         "grp-t1": {
           "waiting": 129,
-          "gap": 28
+          "gap": 5
         },
         "grp-t2": {
           "waiting": 204,
@@ -250,14 +250,14 @@
         "m1"
       ],
       "totalWaitingSeconds": 319,
-      "totalReadinessGapSeconds": 28,
+      "totalReadinessGapSeconds": 0,
       "planFinishSeconds": 184,
       "evaluated": 6,
       "theoreticalPermutations": 6,
       "tables": {
         "grp-t1": {
           "waiting": 184,
-          "gap": 28
+          "gap": 0
         },
         "grp-t2": {
           "waiting": 135,

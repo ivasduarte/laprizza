@@ -31,6 +31,7 @@ The analysis, the results table and their discussion are in the [AI10 report](..
 | **AI10** (this document) | Exhaustive search over the benchmark instances | `exhaustive.pl`, `benchmark/` |
 | AI07 | The same search as the `exhaustive` algorithm of a plan, with a time limit ([UC3](./README.md#algorithms)) | `schedule_plan.pl` |
 | AI08 | Adds to the search the protection of started work (`accept/1`) and the count of blocked activities | `exhaustive.pl` |
+| AI12 | Closes the readiness gaps of each schedule before comparing it ([Readiness-Gap Post-Optimization](./readiness-gap.md)). This benchmark leaves that step out with `close_gaps(false)`, so it still measures the enumeration alone | `exhaustive.pl` |
 | AI12 | Must compare its heuristics on the same instances, decoder and objective | [Heuristic Interface](./heuristic-interface.md) (`schedule_heuristic.pl`), [Constructive Heuristic](./constructive-heuristic.md) (`constructive.pl`) and [Insertion with Local Search](./insertion-heuristic.md) (`insertion.pl`); these instances with 4 to 8 pizzas are the `ai10` family of the [Benchmark Datasets](./benchmark-datasets.md); results in [Comparison with the Exhaustive Search](./heuristic-comparison.md) |
 
 ## States
@@ -82,7 +83,7 @@ sequenceDiagram
             bench->>instances: benchmark_instance(N)
             instances-->>bench: same instance every time
             loop Each repetition
-                bench->>search: exhaustive_best(Instance, Result, [time_limit(Budget)])
+                bench->>search: exhaustive_best(Instance, Result, [time_limit(Budget), close_gaps(false)])
                 activate search
                 search->>model: prepare(Instance): validate and read the resources
                 model-->>search: prepared resources

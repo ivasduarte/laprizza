@@ -297,8 +297,8 @@
         "cooking": {
           "ovenId": "oven-1",
           "slot": 1,
-          "startOffset": 55,
-          "endOffset": 135,
+          "startOffset": 73,
+          "endOffset": 153,
           "duration": 80,
           "dependsOn": "assembly",
           "state": "planned"
@@ -363,10 +363,10 @@
         "groupId": "grp-t01",
         "deliveryMarker": "M07",
         "confirmedOffset": 0,
-        "firstReadyOffset": 135,
+        "firstReadyOffset": 153,
         "lastReadyOffset": 153,
         "waitingSeconds": 153,
-        "readinessGapSeconds": 18,
+        "readinessGapSeconds": 0,
         "protectedDeadlineOffset": null,
         "completedPizzas": 0
       },
@@ -384,7 +384,7 @@
     ],
     "objective": {
       "totalWaitingSeconds": 439,
-      "totalReadinessGapSeconds": 52,
+      "totalReadinessGapSeconds": 34,
       "planFinishSeconds": 156,
       "priority": ["totalWaitingSeconds", "totalReadinessGapSeconds"]
     },

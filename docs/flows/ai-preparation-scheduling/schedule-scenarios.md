@@ -1,6 +1,6 @@
 # AI07 - Scheduling Scenarios: Input Data and Expected Results
 
-The two demonstration cases of AI07: a small case solved by exhaustive search, and a case with several employees, ovens and pizzas cooking at the same time. Together they include two multi-pizza tables, a single-pizza table, dough of 1, 2 and 3 units, different recipes, a BOM with two separate topping entries, and a tie in total waiting resolved by the readiness gap.
+The two demonstration cases of AI07: a small case solved by exhaustive search, and a case with several employees, ovens and pizzas cooking at the same time. Together they include two multi-pizza tables, a single-pizza table, dough of 1, 2 and 3 units, different recipes, a BOM with two separate topping entries, and a tie on both objectives.
 
 | Scenario | Fixture | Tests |
 |---|---|---|
@@ -26,6 +26,8 @@ Each fixture holds the request, the snapshot and the `expected` values. The dura
 
 The first, fourth and fifth rows are the examples of the statement (55/80, 63/90, 58/85).
 
+The cooking times already include the [Readiness-Gap Post-Optimization](./readiness-gap.md): some cookings start later than the decoder would start them, so that the pizzas of a table are ready closer together.
+
 ## 2. Small exhaustive case
 
 One employee (`emp-1`), one oven with 3 slots (`oven-1`, so no pizza waits for the oven). All orders confirmed and released at 0.
@@ -40,32 +42,32 @@ One employee (`emp-1`), one oven with 3 slots (`oven-1`, so no pizza waits for t
 
 | Pizza | Employee | Assembly | Oven / slot | Cooking |
 |---|---|---|---|---|
-| `p1` | emp-1 | 0 → 41 | oven-1 / 1 | 41 → 101 |
+| `p1` | emp-1 | 0 → 41 | oven-1 / 1 | 64 → 124 |
 | `m1` | emp-1 | 41 → 69 | oven-1 / 2 | 69 → 129 |
 | `b1` | emp-1 | 69 → 124 | oven-1 / 1 | 124 → 204 |
 
-`grp-t1` waits 129 with gap 129 − 101 = 28; `grp-t2` waits 204 with gap 0. **Total waiting 333, total gap 28, plan finish 204.**
+`p1` could cook from 41 to 101. It starts 23 s later and stops there, because `b1` needs the slot at 124. `grp-t1` waits 129 with gap 129 − 124 = 5; `grp-t2` waits 204 with gap 0. **Total waiting 333, total gap 5 (28 without the delay), plan finish 204.**
 
 **Every sequence** (3! = 6), decoded with the same rule:
 
 | Sequence | Total waiting | Total gap | |
 |---|---:|---:|---|
-| `b1, p1, m1` | **319** | **28** | Best |
-| `b1, m1, p1` | 319 | 41 | Same waiting, larger gap |
-| `p1, m1, b1` | 333 | 28 | Baseline |
-| `m1, p1, b1` | 333 | 41 | |
-| `m1, b1, p1` | 347 | 96 | |
-| `p1, b1, m1` | 360 | 83 | |
+| `b1, p1, m1` | **319** | **0** | Best, the first one found |
+| `b1, m1, p1` | 319 | 0 | Tie on both |
+| `p1, m1, b1` | 333 | 5 | Baseline |
+| `m1, p1, b1` | 333 | 5 | |
+| `m1, b1, p1` | 347 | 60 | |
+| `p1, b1, m1` | 360 | 60 | |
 
 **Exhaustive** (`evaluated: 6`, `theoreticalPermutations: 6`, `status: complete`): `b1, p1, m1`.
 
 | Pizza | Employee | Assembly | Oven / slot | Cooking |
 |---|---|---|---|---|
 | `b1` | emp-1 | 0 → 55 | oven-1 / 1 | 55 → 135 |
-| `p1` | emp-1 | 55 → 96 | oven-1 / 2 | 96 → 156 |
+| `p1` | emp-1 | 55 → 96 | oven-1 / 2 | 124 → 184 |
 | `m1` | emp-1 | 96 → 124 | oven-1 / 3 | 124 → 184 |
 
-`grp-t1` waits 184 with gap 28; `grp-t2` waits 135. **Total waiting 319, total gap 28, plan finish 184.** The tie at 319 (and the one at 333) is decided by the readiness gap: serving `p1` before `m1` brings the two pizzas of M07 closer together (28 instead of 41).
+`grp-t1` waits 184 with gap 0, because `p1` starts cooking 28 s later, together with `m1`; `grp-t2` waits 135. **Total waiting 319, total gap 0 (28 without the delay), plan finish 184.** The two sequences at 319 are equal on both objectives, so the first one in enumeration order is kept.
 
 ## 3. Multi-resource case
 
@@ -84,7 +86,7 @@ Two employees (`emp-1`, `emp-2`), `oven-1` with 2 slots and `oven-2` with 1 slot
 | Pizza | Employee | Assembly | Oven / slot | Cooking | Choice |
 |---|---|---|---|---|---|
 | `a1` | emp-1 | 0 → 55 | oven-1 / 1 | 55 → 135 | Both employees free at 0: declaration order |
-| `b1` | emp-2 | 0 → 41 | oven-1 / 2 | 41 → 101 | Only emp-2 free |
+| `b1` | emp-2 | 0 → 41 | oven-1 / 2 | 44 → 104 | Only emp-2 free. The decoder starts it at 41; it moves 3 s, until `a2` needs the slot |
 | `a2` | emp-2 | 41 → 104 | oven-1 / 2 | 104 → 194 | Free at 104: oven-1/2 (free at 101) and oven-2 (free at 0); best fit takes the one freed last |
 | `b2` | emp-1 | 55 → 113 | oven-2 / 1 | 113 → 198 | Only oven-2 free at 113 |
 | `c` | emp-2 | 104 → 135 | oven-1 / 1 | 135 → 200 | Released at 30, emp-2 free first (104); oven-1/1 free at 135 |
@@ -94,32 +96,32 @@ From 113 to 135, `a1`, `a2` and `b2` cook at the same time in both ovens.
 | Table | Confirmed | First ready | Last ready | Waiting | Gap |
 |---|---:|---:|---:|---:|---:|
 | `grp-t1` (M07) | 0 | 135 | 194 | 194 | 59 |
-| `grp-t2` (M12) | 0 | 101 | 198 | 198 | 97 |
+| `grp-t2` (M12) | 0 | 104 | 198 | 198 | 94 |
 | `grp-t3` (M15) | 30 | 200 | 200 | 170 | 0 |
 
-**Total waiting 562, total gap 156, plan finish 200.** The single-pizza table waits from its own confirmation (200 − 30) and has no gap.
+**Total waiting 562, total gap 153 (156 without the delay), plan finish 200.** The single-pizza table waits from its own confirmation (200 − 30) and has no gap.
 
-**Exhaustive** (`evaluated: 120`, `theoreticalPermutations: 120`, `status: complete`): total waiting **467**, total gap **48**, plan finish 217. Two sequences tie on both objectives, `b1, b2, c, a2, a1` and `b2, b1, c, a2, a1`; the first in enumeration order is kept. This optimum was found by complete enumeration and cross-checked with an independent implementation of the decoder, not by hand.
+**Exhaustive** (`evaluated: 120`, `theoreticalPermutations: 120`, `status: complete`): total waiting **467**, total gap **16** (48 without the delays), plan finish 217. Two sequences tie on both objectives, `b1, b2, c, a2, a1` and `b2, b1, c, a2, a1`; the first in enumeration order is kept. This optimum was found by complete enumeration and cross-checked with an independent implementation of the decoder, not by hand.
 
 | Pizza | Employee | Assembly | Oven / slot | Cooking |
 |---|---|---|---|---|
-| `b1` | emp-1 | 0 → 41 | oven-1 / 1 | 41 → 101 |
+| `b1` | emp-1 | 0 → 41 | oven-1 / 1 | 67 → 127 |
 | `b2` | emp-2 | 0 → 58 | oven-1 / 2 | 58 → 143 |
 | `c` | emp-1 | 41 → 72 | oven-2 / 1 | 72 → 137 |
-| `a2` | emp-2 | 58 → 121 | oven-1 / 1 | 121 → 211 |
+| `a2` | emp-2 | 58 → 121 | oven-1 / 1 | 127 → 217 |
 | `a1` | emp-1 | 72 → 127 | oven-2 / 1 | 137 → 217 |
 
 | Table | Waiting | Gap |
 |---|---:|---:|
-| `grp-t1` (M07) | 217 | 6 |
-| `grp-t2` (M12) | 143 | 42 |
+| `grp-t1` (M07) | 217 | 0 |
+| `grp-t2` (M12) | 143 | 16 |
 | `grp-t3` (M15) | 107 | 0 |
 
-The exhaustive plan is 95 s better in total waiting than the baseline, but finishes 17 s later (217 instead of 200): the objective is the table waiting, not the plan finish time. `a1` waits 10 s for `oven-2` after its assembly (127 → 137), which the decoder allows because cooking starts at `max(assembly end, slot free)`.
+The exhaustive plan is 95 s better in total waiting than the baseline, but finishes 17 s later (217 instead of 200): the objective is the table waiting, not the plan finish time. `a1` waits 10 s for `oven-2` after its assembly (127 → 137), which the decoder allows because cooking starts at `max(assembly end, slot free)`. `a2` waits 6 s to be ready with `a1`, and that gives `b1` time to end closer to `b2`.
 
 ## 4. Contract example
 
-`ai-scheduling/fixtures/schedule-example.json` is the example of the [Scheduling Contract](./schedule-contract.md#3-result): two employees, `oven-1` (2 slots), `oven-2` (1 slot), M03 already started (one pizza ready at -14 and one in the oven until 20, confirmed 120 s before the origin), M07 with two pizzas (2 and 3 dough units) and M12 with one pizza confirmed 10 s later. Baseline: total waiting 439 (140 + 153 + 146), total gap 52 (34 + 18 + 0), plan finish 156. Release offsets -120, -120, 0, 0 and 10. Without the started order the waiting pizzas have the same activities and the totals are 299 and 18 (`waiting_pizzas_have_the_same_activities_without_the_started_order`). The two availability overrides (a blocking interval of `emp-2` that ended before the origin, `oven-2` back in service before it) change nothing (`overrides_of_the_past_change_nothing`).
+`ai-scheduling/fixtures/schedule-example.json` is the example of the [Scheduling Contract](./schedule-contract.md#3-result): two employees, `oven-1` (2 slots), `oven-2` (1 slot), M03 already started (one pizza ready at -14 and one in the oven until 20, confirmed 120 s before the origin), M07 with two pizzas (2 and 3 dough units) and M12 with one pizza confirmed 10 s later. Baseline: total waiting 439 (140 + 153 + 146), total gap 34 (34 + 0 + 0; 52 without the delay of the first pizza of M07), plan finish 156. Release offsets -120, -120, 0, 0 and 10. Without the started order the waiting pizzas have the same activities and the totals are 299 and 0 (`waiting_pizzas_have_the_same_activities_without_the_started_order`). The two availability overrides (a blocking interval of `emp-2` that ended before the origin, `oven-2` back in service before it) change nothing (`overrides_of_the_past_change_nothing`).
 
 ## 5. Worked example of the Sprint 3 guide
 

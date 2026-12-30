@@ -50,7 +50,7 @@ test(a_valid_request_gets_the_plan) :-
     get_dict(status, R, "ok"),
     get_dict(objective, R, O),
     get_dict(totalWaitingSeconds, O, 439),
-    get_dict(totalReadinessGapSeconds, O, 52),
+    get_dict(totalReadinessGapSeconds, O, 34),
     get_dict(dispatchSequence, R,
              ["ord-0000-0-0", "ord-0000-1-0", "ord-0001-0-0", "ord-0001-1-0", "ord-0002-0-0"]),
     get_dict(planOrigin, R, "2026-12-10T10:00:00+00:00").

@@ -189,19 +189,19 @@ classDiagram
                    "state": "in_progress" } },
     { "pizzaId": "ord-0001-0-0", "groupId": "grp-t01", "releaseOffset": 0,
       "assembly": { "employeeId": "emp-1", "startOffset": 0, "endOffset": 55, "duration": 55, "state": "planned" },
-      "cooking": { "ovenId": "oven-1", "slot": 1, "startOffset": 55, "endOffset": 135, "duration": 80, "dependsOn": "assembly",
+      "cooking": { "ovenId": "oven-1", "slot": 1, "startOffset": 73, "endOffset": 153, "duration": 80, "dependsOn": "assembly",
                    "state": "planned" } },
     "..."
   ],
   "tables": [
     { "groupId": "grp-t00", "deliveryMarker": "M03", "confirmedOffset": -120, "firstReadyOffset": -14, "lastReadyOffset": 20,
       "waitingSeconds": 140, "readinessGapSeconds": 34, "protectedDeadlineOffset": null, "completedPizzas": 1 },
-    { "groupId": "grp-t01", "deliveryMarker": "M07", "confirmedOffset": 0, "firstReadyOffset": 135, "lastReadyOffset": 153,
-      "waitingSeconds": 153, "readinessGapSeconds": 18, "protectedDeadlineOffset": null, "completedPizzas": 0 },
+    { "groupId": "grp-t01", "deliveryMarker": "M07", "confirmedOffset": 0, "firstReadyOffset": 153, "lastReadyOffset": 153,
+      "waitingSeconds": 153, "readinessGapSeconds": 0, "protectedDeadlineOffset": null, "completedPizzas": 0 },
     { "groupId": "grp-t02", "deliveryMarker": "M12", "confirmedOffset": 10, "firstReadyOffset": 156, "lastReadyOffset": 156,
       "waitingSeconds": 146, "readinessGapSeconds": 0, "protectedDeadlineOffset": null, "completedPizzas": 0 }
   ],
-  "objective": { "totalWaitingSeconds": 439, "totalReadinessGapSeconds": 52, "planFinishSeconds": 156,
+  "objective": { "totalWaitingSeconds": 439, "totalReadinessGapSeconds": 34, "planFinishSeconds": 156,
                  "priority": ["totalWaitingSeconds", "totalReadinessGapSeconds"] },
   "diagnostics": { "feasible": true, "errors": [], "warnings": [] }
 }
@@ -311,6 +311,8 @@ Exhaustive search, complete:
 | Algorithm and parameters, feasibility diagnostics | `result.algorithm`, `result.diagnostics` |
 | Per-table and total objective values | `result.tables[]`, `result.objective` |
 
-The started order was chosen so that the waiting pizzas have the same activities with and without it. The tests about waiting work use the example without that order (`waiting_example/1` in `ai-scheduling/test/schedule_example.pl`, `waitingExample()` in `frontend/test/support/schedule-example.js`): total waiting 299 and total gap 18.
+The started order was chosen so that the waiting pizzas have the same activities with and without it. The tests about waiting work use the example without that order (`waiting_example/1` in `ai-scheduling/test/schedule_example.pl`, `waitingExample()` in `frontend/test/support/schedule-example.js`): total waiting 299 and total gap 0.
+
+A cooking can start after its assembly ends even with a free slot: the first pizza of a table waits so that the table is ready together ([Readiness-Gap Post-Optimization](./readiness-gap.md)).
 
 Not in contract 1.1: account or guest references (planning does not need them, so they are never sent) and the responsible user, departures and reason of an execution (section 2.1).

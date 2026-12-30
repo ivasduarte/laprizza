@@ -2,8 +2,8 @@
 % Every method receives the same instance and uses the decoder and the objective of schedule_model.pl.
 %
 % The reference is the best sequence of a complete enumeration: "best enumerated". It is not a proven
-% global optimum, because the decoder never delays a pizza on purpose, so some feasible schedules
-% belong to no sequence. The difference is therefore a "gap to best enumerated", not an "optimality
+% global optimum, because the decoder never keeps an oven slot free for a pizza that comes later, so
+% some feasible schedules belong to no sequence. The difference is therefore a "gap to best enumerated", not an "optimality
 % gap". Without a complete enumeration there is no reference and nothing is compared.
 %
 % Differences are method - reference, in seconds and for each objective. The one of the waiting is

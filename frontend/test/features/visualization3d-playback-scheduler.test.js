@@ -48,12 +48,12 @@ describe('playback scheduler (VIS08)', () => {
       `0 ${E.ASSEMBLY_STARTED} ${P2}`,
       `55 ${E.ASSEMBLY_FINISHED} ${P1}`,
       `55 ${E.ASSEMBLY_STARTED} ${P3}`,
-      `55 ${E.COOKING_STARTED} ${P1}`,
       `63 ${E.ASSEMBLY_FINISHED} ${P2}`,
       `63 ${E.COOKING_STARTED} ${P2}`,
+      `73 ${E.COOKING_STARTED} ${P1}`, // waits, to be ready with P2
       `96 ${E.ASSEMBLY_FINISHED} ${P3}`,
       `96 ${E.COOKING_STARTED} ${P3}`,
-      `135 ${E.PIZZA_READY} ${P1}`,
+      `153 ${E.PIZZA_READY} ${P1}`,
       `153 ${E.PIZZA_READY} ${P2}`,
       `156 ${E.PIZZA_READY} ${P3}`,
     ]);
@@ -62,8 +62,8 @@ describe('playback scheduler (VIS08)', () => {
         .filter((e) => e.type === E.COOKING_STARTED)
         .map((e) => [e.resourceId, e.slot]),
       [
-        ['oven-1', 1],
         ['oven-1', 2],
+        ['oven-1', 1],
         ['oven-2', 1],
       ]
     );
@@ -116,8 +116,11 @@ describe('playback scheduler (VIS08)', () => {
 
   it('does not replay past events when starting in the middle of a plan', () => {
     const { events, emit } = recorder();
-    createPlaybackScheduler(plan(), { from: 100, emit }).advanceTo(140);
-    assert.deepEqual(summary(events), [`135 ${E.PIZZA_READY} ${P1}`]);
+    createPlaybackScheduler(plan(), { from: 100, emit }).advanceTo(153);
+    assert.deepEqual(summary(events), [
+      `153 ${E.PIZZA_READY} ${P1}`,
+      `153 ${E.PIZZA_READY} ${P2}`,
+    ]);
   });
 
   it('finishes at once for an empty plan', () => {
@@ -142,8 +145,9 @@ describe('pizza phase and activity progress (VIS08)', () => {
     const p3 = example.result.activities[2]; // released at 10, assembled at 55
     assert.equal(pizzaPhase(p3, 20), PizzaPhase.WAITING);
     assert.equal(pizzaPhase(p1, 0), PizzaPhase.ASSEMBLING);
-    assert.equal(pizzaPhase(p1, 55), PizzaPhase.COOKING);
-    assert.equal(pizzaPhase(p1, 135), PizzaPhase.READY);
+    assert.equal(pizzaPhase(p1, 55), PizzaPhase.WAITING_OVEN);
+    assert.equal(pizzaPhase(p1, 73), PizzaPhase.COOKING);
+    assert.equal(pizzaPhase(p1, 153), PizzaPhase.READY);
   });
 
   it('shows a pizza waiting for the oven between its two activities', () => {
@@ -158,7 +162,7 @@ describe('pizza phase and activity progress (VIS08)', () => {
 
   it('measures progress within the planned duration, clamped to 0..1', () => {
     assert.equal(activityProgress(p1.cooking, 0), 0);
-    assert.equal(activityProgress(p1.cooking, 95), 0.5);
+    assert.equal(activityProgress(p1.cooking, 113), 0.5);
     assert.equal(activityProgress(p1.cooking, 500), 1);
   });
 

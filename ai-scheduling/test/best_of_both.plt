@@ -25,28 +25,32 @@ both(Id, Options, Ids, Key, Search) :-
 % The values of each heuristic are the ones of the AI12.8 results.
 test(the_insertion_wins) :-
     both('small-n8-s2', [], Ids, Key, S),
-    assertion(Key == 744-53), assertion(S.winner-S.tie == 'insertion-local-search'-false),
+    assertion(Key == 744-10), assertion(S.winner-S.tie == 'insertion-local-search'-false),
     S.candidates = [C, I],
-    assertion([C.name, C.totalWaitingSeconds, C.totalReadinessGapSeconds] == [constructive, 1000, 80]),
-    assertion([I.name, I.totalWaitingSeconds, I.totalReadinessGapSeconds] == ['insertion-local-search', 744, 53]),
+    assertion([C.name, C.totalWaitingSeconds, C.totalReadinessGapSeconds] == [constructive, 1000, 20]),
+    assertion([I.name, I.totalWaitingSeconds, I.totalReadinessGapSeconds] == ['insertion-local-search', 744, 10]),
     benchmark_dataset('small-n8-s2', Instance),
     solve(insertion_local_search([]), Instance, none, Alone, _, _), assertion(Ids == Alone).
 
 test(the_constructive_rule_wins) :-
     both('small-n9-s3', [], Ids, Key, S),
-    assertion(Key == 1020-89), assertion(S.winner-S.tie == constructive-false),
+    assertion(Key == 1020-9), assertion(S.winner-S.tie == constructive-false),
     S.candidates = [_, I], assertion(I.totalWaitingSeconds == 1026),
     benchmark_dataset('small-n9-s3', Instance),
     solve(constructive, Instance, none, Alone, _, _), assertion(Ids == Alone).
 
 test(equal_values_keep_the_constructive_plan) :-
     both('ai10-n4', [], _, Key, S),
-    assertion(Key == 467-14), assertion(S.winner-S.tie == constructive-true).
+    assertion(Key == 467-0), assertion(S.winner-S.tie == constructive-true).
 
-% The readiness gap decides equal waiting: 454/50 against 454/19.
+% The readiness gap decides equal waiting: 340/60 against 340/0.
 test(the_gap_decides_equal_waiting) :-
-    both('small-n4-s1', [], _, Key, S),
-    assertion(Key == 454-19), assertion(S.winner-S.tie == 'insertion-local-search'-false).
+    Instance = instance([group(g, 0), group(h, 0)],
+                        [pizza(a, g, 0, 30, 90), pizza(b, h, 0, 40, 60), pizza(c, h, 0, 90, 60)],
+                        [employee(e, 0)], [oven(o, 2, 0)]),
+    solve(constructive, Instance, none, _, K1, _), assertion(K1 == 340-60),
+    solve(best_of_both([]), Instance, none, _, Key, S),
+    assertion(Key == 340-0), assertion(S.winner-S.tie == 'insertion-local-search'-false).
 
 test(never_worse_than_either, [forall(( dataset(Id, Family, _, _), Family \== large ))]) :-
     benchmark_dataset(Id, Instance), Budget = [max_evaluations(300)],

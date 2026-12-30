@@ -42,7 +42,7 @@ Chosen option: "Streamed enumeration, one shared decoder".
 
 ### Negative Consequences
 
-- "Best" means the best permutation under this decoder. Schedules that wait on purpose, or use another resource for the same sequence, are never produced.
+- "Best" means the best permutation under this decoder. Schedules that use another resource for the same sequence, or keep a slot free for a later pizza, are never produced. Since AI12.15 a cooking can start later to close the readiness gap of its table ([ADR-0076](./0076-readiness-gap-post-optimization-in-every-evaluation.md)).
 - Equal pizzas are evaluated many times. A symmetry reduction would be faster, but would no longer measure N!.
 - The search cannot continue after a timeout: the evaluated sequences are not kept.
 
