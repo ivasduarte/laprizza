@@ -1,6 +1,6 @@
 # Migrate Architectural Documentation from PlantUML to Mermaid
 
-* Status: accepted
+* Status: accepted, amended by [ADR-0076](./0076-ball-and-socket-notation-in-mermaid.md) (interfaces in ball-and-socket notation)
 * Deciders: Development Team
 * Date: 2026-10-31
 

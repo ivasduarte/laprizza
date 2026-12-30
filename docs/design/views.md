@@ -2,7 +2,16 @@
 
 This section describes the architecture through the views listed below, chosen to answer the concerns of stakeholders mentioned in 1.2 and 1.3. Technologies are shown only in the [Level 2 Physical View](#level-2-physical-view); the other views describe responsibilities, structure and interactions independently of the technology used.
 
-The structural diagrams use the UML interface notation: a small circle (lollipop) joined by a solid line to an element is an interface **provided** by that element, with the interface name on the line; a dotted arrow from an element to a circle means that element **requires** (uses) the interface. The views written in PlantUML draw the same notation as ball-and-socket: the circle is the provided interface and the half circle that receives it is the required one. The Level 2 Process View (sequence diagram) and the Level 3 Development Views (code dependencies) keep their own notation.
+The structural diagrams use the UML ball-and-socket notation. The label next to a circle is the name of the interface:
+
+| Symbol | Relation | Meaning |
+| :----- | :------- | :------ |
+| `---o` (full circle, ball) | Provided interface | The element joined to the circle by the plain line implements the interface |
+| `---(` (half circle, socket) | Required interface | The element at the other end of the line that ends in the half circle uses the interface |
+
+The Level 2 Process View (sequence diagram) and the Level 3 Development Views (code dependencies, drawn as dashed `import` arrows) keep their own notation, because they do not show interfaces.
+
+Mermaid has no half circle for flowcharts, so the `themeCSS` block at the top of each diagram redraws the head of the `-->` arrow as one. A viewer that ignores `themeCSS` shows a normal arrow to the circle, with the same meaning ([ADR-0076](../adr/0076-ball-and-socket-notation-in-mermaid.md)).
 
 These views are:
 
@@ -59,27 +68,38 @@ These views are:
 ### Level 1 Logical View
 
 ```mermaid
+---
+config:
+  look: classic
+  layout: dagre
+  flowchart:
+    wrappingWidth: 500
+  themeCSS: |
+    marker[id*="pointEnd"] { overflow: visible; }
+    marker[id*="pointEnd"] path { d: path("M13.2,-7.6 A13.75,13.75 0 0 0 13.2,17.6"); fill: none !important; stroke-width: 2 !important; }
+---
 flowchart TB
     customer(["<b>Customer</b><br/>[Person]<br/>Browses catalogue, places orders,<br/>and customizes pizzas."])
     employee(["<b>LaPrizza Employee</b><br/>[Person]<br/>Consults catalogue, adjusts stock,<br/>and manages kitchen operations."])
     manager(["<b>LaPrizza Manager</b><br/>[Person]<br/>Manages business rules, catalogue,<br/>stock, kitchen and AI planning."])
     admin(["<b>LaPrizza Administrator</b><br/>[Person]<br/>Manages users, roles, invitations<br/>and the shared resources."])
 
-    iUI@{ shape: sm-circ }
     laprizza["<b>LaPrizza Information System</b><br/>[System]<br/>Manages the restaurant operations, from online ordering<br/>and 3D configuration to stock and food preparation scheduling."]
-    iAuth@{ shape: sm-circ }
-    iAssets@{ shape: sm-circ }
     idp["<b>External Identity Provider</b><br/>[External System]<br/>Authenticates users with<br/>external accounts."]
     assets["<b>Asset Host</b><br/>[External System]<br/>Serves the 3D models and textures<br/>referenced by the kitchen configurations."]
 
-    customer -.-> iUI
-    employee -.-> iUI
-    manager -.-> iUI
-    admin -.-> iUI
+    iUI@{ shape: sm-circ }
+    iAuth@{ shape: sm-circ }
+    iAssets@{ shape: sm-circ }
+
+    customer --> iUI
+    employee --> iUI
+    manager --> iUI
+    admin --> iUI
     iUI ---|"User Interface"| laprizza
-    laprizza -.-> iAuth
-    laprizza -.-> iAssets
+    laprizza --> iAuth
     iAuth ---|"External Authentication"| idp
+    laprizza --> iAssets
     iAssets ---|"Asset Delivery"| assets
 
     classDef person fill:#08427b,stroke:#073b6f,color:#fff
@@ -110,45 +130,57 @@ flowchart TB
 ### Level 2 Logical View
 
 ```mermaid
+---
+config:
+  look: classic
+  layout: dagre
+  flowchart:
+    wrappingWidth: 500
+  themeCSS: |
+    marker[id*="pointEnd"] { overflow: visible; }
+    marker[id*="pointEnd"] path { d: path("M13.2,-7.6 A13.75,13.75 0 0 0 13.2,17.6"); fill: none !important; stroke-width: 2 !important; }
+---
 flowchart TB
     user(["<b>System User</b><br/>[Person]<br/>Customer, Employee, Manager<br/>or Administrator."])
 
-    subgraph laprizza["LaPrizza Information System [System]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
-        iUI@{ shape: sm-circ }
+    subgraph boundary["<b>LaPrizza Information System [System]</b>"]
         webApp["<b>Web Application</b><br/>[Container]<br/>User interface,<br/>including the 3D kitchen viewer."]
-        iApi@{ shape: sm-circ }
         backend["<b>Back-End Application</b><br/>[Container]<br/>API and business logic."]
+        ai["<b>AI Scheduling Module</b><br/>[Container]<br/>Calculates the Bill of Materials and<br/>the requirements planning, and<br/>schedules the pizza preparation."]
+        db[("<b>Database</b><br/>[Container]<br/>Persists business data.")]
+        cache[("<b>Cache</b><br/>[Container]<br/>Optional cache of frequent reads.")]
+        mail["<b>Mail Server</b><br/>[Container]<br/>Receives the e-mails<br/>sent by the system."]
+
+        iApi@{ shape: sm-circ }
         iAi@{ shape: sm-circ }
         iDb@{ shape: sm-circ }
         iCache@{ shape: sm-circ }
         iMail@{ shape: sm-circ }
-        ai["<b>AI Scheduling Module</b><br/>[Container]<br/>Calculates the Bill of Materials and<br/>the requirements planning, and<br/>schedules the pizza preparation."]
-        db[("<b>Database</b><br/>[Container]<br/>Persists business data.")]
-        cache[("<b>Cache</b><br/>[Container]<br/>Optional cache of frequent reads.")]
-        mail["<b>Mail Server</b><br/>[Container]<br/>Receives the e-mails sent by the system."]
     end
 
-    iAssets@{ shape: sm-circ }
-    iIdp@{ shape: sm-circ }
     assets["<b>Asset Host</b><br/>[External System]<br/>Serves 3D models and textures."]
     idp["<b>External Identity Provider</b><br/>[External System]<br/>Authenticates external accounts."]
+    iUI@{ shape: sm-circ }
+    iAssets@{ shape: sm-circ }
+    iIdp@{ shape: sm-circ }
 
-    user -.-> iUI
+    user --> iUI
     iUI ---|"User Interface"| webApp
-    webApp -.-> iApi
-    webApp -.-> iAssets
+    webApp --> iApi
     iApi ---|"Back-End API"| backend
-    backend -.-> iAi
-    backend -.-> iDb
-    backend -.-> iCache
-    backend -.-> iMail
-    backend -.-> iIdp
-    iAi ---|"AI Service API"| ai
-    iDb ---|"Persistence"| db
-    iCache ---|"Cache Access"| cache
-    iMail ---|"E-mail Delivery"| mail
+    webApp --> iAssets
     iAssets ---|"Asset Delivery"| assets
+    backend --> iAi
+    iAi ---|"AI Service API"| ai
+    backend --> iDb
+    iDb ---|"Persistence"| db
+    backend --> iCache
+    iCache ---|"Cache Access"| cache
+    backend --> iMail
+    iMail ---|"E-mail Delivery"| mail
+    backend --> iIdp
     iIdp ---|"External Authentication"| idp
+    ai -->|"pull path only"| iApi
 
     classDef person fill:#08427b,stroke:#073b6f,color:#fff
     classDef container fill:#438dd5,stroke:#3c7fc0,color:#fff
@@ -157,9 +189,9 @@ flowchart TB
 
     class user person
     class webApp,backend,ai,db,cache,mail container
+    class iApi,iAi,iDb,iCache,iMail,iUI,iAssets,iIdp iface
     class assets,idp external
-    class iUI,iApi,iAi,iDb,iCache,iMail,iAssets,iIdp iface
-    style laprizza fill:none,stroke:#888,stroke-dasharray:5 5
+    style boundary fill:none,stroke:#888,stroke-dasharray:5 5
 ```
 
 #### Element Catalogue
@@ -181,11 +213,11 @@ flowchart TB
 | Interface               | Provided by                | Required by          | Purpose |
 | :---------------------- | :------------------------- | :------------------- | :------ |
 | User Interface          | Web Application            | System User          | User interaction |
-| Back-End API            | Back-End Application       | Web Application      | Reads and writes business data through `/api/v2`, including the active kitchen configuration and its assembly line for the 3D viewer (`/api/v1` is a deprecated alias, [ADR-0015](../adr/0015-api-uri-routing-versioning-strategy.md)) |
+| Back-End API            | Back-End Application       | Web Application, AI Scheduling Module (pull path only) | Reads and writes business data through `/api/v2`, including the active kitchen configuration and its assembly line for the 3D viewer (`/api/v1` is a deprecated alias, [ADR-0015](../adr/0015-api-uri-routing-versioning-strategy.md)) |
 | AI Service API          | AI Scheduling Module       | Back-End Application | `POST /service/bom`, `POST /service/requirements` (AI05) and `POST /service/schedule` (AI07) with the service key, the request and the snapshot |
 | Persistence             | Database                   | Back-End Application | Reads and writes |
 | Cache Access            | Cache                      | Back-End Application | Reads and invalidates cached entries |
-| E-mail Delivery         | Mail Server                | Back-End Application | Activation and password-recovery e-mails |
+| E-mail Delivery         | Mail Server                | Back-End Application | Activation and password-recovery e-mails, and planning notices to the Managers |
 | Asset Delivery          | Asset Host                 | Web Application      | Models and textures referenced by the kitchen configuration |
 | External Authentication | External Identity Provider | Back-End Application | Validation of external logins |
 
@@ -240,39 +272,50 @@ sequenceDiagram
 This view shows the dependencies between the containers of the system.
 
 ```mermaid
+---
+config:
+  look: classic
+  layout: dagre
+  flowchart:
+    wrappingWidth: 500
+  themeCSS: |
+    marker[id*="pointEnd"] { overflow: visible; }
+    marker[id*="pointEnd"] path { d: path("M13.2,-7.6 A13.75,13.75 0 0 0 13.2,17.6"); fill: none !important; stroke-width: 2 !important; }
+---
 flowchart TB
-    subgraph laprizza["LaPrizza Information System [System]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
+    subgraph boundary["<b>LaPrizza Information System [System]</b>"]
         webApp["<b>Web Application</b><br/>[Container]"]
-        iApi@{ shape: sm-circ }
         backend["<b>Back-End Application</b><br/>[Container]"]
-        iAi@{ shape: sm-circ }
-        iDb@{ shape: sm-circ }
-        iCache@{ shape: sm-circ }
-        iMail@{ shape: sm-circ }
         ai["<b>AI Scheduling Module</b><br/>[Container]"]
         db[("<b>Database</b><br/>[Container]")]
         cache[("<b>Cache</b><br/>[Container]")]
         mail["<b>Mail Server</b><br/>[Container]"]
+
+        iApi@{ shape: sm-circ }
+        iAi@{ shape: sm-circ }
+        iDb@{ shape: sm-circ }
+        iCache@{ shape: sm-circ }
+        iMail@{ shape: sm-circ }
     end
 
-    webApp -.-> iApi
+    webApp --> iApi
     iApi ---|"Back-End API"| backend
-    backend -.-> iAi
-    backend -.-> iDb
-    backend -.-> iCache
-    backend -.-> iMail
+    backend --> iAi
     iAi ---|"AI Service API"| ai
+    backend --> iDb
     iDb ---|"Persistence"| db
+    backend --> iCache
     iCache ---|"Cache Access"| cache
+    backend --> iMail
     iMail ---|"E-mail Delivery"| mail
-    ai -.->|"pull path only"| iApi
+    ai -->|"pull path only"| iApi
 
     classDef container fill:#438dd5,stroke:#3c7fc0,color:#fff
     classDef iface fill:#ffffff,stroke:#444444,stroke-width:2px
 
     class webApp,backend,ai,db,cache,mail container
     class iApi,iAi,iDb,iCache,iMail iface
-    style laprizza fill:none,stroke:#888,stroke-dasharray:5 5
+    style boundary fill:none,stroke:#888,stroke-dasharray:5 5
 ```
 
 #### Element Catalogue
@@ -299,6 +342,16 @@ flowchart TB
 This view shows where the containers run in **production** (Sprint 2), as configured in [Production Environment](../sys-admin/sprint-2/production-environment.md), and the technologies of each one. The 3D kitchen viewer is part of the SPA bundle, so it runs in the browser inside the Web Application.
 
 ```mermaid
+---
+config:
+  look: classic
+  layout: dagre
+  flowchart:
+    wrappingWidth: 500
+  themeCSS: |
+    marker[id*="pointEnd"] { overflow: visible; }
+    marker[id*="pointEnd"] path { d: path("M13.2,-7.6 A13.75,13.75 0 0 0 13.2,17.6"); fill: none !important; stroke-width: 2 !important; }
+---
 flowchart TB
     subgraph client["<b>Client Device</b> [Desktop / Mobile]"]
         subgraph browser["<b>Web Browser</b> [Chrome, Firefox, Safari]"]
@@ -306,13 +359,12 @@ flowchart TB
         end
     end
 
-    iGate@{ shape: sm-circ }
     gate["<b>DEI Gateway</b><br/>[Deployment node: vs-gate.dei.isep.ipp.pt:10944]<br/>Terminates HTTPS and forwards HTTP."]
+    iGate@{ shape: sm-circ }
 
     subgraph vm["<b>Production VM</b> [vs944, Ubuntu 24.04]"]
-        iNginx@{ shape: sm-circ }
         nginx["<b>Reverse Proxy</b><br/>[nginx 1.24, port 2226]<br/>Serves the SPA files and proxies /api."]
-        subgraph node["<b>Node.js Runtime</b> [Node.js 24, systemd: laprizza-api]"]
+        subgraph nodejs["<b>Node.js Runtime</b> [Node.js 24, systemd: laprizza-api]"]
             iBackend@{ shape: sm-circ }
             backend["<b>Back-End Application</b><br/>[Container: Node.js, Express]<br/>127.0.0.1:3000"]
         end
@@ -320,50 +372,52 @@ flowchart TB
             iAi@{ shape: sm-circ }
             ai["<b>AI Scheduling Module</b><br/>[Container: SWI-Prolog]<br/>127.0.0.1:5000"]
         end
-        iMail@{ shape: sm-circ }
         mail["<b>Mail Server</b><br/>[Container: Mailpit, systemd]<br/>127.0.0.1:1025"]
+        iNginx@{ shape: sm-circ }
+        iMail@{ shape: sm-circ }
     end
 
     subgraph dbsrv["<b>Database Server</b> [DEI internal network, 10.9.22.16]"]
-        iDb@{ shape: sm-circ }
         db[("<b>Database</b><br/>[Container: MongoDB 9, standalone]<br/>laprizza_prod")]
     end
+    iDb@{ shape: sm-circ }
 
+    assets["<b>Asset Host</b><br/>[External System]"]
+    idp["<b>External Identity Provider</b><br/>[External System: Google]"]
     iAssets@{ shape: sm-circ }
     iIdp@{ shape: sm-circ }
-    assets["<b>Asset Host</b><br/>[External System]"]
-    idp["<b>External Identity Provider</b><br/>[External System: Google, Microsoft]"]
 
-    spa -.-> iGate
-    spa -.-> iAssets
+    spa --> iGate
     iGate ---|"HTTPS :10944"| gate
-    gate -.-> iNginx
-    iNginx ---|"HTTP :2226"| nginx
-    nginx -.->|"/api"| iBackend
-    iBackend ---|"HTTP :3000"| backend
-    backend -.-> iAi
-    backend -.-> iMail
-    backend -.->|"Mongoose"| iDb
-    backend -.-> iIdp
-    iAi ---|"JSON/HTTP :5000 X-Api-Key"| ai
-    iMail ---|"SMTP :1025"| mail
-    iDb ---|"TCP :27017"| db
+    spa --> iAssets
     iAssets ---|"HTTPS"| assets
-    iIdp ---|"OIDC/ HTTPS"| idp
+    gate --> iNginx
+    iNginx ---|"HTTP :2226"| nginx
+    nginx -->|"/api"| iBackend
+    iBackend ---|"HTTP :3000"| backend
+    backend --> iAi
+    iAi ---|"JSON/HTTP :5000<br/>X-Api-Key"| ai
+    backend --> iMail
+    iMail ---|"SMTP :1025"| mail
+    backend --> iDb
+    iDb ---|"TCP :27017"| db
+    backend --> iIdp
+    iIdp ---|"OIDC/HTTPS"| idp
+    ai -->|"pull path only"| iBackend
 
     classDef container fill:#438dd5,stroke:#3c7fc0,color:#fff
-    classDef node fill:#ffffff,stroke:#5d9fd8,color:#000
     classDef external fill:#999999,stroke:#8a8a8a,color:#fff
+    classDef deploy fill:#ffffff,stroke:#5d9fd8,color:#000
     classDef iface fill:#ffffff,stroke:#444444,stroke-width:2px
 
-    class spa,backend,ai,db,mail container
-    class gate,nginx node
-    class assets,idp external
+    class spa,backend,ai,mail,db container
+    class gate,nginx deploy
     class iGate,iNginx,iBackend,iAi,iMail,iDb,iAssets,iIdp iface
+    class assets,idp external
     style client fill:none,stroke:#888,stroke-dasharray:5 5
     style browser fill:none,stroke:#888,stroke-dasharray:5 5
     style vm fill:none,stroke:#888,stroke-dasharray:5 5
-    style node fill:none,stroke:#888,stroke-dasharray:5 5
+    style nodejs fill:none,stroke:#888,stroke-dasharray:5 5
     style prolog fill:none,stroke:#888,stroke-dasharray:5 5
     style dbsrv fill:none,stroke:#888,stroke-dasharray:5 5
 ```
@@ -386,7 +440,7 @@ flowchart TB
 | Database Server            | Deployment node       | MongoDB server of the DEI internal network, shared with staging (separate database and user) | Linux |
 | Database                   | Container             | Persistent store of the business data; standalone MongoDB, without multi-document transactions | MongoDB 9 (`laprizza_prod`) |
 | Asset Host                 | External System       | Serves the 3D models and textures referenced by the kitchen configurations ([ADR-0026](../adr/0026-asset-references-strategy.md)) | HTTPS |
-| External Identity Provider | External System       | Google and Microsoft sign-in ([ADR-0056](../adr/0056-external-authentication-with-openid-connect.md)) | OpenID Connect (OAuth 2.0) |
+| External Identity Provider | External System       | Google sign-in in production; the code also supports Microsoft, enabled only when its client id and secret are set ([ADR-0056](../adr/0056-external-authentication-with-openid-connect.md)) | OpenID Connect (OAuth 2.0) |
 
 #### Interfaces
 
@@ -394,9 +448,9 @@ flowchart TB
 | :-------------- | :------------------------- | :-------------------------- | :---------------------------------------- | :------ |
 | HTTPS :10944    | DEI Gateway                | Web Browser                 | HTTPS                                     | Downloads the SPA and calls `/api/v2` |
 | HTTP :2226      | Reverse Proxy              | DEI Gateway                 | HTTP (VM port 2226)                       | Forwards every request; nginx sends `X-Forwarded-Proto: https` |
-| HTTP :3000      | Back-End Application       | Reverse Proxy               | HTTP (`127.0.0.1:3000`)                   | `/api` requests |
+| HTTP :3000      | Back-End Application       | Reverse Proxy, AI Scheduling Module (pull path only) | HTTP (`127.0.0.1:3000`)          | `/api` requests; `GET /ai-data/snapshot` on the pull path |
 | JSON/HTTP :5000 X-Api-Key | AI Scheduling Module | Back-End Application   | JSON/HTTP (`127.0.0.1:5000`), `X-Api-Key` | Planning and scheduling calculations with the snapshot; timeout of 15 s (an exhaustive schedule: its time limit + 10 s) |
-| SMTP :1025      | Mail Server                | Back-End Application        | SMTP (`127.0.0.1:1025`)                   | Activation and password-recovery e-mails |
+| SMTP :1025      | Mail Server                | Back-End Application        | SMTP (`127.0.0.1:1025`)                   | Activation and password-recovery e-mails, and planning notices to the Managers |
 | TCP :27017      | Database                   | Back-End Application        | Mongoose / TCP (DEI internal network)     | Reads and writes |
 | OIDC/HTTPS      | External Identity Provider | Back-End Application        | OIDC / HTTPS (authorization code + PKCE)  | External login and ID token validation |
 | HTTPS           | Asset Host                 | Web Application (3D viewer) | HTTPS                                     | Models and textures |
@@ -410,60 +464,73 @@ flowchart TB
 This view shows the components of the Back-End Application and how they relate to the other containers.
 
 ```mermaid
+---
+config:
+  look: classic
+  layout: dagre
+  flowchart:
+    wrappingWidth: 500
+  themeCSS: |
+    marker[id*="pointEnd"] { overflow: visible; }
+    marker[id*="pointEnd"] path { d: path("M13.2,-7.6 A13.75,13.75 0 0 0 13.2,17.6"); fill: none !important; stroke-width: 2 !important; }
+---
 flowchart TB
     webApp["<b>Web Application</b><br/>[Container]"]
+    ai["<b>AI Scheduling Module</b><br/>[Container]"]
+    iApi@{ shape: sm-circ }
 
-    subgraph backend["Back-End Application [Container]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
-        iApi@{ shape: sm-circ }
+    subgraph boundary["<b>Back-End Application [Container]</b>"]
         api["<b>API Router & Middleware</b><br/>[Component]<br/>Routing, API versions, authentication,<br/>validation, permissions and rate limiting."]
-        iFeat@{ shape: sm-circ }
         features["<b>Feature Modules</b><br/>[Component]<br/>One module per business area<br/>(see the element catalogue)."]
-        iDom@{ shape: sm-circ }
-        iInfra@{ shape: sm-circ }
         domain["<b>Domain Layer</b><br/>[Component]<br/>Business rules per aggregate<br/>and the permission matrix."]
         infra["<b>Infrastructure</b><br/>[Component]<br/>Repositories and clients of<br/>the external services."]
+
+        iFeat@{ shape: sm-circ }
+        iDom@{ shape: sm-circ }
+        iInfra@{ shape: sm-circ }
     end
 
+    db[("<b>Database</b><br/>[Container]")]
+    cache[("<b>Cache</b><br/>[Container]")]
+    mail["<b>Mail Server</b><br/>[Container]"]
+    idp["<b>External Identity Provider</b><br/>[External System]"]
     iDb@{ shape: sm-circ }
     iAi@{ shape: sm-circ }
     iCache@{ shape: sm-circ }
     iMail@{ shape: sm-circ }
     iIdp@{ shape: sm-circ }
-    db[("<b>Database</b><br/>[Container]")]
-    ai["<b>AI Scheduling Module</b><br/>[Container]"]
-    cache[("<b>Cache</b><br/>[Container]")]
-    mail["<b>Mail Server</b><br/>[Container]"]
-    idp["<b>External Identity Provider</b><br/>[External System]"]
 
-    webApp -.-> iApi
+    webApp --> iApi
     iApi ---|"Back-End API"| api
-    api -.-> iFeat
+    api --> iFeat
     iFeat ---|"Use Cases"| features
-    features -.-> iDom
-    features -.-> iInfra
+    api --> iDom
+    features --> iDom
     iDom ---|"Domain Rules"| domain
+    features --> iInfra
     iInfra ---|"Repositories & Clients"| infra
-    infra -.-> iDb
-    infra -.-> iAi
-    infra -.-> iCache
-    infra -.-> iMail
-    infra -.-> iIdp
+    infra --> iDb
     iDb ---|"Persistence"| db
+    infra --> iAi
     iAi ---|"AI Service API"| ai
+    infra --> iCache
     iCache ---|"Cache Access"| cache
+    infra --> iMail
     iMail ---|"E-mail Delivery"| mail
+    infra --> iIdp
     iIdp ---|"External Authentication"| idp
+    ai -->|"pull path only"| iApi
 
     classDef container fill:#438dd5,stroke:#3c7fc0,color:#fff
     classDef component fill:#85bbf0,stroke:#5d9fd8,color:#000
     classDef external fill:#999999,stroke:#8a8a8a,color:#fff
     classDef iface fill:#ffffff,stroke:#444444,stroke-width:2px
 
-    class webApp,db,ai,cache,mail container
-    class idp external
-    class api,features,domain,infra component
+    class webApp,ai,db,cache,mail container
     class iApi,iFeat,iDom,iInfra,iDb,iAi,iCache,iMail,iIdp iface
-    style backend fill:none,stroke:#888,stroke-dasharray:5 5
+    class api,features,domain,infra component
+    class idp external
+    style boundary fill:none,stroke:#888,stroke-dasharray:5 5
 ```
 
 #### Element Catalogue
@@ -471,7 +538,7 @@ flowchart TB
 | Element                 | Type      | Responsibility |
 | :---------------------- | :-------- | :------------- |
 | API Router & Middleware | Component | Routing and API versions (`/api/v2`, `/api/v1` deprecated), access token verification, request validation, permission checks against the role matrix ([ADR-0053](../adr/0053-permission-based-authorization-matrix.md)) and rate limiting ([ADR-0009](../adr/0009-implement-rate-limiting-policies.md)) |
-| Feature Modules         | Component | Business functionality, one module per area: **Auth** (local and external login, sessions, password recovery, account activation), **Users & Customers** (users, roles, role-change records, customer profiles), **Products** (products and aggregates, categories, allergens, catalogue), **Pizza Config** (sizes, component types, component size configurations, predefined pizzas), **Stock** (quantities and adjustments), **Kitchen Configuration** (kitchen and assembly line configurations, activation, active layout), **Planning** (forecasts, supplier scenarios, AI scenarios, snapshot, calls to the AI Scheduling Module, planning runs) and **Shared Resources** (files of the shared folder) |
+| Feature Modules         | Component | Business functionality, one module per area: **Auth** (local and external login, sessions, password recovery, account activation), **Users & Customers** (users, roles, role-change records, customer profiles), **Products** (products and aggregates, categories, allergens, catalogue), **Pizza Config** (sizes, component types, component size configurations, predefined pizzas), **Stock** (quantities and adjustments), **Kitchen Configuration** (kitchen and assembly line configurations, activation, active layout), **Planning** (forecasts, supplier scenarios, AI scenarios, snapshot, calls to the AI Scheduling Module, planning runs), **Orders** (menu, quotation, submission, delivery markers and the pizza queue), **Preparation Plans** (generation, activation, amendments, planning alert and special pizza simulation), **Preparation Executions** (start, progress, history and corrections), **Privacy Policy** (published versions) and **Shared Resources** (files of the shared folder) |
 | Domain Layer            | Component | Pure business rules with no dependency on frameworks or persistence: validation functions and value factories per aggregate, the schemas of the 3D configurations and the permission matrix |
 | Infrastructure          | Component | Repositories, AI service client, cache, e-mail sender and identity provider client |
 | Web Application, AI Scheduling Module, Database, Cache, Mail Server | Container | External to this view (see the [Level 2 Logical View](#level-2-logical-view)) |
@@ -483,76 +550,104 @@ The feature modules are shown as one component because they all relate to the ot
 
 | Interface               | Provided by                | Required by             | Purpose |
 | :---------------------- | :------------------------- | :---------------------- | :------ |
-| Back-End API            | API Router & Middleware    | Web Application         | The `/api/v2` endpoints, including the active kitchen configuration for the 3D viewer |
+| Back-End API            | API Router & Middleware    | Web Application, AI Scheduling Module (pull path only) | The `/api/v2` endpoints, including the active kitchen configuration for the 3D viewer |
 | Use Cases               | Feature Modules            | API Router & Middleware | The validated, authorized request is routed to the module |
-| Domain Rules            | Domain Layer               | Feature Modules         | Business rules and domain validations |
+| Domain Rules            | Domain Layer               | Feature Modules, API Router & Middleware | Business rules and domain validations; the permission matrix for the middleware |
 | Repositories & Clients  | Infrastructure             | Feature Modules         | Persisted data and calls to the external services |
 | Persistence             | Database                   | Infrastructure          | Reads and writes the business data |
 | AI Service API          | AI Scheduling Module       | Infrastructure          | `POST /service/bom`, `POST /service/requirements` and `POST /service/schedule` with the request and the snapshot; timeout of 15 s (an exhaustive schedule: its time limit + 10 s) |
 | Cache Access            | Cache                      | Infrastructure          | Reads, writes and invalidates cached entries by namespace |
-| E-mail Delivery         | Mail Server                | Infrastructure          | Activation and password-recovery e-mails |
+| E-mail Delivery         | Mail Server                | Infrastructure          | Activation and password-recovery e-mails, and planning notices to the Managers |
 | External Authentication | External Identity Provider | Infrastructure          | Validation of external logins |
 
 ### Level 3 Logical View - Web Application
 
 This view shows the components of the Web Application, including the 3D kitchen viewer, and how they relate to the other containers.
 
-```plantuml
-@startuml
-title LaPrizza - Level 3 Logical View (C4 Component) - Web Application
-!pragma layout smetana
-skinparam componentStyle rectangle
+```mermaid
+---
+config:
+  look: classic
+  layout: dagre
+  flowchart:
+    wrappingWidth: 500
+  themeCSS: |
+    marker[id*="pointEnd"] { overflow: visible; }
+    marker[id*="pointEnd"] path { d: path("M13.2,-7.6 A13.75,13.75 0 0 0 13.2,17.6"); fill: none !important; stroke-width: 2 !important; }
+---
+flowchart TB
+    user(["<b>System User</b><br/>[Person]"])
 
-actor "System User\n[Person]" as user
+    subgraph boundary["<b>Web Application [Container]</b>"]
+        shell["<b>App Shell & Navigation</b><br/>[Component]"]
+        guard["<b>Session & Route Guard</b><br/>[Component]"]
+        pages["<b>Feature Pages</b><br/>[Component]"]
+        viewer["<b>3D Kitchen Viewer</b><br/>[Component]"]
+        feed["<b>Pending Pizza Feed</b><br/>[Component]"]
+        common["<b>Shared UI</b><br/>[Component]"]
+        client["<b>API Client</b><br/>[Component]"]
 
-rectangle "Web Application [Container]" {
-    component "App Shell & Navigation\n[Component]" as shell
-    component "Session & Route Guard\n[Component]" as guard
-    component "Feature Pages\n[Component]" as pages
-    component "3D Kitchen Viewer\n[Component]" as viewer
-    component "Pending Pizza Feed\n[Component]" as feed
-    component "Shared UI\n[Component]" as common
-    component "API Client\n[Component]" as client
+        iGuard@{ shape: sm-circ }
+        iPages@{ shape: sm-circ }
+        iViewer@{ shape: sm-circ }
+        iFeed@{ shape: sm-circ }
+        iCommon@{ shape: sm-circ }
+        iClient@{ shape: sm-circ }
+    end
 
-    interface " " as iGuard
-    interface " " as iPages
-    interface " " as iViewer
-    interface " " as iFeed
-    interface " " as iCommon
-    interface " " as iClient
-}
+    backend["<b>Back-End Application</b><br/>[Container]"]
+    assets["<b>Asset Host</b><br/>[External System]"]
+    iUI@{ shape: sm-circ }
+    iApi@{ shape: sm-circ }
+    iAssets@{ shape: sm-circ }
 
-component "Back-End Application\n[Container]" as backend
-component "Asset Host\n[External System]" as assets
-interface " " as iUI
-interface " " as iApi
-interface " " as iAssets
+    user --> iUI
+    iUI ---|"User Interface"| shell
+    shell --> iGuard
+    pages --> iGuard
+    viewer --> iGuard
+    common --> iGuard
+    feed --> iGuard
+    client --> iGuard
+    iGuard ---|"Session & Permissions"| guard
+    shell --> iPages
+    iPages ---|"Pages"| pages
+    pages --> iViewer
+    iViewer ---|"3D Scene"| viewer
+    pages --> iFeed
+    viewer --> iFeed
+    iFeed ---|"Pending Pizzas"| feed
+    shell --> iCommon
+    guard --> iCommon
+    pages --> iCommon
+    viewer --> iCommon
+    feed --> iCommon
+    client --> iCommon
+    iCommon ---|"Shared Widgets"| common
+    shell --> iClient
+    common --> iClient
+    guard --> iClient
+    pages --> iClient
+    viewer --> iClient
+    feed --> iClient
+    iClient ---|"API Calls"| client
+    client --> iApi
+    iApi ---|"Back-End API"| backend
+    viewer --> iAssets
+    iAssets ---|"Asset Delivery"| assets
 
-user --( iUI
-iUI -- shell : User Interface
-shell --( iGuard
-iGuard -- guard : Route Protection
-shell --( iPages
-iPages -- pages : Pages
-pages --( iViewer
-iViewer -- viewer : 3D Scene
-pages --( iFeed
-viewer --( iFeed
-iFeed -- feed : Pending Pizzas
-pages --( iCommon
-viewer --( iCommon
-feed --( iCommon
-iCommon -- common : Shared Widgets
-guard --( iClient
-pages --( iClient
-viewer --( iClient
-feed --( iClient
-iClient -- client : API Calls
-client --( iApi
-iApi -- backend : Back-End API
-viewer --( iAssets
-iAssets -- assets : Asset Delivery
-@enduml
+    classDef person fill:#08427b,stroke:#073b6f,color:#fff
+    classDef container fill:#438dd5,stroke:#3c7fc0,color:#fff
+    classDef component fill:#85bbf0,stroke:#5d9fd8,color:#000
+    classDef external fill:#999999,stroke:#8a8a8a,color:#fff
+    classDef iface fill:#ffffff,stroke:#444444,stroke-width:2px
+
+    class user person
+    class shell,guard,pages,viewer,feed,common,client component
+    class iGuard,iPages,iViewer,iFeed,iCommon,iClient,iUI,iApi,iAssets iface
+    class backend container
+    class assets external
+    style boundary fill:none,stroke:#888,stroke-dasharray:5 5
 ```
 
 #### Element Catalogue
@@ -574,12 +669,12 @@ iAssets -- assets : Asset Delivery
 | Interface        | Provided by            | Required by                                         | Purpose |
 | :--------------- | :--------------------- | :-------------------------------------------------- | :------ |
 | User Interface   | App Shell & Navigation | System User                                         | Menu, routes and pages |
-| Route Protection | Session & Route Guard  | App Shell & Navigation                              | Access rule of each route, from the page catalogue |
+| Session & Permissions | Session & Route Guard | App Shell & Navigation, Feature Pages, 3D Kitchen Viewer, Pending Pizza Feed, Shared UI, API Client | Access rule of each route, permissions of the session for the pages and the menu, and the access token for the API Client |
 | Pages            | Feature Pages          | App Shell & Navigation                              | The page of each route, loaded when opened |
 | 3D Scene         | 3D Kitchen Viewer      | Feature Pages (visualization and kitchen configuration pages) | The 3D scene of the active kitchen, or of the kitchen of a plan |
 | Pending Pizzas   | Pending Pizza Feed     | Feature Pages (visualization page), 3D Kitchen Viewer (operational mode) | Pizzas, state of the connection, time of the last successful read and "Resync" |
-| Shared Widgets   | Shared UI              | Feature Pages, 3D Kitchen Viewer, Pending Pizza Feed | Translations, form checks, toasts and confirmations |
-| API Calls        | API Client             | Feature Pages, 3D Kitchen Viewer, Pending Pizza Feed, Session & Route Guard | Generated calls and API modules (`/auth` for the guard) |
+| Shared Widgets   | Shared UI              | App Shell & Navigation, Session & Route Guard, Feature Pages, 3D Kitchen Viewer, Pending Pizza Feed, API Client | Translations, form checks, toasts and confirmations; the API Client reports errors as toasts |
+| API Calls        | API Client             | App Shell & Navigation, Session & Route Guard, Feature Pages, 3D Kitchen Viewer, Pending Pizza Feed, Shared UI | Generated calls and API modules (`/auth` for the guard), request cache for the shell, search and error texts for Shared UI |
 | Back-End API     | Back-End Application   | API Client                                          | Every call of the Web Application, including the 3D viewer, under `/api/v2` |
 | Asset Delivery   | Asset Host             | 3D Kitchen Viewer                                   | Models and textures referenced by URL/URI ([ADR-0026](../adr/0026-asset-references-strategy.md)) |
 
@@ -588,40 +683,54 @@ iAssets -- assets : Asset Delivery
 This view shows the components of the AI Scheduling Module and how they relate to the Back-End Application. Each component has one responsibility: communication (Request Handler), data representation and validation (Knowledge Base) and domain logic (BOM, Requirements and Scheduling). Scheduling (AI07) does not use the Knowledge Base: its snapshot is turned into a Prolog term and calculated directly.
 
 ```mermaid
+---
+config:
+  look: classic
+  layout: dagre
+  flowchart:
+    wrappingWidth: 500
+  themeCSS: |
+    marker[id*="pointEnd"] { overflow: visible; }
+    marker[id*="pointEnd"] path { d: path("M13.2,-7.6 A13.75,13.75 0 0 0 13.2,17.6"); fill: none !important; stroke-width: 2 !important; }
+---
 flowchart TB
     backend["<b>Back-End Application</b><br/>[Container]"]
     manager(["<b>LaPrizza Manager</b><br/>[Person]<br/>Pull path only (AI01 demo)."])
-
-    subgraph ai["AI Scheduling Module [Container]&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"]
-        iService@{ shape: sm-circ }
-        iPull@{ shape: sm-circ }
-        server["<b>Request Handler</b><br/>[Component]<br/>Routes, service key, request<br/>validation and errors."]
-        iKb@{ shape: sm-circ }
-        kb["<b>Knowledge Base</b><br/>[Component]<br/>Validates the snapshot, loads it<br/>as facts and clears them after use."]
-        iReq@{ shape: sm-circ }
-        req["<b>Requirements</b><br/>[Component]<br/>Daily net needs of the forecast<br/>and purchase plan by supplier."]
-        iBom@{ shape: sm-circ }
-        bom["<b>BOM</b><br/>[Component]<br/>Expands the orders through the BOM<br/>and compares with the stock."]
-        iSched@{ shape: sm-circ }
-        sched["<b>Scheduling</b><br/>[Component]<br/>Turns the queue snapshot into an instance,<br/>decodes a sequence and checks the plan."]
-    end
-
     iSnapshot@{ shape: sm-circ }
 
-    backend -.-> iService
-    manager -.-> iPull
+    subgraph boundary["<b>AI Scheduling Module [Container]</b>"]
+        server["<b>Request Handler</b><br/>[Component]<br/>Routes, service key, request<br/>validation and errors."]
+        req["<b>Requirements</b><br/>[Component]<br/>Daily net needs of the forecast<br/>and purchase plan by supplier."]
+        bom["<b>BOM</b><br/>[Component]<br/>Expands the orders through the BOM<br/>and compares with the stock."]
+        sched["<b>Scheduling</b><br/>[Component]<br/>Turns the queue snapshot into an instance,<br/>decodes a sequence and checks the plan."]
+        kb["<b>Knowledge Base</b><br/>[Component]<br/>Fetches (pull path) and validates the snapshot,<br/>loads it as facts and clears them after use."]
+
+        iService@{ shape: sm-circ }
+        iPull@{ shape: sm-circ }
+        iReq@{ shape: sm-circ }
+        iBom@{ shape: sm-circ }
+        iSched@{ shape: sm-circ }
+        iKb@{ shape: sm-circ }
+        iFacts@{ shape: sm-circ }
+    end
+
+    backend --> iService
     iService ---|"Service Routes"| server
+    manager --> iPull
     iPull ---|"Pull Routes"| server
-    server -.-> iKb
-    server -.->|"pull path"| iSnapshot
-    iKb ---|"Load & Calculate"| kb
-    kb -.-> iReq
-    kb -.-> iBom
+    server --> iReq
     iReq ---|"Requirements Calculation"| req
-    req -.->|"reuses the expansion"| iBom
+    server --> iBom
+    req -->|"reuses the<br/>expansion"| iBom
     iBom ---|"BOM Calculation"| bom
-    server -.-> iSched
+    server --> iSched
     iSched ---|"Schedule Calculation"| sched
+    server --> iKb
+    iKb ---|"Snapshot Loading"| kb
+    req --> iFacts
+    bom --> iFacts
+    iFacts ---|"Facts"| kb
+    kb -->|"pull path only"| iSnapshot
     iSnapshot ---|"Snapshot API"| backend
 
     classDef person fill:#08427b,stroke:#073b6f,color:#fff
@@ -631,9 +740,9 @@ flowchart TB
 
     class manager person
     class backend container
-    class server,kb,bom,req,sched component
-    class iService,iPull,iKb,iReq,iBom,iSnapshot,iSched iface
-    style ai fill:none,stroke:#888,stroke-dasharray:5 5
+    class iSnapshot,iService,iPull,iReq,iBom,iSched,iKb,iFacts iface
+    class server,req,bom,sched,kb component
+    style boundary fill:none,stroke:#888,stroke-dasharray:5 5
 ```
 
 #### Element Catalogue
@@ -641,9 +750,9 @@ flowchart TB
 | Element              | Type      | Responsibility |
 | :------------------- | :-------- | :------------- |
 | Request Handler      | Component | Accepts requests only from the same machine; checks the service key (`/service/*`) or forwards the Manager token (pull path); validates `scenarioId` and `stockMode`, or the shape of a schedule request; maps errors to the back end's error format (400, 401, 404, 405, 422, 500, 503, 504) |
-| Knowledge Base       | Component | Validates the whole snapshot and loads it as facts in one step, runs the calculation and clears the facts; calculations run one at a time ([ADR-0021](../adr/0021-knowledge-base-loaded-per-calculation.md)) |
+| Knowledge Base       | Component | On the pull path, fetches the snapshot from the back end with the Manager token; validates the whole snapshot and loads it as facts in one step, runs the calculation and clears the facts; calculations run one at a time ([ADR-0021](../adr/0021-knowledge-base-loaded-per-calculation.md)) |
 | BOM                  | Component | Expands the order lines through the BOM, uses the aggregate stock first and expands only what is missing of a produced aggregate ([ADR-0040](../adr/0040-product-aggregates-and-stock-first-bom-expansion.md)); returns items, shortages, production and warnings, or `invalid_data` |
-| Scheduling           | Component | `schedule_api.pl`, `schedule_plan.pl`, `schedule_snapshot.pl`, `schedule_model.pl`, `exhaustive.pl`: turns the queue and kitchen snapshot into an instance with durations from the versioned timing rules, runs `baseline` or `exhaustive`, decodes with the shared best-fit rule, checks the schedule independently and returns the plan with both objective totals (AI07) |
+| Scheduling           | Component | `schedule_api.pl`, `schedule_plan.pl`, `schedule_snapshot.pl`, `schedule_model.pl`, `schedule_replan.pl`, `exhaustive.pl`: turns the queue and kitchen snapshot into an instance with durations from the versioned timing rules, runs `baseline` or `exhaustive`, decodes with the shared best-fit rule, checks the schedule independently and returns the plan with both objective totals (AI07) |
 | Requirements         | Component | Derives the daily net needs of the forecast through the BOM and the stock, and allocates them to the cheapest on-time offer, then the earliest late one ([ADR-0058](../adr/0058-requirements-planning-with-chronological-net-needs-and-on-time-cheapest-supplier.md)) |
 | Back-End Application | Container | External to this view; builds the snapshot and calls the service routes |
 | LaPrizza Manager     | Person    | External to this view; calls the pull routes directly with a token (AI01 demonstration) |
@@ -654,10 +763,11 @@ flowchart TB
 | :----------------------- | :------------------- | :------------------- | :------ |
 | Service Routes           | Request Handler      | Back-End Application | `POST /service/bom` and `POST /service/requirements`: calculation with the snapshot in the body (push, AI05), contract in [AI Service Interface](../flows/ai-service-access/service-interface.md); `POST /service/schedule` (AI07), contract in [Scheduling Contract](../flows/ai-preparation-scheduling/schedule-contract.md) |
 | Pull Routes              | Request Handler      | LaPrizza Manager     | `POST /bom` and `POST /requirements`: calculation that fetches the snapshot from the back end (pull, AI01) |
-| Snapshot API             | Back-End Application | Request Handler      | `GET /ai-data/snapshot`: snapshot of the scenario (pull path only), [ADR-0020](../adr/0020-planning-snapshot-as-the-data-contract-with-the-ai-service.md) |
-| Load & Calculate         | Knowledge Base       | Request Handler      | Loads the snapshot, runs a calculation and clears the facts |
-| Requirements Calculation | Requirements         | Knowledge Base       | Daily net needs and purchase plan |
-| BOM Calculation          | BOM                  | Knowledge Base, Requirements | BOM expansion, also reused by the requirements calculation |
+| Snapshot API             | Back-End Application | Knowledge Base       | `GET /ai-data/snapshot`: snapshot of the scenario (pull path only), [ADR-0020](../adr/0020-planning-snapshot-as-the-data-contract-with-the-ai-service.md) |
+| Snapshot Loading         | Knowledge Base       | Request Handler      | Fetches the snapshot (pull path), loads it, runs the calculation chosen by the Request Handler and clears the facts (`fetch_snapshot/3`, `with_snapshot/2`) |
+| Facts                    | Knowledge Base       | BOM, Requirements    | Facts of the loaded snapshot, read during the calculation |
+| Requirements Calculation | Requirements         | Request Handler      | Daily net needs and purchase plan |
+| BOM Calculation          | BOM                  | Request Handler, Requirements | BOM expansion, also reused by the requirements calculation |
 | Schedule Calculation     | Scheduling           | Request Handler      | Preparation plan of the pending pizzas (`schedule_response/3`) |
 
 `GET /health` is also provided by the Request Handler for operations (liveness check; it never calls the back end).
@@ -690,10 +800,12 @@ flowchart LR
     end
 
     api -.->|"imports"| app
+    api -.->|"imports permissions<br/>and enums from"| dom
     api -.->|"wires dependencies from"| infra
     app -.->|"imports"| dom
     app -.->|"imports default<br/>implementations from"| infra
     infra -.->|"imports enums from"| dom
+    infra -.->|"imports the application<br/>error from"| app
 
     classDef component fill:#85bbf0,stroke:#5d9fd8,color:#000
 
@@ -724,59 +836,79 @@ flowchart LR
 |                    | External Service Clients  | AI service client (service key, timeout, answers mapped to 200, 422, 503 or 504), cache-aside with expiry and invalidation by namespace, disabled when not configured ([ADR-0016](../adr/0016-introduce-redis-for-caching.md)), e-mail sender ([ADR-0024](../adr/0024-e-mail-delivery-with-nodemailer-and-mailpit.md)) and identity provider client ([ADR-0056](../adr/0056-external-authentication-with-openid-connect.md)) |
 |                    | Config                    | Environment configuration and secrets used by the infrastructure |
 
-**Difference from [ADR-0001](../adr/0001-layered-domain-driven-design-%28ddd%29-architecture.md).** The domain depends on nothing, as decided. The inversion of the dependency on persistence is done by **parameter injection**, not by interface files in the domain: each use case receives its repositories as parameters (for example `listConfigurations(kitchenRepo = defaultKitchenRepo)`, or `createPlanningService({ loadSnapshot, aiServiceClient, planningRunRepository })`). The default value is the persistence implementation, so the application module imports it; the tests pass mocks instead ([ADR-0033](../adr/0033-mock-based-unit-testing.md)). The `api` module is the composition root of the modules that need wiring (authentication, AI data and planning), so it also imports infrastructure. A few infrastructure models import enums from the domain (roles, account status).
+**Difference from [ADR-0001](../adr/0001-layered-domain-driven-design-%28ddd%29-architecture.md).** The domain depends on nothing, as decided. The inversion of the dependency on persistence is done by **parameter injection**, not by interface files in the domain: each use case receives its repositories as parameters (for example `listConfigurations(kitchenRepo = defaultKitchenRepo)`, or `createPlanningService({ loadSnapshot, aiServiceClient, planningRunRepository })`). The default value is the persistence implementation, so the application module imports it; the tests pass mocks instead ([ADR-0033](../adr/0033-mock-based-unit-testing.md)). The `api` module is the composition root of the modules that need wiring (authentication, AI data and planning), so it also imports infrastructure. The routes import the permission matrix and a few enums directly from the domain. Some infrastructure models and repositories import enums and rules from the domain (for example roles and account status), and the AI service client imports the application error class.
 
 ### Level 3 Development View - Web Application
 
 This view shows how the code of the Web Application is decomposed into modules and which module may use which. The pages are organized by feature ([ADR-0007](../adr/0007-web-application-%28spa%29-technology-and-structure.md)); the dependencies below are the ones found in the imports of the code.
 
-```plantuml
-@startuml
-title LaPrizza - Level 3 Development View - Web Application
-!pragma layout smetana
-left to right direction
-skinparam componentStyle rectangle
+```mermaid
+---
+config:
+  look: classic
+  layout: dagre
+  flowchart:
+    wrappingWidth: 500
+---
+flowchart TB
+    subgraph boundary["<b>Web Application [Container]</b>"]
+        direction TB
+        subgraph entry["<b>entry [Module]</b>"]
+            Boot["<b>Bootstrap & Routes</b><br/>[Element]"]
+        end
+        subgraph features["<b>features [Module]</b>"]
+            Registry["<b>Feature Registry</b><br/>[Element]"]
+            Pages["<b>Feature Folders</b><br/>[Element]"]
+            Viewer["<b>3D Viewer</b><br/>[Element]"]
+        end
+        subgraph shared["<b>shared [Module]</b>"]
+            Http["<b>HTTP Client</b><br/>[Element]"]
+            Auth["<b>Session & Guard</b><br/>[Element]"]
+            Ui["<b>UI, Forms & Feedback</b><br/>[Element]"]
+        end
+        subgraph api["<b>api [Module]</b>"]
+            Generated["<b>Generated Client</b><br/>[Element]"]
+            Mutator["<b>Client Adapter</b><br/>[Element]"]
+        end
+    end
 
-package "Web Application [Container]" {
-    package "entry [Module]" as entry {
-        component "Bootstrap & Routes\n[Element]" as Boot
-    }
-    package "features [Module]" as features {
-        component "Feature Registry\n[Element]" as Registry
-        component "Feature Folders\n[Element]" as Pages
-        [3D Viewer\n<<Element>>] as Viewer
-    }
-    package "shared [Module]" as shared {
-        component "HTTP Client\n[Element]" as Http
-        component "Session & Guard\n[Element]" as Auth
-        component "UI, Forms & Feedback\n[Element]" as Ui
-    }
-    package "api [Module]" as api {
-        component "Generated Client\n[Element]" as Generated
-        component "Client Adapter\n[Element]" as Mutator
-    }
-}
+    Boot -.->|"import"| Registry
+    Boot -.->|"import"| Http
+    Boot -.->|"import"| Auth
+    Boot -.->|"import"| Ui
+    Registry -.->|"lazy import"| Pages
+    Registry -.->|"lazy import"| Viewer
+    Registry -.->|"import"| Auth
+    Pages -.->|"import<br/>(home page)"| Registry
+    Pages -.->|"import"| Http
+    Pages -.->|"import"| Auth
+    Pages -.->|"import"| Ui
+    Pages -.->|"import"| Generated
+    Pages -.->|"import"| Viewer
+    Viewer -.->|"import"| Pages
+    Viewer -.->|"import"| Http
+    Viewer -.->|"import"| Auth
+    Viewer -.->|"import"| Ui
+    Viewer -.->|"import"| Generated
+    Generated -.->|"import"| Mutator
+    Mutator -.->|"import"| Http
+    Ui -.->|"import"| Http
+    Ui -.->|"import"| Auth
+    Http -.->|"import"| Auth
+    Http -.->|"import"| Ui
+    Auth -.->|"import"| Http
+    Auth -.->|"import"| Ui
+    Ui -.->|"import<br/>(restaurant details)"| Pages
+    Ui -.->|"import<br/>(menu, breadcrumbs)"| Registry
 
-Boot ..> Registry : <<import>>
-Boot ..> Http : <<import>>
-Boot ..> Auth : <<import>>
-Boot ..> Ui : <<import>>
-Registry ..> Pages : <<lazy import>>
-Registry ..> Viewer : <<lazy import>>
-Pages ..> Http : <<import>>
-Pages ..> Auth : <<import>>
-Pages ..> Ui : <<import>>
-Pages ..> Generated : <<import>>
-Pages ..> Viewer : <<import>>
-Viewer ..> Pages : <<import>>
-Viewer ..> Http : <<import>>
-Viewer ..> Auth : <<import>>
-Viewer ..> Ui : <<import>>
-Viewer ..> Generated : <<import>>
-Generated ..> Mutator : <<import>>
-Mutator ..> Http : <<import>>
-Ui ..> Registry : <<import>>\n(menu, breadcrumbs)
-@enduml
+    classDef component fill:#85bbf0,stroke:#5d9fd8,color:#000
+
+    class Boot,Registry,Pages,Viewer,Http,Auth,Ui,Generated,Mutator component
+    style boundary fill:none,stroke:#888,stroke-dasharray:5 5
+    style entry fill:none,stroke:#888,stroke-dasharray:5 5
+    style features fill:none,stroke:#888,stroke-dasharray:5 5
+    style shared fill:none,stroke:#888,stroke-dasharray:5 5
+    style api fill:none,stroke:#888,stroke-dasharray:5 5
 ```
 
 #### Element Catalogue
@@ -786,7 +918,7 @@ Ui ..> Registry : <<import>>\n(menu, breadcrumbs)
 | **entry**    |                      | Starting point of the Web Application |
 |              | Bootstrap & Routes   | Starts the request cache, the session, the translations and the theme, and builds one route per page of the Feature Registry, each one behind the route guard |
 | **features** |                      | One folder per page, plus the registry |
-|              | Feature Registry     | Declares the 28 pages (path, label, whether a session is needed, permission and lazy loader) and builds the menu from them ([ADR-0054](../adr/0054-permission-driven-navigation-in-the-web-application.md)) |
+|              | Feature Registry     | Declares the 30 pages (path, label, whether a session is needed, permission and lazy loader) and builds the menu from them ([ADR-0054](../adr/0054-permission-driven-navigation-in-the-web-application.md)) |
 |              | Feature Folders      | One folder per page with its page, form, detail, API module and error mapping; the AI page (WEB07) has its own sub-folders for forecasts, suppliers, planning, runs and the parts they share |
 |              | 3D Viewer            | Scene, lighting, controls, camera, models and textures of the kitchen, the playback of a plan (VIS08), the choice of the plan (WEB11), the special pizza (VIS09) and the operational mode (BCK17, WEB10). Its integration component, `KitchenViewer`, is in the kitchen configuration folder |
 | **shared**   |                      | Code used by every feature; holds no page |
@@ -802,7 +934,7 @@ Ui ..> Registry : <<import>>\n(menu, breadcrumbs)
 - `entry` imports only the Feature Registry and `shared`; pages are reached only through the lazy loader of the registry, so each page is loaded only when it is opened.
 - A feature folder imports `shared` and the `api` module. No feature makes requests directly: every request goes through the HTTP Client, so timeouts, `/api/v2` and the error format are the same everywhere.
 - The Generated Client is regenerated from the API contract and is not edited; its only link to the rest of the code is the Client Adapter.
-- `shared` holds no page. **Exception:** the layout and the breadcrumbs of UI, Forms & Feedback read the Feature Registry to build the menu and the breadcrumbs.
+- `shared` holds no page. **Exceptions:** the layout and the breadcrumbs of UI, Forms & Feedback read the Feature Registry to build the menu and the breadcrumbs, and the footer reads the restaurant details from the home folder.
 - A feature folder may import another feature folder only to reuse a part of a related page. The imports found in the code are:
 
 | From (feature)              | To (feature)                | What is reused |
@@ -827,78 +959,210 @@ Ui ..> Registry : <<import>>\n(menu, breadcrumbs)
 
 ### Level 3 Component and Connector View
 
-This view shows the interfaces provided and required by the feature modules of the Back-End Application, with the other containers as their clients or providers. A circle joined by a solid line is an interface provided by that element; a dotted arrow means the source element requires that interface.
+This view shows the interfaces provided and required by the feature modules of the Back-End Application. The first diagram shows the interfaces with the other containers, and the second one the interfaces between the modules.
 
 ```mermaid
+---
+config:
+  look: classic
+  layout: dagre
+  flowchart:
+    wrappingWidth: 500
+  themeCSS: |
+    marker[id*="pointEnd"] { overflow: visible; }
+    marker[id*="pointEnd"] path { d: path("M13.2,-7.6 A13.75,13.75 0 0 0 13.2,17.6"); fill: none !important; stroke-width: 2 !important; }
+---
 flowchart LR
     webApp["<b>Web Application</b><br/>[Container]"]
-
     IAuth@{ shape: sm-circ }
-    IUser@{ shape: sm-circ }
+    IUsers@{ shape: sm-circ }
     IProd@{ shape: sm-circ }
     IPizza@{ shape: sm-circ }
     IStock@{ shape: sm-circ }
     IKitchen@{ shape: sm-circ }
+    IOrders@{ shape: sm-circ }
     IPlanning@{ shape: sm-circ }
+    IPlans@{ shape: sm-circ }
+    IExec@{ shape: sm-circ }
+    IPrivacy@{ shape: sm-circ }
     IShared@{ shape: sm-circ }
 
-    subgraph backend["Back-End Application [Container]"]
+    subgraph boundary["<b>Back-End Application [Container]</b>"]
         AuthMod["<b>Auth Module</b><br/>[Component]"]
         UsersMod["<b>Users & Customers Module</b><br/>[Component]"]
         ProdMod["<b>Products Module</b><br/>[Component]"]
         PizzaMod["<b>Pizza Config Module</b><br/>[Component]"]
         StockMod["<b>Stock Module</b><br/>[Component]"]
         KitchenMod["<b>Kitchen Configuration Module</b><br/>[Component]"]
+        OrdersMod["<b>Orders Module</b><br/>[Component]"]
         PlanningMod["<b>Planning Module</b><br/>[Component]"]
+        PlansMod["<b>Preparation Plans Module</b><br/>[Component]"]
+        ExecMod["<b>Preparation Executions Module</b><br/>[Component]"]
+        PrivacyMod["<b>Privacy Policy Module</b><br/>[Component]"]
         SharedMod["<b>Shared Resources Module</b><br/>[Component]"]
     end
 
-    IAi@{ shape: sm-circ }
+    idp["<b>External Identity Provider</b><br/>[External System]"]
+    mail["<b>Mail Server</b><br/>[Container]"]
     ai["<b>AI Scheduling Module</b><br/>[Container]"]
+    IIdp@{ shape: sm-circ }
+    IMail@{ shape: sm-circ }
+    IAi@{ shape: sm-circ }
 
-    webApp -.-> IAuth
-    webApp -.-> IUser
-    webApp -.-> IProd
-    webApp -.-> IPizza
-    webApp -.-> IStock
-    webApp -.-> IKitchen
-    webApp -.-> IPlanning
-    webApp -.-> IShared
+    webApp --> IAuth
     IAuth ---|"Auth API"| AuthMod
-    IUser ---|"Users & Customers API"| UsersMod
+    webApp --> IUsers
+    IUsers ---|"Users & Customers API"| UsersMod
+    webApp --> IProd
     IProd ---|"Products API"| ProdMod
+    webApp --> IPizza
     IPizza ---|"Pizza API"| PizzaMod
+    webApp --> IStock
     IStock ---|"Stock API"| StockMod
+    webApp --> IKitchen
     IKitchen ---|"Kitchen API"| KitchenMod
+    webApp --> IOrders
+    IOrders ---|"Orders API"| OrdersMod
+    webApp --> IPlanning
     IPlanning ---|"Planning API"| PlanningMod
+    webApp --> IPlans
+    IPlans ---|"Preparation Plans API"| PlansMod
+    webApp --> IExec
+    IExec ---|"Preparation Executions API"| ExecMod
+    webApp --> IPrivacy
+    IPrivacy ---|"Privacy Policy API"| PrivacyMod
+    webApp --> IShared
     IShared ---|"Shared Resources API"| SharedMod
-    PlanningMod -.-> IAi
+    AuthMod --> IIdp
+    IIdp ---|"External Authentication"| idp
+    AuthMod --> IMail
+    UsersMod --> IMail
+    PlansMod --> IMail
+    IMail ---|"E-mail Delivery"| mail
+    PlanningMod --> IAi
     IAi ---|"AI Service API"| ai
 
     classDef container fill:#438dd5,stroke:#3c7fc0,color:#fff
     classDef component fill:#85bbf0,stroke:#5d9fd8,color:#000
+    classDef external fill:#999999,stroke:#8a8a8a,color:#fff
     classDef iface fill:#ffffff,stroke:#444444,stroke-width:2px
 
-    class webApp,ai container
-    class AuthMod,UsersMod,ProdMod,PizzaMod,StockMod,KitchenMod,PlanningMod,SharedMod component
-    class IAuth,IUser,IProd,IPizza,IStock,IKitchen,IPlanning,IShared,IAi iface
-    style backend fill:none,stroke:#888,stroke-dasharray:5 5
+    class webApp,mail,ai container
+    class IAuth,IUsers,IProd,IPizza,IStock,IKitchen,IOrders,IPlanning,IPlans,IExec,IPrivacy,IShared,IIdp,IMail,IAi iface
+    class AuthMod,UsersMod,ProdMod,PizzaMod,StockMod,KitchenMod,OrdersMod,PlanningMod,PlansMod,ExecMod,PrivacyMod,SharedMod component
+    class idp external
+    style boundary fill:none,stroke:#888,stroke-dasharray:5 5
 ```
+
+The Database and the Cache are not drawn: every module except Shared Resources, which stores its files in the shared folder, reads and writes its own data through the Infrastructure ([Level 3 Logical View - Back-End](#level-3-logical-view---back-end)). `/health` and `/version` belong to no feature module.
+
+The modules run in the same process, so the interfaces of the next diagram are services and repositories of the module that provides them, imported or received as parameters, and not REST calls.
+
+```mermaid
+---
+config:
+  look: classic
+  layout: dagre
+  flowchart:
+    wrappingWidth: 500
+  themeCSS: |
+    marker[id*="pointEnd"] { overflow: visible; }
+    marker[id*="pointEnd"] path { d: path("M13.2,-7.6 A13.75,13.75 0 0 0 13.2,17.6"); fill: none !important; stroke-width: 2 !important; }
+---
+flowchart TB
+    subgraph boundary["<b>Back-End Application [Container]</b>"]
+        direction TB
+        AuthMod["<b>Auth Module</b><br/>[Component]"]
+        KitchenMod["<b>Kitchen Configuration Module</b><br/>[Component]"]
+        ExecMod["<b>Preparation Executions Module</b><br/>[Component]"]
+        PlansMod["<b>Preparation Plans Module</b><br/>[Component]"]
+        PlanningMod["<b>Planning Module</b><br/>[Component]"]
+        OrdersMod["<b>Orders Module</b><br/>[Component]"]
+        StockMod["<b>Stock Module</b><br/>[Component]"]
+        PizzaMod["<b>Pizza Config Module</b><br/>[Component]"]
+        ProdMod["<b>Products Module</b><br/>[Component]"]
+        UsersMod["<b>Users & Customers Module</b><br/>[Component]"]
+        IUsers@{ shape: sm-circ }
+        IProd@{ shape: sm-circ }
+        IPizza@{ shape: sm-circ }
+        IStock@{ shape: sm-circ }
+        IKitchen@{ shape: sm-circ }
+        IOrders@{ shape: sm-circ }
+        IPlanning@{ shape: sm-circ }
+        ISnapshot@{ shape: sm-circ }
+        IPlans@{ shape: sm-circ }
+        IExec@{ shape: sm-circ }
+    end
+
+    AuthMod --> IUsers
+    PlansMod --> IUsers
+    ProdMod --> IUsers
+    IUsers ---|"User Accounts"| UsersMod
+    PizzaMod --> IProd
+    StockMod --> IProd
+    KitchenMod --> IProd
+    OrdersMod --> IProd
+    PlanningMod --> IProd
+    IProd ---|"Products & Aggregates"| ProdMod
+    ProdMod --> IPizza
+    KitchenMod --> IPizza
+    OrdersMod --> IPizza
+    PlanningMod --> IPizza
+    PlansMod --> IPizza
+    IPizza ---|"Pizza Configuration"| PizzaMod
+    ProdMod --> IStock
+    PlanningMod --> IStock
+    ExecMod --> IStock
+    IStock ---|"Stock Balance"| StockMod
+    PlanningMod --> IKitchen
+    PlansMod --> IKitchen
+    IKitchen ---|"Active Kitchen"| KitchenMod
+    PlanningMod --> IOrders
+    PlansMod --> IOrders
+    ExecMod --> IOrders
+    IOrders ---|"Orders & Pizza Queue"| OrdersMod
+    PlansMod --> IPlanning
+    IPlanning ---|"Schedule Calculation"| PlanningMod
+    PlansMod --> ISnapshot
+    ExecMod --> ISnapshot
+    ISnapshot ---|"Kitchen Snapshot"| PlanningMod
+    ExecMod --> IPlans
+    KitchenMod --> IPlans
+    IPlans ---|"Preparation Plans"| PlansMod
+    PlanningMod --> IExec
+    PlansMod --> IExec
+    IExec ---|"Execution Progress"| ExecMod
+
+    classDef component fill:#85bbf0,stroke:#5d9fd8,color:#000
+    classDef iface fill:#ffffff,stroke:#444444,stroke-width:2px
+
+    class AuthMod,KitchenMod,ExecMod,PlansMod,PlanningMod,OrdersMod,StockMod,PizzaMod,ProdMod,UsersMod component
+    class IUsers,IProd,IPizza,IStock,IKitchen,IOrders,IPlanning,ISnapshot,IPlans,IExec iface
+    style boundary fill:none,stroke:#888,stroke-dasharray:5 5
+```
+
+Two dependencies are left out of the second diagram to keep it readable: the routes of every module check the permission matrix of the Auth Module, and the Users & Customers Module uses its password rules. Imports of domain enums and data schemas alone are not drawn either.
 
 #### Element Catalogue
 
-| Element                      | Type      | Provides              | Requires |
-| :--------------------------- | :-------- | :-------------------- | :------- |
-| Auth Module                  | Component | Auth API              | |
-| Users & Customers Module     | Component | Users & Customers API | |
-| Products Module              | Component | Products API          | |
-| Pizza Config Module          | Component | Pizza API             | |
-| Stock Module                 | Component | Stock API             | |
-| Kitchen Configuration Module | Component | Kitchen API           | |
-| Planning Module              | Component | Planning API          | AI Service API |
-| Shared Resources Module      | Component | Shared Resources API  | |
-| AI Scheduling Module         | Container | AI Service API        | |
-| Web Application              | Container |                       | Every API of the Back-End Application |
+| Element | Type | Provides | Requires |
+| :------ | :--- | :------- | :------- |
+| Auth Module | Component | Auth API | External Authentication, E-mail Delivery, User Accounts |
+| Users & Customers Module | Component | Users & Customers API, User Accounts | E-mail Delivery |
+| Products Module | Component | Products API, Products & Aggregates | Pizza Configuration, Stock Balance, User Accounts |
+| Pizza Config Module | Component | Pizza API, Pizza Configuration | Products & Aggregates |
+| Stock Module | Component | Stock API, Stock Balance | Products & Aggregates |
+| Kitchen Configuration Module | Component | Kitchen API, Active Kitchen | Pizza Configuration, Products & Aggregates, Preparation Plans |
+| Orders Module | Component | Orders API, Orders & Pizza Queue | Pizza Configuration, Products & Aggregates |
+| Planning Module | Component | Planning API, Schedule Calculation, Kitchen Snapshot | AI Service API, Orders & Pizza Queue, Execution Progress, Active Kitchen, Pizza Configuration, Products & Aggregates, Stock Balance |
+| Preparation Plans Module | Component | Preparation Plans API, Preparation Plans | E-mail Delivery, Schedule Calculation, Kitchen Snapshot, Orders & Pizza Queue, Execution Progress, Active Kitchen, Pizza Configuration, User Accounts |
+| Preparation Executions Module | Component | Preparation Executions API, Execution Progress | Preparation Plans, Orders & Pizza Queue, Kitchen Snapshot, Stock Balance |
+| Privacy Policy Module | Component | Privacy Policy API | |
+| Shared Resources Module | Component | Shared Resources API | |
+| AI Scheduling Module | Container | AI Service API | |
+| Mail Server | Container | E-mail Delivery | |
+| External Identity Provider | External System | External Authentication | |
+| Web Application | Container | | Every API of the Back-End Application |
 
 #### Interfaces
 
@@ -910,9 +1174,25 @@ flowchart LR
 | Pizza API             | Pizza Config Module          | Web Application                           | Pizza sizes, component types, component size configurations and predefined pizzas |
 | Stock API             | Stock Module                 | Web Application                           | Inventory quantities and adjustments |
 | Kitchen API           | Kitchen Configuration Module | Web Application (including the 3D viewer) | Import, activation and consultation of kitchen and assembly line configurations, and the active kitchen layout |
-| Planning API          | Planning Module              | Web Application                           | Forecasts, supplier scenarios, product export, BOM and requirements executions, the saved runs and the preparation plan proposal (`/forecasts`, `/supplier-scenarios`, `/ai-data`, `/planning`) |
+| Planning API          | Planning Module              | Web Application                           | Forecasts, supplier scenarios, product export, BOM and requirements executions, the saved runs and the preparation schedule proposal (`/forecasts`, `/supplier-scenarios`, `/ai-data`, `/planning`) |
+| Orders API            | Orders Module                | Web Application (including the 3D viewer) | Menu, quotation, submission and consultation of orders, and the pizza queue (`/orders`, `/pizza-queue`) |
+| Preparation Plans API | Preparation Plans Module     | Web Application (including the 3D viewer) | Generation, activation, amendment and consultation of plans, missing work, planning alert and special pizza simulation (`/preparation-plans`) |
+| Preparation Executions API | Preparation Executions Module | Web Application (including the 3D viewer) | Start and progress of a pizza, execution history and corrections (`/preparation-executions`, and the execution routes under `/pizza-queue`) |
+| Privacy Policy API    | Privacy Policy Module        | Web Application                           | Current policy, its versions and the publication of a new one (`/privacy-policy`) |
 | Shared Resources API  | Shared Resources Module      | Web Application                           | Upload, list, download and delete shared files |
 | AI Service API        | AI Scheduling Module         | Planning Module                           | `POST /service/bom` and `POST /service/requirements` with the service key, contract in [AI Service Interface](../flows/ai-service-access/service-interface.md); `POST /service/schedule`, contract in [Scheduling Contract](../flows/ai-preparation-scheduling/schedule-contract.md) |
+| External Authentication | External Identity Provider | Auth Module                               | Validation of external logins |
+| E-mail Delivery       | Mail Server                  | Auth Module, Users & Customers Module, Preparation Plans Module | Password recovery, activation invitations, and planning notices to the Managers |
+| User Accounts         | Users & Customers Module     | Auth Module, Preparation Plans Module, Products Module | Accounts and invitations; e-mails of the active Managers; allergens in use by customer profiles |
+| Products & Aggregates | Products Module              | Pizza Config, Stock, Kitchen Configuration, Orders and Planning Modules | Products and their Bill of Materials |
+| Pizza Configuration   | Pizza Config Module          | Products, Kitchen Configuration, Orders, Planning and Preparation Plans Modules | Sizes, component types and predefined pizzas |
+| Stock Balance         | Stock Module                 | Products, Planning and Preparation Executions Modules | Quantities for the snapshot; consumption when a preparation starts |
+| Active Kitchen        | Kitchen Configuration Module | Planning Module, Preparation Plans Module | Active kitchen and assembly line, employees and ovens |
+| Kitchen Snapshot      | Planning Module              | Preparation Plans Module, Preparation Executions Module | Active kitchen in the format of the planning snapshot, to check a plan or an execution against it (`getActiveKitchenConfiguration`, `toSnapshotKitchenConfiguration`) |
+| Orders & Pizza Queue  | Orders Module                | Planning, Preparation Plans and Preparation Executions Modules | Orders, pending pizzas and the state of each pizza |
+| Schedule Calculation  | Planning Module              | Preparation Plans Module                  | Calculates a schedule for the pending pizzas through the AI Scheduling Module |
+| Preparation Plans     | Preparation Plans Module     | Preparation Executions Module, Kitchen Configuration Module | Active plan followed by the executions; revised plan when a resource changes its availability |
+| Execution Progress    | Preparation Executions Module | Planning Module, Preparation Plans Module | Real progress of the started pizzas (`listExecutions`) |
 
 ### Level 3 Process View
 

@@ -106,4 +106,4 @@ endlegend
 - Flow: [Choose a Special Pizza](../flows/special-pizza-selection/README.md)
 - [ADR-0039](./0039-adoption-of-r3f-for-3d-module-integration.md) - React Three Fiber in the Web Application
 - [ADR-0050](./0050-perspective-camera-controls-with-limits-derived-from-the-kitchen.md) - camera controls
-- The diagram is in PlantUML because Mermaid has no ball-and-socket notation ([ADR-0071](./0071-polling-for-the-pending-order-feed.md)).
+- The diagram is in PlantUML because it was drawn before [ADR-0076](./0076-ball-and-socket-notation-in-mermaid.md), which brings the ball-and-socket notation to Mermaid.

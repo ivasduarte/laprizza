@@ -117,7 +117,7 @@ offline --> Online : network back,\nstatus by age of the data and last failure
 @enduml
 ```
 
-The diagrams are in PlantUML, unlike the rest of the documentation ([ADR-0008](./0008-migrate-architectural-documentation-from-plantuml-to-mermaid.md)), because Mermaid has no ball-and-socket notation. `!pragma layout smetana` draws them without Graphviz.
+The diagrams are in PlantUML, unlike the rest of the documentation ([ADR-0008](./0008-migrate-architectural-documentation-from-plantuml-to-mermaid.md)), because Mermaid has no native ball-and-socket notation and they were drawn before [ADR-0076](./0076-ball-and-socket-notation-in-mermaid.md). `!pragma layout smetana` draws them without Graphviz.
 
 ### Positive Consequences
 
