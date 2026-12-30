@@ -930,6 +930,10 @@
                   "type": "string",
                   "minLength": 1
                 },
+                "runtimeMs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
                 "search": {
                   "type": "object"
                 }

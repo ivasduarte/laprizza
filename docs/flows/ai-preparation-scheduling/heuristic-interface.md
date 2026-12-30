@@ -11,7 +11,7 @@
 
 A heuristic only decides the order of the pizzas. The instance, the decoder, the objective and the ties are shared, so the heuristics and the exhaustive search are compared on the same rules.
 
-**Current state.** The [Constructive Heuristic](./constructive-heuristic.md) (AI12.2) and the [Insertion with Local Search](./insertion-heuristic.md) (AI12.3) use the interface. Both can be requested by name (AI12.4) in `POST /service/schedule` and in the routes of the back end that calculate a plan. The page of the Web Application does not offer them yet (AI12.5).
+**Current state.** The [Constructive Heuristic](./constructive-heuristic.md) (AI12.2) and the [Insertion with Local Search](./insertion-heuristic.md) (AI12.3) use the interface. Both can be requested by name (AI12.4) in `POST /service/schedule` and in the routes of the back end that calculate a plan. The Manager chooses them in the page that generates a plan (AI12.5, [Choice of the method](../planning-viewer-integration/README.md#choice-of-the-method-ai12)).
 
 ## Components
 
@@ -274,4 +274,4 @@ The selection by name is tested in:
 | `backend/test` (Node.js with mocks) | Validation in the proposal and the generation, effective parameters, timeout, error mapping, OpenAPI |
 | `backend/test-flows/planning-schedule-test-flow.http` | Requests 3.5 to 3.7 (plans) and 4.3.1 and 4.3.2 (400) |
 
-The E2E tests of the page belong to AI12.5.
+The tests of the page are listed in [Choice of the method](../planning-viewer-integration/README.md#choice-of-the-method-ai12).

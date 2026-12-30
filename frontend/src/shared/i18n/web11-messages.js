@@ -57,14 +57,21 @@ export const web11Messages = {
         algorithms: {
           baseline: 'Baseline (arrival order)',
           exhaustive: 'Exhaustive search',
+          constructive: 'Shortest tables first',
+          'insertion-local-search': 'Insertion with local search',
         },
         algorithmHints: {
           baseline: 'Fast: pizzas in the order they were accepted.',
           exhaustive:
             'Tries every order within the time limit. Only useful for a few pizzas.',
+          constructive:
+            'Very fast: tables with less work left go first. It can be worse than the arrival order.',
+          'insertion-local-search':
+            'Improves the arrival order step by step and stops at the first limit it reaches. Never worse than the arrival order.',
         },
         parameters: {
           timeLimitSeconds: 'Time limit (seconds)',
+          maxEvaluations: 'Evaluation limit',
         },
         horizonMinutes: 'Horizon (minutes)',
         horizonHint:
@@ -127,6 +134,11 @@ export const web11Messages = {
           specialPizza: 'Special pizza',
           origin: 'Plan origin (0 s)',
           search: '{{evaluated}} of {{total}} orders tried',
+          evaluated: 'Evaluations: {{evaluated}}',
+          localOptimum: 'No single change improves this order.',
+          protectionFallback:
+            'The order found would delay an accepted order, so the previous plan order was kept.',
+          runtime: 'Calculation time',
           objective: 'Objective, by priority',
           totalWaitingSeconds: 'Total table waiting time',
           totalReadinessGapSeconds: 'Total gap between first and last pizza',
@@ -427,14 +439,21 @@ export const web11Messages = {
         algorithms: {
           baseline: 'Baseline (ordem de chegada)',
           exhaustive: 'Pesquisa exaustiva',
+          constructive: 'Mesas mais curtas primeiro',
+          'insertion-local-search': 'Inserção com pesquisa local',
         },
         algorithmHints: {
           baseline: 'Rápido: pizzas pela ordem em que foram aceites.',
           exhaustive:
             'Experimenta todas as ordens dentro do limite de tempo. Só é útil para poucas pizzas.',
+          constructive:
+            'Muito rápido: as mesas com menos trabalho por fazer vão primeiro. Pode ser pior do que a ordem de chegada.',
+          'insertion-local-search':
+            'Melhora a ordem de chegada passo a passo e para no primeiro limite que atingir. Nunca é pior do que a ordem de chegada.',
         },
         parameters: {
           timeLimitSeconds: 'Limite de tempo (segundos)',
+          maxEvaluations: 'Limite de avaliações',
         },
         horizonMinutes: 'Horizonte (minutos)',
         horizonHint:
@@ -498,6 +517,11 @@ export const web11Messages = {
           specialPizza: 'Pizza especial',
           origin: 'Origem do plano (0 s)',
           search: '{{evaluated}} de {{total}} ordens experimentadas',
+          evaluated: 'Avaliações: {{evaluated}}',
+          localOptimum: 'Nenhuma alteração isolada melhora esta ordem.',
+          protectionFallback:
+            'A ordem encontrada atrasaria uma encomenda aceite, por isso manteve-se a ordem do plano anterior.',
+          runtime: 'Tempo de cálculo',
           objective: 'Objetivo, por prioridade',
           totalWaitingSeconds: 'Espera total das mesas',
           totalReadinessGapSeconds:

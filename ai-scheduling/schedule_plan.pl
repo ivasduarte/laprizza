@@ -70,12 +70,17 @@ plan_with_heuristic(Body, Algorithm, Heuristic, Result) :-
               Algorithm.parameters, Result).
 
 % plan_with(+Body, +Name, +Parameters, -Result)
+%   algorithm.runtimeMs is the wall time of the algorithm alone (whole milliseconds): the snapshot,
+%   the checker and the metrics are not included. It is the only value that changes between runs.
 %   Name = baseline | exhaustive | heuristic(Name, Restriction, Closure)
 plan_with(Body, Name, Parameters, Result) :-
     instance_from_request(Body, Instance, Info0),
     replan_request(Body, Replan),
     protection(Instance, Replan, Protection),
+    get_time(Started),
     run_algorithm(Name, Parameters, Instance, Protection, Sequence0, Schedule0, Search),
+    get_time(Ended),
+    RuntimeMs is max(0, round((Ended - Started) * 1000)),
     split_blocked(Schedule0, Schedule, Blocked),
     exclude(blocked_pizza(Blocked), Sequence0, Sequence),
     Instance = instance(Groups, _, Employees, Ovens),
@@ -91,7 +96,8 @@ plan_with(Body, Name, Parameters, Result) :-
     (   Protection = protection(Deadlines, _) -> true ; Deadlines = [] ),
     Info = Info0.put(deadlines, Deadlines),
     result_dict(Body, Name, Parameters, Info, Groups, FixedOps, Sequence, Schedule, Blocked, Metrics,
-                Search, Result0),
+                Search, Result1),
+    Result0 = Result1.put(algorithm/runtimeMs, RuntimeMs),
     (   Replan == none
     ->  Result = Result0
     ;   parse_time(Info.planOrigin, iso_8601, Origin),

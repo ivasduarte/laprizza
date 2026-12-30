@@ -104,6 +104,8 @@ D = `stockUnits` of the single `DOUGH` component (positive integer); C and T = n
 | `constructive` | Tables by shortest remaining work, decoded once ([Constructive Heuristic](./constructive-heuristic.md)) | None | `search { status: complete, evaluated: 1 }` |
 | `insertion-local-search` | Best insertion, then swaps and moves ([Insertion with Local Search](./insertion-heuristic.md)) | `maxEvaluations`, default 20000, maximum 1000000; `timeLimitSeconds`, default 10, maximum 300 | `search { status: local_optimum \| budget_exhausted, evaluated, improvements }` |
 
+Every algorithm also reports `runtimeMs`, the measured time of the algorithm alone.
+
 All algorithms share the instance, the durations, the decoder and the objective. The **decoder** (`decode/3`) dispatches the pizzas in sequence order; for each one it chooses the employee and then the oven slot by **best fit** (among the resources free at the ready time, the one that became free last; if none is free, the one free first; ties by declaration order), and starts each activity at `max(ready time, resource free time)`. "Best" therefore means the best sequence under this decoder, not the global optimum of the multi-resource problem, and the result says so in `algorithm.restriction` ([AI10](../../ai-report/ai10-exhaustive-oven-sequencing.md#5-best-permutation-under-a-fixed-decoder-vs-the-global-optimum)).
 
 The heuristics of AI12 use the same decoder and objective through the [Heuristic Interface](./heuristic-interface.md). `search.protectionFallback: true` says that the stable sequence replaced one that delayed an accepted order (AI08).

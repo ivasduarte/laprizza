@@ -23,6 +23,23 @@ export const objectiveRows = (result) =>
     value: result.objective[key] ?? null,
   }));
 
+/**
+ * How the search of the method ended, as texts of `ai.prep.details` with their values. Only the
+ * exhaustive search knows how many orders exist; baseline has no search.
+ */
+export function searchNotes(search) {
+  if (!search) return [];
+  const { evaluated, theoreticalPermutations: total, status } = search;
+  const notes = [
+    Number.isFinite(total)
+      ? { key: 'search', evaluated, total }
+      : { key: 'evaluated', evaluated },
+  ];
+  if (status === 'local_optimum') notes.push({ key: 'localOptimum' });
+  if (search.protectionFallback) notes.push({ key: 'protectionFallback' });
+  return notes;
+}
+
 const queueOf = (plan) => plan?.queue ?? plan?.input?.snapshot?.queue;
 
 /** Work of the simulated special pizza (WEB11.7), which belongs to no order. */

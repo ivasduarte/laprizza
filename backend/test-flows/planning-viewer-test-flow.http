@@ -28,7 +28,7 @@
 # @name loginManager
 {{
   const { randomUUID } = require('crypto');
-  for (const key of ['orderKeyA', 'orderKeyB', 'orderKeyC', 'oldPlanKey', 'planKey']) {
+  for (const key of ['orderKeyA', 'orderKeyB', 'orderKeyC', 'oldPlanKey', 'planKey', 'constructiveKey', 'insertionKey']) {
     exports[key] = randomUUID();
   }
 }}
@@ -378,6 +378,40 @@ Authorization: Bearer {{managerToken}}
 ?? js response.parsedBody.content.layoutHistory.map((l) => l.elements.find((e) => e.id === 'oven-mesh-02').position.x).join() == 2,3
 # Os recursos dessa versão são os mesmos com que a IA calculou o plano antigo
 ?? js oldPlanRead.input.snapshot.kitchenConfiguration.operationalResources.every((r) => versionOf(response.parsedBody.content, 1).operationalResources.some((h) => h.id === r.id && h.capacity === r.capacity && h.elementId === r.elementId)) == true
+
+### 4.7 AI12 - Gerar um plano com a heurística construtiva (201 Created, com o tempo de cálculo)
+POST {{baseUrl}}/preparation-plans
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{constructiveKey}}
+
+{ "algorithm": { "name": "constructive" } }
+?? status == 201
+?? js response.parsedBody.feasible == true
+?? js response.parsedBody.result.algorithm.name == constructive
+?? js Number.isInteger(response.parsedBody.result.algorithm.runtimeMs) == true
+
+### 4.8 AI12 - Gerar um plano com inserção e pesquisa local, com budget (201 Created)
+# @name insertionPlan
+POST {{baseUrl}}/preparation-plans
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{insertionKey}}
+
+{ "algorithm": { "name": "insertion-local-search", "parameters": { "maxEvaluations": 500, "timeLimitSeconds": 5 } } }
+?? status == 201
+?? js response.parsedBody.feasible == true
+
+### 4.9 AI12 - O visualizador lê esse plano como qualquer outro (200 OK)
+GET {{baseUrl}}/preparation-plans/{{insertionPlan.id}}
+Authorization: Bearer {{managerToken}}
+?? status == 200
+?? js response.parsedBody.algorithm.name == insertion-local-search
+?? js response.parsedBody.algorithm.parameters.maxEvaluations == 500
+?? js Number.isInteger(response.parsedBody.result.algorithm.runtimeMs) == true
+?? js response.parsedBody.inputVersions.kitchenConfigurationId === kitchenId == true
+?? js response.parsedBody.result.dispatchSequence.every((id) => response.parsedBody.input.snapshot.queue.pizzas.some((p) => p.id === id)) == true
+?? js response.parsedBody.result.activities.every((a) => a.cooking.startOffset >= a.assembly.endOffset) == true
 
 ### ==========================================
 ### 5: PIZZA ESPECIAL (simulação)

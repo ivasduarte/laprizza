@@ -26,6 +26,9 @@ norm(List, Ns) :- is_list(List), !, maplist(norm, List, Ns).
 norm(Text, S) :- ( atom(Text) ; string(Text) ), !, text_to_string(Text, S).
 norm(X, X).
 
+% The runtime is measured, so it is not part of a hand-calculated result.
+without_runtime(Result, Rest) :- del_dict(runtimeMs, Result.algorithm, _, A), Rest = Result.put(algorithm, A).
+
 same_json(A, B) :- norm(A, NA), norm(B, NB), NA == NB.
 
 table_values(T, W-G) :- W = T.waitingSeconds, G = T.readinessGapSeconds.
@@ -48,7 +51,8 @@ caught(Body, Error) :-
 
 test(matches_the_hand_calculated_result_of_the_waiting_orders) :-
     fixture(Doc), body(B), plan_schedule(B, Result),
-    assertion(same_json(Result, Doc.result)).
+    without_runtime(Result, Exact),
+    assertion(same_json(Exact, Doc.result)).
 
 test(reproducible) :-
     body(B), plan_schedule(B, R1), plan_schedule(B, R2),
@@ -120,7 +124,8 @@ activity_of(R, Id, A) :-
 
 test(matches_the_hand_calculated_result_of_the_shared_example) :-
     shared_body(Doc, B), plan_schedule(B, Result),
-    assertion(same_json(Result, Doc.result)).
+    without_runtime(Result, Exact),
+    assertion(same_json(Exact, Doc.result)).
 
 test(started_work_keeps_its_real_times_before_the_origin) :-
     shared_body(_, B), plan_schedule(B, R),
@@ -178,6 +183,7 @@ test(timed_out_search_is_not_claimed_to_be_the_best_of_all) :-
     body(B0), many_pizzas(12, B0, B1), with_algorithm("exhaustive", _{ timeLimitSeconds: 0.2 }, B1, B),
     plan_schedule(B, R),
     assertion(R.algorithm.search.status == timed_out),
+    assertion(R.algorithm.runtimeMs >= 200),
     assertion(R.algorithm.search.bestOfAllPermutations == false),
     assertion(R.algorithm.search.evaluated < R.algorithm.search.theoreticalPermutations),
     assertion(R.diagnostics.feasible == true),
@@ -478,6 +484,11 @@ test(the_budget_reaches_the_search) :-
     assertion(W.code-W.evaluated == search_budget_exhausted-1),
     heuristic_plan("baseline", _{}, Baseline),
     assertion(R.dispatchSequence == Baseline.dispatchSequence).
+
+test(every_algorithm_reports_its_runtime) :-
+    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search"]),
+           ( heuristic_plan(Name, _{}, R), Ms = R.algorithm.runtimeMs,
+             assertion(( integer(Ms), Ms >= 0, Ms < 10000 )) )).
 
 :- end_tests(heuristic_selector).
 

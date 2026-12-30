@@ -45,6 +45,42 @@ describe('preparation plan form (WEB11)', () => {
     });
   });
 
+  it('AI12: offers the two heuristics, with a budget only for the insertion', () => {
+    const algorithmFor = (overrides) =>
+      toGenerationRequest(values(overrides)).algorithm;
+    assert.deepEqual(algorithmFor({ algorithm: 'constructive' }), {
+      name: 'constructive',
+      parameters: {},
+    });
+    assert.deepEqual(algorithmFor({ algorithm: 'insertion-local-search' }), {
+      name: 'insertion-local-search',
+      parameters: { timeLimitSeconds: 10, maxEvaluations: 20_000 },
+    });
+  });
+
+  it('AI12: checks the evaluation limit only for the insertion', () => {
+    const errorOf = (algorithm, maxEvaluations) =>
+      validateGeneration(values({ algorithm, maxEvaluations }));
+    assert.deepEqual(errorOf('insertion-local-search', '0'), {
+      maxEvaluations: { type: 'number.min', limit: 1 },
+    });
+    assert.deepEqual(errorOf('insertion-local-search', '1000001'), {
+      maxEvaluations: { type: 'number.max', limit: 1_000_000 },
+    });
+    assert.deepEqual(errorOf('insertion-local-search', '1000000'), {});
+    assert.deepEqual(errorOf('constructive', '0'), {});
+  });
+
+  it('AI12: puts a rejected evaluation limit next to its field', () => {
+    const failure = classifyGenerationError(
+      apiError(400, 'VALIDATION_ERROR', [
+        { field: 'algorithm.parameters.maxEvaluations', type: 'number.max' },
+      ])
+    );
+    assert.equal(failure.state, 'invalidInput');
+    assert.deepEqual(Object.keys(failure.fieldErrors), ['maxEvaluations']);
+  });
+
   it('checks the limits of the back end, but not the parameters of another method', () => {
     const errorOf = (overrides) => validateGeneration(values(overrides));
     assert.deepEqual(errorOf({ horizonMinutes: '' }), {

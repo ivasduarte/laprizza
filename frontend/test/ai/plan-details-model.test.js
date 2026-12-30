@@ -4,6 +4,7 @@ import {
   activityRows,
   diagnosticsOf,
   objectiveRows,
+  searchNotes,
   signedSeconds,
   tableRows,
   timeAt,
@@ -52,6 +53,52 @@ describe('plan details: times (WEB11)', () => {
       '+0 s',
       '+135 s',
     ]);
+  });
+});
+
+describe('plan details: search (AI12)', () => {
+  const keys = (search) => searchNotes(search).map(({ key }) => key);
+
+  it('only compares with a total when the method knows it', () => {
+    assert.deepEqual(searchNotes(undefined), []);
+    assert.deepEqual(
+      searchNotes({
+        status: 'timed_out',
+        evaluated: 6,
+        theoreticalPermutations: 24,
+      }),
+      [{ key: 'search', evaluated: 6, total: 24 }]
+    );
+    assert.deepEqual(searchNotes({ status: 'complete', evaluated: 1 }), [
+      { key: 'evaluated', evaluated: 1 },
+    ]);
+  });
+
+  it('says when it is a local optimum and when the previous order was kept', () => {
+    const search = { status: 'local_optimum', evaluated: 40, improvements: 2 };
+    assert.deepEqual(keys(search), ['evaluated', 'localOptimum']);
+    assert.deepEqual(
+      keys({ status: 'complete', evaluated: 1, protectionFallback: true }),
+      ['evaluated', 'protectionFallback']
+    );
+    assert.deepEqual(keys({ status: 'budget_exhausted', evaluated: 5 }), [
+      'evaluated',
+    ]);
+  });
+
+  it('has the texts in every language', () => {
+    for (const { ai } of Object.values(messages)) {
+      const texts = ai.prep.details;
+      for (const key of [
+        'search',
+        'evaluated',
+        'localOptimum',
+        'protectionFallback',
+        'runtime',
+      ])
+        assert.ok(texts[key], key);
+      assert.ok(ai.prep.warnings.search_budget_exhausted);
+    }
   });
 });
 

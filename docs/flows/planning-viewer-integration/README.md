@@ -65,14 +65,14 @@ sequenceDiagram
     manager->>spa: Open "Preparation plan"
     spa->>api: GET /pizza-queue, /preparation-plans/missing-work, /ai-data/snapshot
     api-->>spa: Waiting pizzas, orders that cannot be planned, active kitchen
-    manager->>spa: Choose method and horizon, "Generate plan"
+    manager->>spa: Choose method, budget and horizon, "Generate plan"
     spa->>api: POST /preparation-plans (Idempotency-Key)
     api->>api: Read the queue and the kitchen again, build the snapshot
     api->>ai: POST /service/schedule { request, snapshot }
     ai-->>api: Plan (contract 1.1)
     api->>api: Store it as PROPOSED, with its input
     api-->>spa: 201 Plan
-    spa-->>manager: Versions, method, origin, objective by priority, tables, activities, diagnostics
+    spa-->>manager: Versions, method, runtime, origin, objective by priority, tables, activities, diagnostics
     manager->>spa: "View this plan in the 3D kitchen"
     spa->>api: GET /preparation-plans/:id, then its kitchen and assembly line
     api-->>spa: Plan with input and result, kitchen configuration and line with their histories
@@ -96,12 +96,76 @@ sequenceDiagram
 | -------------------------------------------- | ---------------------------------------------------- | ------------------------------------------ |
 | Sequence, resources, start, end and duration | `result` of the AI service                           | Passed to the viewer unchanged             |
 | Waiting, readiness gap and totals            | `result.tables`, `result.objective`                  | Shown in the order of `objective.priority` |
+| Calculation time                             | `result.algorithm.runtimeMs`                         | Shown in milliseconds, `< 1 ms` when 0     |
 | Clock times                                  | `result.planOrigin` + offset in seconds              | Only conversion made (`timeAt`)            |
 | Pizzas and components                        | `input.snapshot.queue` of the plan                   | Passed to the viewer unchanged             |
 | Kitchen layout                               | Its version `inputVersions.layoutVersion`            | Read from `content.layoutHistory`          |
 | Assembly line                                | Its version `inputVersions.assemblyLineVersion`      | Read from `content.layoutHistory` of the line |
 | Resources and preparation definitions        | Its version `inputVersions.resourceConfigVersion`    | Read from `content.resourceConfigHistory`  |
 | Orders, executions and stock                 | Back end                                             | Never written by these pages               |
+
+## Choice of the method (AI12)
+
+The Manager chooses the method and its budget before generating the plan. `ALGORITHMS` in `preparation-model.js` has the same names and limits as `generationAlgorithmSchema` in the back end.
+
+| Method | Text in the page | Budget |
+| --- | --- | --- |
+| `baseline` | Baseline (arrival order) | None |
+| `exhaustive` | Exhaustive search | Time limit, 1 to 30 s, default 10 |
+| `constructive` | Shortest tables first | None |
+| `insertion-local-search` | Insertion with local search | Time limit, 1 to 30 s, default 10; evaluation limit, 1 to 1,000,000, default 20,000 |
+
+```plantuml
+@startuml
+title AI12.5 - Choice of the Method - C4 Component, Level 3 (Logical View), Web Application
+!pragma layout smetana
+left to right direction
+skinparam componentStyle rectangle
+skinparam shadowing false
+
+rectangle "Web Application\n[Container: React, Vite]" as spa {
+  component "**PreparationPanel**\n[React]" as panel
+  component "**GeneratedPlan**\n[React]" as generated
+  component "**Visualization3dPage**\n[React]" as page
+  component "**PlanDetails**\n[React]" as details
+  component "**preparation-model**\n[JavaScript]" as form
+  component "**plan-details-model**\n[JavaScript]" as model
+  component "**preparation-api**\n[JavaScript]" as client
+  interface " " as iForm
+  interface " " as iGenerated
+  interface " " as iClient
+  interface " " as iDetails
+  interface " " as iModel
+}
+component "**Back-end API**\n[Container: Node.js, Express]" as api
+interface " " as iApi
+
+panel --( iForm
+iForm -- form : ALGORITHMS, validateGeneration,\ntoGenerationRequest
+panel --( iGenerated
+iGenerated -- generated : plan
+panel --( iClient
+iClient -- client : generate
+client --( iApi
+iApi -- api : POST /preparation-plans
+generated --( iDetails
+page --( iDetails
+iDetails -- details : plan
+details --( iModel
+iModel -- model : objectiveRows, searchNotes,\ntableRows, diagnosticsOf
+@enduml
+```
+
+- **Only what the method accepts.** The form shows and sends the parameters of the chosen method. An invalid budget is marked in its field and nothing is sent.
+- **What is shown.** Both objective totals by priority, the waiting time and the gap of each table, feasibility, calculation time and how the search ended. When the budget ends first, a warning says so. "x of y orders tried" is only shown for the exhaustive search, the only one that knows the total.
+- **One plan format.** The plans of every method are stored in the same way, so the viewer plays them without knowing the method, and the list of plans shows its name.
+
+| Test | Checks |
+| --- | --- |
+| `frontend/test/ai/preparation-model.test.js`, `plan-details-model.test.js` | Methods, limits, request, errors next to the field, texts of the search in both languages |
+| `frontend/test/e2e/ai12-method-selection.spec.js` | Choice, invalid budget, request sent, results, infeasible plan, link to the viewer |
+| `frontend/test/e2e/web11-planning-viewer.spec.js` | The plan of a heuristic is chosen and played |
+| `backend/test-flows/planning-viewer-test-flow.http` | Requests 4.7 to 4.9: plans of both heuristics, generated and read as the viewer does |
 
 ## State of a plan in the viewer
 

@@ -205,6 +205,30 @@ test('multi-table plan: plays it with parallel ovens and shows its metrics', asy
   expect(operational(writes)).toEqual([]);
 });
 
+test('AI12: a plan of a heuristic is chosen and played like any other', async ({
+  page,
+}) => {
+  const algorithm = {
+    name: 'insertion-local-search',
+    parameters: { maxEvaluations: 20000, timeLimitSeconds: 10 },
+    restriction: 'shared best-fit decoder',
+    runtimeMs: 7,
+    search: { status: 'local_optimum', evaluated: 40, improvements: 1 },
+  };
+  await openPlan(page, {
+    plans: [{ ...plan, algorithm, result: { ...result, algorithm } }],
+  });
+  await expect(status(page)).toHaveText('Running');
+  await expect(page.locator('option:checked').first()).toContainText(
+    'Insertion with local search'
+  );
+  await page.getByText('Plan details and metrics').click();
+  await expect(page.getByTestId('plan-runtime')).toHaveText('7 ms');
+  await expect(page.getByTestId('plan-details')).toContainText(
+    'No single change improves this order.'
+  );
+});
+
 test('old plan: plays with the resources it was calculated with', async ({
   page,
 }) => {

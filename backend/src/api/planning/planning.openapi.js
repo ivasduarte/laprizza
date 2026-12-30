@@ -327,6 +327,12 @@ const schedulePlanSchema = {
       properties: {
         name: algorithmNameOpenApi,
         parameters: { type: 'object', additionalProperties: true },
+        runtimeMs: {
+          type: 'integer',
+          minimum: 0,
+          description:
+            'Wall time of the algorithm in the AI service, in milliseconds. Plans calculated before AI12 do not have it.',
+        },
         restriction: {
           type: 'string',
           description:

@@ -5,6 +5,7 @@ import '../ai-page.css';
 import {
   activityRows,
   objectiveRows,
+  searchNotes,
   signedSeconds,
   tableRows,
   timeAt,
@@ -38,7 +39,6 @@ function PlanIdentity({ plan }) {
   const { result } = plan;
   const versions = plan.inputVersions ?? result.versions ?? {};
   const algorithm = result.algorithm ?? plan.algorithm;
-  const { search } = algorithm ?? {};
   const origin = timeAt(result, 0);
   const items = [
     ['ai.prep.plan.id', plan.id && <code>{plan.id}</code>],
@@ -69,15 +69,23 @@ function PlanIdentity({ plan }) {
             {f.n(value)}
           </div>
         ))}
-        {search && (
-          <div>
-            {t('ai.prep.details.search', {
-              evaluated: f.n(search.evaluated),
-              total: f.n(search.theoreticalPermutations),
+        {searchNotes(algorithm?.search).map(({ key, evaluated, total }) => (
+          <div key={key}>
+            {t(`ai.prep.details.${key}`, {
+              evaluated: f.n(evaluated),
+              total: f.n(total),
             })}
           </div>
-        )}
+        ))}
       </>,
+    ],
+    [
+      'ai.prep.details.runtime',
+      Number.isFinite(algorithm?.runtimeMs) && (
+        <span data-testid="plan-runtime">
+          {algorithm.runtimeMs < 1 ? '< 1' : f.n(algorithm.runtimeMs)} ms
+        </span>
+      ),
     ],
     [
       'ai.prep.details.origin',

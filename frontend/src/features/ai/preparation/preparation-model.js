@@ -10,19 +10,31 @@ import {
  */
 
 /**
- * Planning methods the back end accepts (`generateSchema`) and their parameters. A new method
- * (AI12) only needs an entry here and its texts (`ai.prep.algorithms.<name>`).
+ * Planning methods the back end accepts (`generationAlgorithmSchema`) and their parameters. A new
+ * method only needs an entry here and its texts (`ai.prep.algorithms.<name>`).
  */
+const TIME_LIMIT = Object.freeze({
+  name: 'timeLimitSeconds',
+  min: 1,
+  max: 30,
+  defaultValue: 10,
+});
 export const ALGORITHMS = Object.freeze([
   Object.freeze({ name: 'baseline', parameters: Object.freeze([]) }),
   Object.freeze({
     name: 'exhaustive',
+    parameters: Object.freeze([TIME_LIMIT]),
+  }),
+  Object.freeze({ name: 'constructive', parameters: Object.freeze([]) }),
+  Object.freeze({
+    name: 'insertion-local-search',
     parameters: Object.freeze([
+      TIME_LIMIT,
       Object.freeze({
-        name: 'timeLimitSeconds',
+        name: 'maxEvaluations',
         min: 1,
-        max: 30,
-        defaultValue: 10,
+        max: 1_000_000,
+        defaultValue: 20_000,
       }),
     ]),
   }),
@@ -116,6 +128,7 @@ const FORM_FIELDS = Object.freeze({
   horizonSeconds: 'horizonMinutes',
   'algorithm.name': 'algorithm',
   'algorithm.parameters.timeLimitSeconds': 'timeLimitSeconds',
+  'algorithm.parameters.maxEvaluations': 'maxEvaluations',
 });
 
 /** Codes that mean "there is nothing to plan now", explained with their own text. */

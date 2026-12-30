@@ -13,6 +13,11 @@ export type PostPlanningSchedule200Algorithm = {
   /** baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. */
   name?: PostPlanningSchedule200AlgorithmName;
   parameters?: PostPlanningSchedule200AlgorithmParameters;
+  /**
+     * Wall time of the algorithm in the AI service, in milliseconds. Plans calculated before AI12 do not have it.
+     * @minimum 0
+     */
+  runtimeMs?: number;
   /** Search space: the best sequence under the fixed best-fit decoder, not the global optimum. */
   restriction?: string;
   /** How the search ended; not present for baseline. exhaustive: complete or timed_out. constructive: complete. insertion-local-search: local_optimum or budget_exhausted. */
