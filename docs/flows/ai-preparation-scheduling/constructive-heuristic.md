@@ -100,7 +100,7 @@ Total waiting: 235 + (105 − 10) = 330 s. Total readiness gap: 235 − 175 = 60
 
 ## Limits
 
-- **No guarantee of quality.** It can be worse than the acceptance order. In the benchmark instances of AI10 this happens with 6 pizzas (523 s of total waiting against 502 s) and with 8 (779 s against 778 s). The complete comparison belongs to AI12.8.
+- **No guarantee of quality.** It can be worse than the acceptance order. In the benchmark instances of AI10 this happens with 6 pizzas (523 s of total waiting against 502 s) and with 8 (779 s against 778 s). All the results are in the [AI12 report](../../ai-report/ai12-scheduling-heuristics.md#5-experiments).
 - **The work is an estimate.** It ignores the parallel resources, their availability and the pizzas already in the oven.
 - **Release times are not considered.** A short table released later can go first and leave an employee waiting for it.
 - **The gap is only a tendency.** Longest cooking first does not guarantee the smallest gap.

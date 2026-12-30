@@ -134,7 +134,7 @@ The exhaustive result is the best **permutation under this decoder**, not necess
 - The resource rule is fixed (best fit, ties by declaration order). A schedule that needs a different employee or slot choice for the same sequence is outside the search space.
 - One permutation orders both stages. Schedules in which the cooking order differs from the assembly order only appear when the decoder itself produces that difference (different employees finishing at different times).
 
-Proving global optimality would require searching start times and resource assignments too, for example with constraint programming (`clpfd`) or branch and bound over all assignments. That is outside the scope of AI10. The heuristics (AI12) are compared against the best *enumerated* reference and report a gap to that reference, not an optimality gap.
+Proving global optimality would require searching start times and resource assignments too, for example with constraint programming (`clpfd`) or branch and bound over all assignments. That is outside the scope of AI10. The heuristics (AI12) are compared against the best *enumerated* reference and report a gap to that reference, not an optimality gap ([results](./ai12-scheduling-heuristics.md#51-quality)).
 
 ## 6. Reproducing
 

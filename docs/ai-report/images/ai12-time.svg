@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" width="720" height="440" role="img" font-family="Helvetica, Arial, sans-serif">
+<title>Time by number of pizzas</title>
+<rect width="720" height="440" fill="#ffffff"/>
+<text x="16.00" y="28.00" font-size="16" font-weight="600" fill="#191919" text-anchor="start">Time of one plan by number of pizzas</text>
+<text x="16.00" y="48.00" font-size="12" font-weight="400" fill="#666666" text-anchor="start">Mean of the medians of each size, both axes logarithmic. The insertion stops at 20,000 sequences from 50 pizzas on.</text>
+<circle cx="22.00" cy="70.00" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="34.00" y="74.00" font-size="12" font-weight="400" fill="#666666" text-anchor="start">Insertion with local search</text>
+<circle cx="232.00" cy="70.00" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="244.00" y="74.00" font-size="12" font-weight="400" fill="#666666" text-anchor="start">Constructive</text>
+<circle cx="442.00" cy="70.00" r="5" fill="#666666" stroke="#ffffff" stroke-width="2"/>
+<text x="454.00" y="74.00" font-size="12" font-weight="400" fill="#666666" text-anchor="start">Exhaustive (reference)</text>
+<line x1="80.00" y1="390.00" x2="600.00" y2="390.00" stroke="#e4e4e4" stroke-width="1"/>
+<text x="72.00" y="394.00" font-size="12" font-weight="400" fill="#666666" text-anchor="end">0.01 ms</text>
+<line x1="80.00" y1="341.67" x2="600.00" y2="341.67" stroke="#e4e4e4" stroke-width="1"/>
+<text x="72.00" y="345.67" font-size="12" font-weight="400" fill="#666666" text-anchor="end">0.1 ms</text>
+<line x1="80.00" y1="293.33" x2="600.00" y2="293.33" stroke="#e4e4e4" stroke-width="1"/>
+<text x="72.00" y="297.33" font-size="12" font-weight="400" fill="#666666" text-anchor="end">1 ms</text>
+<line x1="80.00" y1="245.00" x2="600.00" y2="245.00" stroke="#e4e4e4" stroke-width="1"/>
+<text x="72.00" y="249.00" font-size="12" font-weight="400" fill="#666666" text-anchor="end">10 ms</text>
+<line x1="80.00" y1="196.67" x2="600.00" y2="196.67" stroke="#e4e4e4" stroke-width="1"/>
+<text x="72.00" y="200.67" font-size="12" font-weight="400" fill="#666666" text-anchor="end">100 ms</text>
+<line x1="80.00" y1="148.33" x2="600.00" y2="148.33" stroke="#e4e4e4" stroke-width="1"/>
+<text x="72.00" y="152.33" font-size="12" font-weight="400" fill="#666666" text-anchor="end">1 s</text>
+<line x1="80.00" y1="100.00" x2="600.00" y2="100.00" stroke="#e4e4e4" stroke-width="1"/>
+<text x="72.00" y="104.00" font-size="12" font-weight="400" fill="#666666" text-anchor="end">10 s</text>
+<text x="80.00" y="408.00" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">4</text>
+<text x="109.66" y="408.00" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">5</text>
+<text x="154.39" y="408.00" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">7</text>
+<text x="187.79" y="408.00" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">9</text>
+<text x="293.93" y="408.00" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">20</text>
+<text x="415.73" y="408.00" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">50</text>
+<text x="507.86" y="408.00" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">100</text>
+<text x="600.00" y="408.00" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">200</text>
+<text x="340.00" y="430.00" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">Pizzas</text>
+<polyline points="80.00,336.24 109.66,304.07 133.90,264.46 154.39,220.73 172.14,174.68 187.79,125.87" fill="none" stroke="#666666" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="80.00" cy="336.24" r="5" fill="#666666" stroke="#ffffff" stroke-width="2"/>
+<circle cx="109.66" cy="304.07" r="5" fill="#666666" stroke="#ffffff" stroke-width="2"/>
+<circle cx="133.90" cy="264.46" r="5" fill="#666666" stroke="#ffffff" stroke-width="2"/>
+<circle cx="154.39" cy="220.73" r="5" fill="#666666" stroke="#ffffff" stroke-width="2"/>
+<circle cx="172.14" cy="174.68" r="5" fill="#666666" stroke="#ffffff" stroke-width="2"/>
+<circle cx="187.79" cy="125.87" r="5" fill="#666666" stroke="#ffffff" stroke-width="2"/>
+<text x="197.79" y="129.87" font-size="13" font-weight="600" fill="#191919" text-anchor="start">2.9 s</text>
+<polyline points="80.00,377.12 109.66,374.93 133.90,372.79 154.39,370.64 172.14,368.63 187.79,366.80 293.93,353.73 415.73,335.05 507.86,318.03 600.00,299.43" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="80.00" cy="377.12" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="109.66" cy="374.93" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="133.90" cy="372.79" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="154.39" cy="370.64" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="172.14" cy="368.63" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="187.79" cy="366.80" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="293.93" cy="353.73" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="415.73" cy="335.05" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="507.86" cy="318.03" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="600.00" cy="299.43" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="610.00" y="303.43" font-size="13" font-weight="600" fill="#191919" text-anchor="start">0.75 ms</text>
+<polyline points="80.00,337.25 109.66,326.39 133.90,317.03 154.39,300.04 172.14,291.50 187.79,282.26 293.93,216.52 415.73,152.72 507.86,138.93 600.00,128.63" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="80.00" cy="337.25" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="109.66" cy="326.39" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="133.90" cy="317.03" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="154.39" cy="300.04" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="172.14" cy="291.50" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="187.79" cy="282.26" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="293.93" cy="216.52" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="415.73" cy="152.72" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="507.86" cy="138.93" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="600.00" cy="128.63" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="610.00" y="132.63" font-size="13" font-weight="600" fill="#191919" text-anchor="start">2.6 s</text>
+</svg>

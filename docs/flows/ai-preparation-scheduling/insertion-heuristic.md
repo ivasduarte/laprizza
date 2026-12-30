@@ -136,7 +136,7 @@ It takes 16 evaluations.
 - **Never worse than the start,** whatever the budget. Without replanning, the start is the `baseline` plan.
 - **Accepted orders.** The start meets every deadline and a sequence that breaks one is never better, so this heuristic never needs the fallback of the interface.
 - **A local optimum is not the best sequence.** In the benchmark instance of AI10 with 8 pizzas it stops at 761 s of total waiting, and the exhaustive search finds 755 s.
-- **Large queues need more budget.** With 200 pizzas the construction alone needs 20,100 evaluations, more than the default. The result (183,530 s) is worse than the one of the [Constructive Heuristic](./constructive-heuristic.md) (160,677 s). The complete experiments belong to AI12.8 and AI12.9.
+- **Large queues need more budget.** With 200 pizzas the construction alone needs 20,100 evaluations, more than the default. In the benchmark instance of AI10 with 200 pizzas, the result (183,530 s) is worse than the one of the [Constructive Heuristic](./constructive-heuristic.md) (160,677 s). All the results are in the [AI12 report](../../ai-report/ai12-scheduling-heuristics.md#5-experiments).
 
 ## Tests
 

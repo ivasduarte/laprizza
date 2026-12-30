@@ -73,7 +73,7 @@ The back end sends `{ request, snapshot }` (contract version 1.1, [Scheduling Co
 
 ## 4. Algorithms
 
-All algorithms use the same instance, durations, decoder and objective ("use the same model for exhaustive sequencing and the two heuristics"); AI12 adds the heuristics `constructive` and `insertion-local-search` on top of the same model ([Heuristic Interface](../flows/ai-preparation-scheduling/heuristic-interface.md)).
+All algorithms use the same instance, durations, decoder and objective ("use the same model for exhaustive sequencing and the two heuristics"); AI12 adds the heuristics `constructive` and `insertion-local-search` on top of the same model ([Heuristic Interface](../flows/ai-preparation-scheduling/heuristic-interface.md)). Their results are in [AI12](./ai12-scheduling-heuristics.md).
 
 ### 4.1 Decoder (sequence → schedule)
 
@@ -149,6 +149,6 @@ No random numbers are used: the instances, the decoder and the enumeration are d
 - Only complete orders are planned; orders already started wait for AI08 (fixed completed and in-progress work).
 - Unavailability after the origin and blocking intervals are not modelled in the decoder; affected resources are left out of the plan.
 - Component types without a system role (custom types) cannot be timed and their orders are left out.
-- The exhaustive search is factorial and only practical for small queues; larger queues need the heuristics of AI12.
+- The exhaustive search is factorial and only practical for small queues; larger queues need the [heuristics of AI12](./ai12-scheduling-heuristics.md).
 - The result is optimal only within the decoder's search space (section 4.4).
 - There is no page of the Web Application for AI07; the plan is consumed through the API.

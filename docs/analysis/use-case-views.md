@@ -130,9 +130,12 @@ This document shows who uses the LaPrizza information system and which business 
     - [AI10: Complexity of Exhaustive Oven Sequencing](#ai10-complexity-of-exhaustive-oven-sequencing)
       - [Use Case Descriptions](#use-case-descriptions-30)
       - [Flow Mapping](#flow-mapping-46)
-    - [GDP04: Privacy Policy Presentation](#gdp04-privacy-policy-presentation)
+    - [AI12: Comparison of the Scheduling Heuristics](#ai12-comparison-of-the-scheduling-heuristics)
       - [Use Case Descriptions](#use-case-descriptions-31)
       - [Flow Mapping](#flow-mapping-47)
+    - [GDP04: Privacy Policy Presentation](#gdp04-privacy-policy-presentation)
+      - [Use Case Descriptions](#use-case-descriptions-32)
+      - [Flow Mapping](#flow-mapping-48)
 
 ## Actors
 
@@ -1814,6 +1817,43 @@ flowchart LR
 | :--------- | :------- | :------------ | :------------------ |
 | **AI10** | UC1: Run the Complexity Benchmark | Developer | [Measure the Complexity of Exhaustive Sequencing](../flows/ai-preparation-scheduling/exhaustive-sequencing.md) (UC4 of the preparation scheduling flows) |
 | **AI10** | UC2: Consult the Results | Project Manager | [AI10 report](../ai-report/ai10-exhaustive-oven-sequencing.md#4-results) |
+
+### AI12: Comparison of the Scheduling Heuristics
+
+The development team compares the two heuristics with the exhaustive search on small datasets, and measures their time and feasibility on large ones. Both experiments use generated and versioned datasets and read no operational data. Asking for a plan with a heuristic belongs to AI07 and WEB11.
+
+```plantuml
+@startuml
+!pragma layout smetana
+left to right direction
+actor "Developer" as dev
+actor "Project Manager" as pm
+rectangle "AI12: Comparison of the Scheduling Heuristics" {
+  usecase "UC1: Compare with the Exhaustive Search" as UC1
+  usecase "UC2: Measure the Scalability" as UC2
+  usecase "UC3: Consult the Results" as UC3
+}
+dev --> UC1
+dev --> UC2
+pm --> UC3
+@enduml
+```
+
+#### Use Case Descriptions
+
+| Use Case | Primary Actor | Description | Main Rules | ADRs |
+| :--- | :--- | :--- | :--- | :--- |
+| **UC1: Compare with the Exhaustive Search** | Developer | Runs every method on datasets of 4 to 9 pizzas and writes the differences to the best enumerated sequence. | Same instance, decoder and objective. Without a complete enumeration nothing is compared. | [ADR-0068](../adr/0068-streamed-exhaustive-enumeration-with-a-shared-decoder.md) |
+| **UC2: Measure the Scalability** | Developer | Runs every method on datasets of 20 to 200 pizzas and writes times and feasibility. | The results are separate from the quality comparison. | - |
+| **UC3: Consult the Results** | Project Manager | Reads the results, the recommended method and the limitations. | The difference is a gap to best enumerated, not an optimality gap. | - |
+
+#### Flow Mapping
+
+| User Story | Use Case | Primary Actor | Flow Document (SAD) |
+| :--------- | :------- | :------------ | :------------------ |
+| **AI12** | UC1: Compare with the Exhaustive Search | Developer | [Comparison with the Exhaustive Search](../flows/ai-preparation-scheduling/heuristic-comparison.md) |
+| **AI12** | UC2: Measure the Scalability | Developer | [Scalability of the Heuristics](../flows/ai-preparation-scheduling/heuristic-scalability.md) |
+| **AI12** | UC3: Consult the Results | Project Manager | [AI12 report](../ai-report/ai12-scheduling-heuristics.md) |
 
 ### GDP04: Privacy Policy Presentation
 
