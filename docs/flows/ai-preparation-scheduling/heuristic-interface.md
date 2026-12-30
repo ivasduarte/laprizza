@@ -266,12 +266,30 @@ stop
 | `heuristic_run` | One pizza, nothing to sequence, repeated runs, invalid answers, protection of the accepted orders |
 | `heuristic_plan` | Whole result equal to the baseline for the same sequence, started work, replanning |
 
+### Properties common to every heuristic
+
+`ai-scheduling/test/heuristics.plt` runs both heuristics on the same 67 instances: seven written by hand (one pizza, ties, one employee, one oven slot, both, busy periods, and an employee and an oven that never work again) and 60 generated from a seed, with 1 to 9 pizzas, 1 to 3 employees and 1 to 3 ovens. The insertion heuristic has a budget of 400 evaluations.
+
+| Property | How it is checked |
+| -------- | ----------------- |
+| Feasibility | Every pizza once, and `check_schedule/3` finds no problem |
+| Precedence | Assembly after the release, cooking after the assembly |
+| Capacity | One activity at a time in each employee and oven slot, outside their busy periods |
+| Durations | The assembly and cooking times are those of the instance |
+| Table membership | Each activity keeps the table of its pizza |
+| Determinism | Two runs give the same sequence and schedule |
+| Bound | Never better than the exhaustive search, on the generated instances with 2 to 6 pizzas |
+
+The first six properties of the suite are calculated from the instance and the schedule, without the decoder or `check_schedule/3`, so an error in the shared model cannot hide itself. `heuristic_edge_cases` adds the exact result of one pizza, ties that do not depend on the identifiers, and work without any oven, reported as blocked.
+
+A new heuristic is added to these tests with one `heuristic/1` fact.
+
 The selection by name is tested in:
 
 | Where | Checks |
 | ----- | ------ |
 | `ai-scheduling/test/schedule_plan.plt`, `schedule_api.plt`, `schedule_service.plt` | Allow-list, text that looks like a goal, limits, defaults, budget reaching the search, blocked work, both names over HTTP |
-| `backend/test` (Node.js with mocks) | Validation in the proposal and the generation, effective parameters, timeout, error mapping, OpenAPI |
+| `backend/test` (Node.js with mocks) | Validation in the proposal, the generation, the amendments and the special pizza simulation, effective parameters, timeout, OpenAPI. `ai-service.client.schedule.test.js`: an infeasible plan is an answer; 422 `AI_INVALID_DATA`, 504 `AI_SERVICE_TIMEOUT` and 503 `AI_SERVICE_UNAVAILABLE` with its reason |
 | `backend/test-flows/planning-schedule-test-flow.http` | Requests 3.5 to 3.7 (plans) and 4.3.1 and 4.3.2 (400) |
 
 The tests of the page are listed in [Choice of the method](../planning-viewer-integration/README.md#choice-of-the-method-ai12).

@@ -1060,6 +1060,15 @@ test('AI08 API: a predefined special pizza and the generation options are passed
   assert.deepEqual(simulation.simulate.mock.calls[0].arguments[0], body);
 });
 
+test('AI12 API: a special pizza is simulated with a heuristic', async (t) => {
+  const { simulation, post, close } = await startSimulation();
+  t.after(close);
+  const algorithm = { name: 'insertion-local-search', parameters: { maxEvaluations: 500 } };
+
+  assert.equal((await post({ pizza: personalized, algorithm })).status, 200);
+  assert.deepEqual(simulation.simulate.mock.calls[0].arguments[0].algorithm, algorithm);
+});
+
 test('VIS09 API: the request id of a special pizza is passed on', async (t) => {
   const { simulation, post, close } = await startSimulation();
   t.after(close);

@@ -52,6 +52,46 @@ describe('AI client: schedule', () => {
   });
 });
 
+describe('AI12: answers to a heuristic request', () => {
+  const heuristic = {
+    ...request,
+    algorithm: { name: 'insertion-local-search', parameters: { maxEvaluations: 500, timeLimitSeconds: 10 } },
+  };
+  const answer = (fetchImpl) => client(fetchImpl).calculate('schedule', heuristic, {});
+  const failure = (name) => async () => {
+    throw Object.assign(new Error(name), { name });
+  };
+
+  it('sends the name and the budget as data, unchanged', async () => {
+    const fetchImpl = mock.fn(async () => jsonResponse(200, { status: 'ok' }));
+    await answer(fetchImpl);
+    const { body } = fetchImpl.mock.calls[0].arguments[1];
+    assert.deepEqual(JSON.parse(body).request.algorithm, heuristic.algorithm);
+  });
+
+  it('an infeasible plan is an answer, not an error', async () => {
+    const plan = { status: 'ok', diagnostics: { feasible: false, blocked: [{ pizzaId: 'p1' }] } };
+    assert.deepEqual(await answer(async () => jsonResponse(200, plan)), plan);
+  });
+
+  const cases = [
+    ['invalid data', async () => jsonResponse(422, { error: { code: 'AI_INVALID_DATA', details: { kind: 'instance' } } }), 422, 'AI_INVALID_DATA', undefined],
+    ['no answer in time', failure('TimeoutError'), 504, 'AI_SERVICE_TIMEOUT', 'timeout'],
+    ['connection refused', failure('TypeError'), 503, 'AI_SERVICE_UNAVAILABLE', 'connection_failed'],
+    ['internal error', async () => jsonResponse(500, { error: { code: 'INTERNAL_ERROR' } }), 503, 'AI_SERVICE_UNAVAILABLE', 'ai_service_error'],
+    ['rejected service key', async () => jsonResponse(401, {}), 503, 'AI_SERVICE_UNAVAILABLE', 'service_auth_failed'],
+    ['a 200 that is not a plan', async () => jsonResponse(200, { plan: null }), 503, 'AI_SERVICE_UNAVAILABLE', 'invalid_ai_response'],
+  ];
+  for (const [what, fetchImpl, status, code, reason] of cases) {
+    it(`${what}: ${status} ${code}${reason ? ` (${reason})` : ''}`, async () => {
+      await assert.rejects(answer(fetchImpl), (err) => {
+        assert.deepEqual([err.status, err.code, err.details?.reason], [status, code, reason]);
+        return true;
+      });
+    });
+  }
+});
+
 describe('timeoutFor', () => {
   it('keeps the default for the other calculations', () => {
     assert.equal(timeoutFor('bom', {}, 15_000), 15_000);

@@ -115,6 +115,24 @@ test('BCK15 API: a preview is 201 with Location, defaults and the lower-case key
   assert.equal(typeof params.correlationId, 'string');
 });
 
+test('AI12: a preview accepts each heuristic, with its budget', async (t) => {
+  const { planAmendmentService, send, close } = await start();
+  t.after(close);
+  const algorithms = [
+    { name: 'constructive', parameters: {} },
+    { name: 'insertion-local-search', parameters: { maxEvaluations: 1, timeLimitSeconds: 30 } },
+  ];
+
+  for (const algorithm of algorithms) {
+    const body = { ...validBody(), algorithm };
+    assert.equal((await send('POST', '/amendments', { body, key: KEY })).status, 201);
+  }
+  assert.deepEqual(
+    planAmendmentService.createAmendment.mock.calls.map((call) => call.arguments[0].algorithm),
+    algorithms,
+  );
+});
+
 test('BCK15 API: a retried preview is 200 without Location', async (t) => {
   const services = fakeServices();
   services.planAmendmentService.createAmendment = mock.fn(async () => ({
@@ -155,6 +173,11 @@ test('BCK15 API: invalid previews are 400 VALIDATION_ERROR and never reach the s
     { ...validBody(), expectedActivePlanId: 'abc' },
     { ...validBody(), horizonSeconds: 30 },
     { ...validBody(), algorithm: { name: 'random' } },
+    { ...validBody(), algorithm: { name: 'constructive', parameters: { maxEvaluations: 5 } } },
+    {
+      ...validBody(),
+      algorithm: { name: 'insertion-local-search', parameters: { timeLimitSeconds: 31 } },
+    },
     { ...validBody(), availabilityChanges: many },
     { ...validBody(), availabilityChanges: [{ ...change, effectiveAt: change.startAt }] },
     { ...validBody(), availabilityChanges: [{ ...change, endAt: undefined }] },
