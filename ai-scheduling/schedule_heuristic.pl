@@ -20,6 +20,7 @@
 % Nothing here is random or stored: the same problem always gives the same answer.
 
 :- module(schedule_heuristic, [ heuristic_problem/3, problem_pizzas/2, problem_groups/2,
+                                start_sequence/2,
                                 decode_sequence/3, evaluate_sequence/3, better_evaluation/2,
                                 tie_key/3, sort_pizzas/4, run_heuristic/3 ]).
 
@@ -52,6 +53,12 @@ heuristic_problem(Instance, Protection, problem(Instance, Prepared, Ties, Protec
 % problem_pizzas(+Problem, -Pizzas): the pizzas to sequence, in acceptance order.
 problem_pizzas(problem(Instance, _, _, _), Pizzas) :-
     instance_pizzas(Instance, Pizzas).
+
+% start_sequence(+Problem, -Sequence): a sequence that is always allowed. The acceptance order or,
+% when replanning (AI08), the stable sequence, which meets every deadline.
+start_sequence(problem(Instance, _, _, Protection), Sequence) :-
+    protected_instance(Instance, Protection, Ordered),
+    instance_pizzas(Ordered, Sequence).
 
 problem_groups(problem(instance(Groups, _, _, _), _, _, _), Groups).
 
@@ -118,7 +125,7 @@ run_heuristic(Heuristic, Problem, solution(Sequence, Schedule, Search)) :-
     evaluate_sequence(Problem, Sequence0, evaluation(Rejected-_, Schedule0)),
     (   Rejected =:= 0
     ->  Sequence = Sequence0, Schedule = Schedule0, Search = Search0
-    ;   Problem = problem(_, _, _, protection(_, Sequence)),
+    ;   start_sequence(Problem, Sequence),
         decode_sequence(Problem, Sequence, Schedule),
         Search = Search0.put(protectionFallback, true)
     ).

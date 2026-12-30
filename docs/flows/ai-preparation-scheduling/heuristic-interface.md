@@ -11,7 +11,7 @@
 
 A heuristic only decides the order of the pizzas. The instance, the decoder, the objective and the ties are shared, so the heuristics and the exhaustive search are compared on the same rules.
 
-**Current state.** The [Constructive Heuristic](./constructive-heuristic.md) (AI12.2) uses the interface. The insertion heuristic (AI12.3) does not exist yet, and none can be requested by name (AI12.4). `POST /service/schedule` still accepts only `baseline` and `exhaustive`.
+**Current state.** The [Constructive Heuristic](./constructive-heuristic.md) (AI12.2) and the [Insertion with Local Search](./insertion-heuristic.md) (AI12.3) use the interface. None can be requested by name yet (AI12.4). `POST /service/schedule` still accepts only `baseline` and `exhaustive`.
 
 ## Components
 
@@ -74,6 +74,7 @@ The parameters of a heuristic, such as a budget, are the first arguments of the 
 | --------- | --- |
 | `heuristic_problem(+Instance, +Protection, -Problem)` | Validates the instance and prepares the resources once |
 | `problem_pizzas/2`, `problem_groups/2` | Pizzas in acceptance order, and the table groups |
+| `start_sequence(+Problem, -Sequence)` | A sequence that is always allowed: the acceptance order or, when replanning, the stable sequence |
 | `decode_sequence(+Problem, +Sequence, -Schedule)` | Decoder of AI07. Also accepts a partial sequence |
 | `evaluate_sequence(+Problem, +Sequence, -Evaluation)` | Decodes and calculates the key |
 | `better_evaluation(+A, +B)` | Succeeds only when A is strictly better |
