@@ -1,6 +1,7 @@
-% Measurement of the AI12 experiments: repeated wall times and the description of the machine.
+% Shared by the AI12 experiments: repeated wall times, description of the machine and result files.
 
-:- module(benchmark_run, [ measure/4, time_stats/2, environment/1, timestamp/1 ]).
+:- module(benchmark_run, [ measure/4, time_stats/2, environment/1, timestamp/1,
+                           fixed/3, lines_text/2, write_result/3 ]).
 
 :- use_module(library(apply)).
 :- use_module(library(lists)).
@@ -59,3 +60,17 @@ cpu_name(Cpu) :-                                                              % 
     split_string(Line, ":", " \t", ["model name", Cpu]), !.
 
 timestamp(Text) :- get_time(Now), format_time(string(Text), '%FT%T%:z', Now).
+
+% fixed(+Digits, +Number, -Text): fixed decimals; an empty value stays empty.
+fixed(_, '', '') :- !.
+fixed(Digits, Number, Text) :- format(atom(Text), "~*f", [Digits, Number]).
+
+lines_text(Lines, Text) :-
+    atomic_list_concat(Lines, '\n', Body), string_concat(Body, "\n", Text).
+
+% write_result(+Base, +Suffix, +Text): writes Base+Suffix, always with LF line ends.
+write_result(Base, Suffix, Text) :-
+    atom_concat(Base, Suffix, File),
+    setup_call_cleanup(open(File, write, S, [encoding(utf8), newline(posix)]),
+                       write(S, Text), close(S)),
+    format("Written ~w~n", [File]).

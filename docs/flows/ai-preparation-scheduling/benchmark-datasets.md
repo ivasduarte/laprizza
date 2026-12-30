@@ -6,7 +6,7 @@
 | Code | `ai-scheduling/benchmark/benchmark_datasets.pl` |
 | Version | 1 (`dataset_version/1`) |
 | Versioned file | `ai-scheduling/benchmark/datasets.csv` |
-| Used by | The [Comparison with the Exhaustive Search](./heuristic-comparison.md) (AI12.8) and the scalability runs (AI12.9), not implemented yet |
+| Used by | The [Comparison with the Exhaustive Search](./heuristic-comparison.md) (AI12.8) and the [Scalability of the Heuristics](./heuristic-scalability.md) (AI12.9) |
 
 A dataset is an instance of the shared scheduling model: tables, pizzas with their durations, employees and ovens. Every method receives the same instance.
 

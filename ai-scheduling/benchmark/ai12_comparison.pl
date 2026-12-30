@@ -32,10 +32,4 @@ main(Argv) :-
     comparison_md(_{ generated: Now, environment: Environment, version: Version, reps: Reps,
                      limit: Limit }, Rows, Md),
     comparison_csv(Rows, Csv), tables_csv(Rows, Tables),
-    write_file(Out, '.md', Md), write_file(Out, '.csv', Csv), write_file(Out, '-tables.csv', Tables).
-
-write_file(Base, Suffix, Text) :-
-    atom_concat(Base, Suffix, File),
-    setup_call_cleanup(open(File, write, S, [encoding(utf8), newline(posix)]),
-                       write(S, Text), close(S)),
-    format("Written ~w~n", [File]).
+    write_result(Out, '.md', Md), write_result(Out, '.csv', Csv), write_result(Out, '-tables.csv', Tables).

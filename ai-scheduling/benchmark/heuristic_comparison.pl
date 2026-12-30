@@ -9,7 +9,7 @@
 % Differences are method - reference, in seconds and for each objective. The one of the waiting is
 % never negative; the one of the readiness gap can be, because it only decides equal waiting.
 
-:- module(heuristic_comparison, [ comparison_method/3, compare_instance/4, percentage/3,
+:- module(heuristic_comparison, [ comparison_method/3, method_solution/3, compare_instance/4, percentage/3,
                                   summary/3, comparison_csv/2, tables_csv/2, comparison_md/3 ]).
 
 :- use_module('../schedule_model').
@@ -62,7 +62,7 @@ enumerate_all(Instance, Limit, Result) :-
     ( Result.status == complete -> true ; throw(incomplete(Result)) ).
 
 method_row(Id, Name, Heuristic, Instance, Reps, Reference, Row) :-
-    measure(solve(Heuristic, Instance), Reps, solution(Sequence, Schedule, Search), Times),
+    measure(method_solution(Heuristic, Instance), Reps, solution(Sequence, Schedule, Search), Times),
     time_stats(Times, Time),
     check_schedule(Instance, Schedule, Problems),
     ( Problems == [] -> true ; throw(error(benchmark_error(infeasible(Id, Name, Problems)), _)) ),
@@ -73,7 +73,8 @@ method_row(Id, Name, Heuristic, Instance, Reps, Reference, Row) :-
               search: Search.status, evaluated: Search.evaluated },
     differences(Id, Reference, Row0, Row).
 
-solve(Heuristic, Instance, Solution) :-
+% method_solution(+Heuristic, +Instance, -solution(Sequence, Schedule, Search)): what is measured.
+method_solution(Heuristic, Instance, Solution) :-
     heuristic_problem(Instance, none, Problem),
     run_heuristic(Heuristic, Problem, Solution).
 
@@ -151,18 +152,12 @@ table_diff(_, _, '', '').
 
 field(Dict, Key, Value) :- ( get_dict(Key, Dict, V), V \== none -> Value = V ; Value = '' ).
 
-fixed(_, '', '') :- !.
-fixed(Digits, Number, Text) :- format(atom(Text), "~*f", [Digits, Number]).
-
 ms(Seconds, Text) :- Ms is Seconds * 1000, fixed(4, Ms, Text).
 
 signed(N, Text) :- ( N > 0 -> format(atom(Text), "+~d", [N]) ; format(atom(Text), "~d", [N]) ).
 
 percent_text(none, '-') :- !.
 percent_text(P, Text) :- format(atom(Text), "~1f%", [P]).
-
-lines_text(Lines, Text) :-
-    atomic_list_concat(Lines, '\n', Body), string_concat(Body, "\n", Text).
 
 % comparison_md(+Info, +Rows, -Text): Info = _{ generated, environment, version, reps, limit }.
 comparison_md(Info, Rows, Text) :-

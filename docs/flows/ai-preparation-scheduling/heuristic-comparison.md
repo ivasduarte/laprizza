@@ -8,7 +8,7 @@
 | Input | Families `ai10` and `small` of the [Benchmark Datasets](./benchmark-datasets.md), version 1 |
 | Result | `benchmark/comparison.md`, `comparison.csv` (one line per dataset and method) and `comparison-tables.csv` (one line per table) |
 
-The comparison measures how far each heuristic is from the best sequence of a complete enumeration. The behaviour with many pizzas is a separate experiment (AI12.9).
+The comparison measures how far each heuristic is from the best sequence of a complete enumeration. The behaviour with many pizzas is a separate experiment, [Scalability of the Heuristics](./heuristic-scalability.md) (AI12.9).
 
 ## Components
 
