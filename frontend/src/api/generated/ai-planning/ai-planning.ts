@@ -34,7 +34,9 @@ import type {
   PostPlanningRequirements200,
   PostPlanningRequirementsBody,
   PostPlanningSchedule200,
-  PostPlanningScheduleBody
+  PostPlanningScheduleBody,
+  PostPlanningScheduleComparison200,
+  PostPlanningScheduleComparisonBody
 } from '../../model';
 
 import { axiosInstance } from '../../orval-mutator.js';
@@ -266,6 +268,74 @@ export const usePostPlanningSchedule = <TError = Error,
         TContext
       > => {
       return useMutation(getPostPlanningScheduleMutationOptions(options), queryClient);
+    }
+    /**
+ * AI12: reads the queue and the active kitchen once and calculates one plan per algorithm with that data, so the plans only differ in the method. The algorithms run one after the other, in the order of the request. An exhaustive search that evaluates no sequence in time has error AI_SEARCH_BUDGET_EXHAUSTED and result null; the other plans are still returned. A proposal only: nothing is saved, and no order, execution, stock or queue entry changes.
+ * @summary Plans of several methods for the same pending pizzas (MANAGER only)
+ */
+export const postPlanningScheduleComparison = (
+    postPlanningScheduleComparisonBody: PostPlanningScheduleComparisonBody,
+ options?: SecondParameter<typeof axiosInstance>,signal?: AbortSignal
+) => {
+
+
+      return axiosInstance<PostPlanningScheduleComparison200>(
+      {url: `/planning/schedule/comparison`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postPlanningScheduleComparisonBody, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostPlanningScheduleComparisonMutationKey = () => ['postPlanningScheduleComparison'] as const;
+
+export const getPostPlanningScheduleComparisonMutationOptions = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPlanningScheduleComparison>>, TError,PostPlanningScheduleComparisonMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postPlanningScheduleComparison>>, TError,PostPlanningScheduleComparisonMutationVariables, TContext> => {
+
+const mutationKey = getPostPlanningScheduleComparisonMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postPlanningScheduleComparison>>, PostPlanningScheduleComparisonMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postPlanningScheduleComparison(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostPlanningScheduleComparisonMutationResult = NonNullable<Awaited<ReturnType<typeof postPlanningScheduleComparison>>>
+    export type PostPlanningScheduleComparisonMutationBody = PostPlanningScheduleComparisonBody
+    export type PostPlanningScheduleComparisonMutationError = Error
+    export type PostPlanningScheduleComparisonMutationVariables = {data: PostPlanningScheduleComparisonBody}
+
+    /**
+ * @summary Plans of several methods for the same pending pizzas (MANAGER only)
+ */
+export const usePostPlanningScheduleComparison = <TError = Error,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postPlanningScheduleComparison>>, TError,PostPlanningScheduleComparisonMutationVariables, TContext>, request?: SecondParameter<typeof axiosInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postPlanningScheduleComparison>>,
+        TError,
+        PostPlanningScheduleComparisonMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostPlanningScheduleComparisonMutationOptions(options), queryClient);
     }
     /**
  * Results already calculated (at most 100), each with the inputs it used. The full plan is only in GET /planning/runs/{id}.

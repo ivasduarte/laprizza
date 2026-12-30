@@ -1,4 +1,5 @@
 import { api } from '../../../shared/api/index.js';
+import { comparisonTimeoutMs } from './comparison-model.js';
 import { generationTimeoutMs } from './preparation-model.js';
 
 export const preparationKeys = Object.freeze({
@@ -30,5 +31,11 @@ export const preparationApi = {
       ...silent(signal),
       headers: { 'Idempotency-Key': key },
       timeoutMs: generationTimeoutMs(body),
+    }),
+  /** AI12.14: the plans of several methods with the same data. Nothing is stored. */
+  compare: (body, signal) =>
+    api.post('/planning/schedule/comparison', body, {
+      ...silent(signal),
+      timeoutMs: comparisonTimeoutMs(body),
     }),
 };

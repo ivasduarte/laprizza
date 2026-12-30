@@ -159,6 +159,8 @@ iModel -- model : objectiveRows, searchNotes,\ntableRows, diagnosticsOf
 @enduml
 ```
 
+The same tab compares the plans of several methods before one is generated ([Compare the Plans of Several Methods](../ai-preparation-scheduling/compare-plans.md)).
+
 - **Only what the method accepts.** The form shows and sends the parameters of the chosen method. An invalid budget is marked in its field and nothing is sent.
 - **What is shown.** Both objective totals by priority, the waiting time and the gap of each table, feasibility, calculation time and how the search ended. When the budget ends first, a warning says so. "x of y orders tried" is only shown for the exhaustive search, the only one that knows the total.
 - **One plan format.** The plans of every method are stored in the same way, so the viewer plays them without knowing the method, and the list of plans shows its name.

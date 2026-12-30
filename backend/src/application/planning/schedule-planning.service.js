@@ -4,6 +4,7 @@ import { WorkItemStatus } from '../../domain/orders/order.domain.js';
 import { withEffectiveParameters } from './schedule-algorithms.js';
 
 const SCHEDULE = 'schedule';
+const SEARCH_BUDGET_EXHAUSTED = 'AI_SEARCH_BUDGET_EXHAUSTED';
 
 const iso = (value) => new Date(value).toISOString();
 
@@ -210,6 +211,33 @@ export function createSchedulePlanningService({
   }
 
   /**
+   * AI12.14: the plan of each algorithm with the same data. The queue and the kitchen are read
+   * once, so the plans only differ in the method. They run one after the other, because parallel
+   * calculations would change the measured times.
+   * An exhaustive search without any sequence in time is the answer of that method, not a failure
+   * of the comparison; any other error is.
+   * @param {{algorithms: {name: string, parameters?: object}[]}} params - Already validated.
+   */
+  async function comparePlans({ algorithms }) {
+    const input = await readInput();
+    const plans = [];
+    for (const algorithm of algorithms.map(withEffectiveParameters)) {
+      try {
+        plans.push({ algorithm, result: (await runPlan(input, algorithm)).result, error: null });
+      } catch (err) {
+        if (err.code !== SEARCH_BUDGET_EXHAUSTED) throw err;
+        plans.push({ algorithm, result: null, error: { code: err.code } });
+      }
+    }
+    return {
+      snapshotId: input.snapshot.meta.snapshotId,
+      planOrigin: input.planOrigin.toISOString(),
+      best: bestAlgorithms(plans),
+      plans,
+    };
+  }
+
+  /**
    * @param {{algorithm: {name: string, parameters?: object},
    *          planOriginFor?: (snapshotAt: Date) => Date, signal?: AbortSignal,
    *          replanFor?: (kitchenConfiguration: object) => object|null,
@@ -222,13 +250,17 @@ export function createSchedulePlanningService({
    *            to the queue (simulatedRows) and the request is a simulation.
    * @returns {Promise<object>} The plan of the AI service (status "ok").
    */
-  async function calculatePlan({
-    algorithm,
+  async function calculatePlan({ algorithm, signal, ...options }) {
+    const input = await readInput(options);
+    return runPlan(input, withEffectiveParameters(algorithm), signal);
+  }
+
+  /** Everything a calculation needs except the algorithm, read once. Options of calculatePlan. */
+  async function readInput({
     planOriginFor = (snapshotAt) => snapshotAt,
-    signal,
     replanFor = () => null,
     simulatedPizzas = [],
-  }) {
+  } = {}) {
     const kitchenConfiguration = await loadKitchenConfiguration();
     if (!kitchenConfiguration) {
       throw new AppError(
@@ -267,12 +299,6 @@ export function createSchedulePlanningService({
     const snapshotAt = clock();
     const planOrigin = planOriginFor(snapshotAt);
     const replan = replanFor(kitchenConfiguration);
-    const request = {
-      planOrigin: planOrigin.toISOString(),
-      algorithm: withEffectiveParameters(algorithm),
-      simulation: simulated,
-      ...(replan ? { replan } : {}),
-    };
     const snapshot = {
       meta: { snapshotId: newId(), retrievedAt: snapshotAt.toISOString(), simulated },
       kitchenConfiguration,
@@ -281,19 +307,58 @@ export function createSchedulePlanningService({
         executions,
       ),
     };
+    return {
+      snapshotAt,
+      planOrigin,
+      simulation: simulated,
+      replan,
+      snapshot,
+      warnings: [
+        ...queueWarnings,
+        ...leftOut.map((entry) => ({ code: 'order_left_out', ...entry })),
+      ],
+    };
+  }
+
+  /** @param {object} algorithm - With its effective parameters. */
+  async function runPlan(
+    { snapshotAt, planOrigin, simulation, replan, snapshot, warnings },
+    algorithm,
+    signal,
+  ) {
+    const request = {
+      planOrigin: planOrigin.toISOString(),
+      algorithm,
+      simulation,
+      ...(replan ? { replan } : {}),
+    };
     const result = await aiServiceClient.calculate(SCHEDULE, request, snapshot, { signal });
     return {
       snapshotAt,
       planOrigin,
       input: { request, snapshot },
-      result: withWarnings(result, [
-        ...queueWarnings,
-        ...leftOut.map((entry) => ({ code: 'order_left_out', ...entry })),
-      ]),
+      result: withWarnings(result, warnings),
     };
   }
 
-  return { proposePlan, calculatePlan };
+  return { proposePlan, comparePlans, calculatePlan };
+}
+
+/**
+ * Names of the algorithms with the best feasible plan, by the objective of the planner: total
+ * waiting and then total readiness gap. Several names mean equal values; none, no feasible plan.
+ * @param {{algorithm: {name: string}, result: object|null}[]} plans
+ * @returns {string[]}
+ */
+export function bestAlgorithms(plans) {
+  const compare = (a, b) =>
+    a.totalWaitingSeconds - b.totalWaitingSeconds ||
+    a.totalReadinessGapSeconds - b.totalReadinessGapSeconds;
+  const feasible = plans.filter(({ result }) => result?.diagnostics?.feasible);
+  const [best] = feasible.map(({ result }) => result.objective).sort(compare);
+  return feasible
+    .filter(({ result }) => compare(result.objective, best) === 0)
+    .map(({ algorithm }) => algorithm.name);
 }
 
 /**

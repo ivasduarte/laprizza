@@ -70,6 +70,19 @@ Content-Type: application/json
   "algorithm": { "name": "best-of-both", "parameters": { "maxEvaluations": 20000, "timeLimitSeconds": 10 } }
 }
 
+### 4.4 AI12 - Compare the plans of several algorithms, calculated with the same data
+POST {{baseUrl}}/planning/schedule/comparison
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "algorithms": [
+    { "name": "baseline" },
+    { "name": "constructive" },
+    { "name": "insertion-local-search", "parameters": { "maxEvaluations": 20000, "timeLimitSeconds": 10 } }
+  ]
+}
+
 ### 5. 400 - unknown algorithm
 POST {{baseUrl}}/planning/schedule
 Authorization: Bearer {{token}}

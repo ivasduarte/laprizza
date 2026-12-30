@@ -7040,6 +7040,372 @@
         }
       }
     },
+    "/planning/schedule/comparison": {
+      "post": {
+        "summary": "Plans of several methods for the same pending pizzas (MANAGER only)",
+        "description": "AI12: reads the queue and the active kitchen once and calculates one plan per algorithm with that data, so the plans only differ in the method. The algorithms run one after the other, in the order of the request. An exhaustive search that evaluates no sequence in time has error AI_SEARCH_BUDGET_EXHAUSTED and result null; the other plans are still returned. A proposal only: nothing is saved, and no order, execution, stock or queue entry changes.",
+        "tags": [
+          "AI Planning"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "algorithms"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "algorithms": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 5,
+                    "description": "Each algorithm at most once.",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "enum": [
+                            "baseline",
+                            "exhaustive",
+                            "constructive",
+                            "insertion-local-search",
+                            "best-of-both"
+                          ],
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan."
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search and best-of-both accept timeLimitSeconds and maxEvaluations, and the insertion stops at the first one to end.",
+                          "properties": {
+                            "timeLimitSeconds": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 30,
+                              "default": 10,
+                              "description": "exhaustive, insertion-local-search and best-of-both: time budget of the search."
+                            },
+                            "maxEvaluations": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000000,
+                              "default": 20000,
+                              "description": "insertion-local-search and best-of-both: sequences evaluated at most by the insertion."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "algorithms": [
+                  {
+                    "name": "baseline"
+                  },
+                  {
+                    "name": "constructive"
+                  },
+                  {
+                    "name": "insertion-local-search",
+                    "parameters": {
+                      "maxEvaluations": 20000
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One entry per algorithm, in the order of the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "snapshotId",
+                    "planOrigin",
+                    "best",
+                    "plans"
+                  ],
+                  "properties": {
+                    "snapshotId": {
+                      "type": "string",
+                      "description": "The snapshot every plan was calculated with."
+                    },
+                    "planOrigin": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "best": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "baseline",
+                          "exhaustive",
+                          "constructive",
+                          "insertion-local-search",
+                          "best-of-both"
+                        ]
+                      },
+                      "description": "Algorithms with the best feasible plan, by total waiting and then total readiness gap. Several when they are equal; empty when no plan is feasible."
+                    },
+                    "plans": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "algorithm",
+                          "result",
+                          "error"
+                        ],
+                        "properties": {
+                          "algorithm": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "enum": [
+                                  "baseline",
+                                  "exhaustive",
+                                  "constructive",
+                                  "insertion-local-search",
+                                  "best-of-both"
+                                ]
+                              },
+                              "parameters": {
+                                "type": "object",
+                                "additionalProperties": true
+                              }
+                            }
+                          },
+                          "result": {
+                            "type": "object",
+                            "nullable": true,
+                            "additionalProperties": true,
+                            "description": "The plan, with the format of POST /planning/schedule."
+                          },
+                          "error": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "enum": [
+                                  "AI_SEARCH_BUDGET_EXHAUSTED"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body (VALIDATION_ERROR): fewer than two algorithms, a repeated one, or a parameter outside its limits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "repeated": {
+                    "value": {
+                      "error": {
+                        "status": 400,
+                        "code": "VALIDATION_ERROR",
+                        "message": "Validation failed.",
+                        "details": [
+                          {
+                            "field": "algorithms.1",
+                            "type": "array.unique",
+                            "message": "\"algorithms[1]\" contains a duplicate value"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "missing": {
+                    "value": {
+                      "error": {
+                        "status": 401,
+                        "code": "TOKEN_MISSING",
+                        "message": "Authentication required."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role of the user is not allowed (only MANAGER).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "forbidden": {
+                    "value": {
+                      "error": {
+                        "status": 403,
+                        "code": "FORBIDDEN",
+                        "message": "Forbidden."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing to plan with: no active kitchen configuration, no QUEUED pizza, or every pending order left out (details.leftOut).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "noKitchen": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "KITCHEN_CONFIGURATION_NOT_ACTIVE",
+                        "message": "There is no active kitchen configuration to plan with."
+                      }
+                    }
+                  },
+                  "noPending": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "NO_PENDING_PIZZAS",
+                        "message": "There are no pending pizzas to plan."
+                      }
+                    }
+                  },
+                  "noPlannable": {
+                    "value": {
+                      "error": {
+                        "status": 409,
+                        "code": "NO_PLANNABLE_PIZZAS",
+                        "message": "None of the pending orders can be planned yet.",
+                        "details": {
+                          "leftOut": [
+                            {
+                              "groupId": "6b0a3e2f8c1d4e5f6a7b8c9d",
+                              "orderId": "6b0a3e2f8c1d4e5f6a7b8c9d",
+                              "deliveryMarker": "M07",
+                              "pizzaIds": [
+                                "6b0a3e2f8c1d4e5f6a7b8c9e"
+                              ],
+                              "reason": "work_already_started"
+                            }
+                          ],
+                          "warnings": []
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Missing information (AI_INVALID_DATA), as in POST /planning/schedule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The AI service is not available (details.reason: connection_failed, not_configured, service_auth_failed, ai_service_error, invalid_ai_response). Sends Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "down": {
+                    "value": {
+                      "error": {
+                        "status": 503,
+                        "code": "AI_SERVICE_UNAVAILABLE",
+                        "message": "The AI service is not available.",
+                        "details": {
+                          "reason": "connection_failed"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The AI service did not answer in time (AI_SERVICE_TIMEOUT_SECONDS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "timeout": {
+                    "value": {
+                      "error": {
+                        "status": 504,
+                        "code": "AI_SERVICE_TIMEOUT",
+                        "message": "The AI service did not answer in time.",
+                        "details": {
+                          "reason": "timeout"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/planning/runs": {
       "get": {
         "summary": "List planning runs, most recent first (MANAGER only)",

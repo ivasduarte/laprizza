@@ -231,6 +231,27 @@ Content-Type: application/json
 ?? js (response.parsedBody.objective.totalWaitingSeconds <= constructive.objective.totalWaitingSeconds) == true
 ?? js response.parsedBody.diagnostics.feasible == true
 
+### 3.9 AI12 - Comparar métodos: um plano por método, todos com os mesmos dados (200 OK)
+POST {{baseUrl}}/planning/schedule/comparison
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithms": [
+    { "name": "baseline" },
+    { "name": "constructive" },
+    { "name": "insertion-local-search", "parameters": { "timeLimitSeconds": 2 } },
+    { "name": "best-of-both", "parameters": { "timeLimitSeconds": 2 } }
+  ]
+}
+?? status == 200
+?? js response.parsedBody.plans.map((p) => p.algorithm.name).join() == baseline,constructive,insertion-local-search,best-of-both
+?? js response.parsedBody.plans.every((p) => p.error === null && p.result.versions.snapshotId === response.parsedBody.snapshotId) == true
+?? js new Set(response.parsedBody.plans.map((p) => p.result.planOrigin)).size == 1
+?? js new Set(response.parsedBody.plans.map((p) => [...p.result.dispatchSequence].sort().join())).size == 1
+?? js response.parsedBody.best.length >= 1
+?? js response.parsedBody.plans.filter((p) => response.parsedBody.best.includes(p.algorithm.name)).every((b) => response.parsedBody.plans.every((p) => b.result.objective.totalWaitingSeconds <= p.result.objective.totalWaitingSeconds)) == true
+
 ### ==========================================
 ### 4: VALIDAÇÕES E ACESSO
 ### ==========================================
@@ -292,6 +313,25 @@ Content-Type: application/json
 ?? status == 400
 ?? js response.parsedBody.error.code == VALIDATION_ERROR
 ?? js response.parsedBody.error.details[0].field == algorithm.parameters.maxEvaluations
+
+### 4.3.3 AI12 - Comparar o mesmo método duas vezes (400 VALIDATION_ERROR)
+POST {{baseUrl}}/planning/schedule/comparison
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{ "algorithms": [{ "name": "baseline" }, { "name": "baseline" }] }
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+?? js response.parsedBody.error.details[0].field == algorithms.1
+
+### 4.3.4 AI12 - Comparar sem permissão (403 FORBIDDEN)
+POST {{baseUrl}}/planning/schedule/comparison
+Authorization: Bearer {{employeeToken}}
+Content-Type: application/json
+
+{ "algorithms": [{ "name": "baseline" }, { "name": "constructive" }] }
+?? status == 403
+?? js response.parsedBody.error.code == FORBIDDEN
 
 ### 4.4 Sem token (401)
 POST {{baseUrl}}/planning/schedule

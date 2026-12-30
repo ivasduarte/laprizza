@@ -1,4 +1,8 @@
-import { MAX_TIME_LIMIT_SECONDS } from '../../application/planning/schedule-algorithms.js';
+import {
+  MAX_COMPARISON_TIME_LIMIT_SECONDS,
+  MAX_TIME_LIMIT_SECONDS,
+  SCHEDULE_ALGORITHMS,
+} from '../../application/planning/schedule-algorithms.js';
 import { algorithmNameOpenApi, algorithmParametersOpenApi } from './schedule-algorithm.schema.js';
 
 // OpenAPI paths of the planning endpoints (AI05, AI07). Merged into openApiSpec.paths (openapi.js).
@@ -278,6 +282,41 @@ const scheduleWarning = {
       items: {
         type: 'object',
         properties: { id: { type: 'string' }, name: { type: 'string' } },
+      },
+    },
+  },
+};
+
+const scheduleConflict = {
+  description:
+    'Nothing to plan with: no active kitchen configuration, no QUEUED pizza, or every pending order left out (details.leftOut).',
+  content: {
+    'application/json': {
+      schema: errorRef,
+      examples: {
+        noKitchen: errorExample(
+          409,
+          'KITCHEN_CONFIGURATION_NOT_ACTIVE',
+          'There is no active kitchen configuration to plan with.',
+        ),
+        noPending: errorExample(409, 'NO_PENDING_PIZZAS', 'There are no pending pizzas to plan.'),
+        noPlannable: errorExample(
+          409,
+          'NO_PLANNABLE_PIZZAS',
+          'None of the pending orders can be planned yet.',
+          {
+            leftOut: [
+              {
+                groupId: '6b0a3e2f8c1d4e5f6a7b8c9d',
+                orderId: '6b0a3e2f8c1d4e5f6a7b8c9d',
+                deliveryMarker: 'M07',
+                pizzaIds: ['6b0a3e2f8c1d4e5f6a7b8c9e'],
+                reason: 'work_already_started',
+              },
+            ],
+            warnings: [],
+          },
+        ),
       },
     },
   },
@@ -751,44 +790,7 @@ export const planningPaths = {
         },
         401: commonErrors[401],
         403: commonErrors[403],
-        409: {
-          description:
-            'Nothing to plan with: no active kitchen configuration, no QUEUED pizza, or every pending order left out (details.leftOut).',
-          content: {
-            'application/json': {
-              schema: errorRef,
-              examples: {
-                noKitchen: errorExample(
-                  409,
-                  'KITCHEN_CONFIGURATION_NOT_ACTIVE',
-                  'There is no active kitchen configuration to plan with.',
-                ),
-                noPending: errorExample(
-                  409,
-                  'NO_PENDING_PIZZAS',
-                  'There are no pending pizzas to plan.',
-                ),
-                noPlannable: errorExample(
-                  409,
-                  'NO_PLANNABLE_PIZZAS',
-                  'None of the pending orders can be planned yet.',
-                  {
-                    leftOut: [
-                      {
-                        groupId: '6b0a3e2f8c1d4e5f6a7b8c9d',
-                        orderId: '6b0a3e2f8c1d4e5f6a7b8c9d',
-                        deliveryMarker: 'M07',
-                        pizzaIds: ['6b0a3e2f8c1d4e5f6a7b8c9e'],
-                        reason: 'work_already_started',
-                      },
-                    ],
-                    warnings: [],
-                  },
-                ),
-              },
-            },
-          },
-        },
+        409: scheduleConflict,
         422: {
           description:
             'Missing information (AI_INVALID_DATA, details { kind: snapshot | instance, problems[{ code, arguments }] }) or exhaustive search without any sequence evaluated in time (AI_SEARCH_BUDGET_EXHAUSTED).',
@@ -829,6 +831,139 @@ export const planningPaths = {
             'The AI service did not answer in time: AI_SERVICE_TIMEOUT_SECONDS, or timeLimitSeconds + 10 s when longer (exhaustive and insertion-local-search).',
           content: commonErrors[504].content,
         },
+      },
+    },
+  },
+  '/planning/schedule/comparison': {
+    post: {
+      summary: 'Plans of several methods for the same pending pizzas (MANAGER only)',
+      description:
+        'AI12: reads the queue and the active kitchen once and calculates one plan per algorithm with that data, so the plans only differ in the method. ' +
+        'The algorithms run one after the other, in the order of the request. ' +
+        'An exhaustive search that evaluates no sequence in time has error AI_SEARCH_BUDGET_EXHAUSTED and result null; the other plans are still returned. ' +
+        'A proposal only: nothing is saved, and no order, execution, stock or queue entry changes.',
+      tags: ['AI Planning'],
+      security: [{ BearerAuth: [] }],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['algorithms'],
+              additionalProperties: false,
+              properties: {
+                algorithms: {
+                  type: 'array',
+                  minItems: 2,
+                  maxItems: SCHEDULE_ALGORITHMS.length,
+                  description: 'Each algorithm at most once.',
+                  items: {
+                    type: 'object',
+                    required: ['name'],
+                    additionalProperties: false,
+                    properties: {
+                      name: algorithmNameOpenApi,
+                      parameters: algorithmParametersOpenApi({
+                        type: 'number',
+                        maximum: MAX_COMPARISON_TIME_LIMIT_SECONDS,
+                      }),
+                    },
+                  },
+                },
+              },
+            },
+            example: {
+              algorithms: [
+                { name: 'baseline' },
+                { name: 'constructive' },
+                { name: 'insertion-local-search', parameters: { maxEvaluations: 20000 } },
+              ],
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'One entry per algorithm, in the order of the request.',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['snapshotId', 'planOrigin', 'best', 'plans'],
+                properties: {
+                  snapshotId: {
+                    type: 'string',
+                    description: 'The snapshot every plan was calculated with.',
+                  },
+                  planOrigin: { type: 'string', format: 'date-time' },
+                  best: {
+                    type: 'array',
+                    items: { type: 'string', enum: [...SCHEDULE_ALGORITHMS] },
+                    description:
+                      'Algorithms with the best feasible plan, by total waiting and then total readiness gap. Several when they are equal; empty when no plan is feasible.',
+                  },
+                  plans: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['algorithm', 'result', 'error'],
+                      properties: {
+                        algorithm: {
+                          type: 'object',
+                          properties: {
+                            name: { type: 'string', enum: [...SCHEDULE_ALGORITHMS] },
+                            parameters: { type: 'object', additionalProperties: true },
+                          },
+                        },
+                        result: {
+                          type: 'object',
+                          nullable: true,
+                          additionalProperties: true,
+                          description: 'The plan, with the format of POST /planning/schedule.',
+                        },
+                        error: {
+                          type: 'object',
+                          nullable: true,
+                          properties: {
+                            code: { type: 'string', enum: ['AI_SEARCH_BUDGET_EXHAUSTED'] },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        400: {
+          description:
+            'Invalid body (VALIDATION_ERROR): fewer than two algorithms, a repeated one, or a parameter outside its limits.',
+          content: {
+            'application/json': {
+              schema: errorRef,
+              examples: {
+                repeated: errorExample(400, 'VALIDATION_ERROR', 'Validation failed.', [
+                  {
+                    field: 'algorithms.1',
+                    type: 'array.unique',
+                    message: '"algorithms[1]" contains a duplicate value',
+                  },
+                ]),
+              },
+            },
+          },
+        },
+        401: commonErrors[401],
+        403: commonErrors[403],
+        409: scheduleConflict,
+        422: {
+          description: 'Missing information (AI_INVALID_DATA), as in POST /planning/schedule.',
+          content: { 'application/json': { schema: errorRef } },
+        },
+        503: commonErrors[503],
+        504: commonErrors[504],
       },
     },
   },

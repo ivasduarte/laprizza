@@ -8,6 +8,7 @@ This section is part of the consolidated AI technical report (AI11, part 3). It 
 | Constructive rule | `constructive.pl` | [Constructive Heuristic](../flows/ai-preparation-scheduling/constructive-heuristic.md) |
 | Insertion with local search | `insertion.pl` | [Insertion with Local Search](../flows/ai-preparation-scheduling/insertion-heuristic.md) |
 | Best of both | `best_of_both.pl` | [Best of Both Heuristics](../flows/ai-preparation-scheduling/best-of-both.md) |
+| Comparison of plans | `POST /planning/schedule/comparison` (back end), Gantt chart (Web Application) | [Compare the Plans of Several Methods](../flows/ai-preparation-scheduling/compare-plans.md) |
 | Datasets | `benchmark/benchmark_datasets.pl`, `datasets.csv` | [Benchmark Datasets](../flows/ai-preparation-scheduling/benchmark-datasets.md) |
 | Quality | `benchmark/ai12_comparison.pl`, `comparison.md` | [Comparison with the Exhaustive Search](../flows/ai-preparation-scheduling/heuristic-comparison.md) |
 | Time and feasibility | `benchmark/ai12_scalability.pl`, `scalability.md` | [Scalability of the Heuristics](../flows/ai-preparation-scheduling/heuristic-scalability.md) |
@@ -145,4 +146,4 @@ swipl -g "validate_file('fixtures/schedule-example.json')" -t halt schedule_vali
 
 The objectives are the same on any computer. The times are not, so a new run changes them, and also the time plot. The tests check that the committed plots belong to the committed CSV files.
 
-To ask for one plan with a heuristic, choose the method in the "Preparation plan" tab of the AI page, or send `algorithm.name` in `POST /api/v2/planning/schedule` ([Selection by name](../flows/ai-preparation-scheduling/heuristic-interface.md#selection-by-name)).
+To ask for one plan with a heuristic, choose the method in the "Preparation plan" tab of the AI page, or send `algorithm.name` in `POST /api/v2/planning/schedule` ([Selection by name](../flows/ai-preparation-scheduling/heuristic-interface.md#selection-by-name)). "Compare methods", in the same tab, shows the plans of several methods side by side.

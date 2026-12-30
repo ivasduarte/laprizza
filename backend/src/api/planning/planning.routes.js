@@ -6,7 +6,11 @@ import { requirePermission } from '../middleware/authorization.middleware.js';
 import { Permission } from '../../domain/auth/permissions.domain.js';
 import { createPlanningService } from '../../application/planning/planning.service.js';
 import { toPlanningKitchen } from '../../application/planning/planning-kitchen.js';
-import { MAX_TIME_LIMIT_SECONDS } from '../../application/planning/schedule-algorithms.js';
+import {
+  MAX_COMPARISON_TIME_LIMIT_SECONDS,
+  MAX_TIME_LIMIT_SECONDS,
+  SCHEDULE_ALGORITHMS,
+} from '../../application/planning/schedule-algorithms.js';
 import { createSchedulePlanningService } from '../../application/planning/schedule-planning.service.js';
 import { createListExecutions } from '../../application/preparation-execution/execution-port.js';
 import { createPizzaQueueService } from '../../application/orders/pizza-queue.service.js';
@@ -35,6 +39,16 @@ const planningRequestSchema = Joi.object({
 // AI07: the AI service validates the same request; a 400 from it is a contract mismatch (503).
 const scheduleRequestSchema = Joi.object({
   algorithm: scheduleAlgorithmSchema(Joi.number().min(1).max(MAX_TIME_LIMIT_SECONDS)).required(),
+});
+
+// AI12.14: each algorithm at most once, because the answer is read by its name.
+const comparisonRequestSchema = Joi.object({
+  algorithms: Joi.array()
+    .items(scheduleAlgorithmSchema(Joi.number().min(1).max(MAX_COMPARISON_TIME_LIMIT_SECONDS)))
+    .min(2)
+    .max(SCHEDULE_ALGORITHMS.length)
+    .unique('name')
+    .required(),
 });
 
 const objectId = Joi.string().hex().length(24);
@@ -70,13 +84,13 @@ function validateBody(req, _res, next) {
   next();
 }
 
-function validateScheduleBody(req, _res, next) {
-  const { error, value } = scheduleRequestSchema.validate(req.body ?? {}, { abortEarly: false });
+const validateScheduleBody = (schema) => (req, _res, next) => {
+  const { error, value } = schema.validate(req.body ?? {}, { abortEarly: false });
   if (error)
     return next(new AppError('Validation failed.', 400, joiDetails(error), 'VALIDATION_ERROR'));
   req.scheduleParams = value;
   next();
-}
+};
 
 function aiServiceClientFrom({ aiServiceClient, aiServiceConfig }) {
   return (
@@ -144,8 +158,16 @@ export default function planningRouterFactory(deps = {}) {
   );
 
   // AI07: proposed preparation plan for the pending pizzas. A proposal only: nothing is saved.
-  router.post('/schedule', canPlan, validateScheduleBody, (req, res, next) =>
+  router.post('/schedule', canPlan, validateScheduleBody(scheduleRequestSchema), (req, res, next) =>
     controller.proposeSchedule(req, res, next, schedulePlanningService, req.scheduleParams),
+  );
+  // AI12.14: the plans of several algorithms with the same data. Nothing is saved.
+  router.post(
+    '/schedule/comparison',
+    canPlan,
+    validateScheduleBody(comparisonRequestSchema),
+    (req, res, next) =>
+      controller.compareSchedules(req, res, next, schedulePlanningService, req.scheduleParams),
   );
 
   // WEB07: results already calculated, with the inputs they used (most recent first).

@@ -133,6 +133,32 @@ export const web11Messages = {
           search_budget_exhausted:
             'The search used its whole budget: this is the best plan found in {{evaluated}} evaluations.',
         },
+        compare: {
+          title: 'Compare methods',
+          intro:
+            'Calculates one plan per method with the same orders and the same kitchen. Nothing is saved: to use a plan, generate it above with the method you choose.',
+          methods: 'Methods to compare',
+          parameters: {
+            timeLimitSeconds: 'Seconds for each search',
+            maxEvaluations: 'Evaluations for each insertion',
+          },
+          run: 'Compare plans',
+          running: 'Calculating the plans...',
+          summary: 'Result of each method',
+          best: 'Best plan: {{methods}}.',
+          bestTag: 'Best',
+          noBest: 'No method has a feasible plan.',
+          notes: 'Warnings of each plan',
+          gantt: 'Plans side by side',
+          ganttHint:
+            'Each employee and oven slot has one line per method, on the same scale. The times are minutes and seconds from the origin of the plans ({{origin}}).',
+          employee: 'Employee {{id}}',
+          highlight: 'Highlight',
+          noHighlight: 'No table',
+          started: 'Already started',
+          chosen: 'Highlighted table',
+          times: 'Times of every pizza',
+        },
         details: {
           specialPizza: 'Special pizza',
           origin: 'Plan origin (0 s)',
@@ -522,6 +548,32 @@ export const web11Messages = {
             'A pesquisa atingiu o limite de tempo: esta é a melhor das {{evaluated}} ordens que experimentou.',
           search_budget_exhausted:
             'A pesquisa gastou todo o budget: este é o melhor plano encontrado em {{evaluated}} avaliações.',
+        },
+        compare: {
+          title: 'Comparar métodos',
+          intro:
+            'Calcula um plano por método com as mesmas encomendas e a mesma cozinha. Nada é guardado: para usar um plano, gere-o acima com o método escolhido.',
+          methods: 'Métodos a comparar',
+          parameters: {
+            timeLimitSeconds: 'Segundos para cada pesquisa',
+            maxEvaluations: 'Avaliações para cada inserção',
+          },
+          run: 'Comparar planos',
+          running: 'A calcular os planos...',
+          summary: 'Resultado de cada método',
+          best: 'Melhor plano: {{methods}}.',
+          bestTag: 'Melhor',
+          noBest: 'Nenhum método tem um plano viável.',
+          notes: 'Avisos de cada plano',
+          gantt: 'Planos lado a lado',
+          ganttHint:
+            'Cada funcionário e cada lugar do forno tem uma linha por método, na mesma escala. Os tempos são minutos e segundos desde a origem dos planos ({{origin}}).',
+          employee: 'Funcionário {{id}}',
+          highlight: 'Destacar',
+          noHighlight: 'Nenhuma mesa',
+          started: 'Já começou',
+          chosen: 'Mesa destacada',
+          times: 'Tempos de todas as pizzas',
         },
         details: {
           specialPizza: 'Pizza especial',

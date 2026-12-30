@@ -10,6 +10,8 @@ export const ScheduleAlgorithm = Object.freeze({
 export const SCHEDULE_ALGORITHMS = Object.freeze(Object.values(ScheduleAlgorithm));
 
 export const MAX_TIME_LIMIT_SECONDS = 300;
+/** AI12.14: limit of each search of a comparison, which runs them one after the other. */
+export const MAX_COMPARISON_TIME_LIMIT_SECONDS = 30;
 export const DEFAULT_TIME_LIMIT_SECONDS = 10;
 export const MAX_EVALUATIONS = 1_000_000;
 export const DEFAULT_MAX_EVALUATIONS = 20_000;

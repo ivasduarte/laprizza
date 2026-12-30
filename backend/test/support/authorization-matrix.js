@@ -153,6 +153,7 @@ export const AUTHORIZATION_MATRIX = Object.freeze([
   ['POST', '/planning/bom', MANAGER_ONLY],
   ['POST', '/planning/requirements', MANAGER_ONLY],
   ['POST', '/planning/schedule', MANAGER_ONLY],
+  ['POST', '/planning/schedule/comparison', MANAGER_ONLY],
   ['GET', '/planning/runs', MANAGER_ONLY],
   ['GET', '/planning/runs/:id', MANAGER_ONLY],
   ['GET', '/supplier-scenarios', MANAGER_ONLY],

@@ -61,7 +61,8 @@ export const initialValues = () => ({
   ),
 });
 
-function integerError(text, { min, max }) {
+/** Error of a whole number between two limits, or null. */
+export function integerError(text, { min, max }) {
   if (String(text ?? '').trim() === '') return { type: 'any.required' };
   const value = Number(text);
   if (!Number.isFinite(value)) return { type: 'number.base' };

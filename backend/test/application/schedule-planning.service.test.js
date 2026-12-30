@@ -2,6 +2,7 @@ import { describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   LeftOutReason,
+  bestAlgorithms,
   createSchedulePlanningService,
   noExecutionData,
   simulatedRows,
@@ -730,5 +731,100 @@ describe('simulated pizzas (AI08, special pizza for VIS10)', () => {
     const [, request, snapshot] = aiServiceClient.calculate.mock.calls[0].arguments;
     assert.equal(request.simulation, false);
     assert.equal(snapshot.meta.simulated, false);
+  });
+});
+
+describe('comparePlans (AI12.14)', () => {
+  const plan = (totalWaitingSeconds, totalReadinessGapSeconds, feasible = true) => ({
+    status: 'ok',
+    objective: { totalWaitingSeconds, totalReadinessGapSeconds },
+    diagnostics: { feasible, warnings: [] },
+  });
+  const entry = (name, ...values) => ({ algorithm: { name }, result: plan(...values) });
+
+  it('calculates every method with one reading of the data, in the order of the request', async () => {
+    const { service, pizzaQueueService, loadKitchenConfiguration, aiServiceClient } = build();
+    const answers = { baseline: plan(500, 10), 'insertion-local-search': plan(450, 90) };
+    let running = 0;
+    aiServiceClient.calculate.mock.mockImplementation(async (_kind, request) => {
+      running += 1;
+      assert.equal(running, 1, 'one calculation at a time');
+      await Promise.resolve();
+      running -= 1;
+      return answers[request.algorithm.name];
+    });
+
+    const comparison = await service.comparePlans({
+      algorithms: [
+        { name: 'baseline', parameters: {} },
+        { name: 'insertion-local-search', parameters: { maxEvaluations: 50 } },
+      ],
+    });
+
+    assert.equal(pizzaQueueService.listPendingOrders.mock.callCount(), 1);
+    assert.equal(loadKitchenConfiguration.mock.callCount(), 1);
+    const [first, second] = aiServiceClient.calculate.mock.calls.map((c) => c.arguments);
+    assert.equal(first[2], second[2], 'the same snapshot');
+    assert.equal(first[1].planOrigin, second[1].planOrigin);
+    assert.deepEqual(comparison, {
+      snapshotId: 'snap-1',
+      planOrigin: NOW.toISOString(),
+      best: ['insertion-local-search'],
+      plans: [
+        {
+          algorithm: { name: 'baseline', parameters: {} },
+          result: answers.baseline,
+          error: null,
+        },
+        {
+          algorithm: {
+            name: 'insertion-local-search',
+            parameters: { maxEvaluations: 50, timeLimitSeconds: 10 },
+          },
+          result: answers['insertion-local-search'],
+          error: null,
+        },
+      ],
+    });
+  });
+
+  it('keeps the other plans when the exhaustive search finds nothing in time', async () => {
+    const { service, aiServiceClient } = build();
+    aiServiceClient.calculate.mock.mockImplementation(async (_kind, { algorithm }) => {
+      if (algorithm.name !== 'exhaustive') return plan(500, 10);
+      throw new AppError('budget', 422, null, 'AI_SEARCH_BUDGET_EXHAUSTED');
+    });
+    const { best, plans } = await service.comparePlans({
+      algorithms: [{ name: 'exhaustive' }, { name: 'baseline' }],
+    });
+    assert.deepEqual(best, ['baseline']);
+    assert.deepEqual(
+      plans.map(({ result, error }) => [result === null, error]),
+      [
+        [true, { code: 'AI_SEARCH_BUDGET_EXHAUSTED' }],
+        [false, null],
+      ],
+    );
+  });
+
+  it('any other error stops the comparison', async () => {
+    const { service, aiServiceClient } = build();
+    aiServiceClient.calculate.mock.mockImplementation(async () => {
+      throw new AppError('down', 503, null, 'AI_SERVICE_UNAVAILABLE');
+    });
+    const algorithms = [{ name: 'baseline' }, { name: 'constructive' }];
+    await assert.rejects(service.comparePlans({ algorithms }), { code: 'AI_SERVICE_UNAVAILABLE' });
+    assert.equal(aiServiceClient.calculate.mock.callCount(), 1);
+    await assert.rejects(build({ rows: [] }).service.comparePlans({ algorithms }), {
+      code: 'NO_PENDING_PIZZAS',
+    });
+  });
+
+  it('the best plans have the least waiting, then the least gap, and are feasible', () => {
+    assert.deepEqual(bestAlgorithms([entry('a', 500, 1), entry('b', 450, 90)]), ['b']);
+    assert.deepEqual(bestAlgorithms([entry('a', 450, 90), entry('b', 450, 20)]), ['b']);
+    assert.deepEqual(bestAlgorithms([entry('a', 450, 20), entry('b', 450, 20)]), ['a', 'b']);
+    assert.deepEqual(bestAlgorithms([entry('a', 10, 0, false), entry('b', 450, 20)]), ['b']);
+    assert.deepEqual(bestAlgorithms([entry('a', 10, 0, false), { result: null }]), []);
   });
 });

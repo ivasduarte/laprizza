@@ -88,3 +88,28 @@ test('WEB11: the pizza queue documents the marker assignment of each order', () 
   assert.equal(assignment.nullable, true);
   assert.deepEqual(Object.keys(assignment.properties), ['code', 'assignedAt', 'releasedAt']);
 });
+
+test('AI12.14: the comparison is documented with its limits and every answer', () => {
+  for (const version of SUPPORTED_API_VERSIONS) {
+    const op = openApiSpecs[version].paths['/planning/schedule/comparison'].post;
+    const { algorithms } = op.requestBody.content['application/json'].schema.properties;
+    assert.deepEqual([algorithms.minItems, algorithms.maxItems], [2, 5]);
+    assert.equal(algorithms.items.properties.parameters.properties.timeLimitSeconds.maximum, 30);
+    assert.deepEqual(Object.keys(op.responses).sort(), [
+      '200',
+      '400',
+      '401',
+      '403',
+      '409',
+      '422',
+      '503',
+      '504',
+    ]);
+    assert.deepEqual(op.responses[200].content['application/json'].schema.required, [
+      'snapshotId',
+      'planOrigin',
+      'best',
+      'plans',
+    ]);
+  }
+});

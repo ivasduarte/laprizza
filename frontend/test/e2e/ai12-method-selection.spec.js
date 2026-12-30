@@ -97,7 +97,7 @@ async function openTab(page, changesFor = () => ({})) {
     });
   });
   await page.goto('/ai?tab=preparation');
-  await expect(page.getByLabel('Method')).toBeVisible();
+  await expect(page.getByLabel('Method', { exact: true })).toBeVisible();
   return sent;
 }
 const generate = (page) =>
@@ -114,7 +114,9 @@ test('AI12: insertion with a budget shows objectives, tables, feasibility and ru
     },
   }));
 
-  await page.getByLabel('Method').selectOption('insertion-local-search');
+  await page
+    .getByLabel('Method', { exact: true })
+    .selectOption('insertion-local-search');
   const evaluations = page.getByLabel('Evaluation limit');
   await expect(evaluations).toHaveValue('20000');
   await expect(page.getByLabel('Time limit (seconds)')).toHaveValue('10');
@@ -187,7 +189,7 @@ test('AI12: the constructive method has no budget and an infeasible plan is mark
     },
   }));
 
-  await page.getByLabel('Method').selectOption('constructive');
+  await page.getByLabel('Method', { exact: true }).selectOption('constructive');
   await expect(page.getByLabel('Evaluation limit')).toHaveCount(0);
   await expect(page.getByLabel('Time limit (seconds)')).toHaveCount(0);
   await generate(page);
@@ -203,7 +205,7 @@ test('AI12: best of both shows which heuristic won and the values of each one', 
   page,
 }) => {
   const sent = await openTab(page);
-  await page.getByLabel('Method').selectOption('best-of-both');
+  await page.getByLabel('Method', { exact: true }).selectOption('best-of-both');
   await expect(
     page.getByText('keeps the better plan and says which one won')
   ).toBeVisible();

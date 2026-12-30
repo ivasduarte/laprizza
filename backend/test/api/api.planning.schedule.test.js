@@ -46,7 +46,10 @@ let baseUrl;
 let service;
 
 test.before(async () => {
-  service = { proposePlan: mock.fn(async () => ({ status: 'ok', dispatchSequence: [] })) };
+  service = {
+    proposePlan: mock.fn(async () => ({ status: 'ok', dispatchSequence: [] })),
+    comparePlans: mock.fn(async () => ({ best: [], plans: [] })),
+  };
   const started = createServer(service);
   await started.once;
   server = started.server;
@@ -56,10 +59,13 @@ test.after(() => {
   server.close();
   server.closeAllConnections();
 });
-test.beforeEach(() => service.proposePlan.mock.resetCalls());
+test.beforeEach(() => {
+  service.proposePlan.mock.resetCalls();
+  service.comparePlans.mock.resetCalls();
+});
 
-async function post(body, role) {
-  const res = await fetch(`${baseUrl}/schedule`, {
+async function post(body, role, path = '/schedule') {
+  const res = await fetch(`${baseUrl}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(role ? { 'X-Test-Role': role } : {}) },
     body: JSON.stringify(body),
@@ -221,4 +227,44 @@ test('use case and AI service errors keep their status and code', async () => {
   const invalid = await post(baseline, Roles.MANAGER);
   assert.equal(invalid.status, 422);
   assert.equal(invalid.body.error.details.kind, 'snapshot');
+});
+
+test('AI12.14: a comparison takes two or more different algorithms', async () => {
+  const compare = (algorithms, role = Roles.MANAGER) =>
+    post({ algorithms }, role, '/schedule/comparison');
+  const [baseline, insertion] = [{ name: 'baseline' }, { name: 'insertion-local-search' }];
+
+  assert.equal((await compare([baseline, insertion], null)).status, 401);
+  assert.equal((await compare([baseline, insertion], Roles.EMPLOYEE)).status, 403);
+  assert.equal(service.comparePlans.mock.callCount(), 0);
+
+  const budget = { ...insertion, parameters: { maxEvaluations: 5, timeLimitSeconds: 30 } };
+  assert.deepEqual(await compare([baseline, budget]), {
+    status: 200,
+    body: { best: [], plans: [] },
+  });
+  assert.deepEqual(service.comparePlans.mock.calls[0].arguments[0], {
+    algorithms: [{ name: 'baseline', parameters: {} }, budget],
+  });
+
+  service.comparePlans.mock.resetCalls();
+  const invalid = [
+    [undefined, 'algorithms'],
+    [[baseline], 'algorithms'],
+    [[baseline, baseline], 'algorithms.1'],
+    [[baseline, { name: 'magic' }], 'algorithms.1.name'],
+    [
+      [baseline, { ...insertion, parameters: { timeLimitSeconds: 31 } }],
+      'algorithms.1.parameters.timeLimitSeconds',
+    ],
+  ];
+  for (const [algorithms, field] of invalid) {
+    const res = await compare(algorithms);
+    assert.equal(res.status, 400, field);
+    assert.deepEqual(
+      res.body.error.details.map((d) => d.field),
+      [field],
+    );
+  }
+  assert.equal(service.comparePlans.mock.callCount(), 0);
 });

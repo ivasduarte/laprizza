@@ -8,8 +8,10 @@ import FieldError from '../../../shared/ui/feedback/field-error.jsx';
 import { newIdempotencyKey } from '../../orders/order-draft.js';
 import { QUEUE_REFRESH_MS } from '../../orders/order-views.js';
 import '../../../shared/ui/entity/entity.css';
+import ComparisonPanel from './comparison-panel.jsx';
 import GeneratedPlan from './generated-plan.jsx';
-import LeftOutOrders from './left-out-orders.jsx';
+import GenerationFailure from './generation-failure.jsx';
+import NumberField from './number-field.jsx';
 import PlanningInputs from './planning-inputs.jsx';
 import { preparationApi, preparationKeys } from './preparation-api.js';
 import {
@@ -131,23 +133,18 @@ export default function PreparationPanel({ visible = true }) {
     }
   }
 
-  const numberField = (field, label, { min, max }) => (
-    <div key={field}>
-      <label htmlFor={idFor(field)}>{label}</label>
-      <input
-        {...fieldProps(field, fieldErrors, idFor)}
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={max}
-        step={1}
-        value={values[field]}
-        onChange={change(field)}
-        disabled={running}
-        required
-      />
-      <FieldError id={`${idFor(field)}-error`} error={fieldErrors[field]} />
-    </div>
+  const numberField = (field, label, limits) => (
+    <NumberField
+      key={field}
+      field={field}
+      label={label}
+      limits={limits}
+      value={values[field]}
+      onChange={change(field)}
+      errors={fieldErrors}
+      idFor={idFor}
+      disabled={running}
+    />
   );
 
   return (
@@ -220,50 +217,7 @@ export default function PreparationPanel({ visible = true }) {
       </form>
 
       {plan && <GeneratedPlan plan={plan} kitchen={kitchen.data} />}
-    </>
-  );
-}
-
-const RETRYABLE = new Set(['unavailable', 'outcomeUnknown', 'keyReused']);
-
-function GenerationFailure({ failure, onRetry, running }) {
-  const { t } = useTranslation();
-  if (!failure) return null;
-  const { state, code, problems, leftOut, retryAfterSeconds } = failure;
-  return (
-    <>
-      <div className="message message-error" role="alert">
-        {t(`ai.prep.state.${state === 'nothingToPlan' ? code : state}`)}
-        {retryAfterSeconds && (
-          <> {t('ai.p.retryAfter', { seconds: retryAfterSeconds })}</>
-        )}{' '}
-        {RETRYABLE.has(state) && (
-          <button
-            type="button"
-            className="secondary"
-            onClick={onRetry}
-            disabled={running}
-          >
-            {t('ai.r.retry')}
-          </button>
-        )}
-        {problems.length > 0 && (
-          <ul>
-            {problems.map((problem, index) => (
-              <li key={`${problem.code}-${index}`}>
-                {problem.code}
-                {problem.subjects.length > 0 && (
-                  <code className="ai-subject">
-                    {' '}
-                    {problem.subjects.join(' · ')}
-                  </code>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <LeftOutOrders orders={leftOut} />
+      <ComparisonPanel />
     </>
   );
 }

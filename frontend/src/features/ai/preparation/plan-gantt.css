@@ -1,0 +1,160 @@
+/* AI12.14: Gantt chart of several plans. */
+.gantt {
+  --gantt-label: 13rem;
+  max-height: 80vh;
+  margin: 0.75rem 0;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  overflow: auto;
+}
+.gantt-body {
+  min-width: calc(var(--gantt-label) + var(--gantt-width) + 1.5rem);
+}
+.gantt-line {
+  display: grid;
+  grid-template-columns: var(--gantt-label) 1fr;
+  align-items: stretch;
+  min-height: 1.75rem;
+}
+/* The names stay visible while the chart scrolls sideways. */
+.gantt-label {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 0 0.6rem;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  line-height: 1.1;
+}
+.gantt-plot {
+  position: relative;
+  display: block;
+  margin: 0 1.25rem 0 0.25rem;
+}
+.gantt-axis {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  border-bottom: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+}
+.gantt-tick {
+  position: absolute;
+  bottom: 0.2rem;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+}
+.gantt-tick:first-child {
+  transform: none;
+}
+.gantt-row {
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.gantt-row:last-child {
+  border-bottom: 0;
+}
+.gantt .gantt-resource {
+  margin: 0;
+  padding: 0.35rem 0 0.15rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+.gantt-resource span {
+  position: sticky;
+  left: 0;
+  padding: 0 0.6rem;
+}
+.gantt-grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-border);
+}
+.gantt-origin {
+  background: var(--color-border-strong);
+}
+.gantt-bar {
+  position: absolute;
+  top: 0.2rem;
+  bottom: 0.2rem;
+  box-sizing: border-box;
+  padding: 0 0.25rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 3px;
+  background-color: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+.gantt-started {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 4px,
+    var(--color-border-strong) 4px 5px
+  );
+}
+.gantt-chosen {
+  border-color: var(--color-primary-dark);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+.gantt-controls {
+  gap: 0.5rem 1rem;
+}
+.gantt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.8125rem;
+  list-style: none;
+}
+.gantt-legend li {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+.gantt-key {
+  width: 1.25rem;
+  height: 0.9rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 3px;
+  background-color: var(--color-accent-soft);
+}
+.gantt-key.gantt-chosen {
+  background-color: var(--color-primary);
+}
+.gantt-tip {
+  position: fixed;
+  z-index: 50;
+  max-width: 18rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  background: var(--color-surface-elevated);
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 6px));
+}
+@media (max-width: 40rem) {
+  .gantt {
+    --gantt-label: 7.5rem;
+  }
+}
+.comparison-result h3 {
+  margin-top: 1.75rem;
+}

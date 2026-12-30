@@ -24,6 +24,14 @@ export async function proposeSchedule(req, res, next, schedulePlanningService, p
   }
 }
 
+export async function compareSchedules(req, res, next, schedulePlanningService, params) {
+  try {
+    res.json(await schedulePlanningService.comparePlans(params));
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function listRuns(req, res, next, planningService, filters) {
   try {
     res.json(await planningService.listRuns(filters));
