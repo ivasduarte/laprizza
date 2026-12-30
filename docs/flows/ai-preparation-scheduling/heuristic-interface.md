@@ -11,7 +11,7 @@
 
 A heuristic only decides the order of the pizzas. The instance, the decoder, the objective and the ties are shared, so the heuristics and the exhaustive search are compared on the same rules.
 
-**Current state.** The interface is ready, but there is no heuristic yet (AI12.2 and AI12.3) and none can be requested by name (AI12.4). `POST /service/schedule` still accepts only `baseline` and `exhaustive`.
+**Current state.** The [Constructive Heuristic](./constructive-heuristic.md) (AI12.2) uses the interface. The insertion heuristic (AI12.3) does not exist yet, and none can be requested by name (AI12.4). `POST /service/schedule` still accepts only `baseline` and `exhaustive`.
 
 ## Components
 
