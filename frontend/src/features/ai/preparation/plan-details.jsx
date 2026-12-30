@@ -4,6 +4,7 @@ import { dash, useFormat } from '../shared/ai-format.js';
 import '../ai-page.css';
 import {
   activityRows,
+  candidateRows,
   objectiveRows,
   searchNotes,
   signedSeconds,
@@ -74,6 +75,20 @@ function PlanIdentity({ plan }) {
             {t(`ai.prep.details.${key}`, {
               evaluated: f.n(evaluated),
               total: f.n(total),
+            })}
+          </div>
+        ))}
+        {candidateRows(algorithm?.search).map((candidate) => (
+          <div
+            key={candidate.name}
+            data-testid={`plan-candidate-${candidate.name}`}
+          >
+            {t(`ai.prep.details.${candidate.won ? 'winner' : 'notChosen'}`, {
+              method: t(`ai.prep.algorithms.${candidate.name}`, {
+                defaultValue: candidate.name,
+              }),
+              waiting: seconds(candidate.totalWaitingSeconds),
+              gap: seconds(candidate.totalReadinessGapSeconds),
             })}
           </div>
         ))}

@@ -24,6 +24,16 @@ export const objectiveRows = (result) =>
   }));
 
 /**
+ * "Best of both" (AI12.13): the plan of each heuristic, with the one that was kept. Empty for the
+ * other methods.
+ */
+export const candidateRows = (search) =>
+  (search?.candidates ?? []).map((candidate) => ({
+    ...candidate,
+    won: candidate.name === search.winner,
+  }));
+
+/**
  * How the search of the method ended, as texts of `ai.prep.details` with their values. Only the
  * exhaustive search knows how many orders exist; baseline has no search.
  */
@@ -36,6 +46,7 @@ export function searchNotes(search) {
       : { key: 'evaluated', evaluated },
   ];
   if (status === 'local_optimum') notes.push({ key: 'localOptimum' });
+  if (search.tie) notes.push({ key: 'tie' });
   if (search.protectionFallback) notes.push({ key: 'protectionFallback' });
   return notes;
 }

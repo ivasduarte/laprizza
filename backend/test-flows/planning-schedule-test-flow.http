@@ -214,6 +214,23 @@ Content-Type: application/json
 ?? js response.parsedBody.algorithm.search.evaluated == 1
 ?? js response.parsedBody.diagnostics.warnings.some((w) => w.code === 'search_budget_exhausted') == true
 
+### 3.8 AI12 - Melhor das duas: o plano é o da heurística vencedora e nenhuma das duas é melhor (200 OK)
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "best-of-both", "parameters": { "timeLimitSeconds": 2 } }
+}
+?? status == 200
+?? js response.parsedBody.algorithm.name == best-of-both
+?? js response.parsedBody.algorithm.parameters.maxEvaluations == 20000
+?? js response.parsedBody.algorithm.search.candidates.map((c) => c.name).join() == constructive,insertion-local-search
+?? js response.parsedBody.algorithm.search.candidates.some((c) => c.name === response.parsedBody.algorithm.search.winner && c.totalWaitingSeconds === response.parsedBody.objective.totalWaitingSeconds && c.totalReadinessGapSeconds === response.parsedBody.objective.totalReadinessGapSeconds) == true
+?? js response.parsedBody.algorithm.search.candidates.every((c) => response.parsedBody.objective.totalWaitingSeconds <= c.totalWaitingSeconds) == true
+?? js (response.parsedBody.objective.totalWaitingSeconds <= constructive.objective.totalWaitingSeconds) == true
+?? js response.parsedBody.diagnostics.feasible == true
+
 ### ==========================================
 ### 4: VALIDAÇÕES E ACESSO
 ### ==========================================

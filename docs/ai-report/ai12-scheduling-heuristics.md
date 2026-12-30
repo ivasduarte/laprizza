@@ -7,6 +7,7 @@ This section is part of the consolidated AI technical report (AI11, part 3). It 
 | Shared interface | `schedule_heuristic.pl` | [Heuristic Interface](../flows/ai-preparation-scheduling/heuristic-interface.md) |
 | Constructive rule | `constructive.pl` | [Constructive Heuristic](../flows/ai-preparation-scheduling/constructive-heuristic.md) |
 | Insertion with local search | `insertion.pl` | [Insertion with Local Search](../flows/ai-preparation-scheduling/insertion-heuristic.md) |
+| Best of both | `best_of_both.pl` | [Best of Both Heuristics](../flows/ai-preparation-scheduling/best-of-both.md) |
 | Datasets | `benchmark/benchmark_datasets.pl`, `datasets.csv` | [Benchmark Datasets](../flows/ai-preparation-scheduling/benchmark-datasets.md) |
 | Quality | `benchmark/ai12_comparison.pl`, `comparison.md` | [Comparison with the Exhaustive Search](../flows/ai-preparation-scheduling/heuristic-comparison.md) |
 | Time and feasibility | `benchmark/ai12_scalability.pl`, `scalability.md` | [Scalability of the Heuristics](../flows/ai-preparation-scheduling/heuristic-scalability.md) |
@@ -87,6 +88,8 @@ The insertion misses the reference in three datasets: `ai10-n8` (+6 s), `small-n
 
 The difference is a **gap to best enumerated**, not an optimality gap. The enumeration finds the best sequence for the decoder, but the decoder never delays a pizza on purpose, so a better schedule can exist ([example](../flows/ai-preparation-scheduling/heuristic-comparison.md#gap-to-best-enumerated-not-optimality-gap)).
 
+The mode `best-of-both` runs the two heuristics and returns the better plan, with the name of the winner. In the 23 small datasets the insertion wins 20, the constructive rule 1 (`small-n9-s3`), and 2 are equal. In the 12 large ones the insertion always wins. The mode still equals the best enumerated in 20 of 23, because in `small-n9-s3` the constructive plan is not the best one either.
+
 ### 5.2 Time
 
 | Pizzas | Exhaustive (ms) | Constructive (ms) | Insertion (ms) | Insertion ended before the budget |
@@ -108,6 +111,7 @@ With large queues, the times varied at most 1.5% between repetitions of the inse
 | --------- | ------ | ------ |
 | Up to 8 pizzas | `exhaustive` | 0.3 s on this computer, and it gives the reference itself |
 | 9 pizzas or more | `insertion-local-search` | Close to the reference in the datasets that have one, and never worse than the acceptance order |
+| Any size, to be safe against the cases where the insertion is worse | `best-of-both` | Never worse than either heuristic with the same `maxEvaluations`, for less than 1 ms more |
 | Answer needed in about 1 ms | `constructive` | Compare it with the `baseline`, because it can be worse |
 
 These rules come from the datasets above. With more than 9 pizzas no result says how far the insertion is from the best sequence.

@@ -114,6 +114,9 @@ The Manager chooses the method and its budget before generating the plan. `ALGOR
 | `exhaustive` | Exhaustive search | Time limit, 1 to 30 s, default 10 |
 | `constructive` | Shortest tables first | None |
 | `insertion-local-search` | Insertion with local search | Time limit, 1 to 30 s, default 10; evaluation limit, 1 to 1,000,000, default 20,000 |
+| `best-of-both` | Best of both heuristics | The same, for the insertion |
+
+With `best-of-both`, the plan details show the heuristic that was chosen and the total waiting and readiness gap of each one ([Best of Both](../ai-preparation-scheduling/best-of-both.md)).
 
 ```plantuml
 @startuml

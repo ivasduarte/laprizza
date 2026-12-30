@@ -11,11 +11,13 @@
 :- use_module('../schedule_heuristic').
 :- use_module('../constructive').
 :- use_module('../insertion').
+:- use_module('../best_of_both').
 :- use_module('../exhaustive').
 :- use_module('../benchmark/benchmark_instances').
 
 heuristic(constructive).
 heuristic(insertion_local_search([max_evaluations(400)])).
+heuristic(best_of_both([max_evaluations(400)])).
 
 solve(Heuristic, Instance, Sequence, Schedule) :-
     heuristic_problem(Instance, none, Problem),

@@ -218,7 +218,7 @@ test(unknown_algorithm) :-
     body(B0), with_algorithm("simulated-annealing", _{}, B0, B),
     caught(B, invalid_algorithm(Ps)),
     assertion(Ps == [unknown_algorithm("simulated-annealing",
-                                  [baseline, exhaustive, constructive, 'insertion-local-search'])]).
+                                  [baseline, exhaustive, constructive, 'insertion-local-search', 'best-of-both'])]).
 
 % The name and the parameters are data: only the listed texts are accepted, whatever their type.
 test(request_text_is_never_a_goal_nor_an_internal_error) :-
@@ -389,7 +389,7 @@ test(consecutive_cookings_in_one_slot_do_not_stop_the_planning) :-
     execution("ord-0001-1-0", "IN_PROGRESS",
               _{ assembly: _{ employeeId: "emp-2", startedAt: S2, endedAt: E2 },
                  cooking: _{ ovenId: "oven-1", slot: 1, startedAt: C2, endedAt: null } }, B1, B),
-    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search"]),
+    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search", "best-of-both"]),
            ( with_algorithm(Name, _{}, B, BA), plan_schedule(BA, R),
              assertion(R.diagnostics.feasible == true),
              activity_of(R, 'ord-0001-0-0', A0), states_of(A0, States),
@@ -433,7 +433,7 @@ test(only_fixed_work_still_gives_a_plan) :-
     execution("ord-0002-0-0", "IN_PROGRESS",
               _{ assembly: _{ employeeId: "emp-1", startedAt: S, endedAt: E },
                  cooking: _{ ovenId: "oven-2", slot: 1, startedAt: C, endedAt: null } }, B2, B),
-    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search"]),
+    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search", "best-of-both"]),
            ( with_algorithm(Name, _{}, B, BA), plan_schedule(BA, R),
              assertion(R.dispatchSequence == ['ord-0002-0-0']),
              assertion(R.objective.totalWaitingSeconds == 110),     % ends at 0, confirmed -110
@@ -485,8 +485,20 @@ test(the_budget_reaches_the_search) :-
     heuristic_plan("baseline", _{}, Baseline),
     assertion(R.dispatchSequence == Baseline.dispatchSequence).
 
+test(best_of_both_records_which_method_won) :-
+    heuristic_plan("best-of-both", _{ maxEvaluations: 500 }, R),
+    P = R.algorithm.parameters, S = R.algorithm.search,
+    assertion(P.maxEvaluations-P.timeLimitSeconds == 500-10),
+    member(W, S.candidates), W.name == S.winner, !,
+    assertion(W.totalWaitingSeconds == R.objective.totalWaitingSeconds),
+    assertion(W.totalReadinessGapSeconds == R.objective.totalReadinessGapSeconds),
+    forall(member(Name, ["constructive", "insertion-local-search"]),
+           ( heuristic_plan(Name, _{}, One), member(C, S.candidates), atom_string(C.name, Name),
+             assertion(C.totalWaitingSeconds == One.objective.totalWaitingSeconds),
+             assertion(R.objective.totalWaitingSeconds =< One.objective.totalWaitingSeconds) )).
+
 test(every_algorithm_reports_its_runtime) :-
-    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search"]),
+    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search", "best-of-both"]),
            ( heuristic_plan(Name, _{}, R), Ms = R.algorithm.runtimeMs,
              assertion(( integer(Ms), Ms >= 0, Ms < 10000 )) )).
 
@@ -543,7 +555,7 @@ test(baseline_starts_from_the_previous_plan_order) :-
     assertion(sub_string(R.algorithm.restriction, _, _, _, "previous plan order")).
 
 test(protection_holds_for_every_algorithm_and_previous_order) :-
-    forall(( member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search"]),
+    forall(( member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search", "best-of-both"]),
              member(Prev, [["ord-0001-0-0", "ord-0001-1-0"], ["ord-0001-1-0", "ord-0001-0-0"],
                            ["ord-0002-0-0"], ["ord-0002-0-0", "ord-0001-0-0"]]),
              member(Off, [none, "emp-2", "oven-2"]) ),
@@ -730,7 +742,7 @@ test(exhaustive_blocks_as_little_work_as_possible) :-
     assertion(T.lastReadyOffset == 111).                       % released at 10, 41 + 60 s
 
 test(every_pizza_is_planned_or_blocked_exactly_once) :-
-    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search"]),
+    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search", "best-of-both"]),
            ( body(B0), ovens_stop(B0, B1), with_algorithm(Name, _{}, B1, B),
              plan_schedule(B, R),
              activity_ids(R, Planned), blocked_ids(R, Blocked),

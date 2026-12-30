@@ -24,7 +24,7 @@ export function scheduleAlgorithmSchema(timeLimitSeconds) {
           then: Joi.object({ timeLimitSeconds }).default({}),
         },
         {
-          is: ScheduleAlgorithm.INSERTION_LOCAL_SEARCH,
+          is: Joi.valid(ScheduleAlgorithm.INSERTION_LOCAL_SEARCH, ScheduleAlgorithm.BEST_OF_BOTH),
           then: Joi.object({
             timeLimitSeconds,
             maxEvaluations: Joi.number().integer().min(1).max(MAX_EVALUATIONS),
@@ -41,7 +41,7 @@ export const algorithmNameOpenApi = {
   type: 'string',
   enum: [...SCHEDULE_ALGORITHMS],
   description:
-    'baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.',
+    'baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan.',
 };
 
 /** @param {{type: 'number'|'integer', maximum: number}} timeLimit - As in the route. */
@@ -49,21 +49,23 @@ export const algorithmParametersOpenApi = ({ type, maximum }) => ({
   type: 'object',
   additionalProperties: false,
   description:
-    'baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end.',
+    'baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search and best-of-both accept timeLimitSeconds and maxEvaluations, and the insertion stops at the first one to end.',
   properties: {
     timeLimitSeconds: {
       type,
       minimum: 1,
       maximum,
       default: DEFAULT_TIME_LIMIT_SECONDS,
-      description: 'exhaustive and insertion-local-search: time budget of the search.',
+      description:
+        'exhaustive, insertion-local-search and best-of-both: time budget of the search.',
     },
     maxEvaluations: {
       type: 'integer',
       minimum: 1,
       maximum: MAX_EVALUATIONS,
       default: DEFAULT_MAX_EVALUATIONS,
-      description: 'insertion-local-search only: sequences evaluated at most.',
+      description:
+        'insertion-local-search and best-of-both: sequences evaluated at most by the insertion.',
     },
   },
 });

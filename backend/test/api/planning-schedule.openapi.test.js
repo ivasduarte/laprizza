@@ -23,13 +23,17 @@ test('AI07: the documented request matches the validated one', () => {
     'exhaustive',
     'constructive',
     'insertion-local-search',
+    'best-of-both',
   ]);
   const limit = algorithm.properties.parameters.properties.timeLimitSeconds;
   assert.equal(limit.minimum, 1);
   assert.equal(limit.maximum, 300);
   assert.equal(limit.default, 10);
   const evaluations = algorithm.properties.parameters.properties.maxEvaluations;
-  assert.deepEqual([evaluations.minimum, evaluations.maximum, evaluations.default], [1, 1_000_000, 20_000]);
+  assert.deepEqual(
+    [evaluations.minimum, evaluations.maximum, evaluations.default],
+    [1, 1_000_000, 20_000],
+  );
 });
 
 test('AI07: every answer of the route is documented', () => {

@@ -17,6 +17,29 @@ const SEARCH = {
     evaluated: 500,
     improvements: 3,
   },
+  'best-of-both': {
+    status: 'complete',
+    evaluated: 41,
+    improvements: 1,
+    winner: 'constructive',
+    tie: false,
+    candidates: [
+      {
+        name: 'constructive',
+        totalWaitingSeconds: 439,
+        totalReadinessGapSeconds: 52,
+        status: 'complete',
+        evaluated: 1,
+      },
+      {
+        name: 'insertion-local-search',
+        totalWaitingSeconds: 445,
+        totalReadinessGapSeconds: 30,
+        status: 'local_optimum',
+        evaluated: 40,
+      },
+    ],
+  },
 };
 
 /** The plan the back end stores for a request; `changes` replaces parts of the result. */
@@ -174,4 +197,34 @@ test('AI12: the constructive method has no budget and an infeasible plan is mark
   await expect(page.getByText('The plan is not feasible:')).toBeVisible();
   await expect(page.getByText('Not feasible', { exact: true })).toBeVisible();
   await expect(page.getByTestId('plan-totalWaitingSeconds')).toContainText('—');
+});
+
+test('AI12: best of both shows which heuristic won and the values of each one', async ({
+  page,
+}) => {
+  const sent = await openTab(page);
+  await page.getByLabel('Method').selectOption('best-of-both');
+  await expect(
+    page.getByText('keeps the better plan and says which one won')
+  ).toBeVisible();
+  await page.getByLabel('Evaluation limit').fill('500');
+  await generate(page);
+
+  await expect(page.getByTestId('plan-candidate-constructive')).toHaveText(
+    'Chosen: Shortest tables first (waiting 439 s, gap 52 s)'
+  );
+  await expect(
+    page.getByTestId('plan-candidate-insertion-local-search')
+  ).toHaveText(
+    'Not chosen: Insertion with local search (waiting 445 s, gap 30 s)'
+  );
+  await expect(page.getByTestId('plan-details')).toContainText(
+    'Best of both heuristics'
+  );
+  expect(sent.map(({ algorithm }) => algorithm)).toEqual([
+    {
+      name: 'best-of-both',
+      parameters: { timeLimitSeconds: 10, maxEvaluations: 500 },
+    },
+  ]);
 });

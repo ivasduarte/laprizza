@@ -7,17 +7,17 @@
  */
 
 /**
- * baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end.
+ * baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search and best-of-both accept timeLimitSeconds and maxEvaluations, and the insertion stops at the first one to end.
  */
 export type PostPreparationPlansBodyAlgorithmParameters = {
   /**
-     * exhaustive and insertion-local-search: time budget of the search.
+     * exhaustive, insertion-local-search and best-of-both: time budget of the search.
      * @minimum 1
      * @maximum 30
      */
   timeLimitSeconds?: number;
   /**
-     * insertion-local-search only: sequences evaluated at most.
+     * insertion-local-search and best-of-both: sequences evaluated at most by the insertion.
      * @minimum 1
      * @maximum 1000000
      */

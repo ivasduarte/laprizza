@@ -44,3 +44,22 @@ Written by `swipl benchmark/ai12_benchmark.pl` from `comparison.csv` and `scalab
 | 200 | Acceptance order | 3 | 3 | - | - | 0.00 | 0.589 |
 | 200 | Constructive | 3 | 3 | - | - | 58.97 | 0.755 |
 | 200 | Insertion with local search | 3 | 3 | - | - | -4.32 | 2588.205 |
+
+## Best of both (AI12.13)
+
+Which heuristic gives the better plan in each dataset, by total waiting and then readiness gap. It comes from the results above; the time is the sum of the two.
+
+| Pizzas | Datasets | Insertion wins | Constructive wins | Equal |
+|--:|--:|--:|--:|--:|
+| 4 | 4 | 2 | 0 | 2 |
+| 5 | 4 | 4 | 0 | 0 |
+| 6 | 4 | 4 | 0 | 0 |
+| 7 | 4 | 4 | 0 | 0 |
+| 8 | 4 | 4 | 0 | 0 |
+| 9 | 3 | 2 | 1 | 0 |
+| 20 | 3 | 3 | 0 | 0 |
+| 50 | 3 | 3 | 0 | 0 |
+| 100 | 3 | 3 | 0 | 0 |
+| 200 | 3 | 3 | 0 | 0 |
+
+In `small-n9-s3` the constructive rule wins: 1020 s of waiting and 89 s of readiness gap, against 1026 s and 184 s of the insertion.

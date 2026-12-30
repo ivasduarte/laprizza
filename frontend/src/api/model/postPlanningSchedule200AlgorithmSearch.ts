@@ -5,17 +5,25 @@
  * Current API version. Application version 0.1.0.
  * OpenAPI spec version: 2.0.0
  */
+import type { PostPlanningSchedule200AlgorithmSearchCandidatesItem } from './postPlanningSchedule200AlgorithmSearchCandidatesItem';
 import type { PostPlanningSchedule200AlgorithmSearchStatus } from './postPlanningSchedule200AlgorithmSearchStatus';
+import type { PostPlanningSchedule200AlgorithmSearchWinner } from './postPlanningSchedule200AlgorithmSearchWinner';
 
 /**
- * How the search ended; not present for baseline. exhaustive: complete or timed_out. constructive: complete. insertion-local-search: local_optimum or budget_exhausted.
+ * How the search ended; not present for baseline. exhaustive: complete or timed_out. constructive: complete. insertion-local-search: local_optimum or budget_exhausted. best-of-both: complete or budget_exhausted.
  */
 export type PostPlanningSchedule200AlgorithmSearch = {
   status?: PostPlanningSchedule200AlgorithmSearchStatus;
-  /** insertion-local-search only: replacements made by the local search. */
+  /** insertion-local-search and best-of-both: replacements made by the local search. */
   improvements?: number;
   /** Heuristics only, when true: the sequence found delayed an accepted order, so the stable sequence was used. */
   protectionFallback?: boolean;
+  /** best-of-both only: the heuristic whose plan was kept. */
+  winner?: PostPlanningSchedule200AlgorithmSearchWinner;
+  /** best-of-both only: true when both have the same totals; the constructive plan is kept. */
+  tie?: boolean;
+  /** best-of-both only: the plan of each heuristic, in the order they run. */
+  candidates?: PostPlanningSchedule200AlgorithmSearchCandidatesItem[];
   /** exhaustive only. */
   theoreticalPermutations?: number;
   evaluated?: number;

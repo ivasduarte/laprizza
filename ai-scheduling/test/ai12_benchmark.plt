@@ -9,6 +9,9 @@
 :- use_module(library(readutil)).
 :- use_module('../benchmark/ai12_benchmark').
 :- use_module('../benchmark/benchmark_summary').
+:- use_module('../benchmark/benchmark_datasets').
+:- use_module('../schedule_heuristic').
+:- use_module('../best_of_both').
 
 same_lines(File, Text) :-
     read_file_to_string(File, Committed, [encoding(utf8)]),
@@ -35,7 +38,7 @@ silently(Goal) :- with_output_to(string(_), Goal).
 test(committed_summary_belongs_to_the_committed_results) :-
     summary_rows(benchmark, Rows),
     summary_csv(Rows, Csv), same_lines('benchmark/summary.csv', Csv),
-    summary_md(Rows, Md), same_lines('benchmark/summary.md', Md).
+    winners(benchmark, Winners), summary_md(Rows, Winners, Md), same_lines('benchmark/summary.md', Md).
 
 % Two datasets of 4 pizzas and one of 20, with values that are easy to check by hand.
 test(values_calculated_by_hand) :-
@@ -59,6 +62,15 @@ test(values_calculated_by_hand) :-
                          "4,constructive,2,2,1,0.00,-25.00,0.200",
                          "20,acceptance-order,1,1,,,0.00,1.000",
                          "20,constructive,1,0,,,-25.00,2.000", "" ]).
+
+% The winners read from the results are the ones that the method finds when it runs.
+test(winners_are_the_ones_of_the_method) :-
+    winners(benchmark, Winners), length(Winners, Count), assertion(Count == 35),
+    forall(( member(winner(Id, N, Winner, _, _), Winners), N =< 20 ),
+           ( benchmark_dataset(Id, Instance), heuristic_problem(Instance, none, Problem),
+             run_heuristic(best_of_both([]), Problem, solution(_, _, S)),
+             ( S.tie == true -> Got = tie ; S.winner == constructive -> Got = constructive ; Got = insertion ),
+             assertion(Id-Got == Id-Winner) )).
 
 :- end_tests(benchmark_summary).
 

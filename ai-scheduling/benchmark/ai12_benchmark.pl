@@ -107,7 +107,8 @@ experiment(Script, Options, Work, Name) :-
 % reports(+CsvDir, +Out, +Images): the summary and the plots, from the CSV files.
 reports(CsvDir, Out, Images) :-
     format("~n== Summary and plots~n"),
-    summary_rows(CsvDir, Rows), summary_csv(Rows, Csv), summary_md(Rows, Md),
+    summary_rows(CsvDir, Rows), winners(CsvDir, Winners),
+    summary_csv(Rows, Csv), summary_md(Rows, Winners, Md),
     directory_file_path(Out, summary, Base),
     write_result(Base, '.csv', Csv), write_result(Base, '.md', Md),
     write_plots(CsvDir, Images).

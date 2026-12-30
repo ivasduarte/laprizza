@@ -605,6 +605,7 @@ test('AI12: a plan can be generated with each heuristic', async (t) => {
   const algorithms = [
     { name: 'constructive', parameters: {} },
     { name: 'insertion-local-search', parameters: { maxEvaluations: 500, timeLimitSeconds: 30 } },
+    { name: 'best-of-both', parameters: { maxEvaluations: 500, timeLimitSeconds: 30 } },
   ];
 
   for (const algorithm of algorithms) {

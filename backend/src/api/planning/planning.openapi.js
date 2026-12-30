@@ -341,7 +341,7 @@ const schedulePlanSchema = {
         search: {
           type: 'object',
           description:
-            'How the search ended; not present for baseline. exhaustive: complete or timed_out. constructive: complete. insertion-local-search: local_optimum or budget_exhausted.',
+            'How the search ended; not present for baseline. exhaustive: complete or timed_out. constructive: complete. insertion-local-search: local_optimum or budget_exhausted. best-of-both: complete or budget_exhausted.',
           properties: {
             status: {
               type: 'string',
@@ -349,12 +349,41 @@ const schedulePlanSchema = {
             },
             improvements: {
               type: 'integer',
-              description: 'insertion-local-search only: replacements made by the local search.',
+              description:
+                'insertion-local-search and best-of-both: replacements made by the local search.',
             },
             protectionFallback: {
               type: 'boolean',
               description:
                 'Heuristics only, when true: the sequence found delayed an accepted order, so the stable sequence was used.',
+            },
+            winner: {
+              type: 'string',
+              enum: ['constructive', 'insertion-local-search'],
+              description: 'best-of-both only: the heuristic whose plan was kept.',
+            },
+            tie: {
+              type: 'boolean',
+              description:
+                'best-of-both only: true when both have the same totals; the constructive plan is kept.',
+            },
+            candidates: {
+              type: 'array',
+              description: 'best-of-both only: the plan of each heuristic, in the order they run.',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string', enum: ['constructive', 'insertion-local-search'] },
+                  totalWaitingSeconds: { type: 'integer', nullable: true },
+                  totalReadinessGapSeconds: { type: 'integer', nullable: true },
+                  status: {
+                    type: 'string',
+                    enum: ['complete', 'local_optimum', 'budget_exhausted'],
+                  },
+                  evaluated: { type: 'integer' },
+                  protectionFallback: { type: 'boolean' },
+                },
+              },
             },
             theoreticalPermutations: { type: 'integer', description: 'exhaustive only.' },
             evaluated: { type: 'integer' },
@@ -678,6 +707,14 @@ export const planningPaths = {
                   },
                 },
               },
+              bestOfBoth: {
+                value: {
+                  algorithm: {
+                    name: 'best-of-both',
+                    parameters: { maxEvaluations: 20000, timeLimitSeconds: 10 },
+                  },
+                },
+              },
             },
           },
         },
@@ -705,7 +742,7 @@ export const planningPaths = {
                     field: 'algorithm.name',
                     type: 'any.only',
                     message:
-                      '"algorithm.name" must be one of [baseline, exhaustive, constructive, insertion-local-search]',
+                      '"algorithm.name" must be one of [baseline, exhaustive, constructive, insertion-local-search, best-of-both]',
                   },
                 ]),
               },

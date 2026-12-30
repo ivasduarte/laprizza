@@ -28,7 +28,7 @@
 # @name loginManager
 {{
   const { randomUUID } = require('crypto');
-  for (const key of ['orderKeyA', 'orderKeyB', 'orderKeyC', 'oldPlanKey', 'planKey', 'constructiveKey', 'insertionKey']) {
+  for (const key of ['orderKeyA', 'orderKeyB', 'orderKeyC', 'oldPlanKey', 'planKey', 'constructiveKey', 'insertionKey', 'bestKey']) {
     exports[key] = randomUUID();
   }
 }}
@@ -412,6 +412,18 @@ Authorization: Bearer {{managerToken}}
 ?? js response.parsedBody.inputVersions.kitchenConfigurationId === kitchenId == true
 ?? js response.parsedBody.result.dispatchSequence.every((id) => response.parsedBody.input.snapshot.queue.pizzas.some((p) => p.id === id)) == true
 ?? js response.parsedBody.result.activities.every((a) => a.cooking.startOffset >= a.assembly.endOffset) == true
+
+### 4.10 AI12 - Gerar um plano com a melhor das duas: o plano guardado diz qual ganhou (201 Created)
+POST {{baseUrl}}/preparation-plans
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+Idempotency-Key: {{bestKey}}
+
+{ "algorithm": { "name": "best-of-both", "parameters": { "maxEvaluations": 500 } } }
+?? status == 201
+?? js response.parsedBody.algorithm.name == best-of-both
+?? js ['constructive', 'insertion-local-search'].includes(response.parsedBody.result.algorithm.search.winner) == true
+?? js response.parsedBody.result.algorithm.search.candidates.length == 2
 
 ### ==========================================
 ### 5: PIZZA ESPECIAL (simulação)

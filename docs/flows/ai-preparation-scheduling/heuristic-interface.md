@@ -11,9 +11,11 @@
 
 A heuristic only decides the order of the pizzas. The instance, the decoder, the objective and the ties are shared, so the heuristics and the exhaustive search are compared on the same rules.
 
-**Current state.** The [Constructive Heuristic](./constructive-heuristic.md) (AI12.2) and the [Insertion with Local Search](./insertion-heuristic.md) (AI12.3) use the interface. Both can be requested by name (AI12.4) in `POST /service/schedule` and in the routes of the back end that calculate a plan. The Manager chooses them in the page that generates a plan (AI12.5, [Choice of the method](../planning-viewer-integration/README.md#choice-of-the-method-ai12)).
+**Current state.** The [Constructive Heuristic](./constructive-heuristic.md) (AI12.2) and the [Insertion with Local Search](./insertion-heuristic.md) (AI12.3) use the interface, and [Best of Both](./best-of-both.md) (AI12.13) runs the two through it. All can be requested by name (AI12.4) in `POST /service/schedule` and in the routes of the back end that calculate a plan. The Manager chooses them in the page that generates a plan (AI12.5, [Choice of the method](../planning-viewer-integration/README.md#choice-of-the-method-ai12)).
 
 ## Components
+
+The diagram leaves out Best of Both, drawn in [its own document](./best-of-both.md#components).
 
 ```plantuml
 @startuml
@@ -152,6 +154,7 @@ plan --> caller : Result (contract 1.1)
 | ---------------- | ---------------------- | ------- |
 | `constructive` | None | `constructive` |
 | `insertion-local-search` | `maxEvaluations`: integer from 1 to 1,000,000, default 20,000. `timeLimitSeconds`: from 1 to 300, default 10 | `insertion_local_search([max_evaluations(M), time_limit(L)])` |
+| `best-of-both` | The same as `insertion-local-search` | `best_of_both([max_evaluations(M), time_limit(L)])` |
 
 - **Two budgets.** The first one to end stops the search. The time limit keeps the answer inside the timeout of the back end. With the evaluations alone, the result is reproducible; when the time ends first, it depends on the speed of the machine.
 - **Two validations.** The back end rejects the request before reading any data (`scheduleAlgorithmSchema`), and the AI Scheduling Module validates it again. The plans that are saved (`POST /preparation-plans` and the amendments) accept at most 30 s, the time reserved for the calculation.

@@ -83,7 +83,7 @@ iComparison -- comparison : command line
 command --( iScalability
 iScalability -- scalability : command line
 command --( iSummary
-iSummary -- summary : summary_rows,\nsummary_csv,\nsummary_md
+iSummary -- summary : summary_rows,\nwinners, summary_csv,\nsummary_md
 command --( iPlots
 iPlots -- plots : write_plots
 command --( iDatasets
@@ -99,7 +99,7 @@ The diagram leaves out `benchmark_run.pl`, which writes the files.
 | ---- | ------- |
 | `comparison.md`, `comparison.csv`, `comparison-tables.csv` | Quality by method, dataset and table |
 | `scalability.md`, `scalability.csv` | Time and feasibility |
-| `summary.md`, `summary.csv` | One row per number of pizzas and method: feasible schedules, datasets equal to the best enumerated, waiting against the best and against the acceptance order, median time |
+| `summary.md`, `summary.csv` | One row per number of pizzas and method: feasible schedules, datasets equal to the best enumerated, waiting against the best and against the acceptance order, median time. `summary.md` also counts which heuristic wins ([Best of Both](./best-of-both.md#which-heuristic-wins)) |
 | `ai12-quality.svg`, `ai12-time.svg` | Plots |
 
 The summary compares every size with the acceptance order, because above 9 pizzas there is no best enumerated sequence. It is calculated only from the CSV files.

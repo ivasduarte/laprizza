@@ -57,7 +57,7 @@ test(the_example_of_the_contract) :-
     shared_example(Doc), violations(Doc, Vs), assertion(Vs == []).
 
 test(the_plan_of_each_algorithm, [forall(member(Name, ["baseline", "exhaustive", "constructive",
-                                                       "insertion-local-search"])), nondet]) :-
+                                                       "insertion-local-search", "best-of-both"])), nondet]) :-
     shared_example(Doc), Body = Doc.put(request/algorithm, _{ name: Name, parameters: _{} }),
     plan_schedule(Body, R), validate_schedule(Body, R, Vs), assertion(Vs == []).
 
@@ -66,7 +66,7 @@ test(the_plan_of_each_algorithm, [forall(member(Name, ["baseline", "exhaustive",
 test(a_started_assembly_with_the_cooking_to_plan,
      [forall(( member(Start-End-Expected, [ "09:59:20.400"-"10:00:12.300"-(-40-13),
                                             "09:59:20.400"-null-(-40-16), "09:57:00.000"-null-(-180-0) ]),
-               member(Name, ["baseline", "constructive", "insertion-local-search"]) )), nondet]) :-
+               member(Name, ["baseline", "constructive", "insertion-local-search", "best-of-both"]) )), nondet]) :-
     shared_example(Doc),
     maplist([T, Text]>>( T == null -> Text = null ; format(string(Text), "2026-12-10T~sZ", [T]) ),
             [Start, End], [StartedAt, EndedAt]),
@@ -267,6 +267,7 @@ dataset_body(Id, _{ request: _{ planOrigin: "2026-12-10T10:00:00+00:00" },
 dataset_algorithm(_, "baseline", _{}).
 dataset_algorithm(_, "constructive", _{}).
 dataset_algorithm(_, "insertion-local-search", _{ maxEvaluations: 300, timeLimitSeconds: 60 }).
+dataset_algorithm(_, "best-of-both", _{ maxEvaluations: 300, timeLimitSeconds: 60 }).
 dataset_algorithm(N, "exhaustive", _{ timeLimitSeconds: 60 }) :- N =< 6.
 
 :- begin_tests(validator_datasets).

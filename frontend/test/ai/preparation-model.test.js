@@ -45,7 +45,7 @@ describe('preparation plan form (WEB11)', () => {
     });
   });
 
-  it('AI12: offers the two heuristics, with a budget only for the insertion', () => {
+  it('AI12: offers the heuristics, with a budget only for the ones with insertion', () => {
     const algorithmFor = (overrides) =>
       toGenerationRequest(values(overrides)).algorithm;
     assert.deepEqual(algorithmFor({ algorithm: 'constructive' }), {
@@ -56,6 +56,13 @@ describe('preparation plan form (WEB11)', () => {
       name: 'insertion-local-search',
       parameters: { timeLimitSeconds: 10, maxEvaluations: 20_000 },
     });
+    assert.deepEqual(
+      algorithmFor({ algorithm: 'best-of-both', maxEvaluations: '500' }),
+      {
+        name: 'best-of-both',
+        parameters: { timeLimitSeconds: 10, maxEvaluations: 500 },
+      }
+    );
   });
 
   it('AI12: checks the evaluation limit only for the insertion', () => {
@@ -68,6 +75,9 @@ describe('preparation plan form (WEB11)', () => {
       maxEvaluations: { type: 'number.max', limit: 1_000_000 },
     });
     assert.deepEqual(errorOf('insertion-local-search', '1000000'), {});
+    assert.deepEqual(errorOf('best-of-both', '0'), {
+      maxEvaluations: { type: 'number.min', limit: 1 },
+    });
     assert.deepEqual(errorOf('constructive', '0'), {});
   });
 
@@ -141,7 +151,9 @@ describe('failed generation (WEB11)', () => {
   const stateOf = (...args) => classifyGenerationError(apiError(...args)).state;
 
   it('explains when there is nothing to plan, with the orders left out', () => {
-    const leftOut = [{ groupId: 'g1', reason: 'size_without_preparation_rule' }];
+    const leftOut = [
+      { groupId: 'g1', reason: 'size_without_preparation_rule' },
+    ];
     const failure = classifyGenerationError(
       apiError(409, 'NO_PLANNABLE_PIZZAS', { leftOut, warnings: [] })
     );

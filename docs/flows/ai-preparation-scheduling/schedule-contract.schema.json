@@ -42,7 +42,8 @@
             "baseline",
             "exhaustive",
             "constructive",
-            "insertion-local-search"
+            "insertion-local-search",
+            "best-of-both"
           ]
         },
         "parameters": {

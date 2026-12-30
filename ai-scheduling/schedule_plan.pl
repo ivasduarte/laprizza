@@ -53,6 +53,7 @@
 :- use_module(schedule_heuristic).
 :- use_module(constructive).
 :- use_module(insertion).
+:- use_module(best_of_both).
 :- use_module(exhaustive).
 
 :- meta_predicate plan_with_heuristic(+, +, 3, -).
@@ -144,6 +145,7 @@ known_algorithm("baseline", baseline).
 known_algorithm("exhaustive", exhaustive).
 known_algorithm("constructive", constructive).
 known_algorithm("insertion-local-search", insertion_local_search).
+known_algorithm("best-of-both", best_of_both).
 
 % algorithm_request(+Body, -Algorithm, -Parameters)
 %   Algorithm = baseline | exhaustive | heuristic(Name, Restriction, Closure)
@@ -174,6 +176,10 @@ algorithm_term(insertion_local_search, Name, Parameters,
                heuristic(Name, "best insertion, then swaps and moves, decoded with the shared best-fit decoder; a local optimum or the best sequence within the budget, not the best of all sequences",
                          insertion_local_search([ max_evaluations(Parameters.maxEvaluations),
                                                   time_limit(Parameters.timeLimitSeconds) ]))).
+algorithm_term(best_of_both, Name, Parameters,
+               heuristic(Name, "constructive and insertion-local-search, the better of the two plans; not the best of all sequences",
+                         best_of_both([ max_evaluations(Parameters.maxEvaluations),
+                                        time_limit(Parameters.timeLimitSeconds) ]))).
 
 % algorithm_parameters(+Known, +Dict, -Effective): effective values, defaults applied. Every
 % problem is reported together.
@@ -195,6 +201,8 @@ algorithm_parameter(insertion_local_search, timeLimitSeconds, number, Default, M
     default_time_limit(Default), max_time_limit(Max).
 algorithm_parameter(insertion_local_search, maxEvaluations, integer, Default, Max) :-
     default_max_evaluations(Default), max_evaluations_limit(Max).
+algorithm_parameter(best_of_both, Key, Type, Default, Max) :-       % the budget of the insertion
+    algorithm_parameter(insertion_local_search, Key, Type, Default, Max).
 
 parameter_value(Known, Given, Key, Key-Value, Problems) :-
     algorithm_parameter(Known, Key, Type, Default, Max),

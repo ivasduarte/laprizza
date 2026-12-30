@@ -114,7 +114,7 @@ test(exhaustive_is_selectable_over_http) :-
 
 test(heuristics_are_selectable_over_http) :-
     service_key(K), valid_body(B0),
-    forall(member(Name, ["constructive", "insertion-local-search"]),
+    forall(member(Name, ["constructive", "insertion-local-search", "best-of-both"]),
            ( B = B0.put(request/algorithm, _{ name: Name, parameters: _{} }),
              post_schedule(post, key(K), B, 200, R),
              get_dict(algorithm, R, A), get_dict(name, A, Got), assertion(Got == Name),

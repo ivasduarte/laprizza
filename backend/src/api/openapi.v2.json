@@ -6199,28 +6199,29 @@
                           "baseline",
                           "exhaustive",
                           "constructive",
-                          "insertion-local-search"
+                          "insertion-local-search",
+                          "best-of-both"
                         ],
-                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget."
+                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan."
                       },
                       "parameters": {
                         "type": "object",
                         "additionalProperties": false,
-                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end.",
+                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search and best-of-both accept timeLimitSeconds and maxEvaluations, and the insertion stops at the first one to end.",
                         "properties": {
                           "timeLimitSeconds": {
                             "type": "number",
                             "minimum": 1,
                             "maximum": 300,
                             "default": 10,
-                            "description": "exhaustive and insertion-local-search: time budget of the search."
+                            "description": "exhaustive, insertion-local-search and best-of-both: time budget of the search."
                           },
                           "maxEvaluations": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 1000000,
                             "default": 20000,
-                            "description": "insertion-local-search only: sequences evaluated at most."
+                            "description": "insertion-local-search and best-of-both: sequences evaluated at most by the insertion."
                           }
                         }
                       }
@@ -6257,6 +6258,17 @@
                   "value": {
                     "algorithm": {
                       "name": "insertion-local-search",
+                      "parameters": {
+                        "maxEvaluations": 20000,
+                        "timeLimitSeconds": 10
+                      }
+                    }
+                  }
+                },
+                "bestOfBoth": {
+                  "value": {
+                    "algorithm": {
+                      "name": "best-of-both",
                       "parameters": {
                         "maxEvaluations": 20000,
                         "timeLimitSeconds": 10
@@ -6342,9 +6354,10 @@
                             "baseline",
                             "exhaustive",
                             "constructive",
-                            "insertion-local-search"
+                            "insertion-local-search",
+                            "best-of-both"
                           ],
-                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget."
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan."
                         },
                         "parameters": {
                           "type": "object",
@@ -6361,7 +6374,7 @@
                         },
                         "search": {
                           "type": "object",
-                          "description": "How the search ended; not present for baseline. exhaustive: complete or timed_out. constructive: complete. insertion-local-search: local_optimum or budget_exhausted.",
+                          "description": "How the search ended; not present for baseline. exhaustive: complete or timed_out. constructive: complete. insertion-local-search: local_optimum or budget_exhausted. best-of-both: complete or budget_exhausted.",
                           "properties": {
                             "status": {
                               "type": "string",
@@ -6374,11 +6387,61 @@
                             },
                             "improvements": {
                               "type": "integer",
-                              "description": "insertion-local-search only: replacements made by the local search."
+                              "description": "insertion-local-search and best-of-both: replacements made by the local search."
                             },
                             "protectionFallback": {
                               "type": "boolean",
                               "description": "Heuristics only, when true: the sequence found delayed an accepted order, so the stable sequence was used."
+                            },
+                            "winner": {
+                              "type": "string",
+                              "enum": [
+                                "constructive",
+                                "insertion-local-search"
+                              ],
+                              "description": "best-of-both only: the heuristic whose plan was kept."
+                            },
+                            "tie": {
+                              "type": "boolean",
+                              "description": "best-of-both only: true when both have the same totals; the constructive plan is kept."
+                            },
+                            "candidates": {
+                              "type": "array",
+                              "description": "best-of-both only: the plan of each heuristic, in the order they run.",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string",
+                                    "enum": [
+                                      "constructive",
+                                      "insertion-local-search"
+                                    ]
+                                  },
+                                  "totalWaitingSeconds": {
+                                    "type": "integer",
+                                    "nullable": true
+                                  },
+                                  "totalReadinessGapSeconds": {
+                                    "type": "integer",
+                                    "nullable": true
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "complete",
+                                      "local_optimum",
+                                      "budget_exhausted"
+                                    ]
+                                  },
+                                  "evaluated": {
+                                    "type": "integer"
+                                  },
+                                  "protectionFallback": {
+                                    "type": "boolean"
+                                  }
+                                }
+                              }
                             },
                             "theoreticalPermutations": {
                               "type": "integer",
@@ -6771,7 +6834,7 @@
                           {
                             "field": "algorithm.name",
                             "type": "any.only",
-                            "message": "\"algorithm.name\" must be one of [baseline, exhaustive, constructive, insertion-local-search]"
+                            "message": "\"algorithm.name\" must be one of [baseline, exhaustive, constructive, insertion-local-search, best-of-both]"
                           }
                         ]
                       }
@@ -11052,9 +11115,10 @@
                               "baseline",
                               "exhaustive",
                               "constructive",
-                              "insertion-local-search"
+                              "insertion-local-search",
+                              "best-of-both"
                             ],
-                            "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
+                            "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan.",
                             "example": "baseline"
                           },
                           "parameters": {
@@ -11218,28 +11282,29 @@
                           "baseline",
                           "exhaustive",
                           "constructive",
-                          "insertion-local-search"
+                          "insertion-local-search",
+                          "best-of-both"
                         ],
-                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget."
+                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan."
                       },
                       "parameters": {
                         "type": "object",
                         "additionalProperties": false,
-                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end.",
+                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search and best-of-both accept timeLimitSeconds and maxEvaluations, and the insertion stops at the first one to end.",
                         "properties": {
                           "timeLimitSeconds": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 30,
                             "default": 10,
-                            "description": "exhaustive and insertion-local-search: time budget of the search."
+                            "description": "exhaustive, insertion-local-search and best-of-both: time budget of the search."
                           },
                           "maxEvaluations": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 1000000,
                             "default": 20000,
-                            "description": "insertion-local-search only: sequences evaluated at most."
+                            "description": "insertion-local-search and best-of-both: sequences evaluated at most by the insertion."
                           }
                         }
                       }
@@ -11344,9 +11409,10 @@
                             "baseline",
                             "exhaustive",
                             "constructive",
-                            "insertion-local-search"
+                            "insertion-local-search",
+                            "best-of-both"
                           ],
-                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan.",
                           "example": "baseline"
                         },
                         "parameters": {
@@ -11519,9 +11585,10 @@
                             "baseline",
                             "exhaustive",
                             "constructive",
-                            "insertion-local-search"
+                            "insertion-local-search",
+                            "best-of-both"
                           ],
-                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan.",
                           "example": "baseline"
                         },
                         "parameters": {
@@ -12212,28 +12279,29 @@
                           "baseline",
                           "exhaustive",
                           "constructive",
-                          "insertion-local-search"
+                          "insertion-local-search",
+                          "best-of-both"
                         ],
-                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget."
+                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan."
                       },
                       "parameters": {
                         "type": "object",
                         "additionalProperties": false,
-                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end.",
+                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search and best-of-both accept timeLimitSeconds and maxEvaluations, and the insertion stops at the first one to end.",
                         "properties": {
                           "timeLimitSeconds": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 30,
                             "default": 10,
-                            "description": "exhaustive and insertion-local-search: time budget of the search."
+                            "description": "exhaustive, insertion-local-search and best-of-both: time budget of the search."
                           },
                           "maxEvaluations": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 1000000,
                             "default": 20000,
-                            "description": "insertion-local-search only: sequences evaluated at most."
+                            "description": "insertion-local-search and best-of-both: sequences evaluated at most by the insertion."
                           }
                         }
                       }
@@ -12621,9 +12689,10 @@
                             "baseline",
                             "exhaustive",
                             "constructive",
-                            "insertion-local-search"
+                            "insertion-local-search",
+                            "best-of-both"
                           ],
-                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan.",
                           "example": "baseline"
                         },
                         "parameters": {
@@ -12876,9 +12945,10 @@
                             "baseline",
                             "exhaustive",
                             "constructive",
-                            "insertion-local-search"
+                            "insertion-local-search",
+                            "best-of-both"
                           ],
-                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan.",
                           "example": "baseline"
                         },
                         "parameters": {
@@ -13239,9 +13309,10 @@
                             "baseline",
                             "exhaustive",
                             "constructive",
-                            "insertion-local-search"
+                            "insertion-local-search",
+                            "best-of-both"
                           ],
-                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan.",
                           "example": "baseline"
                         },
                         "parameters": {
@@ -14380,28 +14451,29 @@
                           "baseline",
                           "exhaustive",
                           "constructive",
-                          "insertion-local-search"
+                          "insertion-local-search",
+                          "best-of-both"
                         ],
-                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget."
+                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. best-of-both: runs constructive and insertion-local-search and keeps the better plan."
                       },
                       "parameters": {
                         "type": "object",
                         "additionalProperties": false,
-                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end.",
+                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search and best-of-both accept timeLimitSeconds and maxEvaluations, and the insertion stops at the first one to end.",
                         "properties": {
                           "timeLimitSeconds": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 30,
                             "default": 10,
-                            "description": "exhaustive and insertion-local-search: time budget of the search."
+                            "description": "exhaustive, insertion-local-search and best-of-both: time budget of the search."
                           },
                           "maxEvaluations": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 1000000,
                             "default": 20000,
-                            "description": "insertion-local-search only: sequences evaluated at most."
+                            "description": "insertion-local-search and best-of-both: sequences evaluated at most by the insertion."
                           }
                         }
                       }

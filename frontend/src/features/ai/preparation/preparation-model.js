@@ -19,6 +19,15 @@ const TIME_LIMIT = Object.freeze({
   max: 30,
   defaultValue: 10,
 });
+const INSERTION_BUDGET = Object.freeze([
+  TIME_LIMIT,
+  Object.freeze({
+    name: 'maxEvaluations',
+    min: 1,
+    max: 1_000_000,
+    defaultValue: 20_000,
+  }),
+]);
 export const ALGORITHMS = Object.freeze([
   Object.freeze({ name: 'baseline', parameters: Object.freeze([]) }),
   Object.freeze({
@@ -28,16 +37,9 @@ export const ALGORITHMS = Object.freeze([
   Object.freeze({ name: 'constructive', parameters: Object.freeze([]) }),
   Object.freeze({
     name: 'insertion-local-search',
-    parameters: Object.freeze([
-      TIME_LIMIT,
-      Object.freeze({
-        name: 'maxEvaluations',
-        min: 1,
-        max: 1_000_000,
-        defaultValue: 20_000,
-      }),
-    ]),
+    parameters: INSERTION_BUDGET,
   }),
+  Object.freeze({ name: 'best-of-both', parameters: INSERTION_BUDGET }),
 ]);
 export const algorithmOf = (name) =>
   ALGORITHMS.find((algorithm) => algorithm.name === name) ?? null;

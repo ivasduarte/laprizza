@@ -27,7 +27,7 @@ This is the scheduling calculation itself, as seen by its only caller, the back 
    - applies the availability overrides to the employees and ovens (see the [README](./README.md#resource-availability));
    - sorts the pizzas by `acceptanceSeq` and rejects a repeated one.
    Every problem is collected and reported together: 422 `AI_INVALID_DATA`, `kind: "snapshot"`. The instance is then validated by `validate_instance/1` (for example no available employee, an empty group, a release before the confirmation): 422, `kind: "instance"`. Problems keep their structure as `{ code, arguments }`.
-5. **Algorithm run.** `baseline` decodes the acceptance order once (`decode/3`). `exhaustive` runs `exhaustive_best/3` with the time limit and decodes the best sequence; a search that evaluated nothing in time answers 422 `AI_SEARCH_BUDGET_EXHAUSTED`. `constructive` and `insertion-local-search` run through `run_heuristic/3` ([Heuristic Interface](./heuristic-interface.md)).
+5. **Algorithm run.** `baseline` decodes the acceptance order once (`decode/3`). `exhaustive` runs `exhaustive_best/3` with the time limit and decodes the best sequence; a search that evaluated nothing in time answers 422 `AI_SEARCH_BUDGET_EXHAUSTED`. `constructive`, `insertion-local-search` and `best-of-both` run through `run_heuristic/3` ([Heuristic Interface](./heuristic-interface.md)).
 6. **Check and result.** `check_schedule/3` verifies the schedule independently of the decoder. A rejected schedule is an internal error (500), never a plan. `schedule_metrics/3` and `result_dict/10` build the plan: versions, algorithm (with its restriction and, except for `baseline`, the search status), dispatch sequence, activities (with the `releaseOffset` of each pizza), tables, objective and diagnostics (availability notes and timeout as warnings).
 
 ## Diagram
@@ -94,7 +94,7 @@ sequenceDiagram
           activate model
           model-->>plan: Schedule
           deactivate model
-        else constructive / insertion-local-search
+        else constructive / insertion-local-search / best-of-both
           plan->>heuristic: run_heuristic(Heuristic, Problem, Solution)
           activate heuristic
           heuristic-->>plan: solution(Sequence, Schedule, Search)

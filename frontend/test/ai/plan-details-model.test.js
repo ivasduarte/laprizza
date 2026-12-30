@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   activityRows,
+  candidateRows,
   diagnosticsOf,
   objectiveRows,
   searchNotes,
@@ -86,6 +87,28 @@ describe('plan details: search (AI12)', () => {
     ]);
   });
 
+  it('AI12: marks the heuristic that won and says when both are equal', () => {
+    const candidates = [
+      { name: 'constructive', totalWaitingSeconds: 460 },
+      { name: 'insertion-local-search', totalWaitingSeconds: 439 },
+    ];
+    const search = {
+      status: 'complete',
+      evaluated: 41,
+      winner: 'insertion-local-search',
+      tie: false,
+      candidates,
+    };
+    assert.deepEqual(candidateRows(search), [
+      { ...candidates[0], won: false },
+      { ...candidates[1], won: true },
+    ]);
+    assert.deepEqual(keys(search), ['evaluated']);
+    assert.deepEqual(keys({ ...search, tie: true }), ['evaluated', 'tie']);
+    assert.deepEqual(candidateRows(undefined), []);
+    assert.deepEqual(candidateRows({ status: 'complete' }), []);
+  });
+
   it('has the texts in every language', () => {
     for (const { ai } of Object.values(messages)) {
       const texts = ai.prep.details;
@@ -93,6 +116,9 @@ describe('plan details: search (AI12)', () => {
         'search',
         'evaluated',
         'localOptimum',
+        'winner',
+        'notChosen',
+        'tie',
         'protectionFallback',
         'runtime',
       ])

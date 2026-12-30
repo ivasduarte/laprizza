@@ -59,6 +59,7 @@ export const web11Messages = {
           exhaustive: 'Exhaustive search',
           constructive: 'Shortest tables first',
           'insertion-local-search': 'Insertion with local search',
+          'best-of-both': 'Best of both heuristics',
         },
         algorithmHints: {
           baseline: 'Fast: pizzas in the order they were accepted.',
@@ -68,6 +69,8 @@ export const web11Messages = {
             'Very fast: tables with less work left go first. It can be worse than the arrival order.',
           'insertion-local-search':
             'Improves the arrival order step by step and stops at the first limit it reaches. Never worse than the arrival order.',
+          'best-of-both':
+            'Runs the two heuristics above, keeps the better plan and says which one won. The limits are for the insertion.',
         },
         parameters: {
           timeLimitSeconds: 'Time limit (seconds)',
@@ -136,6 +139,10 @@ export const web11Messages = {
           search: '{{evaluated}} of {{total}} orders tried',
           evaluated: 'Evaluations: {{evaluated}}',
           localOptimum: 'No single change improves this order.',
+          winner: 'Chosen: {{method}} (waiting {{waiting}}, gap {{gap}})',
+          notChosen:
+            'Not chosen: {{method}} (waiting {{waiting}}, gap {{gap}})',
+          tie: 'Both heuristics have the same totals.',
           protectionFallback:
             'The order found would delay an accepted order, so the previous plan order was kept.',
           runtime: 'Calculation time',
@@ -441,6 +448,7 @@ export const web11Messages = {
           exhaustive: 'Pesquisa exaustiva',
           constructive: 'Mesas mais curtas primeiro',
           'insertion-local-search': 'Inserção com pesquisa local',
+          'best-of-both': 'Melhor das duas heurísticas',
         },
         algorithmHints: {
           baseline: 'Rápido: pizzas pela ordem em que foram aceites.',
@@ -450,6 +458,8 @@ export const web11Messages = {
             'Muito rápido: as mesas com menos trabalho por fazer vão primeiro. Pode ser pior do que a ordem de chegada.',
           'insertion-local-search':
             'Melhora a ordem de chegada passo a passo e para no primeiro limite que atingir. Nunca é pior do que a ordem de chegada.',
+          'best-of-both':
+            'Corre as duas heurísticas anteriores, fica com o melhor plano e indica qual ganhou. Os limites são os da inserção.',
         },
         parameters: {
           timeLimitSeconds: 'Limite de tempo (segundos)',
@@ -519,6 +529,11 @@ export const web11Messages = {
           search: '{{evaluated}} de {{total}} ordens experimentadas',
           evaluated: 'Avaliações: {{evaluated}}',
           localOptimum: 'Nenhuma alteração isolada melhora esta ordem.',
+          winner:
+            'Escolhida: {{method}} (espera {{waiting}}, intervalo {{gap}})',
+          notChosen:
+            'Não escolhida: {{method}} (espera {{waiting}}, intervalo {{gap}})',
+          tie: 'As duas heurísticas têm os mesmos totais.',
           protectionFallback:
             'A ordem encontrada atrasaria uma encomenda aceite, por isso manteve-se a ordem do plano anterior.',
           runtime: 'Tempo de cálculo',

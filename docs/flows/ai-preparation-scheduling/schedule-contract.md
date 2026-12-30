@@ -7,15 +7,15 @@ All bodies are JSON. **Times in the plan are integer seconds from `planOrigin`**
 | Version | Change |
 |---|---|
 | 1.0 | First version (AI07) |
-| 1.1 | AI07/WEB11 — result: `activities[].releaseOffset`; snapshot: `groups[].deliveryType` and `groups[].markerAssignment` (labels the AI service does not use). AI08 (same version, developed in parallel) — snapshot: `pizzas[].status` `IN_PROGRESS`/`COMPLETED` with `execution`, `request.replan`; result: `assembly.state` and `cooking.state` (`planned` \| `in_progress` \| `completed`), `tables[].protectedDeadlineOffset` and `completedPizzas`, blocked work and `comparison` (documented with AI08). AI12 (same version) — `algorithm.name` `constructive` and `insertion-local-search`, their `search`, the warning `search_budget_exhausted` and `algorithm.runtimeMs`. Backward compatible: nothing removed or renamed |
+| 1.1 | AI07/WEB11 — result: `activities[].releaseOffset`; snapshot: `groups[].deliveryType` and `groups[].markerAssignment` (labels the AI service does not use). AI08 (same version, developed in parallel) — snapshot: `pizzas[].status` `IN_PROGRESS`/`COMPLETED` with `execution`, `request.replan`; result: `assembly.state` and `cooking.state` (`planned` \| `in_progress` \| `completed`), `tables[].protectedDeadlineOffset` and `completedPizzas`, blocked work and `comparison` (documented with AI08). AI12 (same version) — `algorithm.name` `constructive`, `insertion-local-search` and `best-of-both`, their `search`, the warning `search_budget_exhausted` and `algorithm.runtimeMs`. Backward compatible: nothing removed or renamed |
 
 ## 1. Request
 
 | Field | Type | Rules |
 |---|---|---|
 | `planOrigin` | ISO-8601 date-time with `Z` or `±hh:mm` | Required. Offset 0 of the plan. The back end uses the time the data was read |
-| `algorithm.name` | `"baseline"` \| `"exhaustive"` \| `"constructive"` \| `"insertion-local-search"` | Required |
-| `algorithm.parameters` | object | `baseline` and `constructive`: `{}` only. `exhaustive`: `{ timeLimitSeconds }`, a number from 1 to 300, default 10. `insertion-local-search`: `{ timeLimitSeconds, maxEvaluations }`, the same time limit and an integer from 1 to 1000000, default 20000 |
+| `algorithm.name` | `"baseline"` \| `"exhaustive"` \| `"constructive"` \| `"insertion-local-search"` \| `"best-of-both"` | Required |
+| `algorithm.parameters` | object | `baseline` and `constructive`: `{}` only. `exhaustive`: `{ timeLimitSeconds }`, a number from 1 to 300, default 10. `insertion-local-search` and `best-of-both`: `{ timeLimitSeconds, maxEvaluations }`, the same time limit and an integer from 1 to 1000000, default 20000 |
 | `simulation` | boolean | `false` from the back end; `true` in the fixtures. Copied to the result, default `false` |
 
 Back end (`POST /api/v2/planning/schedule`, Manager token) — only the algorithm is sent, the rest is built by the back end:
@@ -210,7 +210,7 @@ classDiagram
 | Field | Meaning |
 |---|---|
 | `versions` | The inputs used: `snapshotId`, `kitchenConfigurationId`, `resourceConfigVersion`, `ruleVersion` (all required in the snapshot) |
-| `algorithm` | `name`, effective `parameters` (defaults applied), `restriction` and `runtimeMs`, the measured time of the algorithm alone in whole milliseconds (0 means less than half a millisecond; the shared example leaves it out because it changes in every run). For `exhaustive`, also `search { status: "complete" \| "timed_out", theoreticalPermutations, evaluated, bestOfAllPermutations }`. For `constructive`, `search { status: "complete", evaluated: 1 }`; for `insertion-local-search`, `search { status: "local_optimum" \| "budget_exhausted", evaluated, improvements }`. Both add `protectionFallback: true` when the stable sequence replaced one that delayed an accepted order |
+| `algorithm` | `name`, effective `parameters` (defaults applied), `restriction` and `runtimeMs`, the measured time of the algorithm alone in whole milliseconds (0 means less than half a millisecond; the shared example leaves it out because it changes in every run). For `exhaustive`, also `search { status: "complete" \| "timed_out", theoreticalPermutations, evaluated, bestOfAllPermutations }`. For `constructive`, `search { status: "complete", evaluated: 1 }`; for `insertion-local-search`, `search { status: "local_optimum" \| "budget_exhausted", evaluated, improvements }`; for `best-of-both`, `search { status: "complete" \| "budget_exhausted", evaluated, improvements, winner, tie, candidates[] }` ([fields](./best-of-both.md#search-report)). The three add `protectionFallback: true` when the stable sequence replaced one that delayed an accepted order |
 | `dispatchSequence` | Order in which the pizzas get an employee and an oven slot |
 | `activities[]` | Per pizza: `releaseOffset`, assembly (`employeeId`, start, end, duration) and cooking (`ovenId`, `slot` from 1, start, end, duration, `dependsOn: "assembly"`) |
 | `releaseOffset` | Release of the pizza: `releaseAt` − `planOrigin`, rounded up. For a pizza whose assembly is still planned it is `0` when released before the origin, and assembly never starts earlier. Started work (AI08, assembly `in_progress` or `completed`) keeps its real offset, which may be negative like `confirmedOffset`. The absolute `releaseAt` stays in the snapshot, so a consumer converts offsets without recalculating them |
@@ -237,7 +237,7 @@ Exhaustive search, complete:
 | `activity_overrun` | AI service | `pizzaId`, `activity`, `overrunSeconds` | An open activity has already taken longer than calculated (section 2.1) |
 | `fixed_on_unavailable_resource` | AI service | `pizzaId`, `resourceId` | An open activity uses a resource or slot that is not available now (section 2.1) |
 | `exhaustive_timed_out` | AI service | `evaluated`, `theoreticalPermutations` | The search stopped at the time limit; the plan is the best sequence evaluated, not the best of all |
-| `search_budget_exhausted` | AI service (AI12) | `evaluated` | `insertion-local-search` used its whole budget; the plan is the best sequence found, not a local optimum |
+| `search_budget_exhausted` | AI service (AI12) | `evaluated` | `insertion-local-search`, or the insertion of `best-of-both`, used its whole budget; the plan is the best sequence found, not a local optimum |
 | `queue_truncated` | Back end | `maxOrders` | More than 200 orders were pending; the oldest were planned |
 | `order_left_out` | Back end | `groupId`, `orderId`, `deliveryMarker`, `pizzaIds`, `reason` (`work_already_started` \| `component_without_preparation_role` \| `size_without_preparation_rule`), `componentTypes` (second reason), `sizes` with `id` and `name` (third reason) | The order was not planned |
 

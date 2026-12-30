@@ -61,6 +61,15 @@ Content-Type: application/json
   "algorithm": { "name": "insertion-local-search", "parameters": { "maxEvaluations": 20000, "timeLimitSeconds": 10 } }
 }
 
+### 4.3 AI12 - Best of both heuristics (same parameters as 4.2; search.winner says which one won)
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "best-of-both", "parameters": { "maxEvaluations": 20000, "timeLimitSeconds": 10 } }
+}
+
 ### 5. 400 - unknown algorithm
 POST {{baseUrl}}/planning/schedule
 Authorization: Bearer {{token}}

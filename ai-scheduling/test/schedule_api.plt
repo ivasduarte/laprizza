@@ -79,7 +79,7 @@ test(infeasible_is_different_from_every_error) :-
             ( member(O, B0.snapshot.kitchenConfiguration.operationalResources),
               get_dict(type, O, "OVEN"), get_dict(id, O, Id) ), Overrides),
     B1 = B0.put(snapshot/kitchenConfiguration/resourceAvailabilityOverrides, Overrides),
-    forall(member(Name, ["constructive", "insertion-local-search"]),
+    forall(member(Name, ["constructive", "insertion-local-search", "best-of-both"]),
            ( B = B1.put(request/algorithm, _{ name: Name, parameters: _{} }),
              schedule_response(B, Status, R),
              assertion(Status == 200),

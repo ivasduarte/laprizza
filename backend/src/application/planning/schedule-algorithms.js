@@ -4,6 +4,7 @@ export const ScheduleAlgorithm = Object.freeze({
   EXHAUSTIVE: 'exhaustive',
   CONSTRUCTIVE: 'constructive',
   INSERTION_LOCAL_SEARCH: 'insertion-local-search',
+  BEST_OF_BOTH: 'best-of-both',
 });
 
 export const SCHEDULE_ALGORITHMS = Object.freeze(Object.values(ScheduleAlgorithm));
@@ -13,15 +14,19 @@ export const DEFAULT_TIME_LIMIT_SECONDS = 10;
 export const MAX_EVALUATIONS = 1_000_000;
 export const DEFAULT_MAX_EVALUATIONS = 20_000;
 
+const INSERTION_BUDGET = Object.freeze({
+  maxEvaluations: DEFAULT_MAX_EVALUATIONS,
+  timeLimitSeconds: DEFAULT_TIME_LIMIT_SECONDS,
+});
+
 /** Parameters each algorithm accepts, with their defaults. */
 const DEFAULT_PARAMETERS = Object.freeze({
   [ScheduleAlgorithm.BASELINE]: Object.freeze({}),
   [ScheduleAlgorithm.EXHAUSTIVE]: Object.freeze({ timeLimitSeconds: DEFAULT_TIME_LIMIT_SECONDS }),
   [ScheduleAlgorithm.CONSTRUCTIVE]: Object.freeze({}),
-  [ScheduleAlgorithm.INSERTION_LOCAL_SEARCH]: Object.freeze({
-    maxEvaluations: DEFAULT_MAX_EVALUATIONS,
-    timeLimitSeconds: DEFAULT_TIME_LIMIT_SECONDS,
-  }),
+  [ScheduleAlgorithm.INSERTION_LOCAL_SEARCH]: INSERTION_BUDGET,
+  // Runs constructive and insertion-local-search: the budget is the one of the insertion.
+  [ScheduleAlgorithm.BEST_OF_BOTH]: INSERTION_BUDGET,
 });
 
 /**
