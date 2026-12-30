@@ -10,6 +10,7 @@ This section is part of the consolidated AI technical report (AI11, part 3). It 
 | Datasets | `benchmark/benchmark_datasets.pl`, `datasets.csv` | [Benchmark Datasets](../flows/ai-preparation-scheduling/benchmark-datasets.md) |
 | Quality | `benchmark/ai12_comparison.pl`, `comparison.md` | [Comparison with the Exhaustive Search](../flows/ai-preparation-scheduling/heuristic-comparison.md) |
 | Time and feasibility | `benchmark/ai12_scalability.pl`, `scalability.md` | [Scalability of the Heuristics](../flows/ai-preparation-scheduling/heuristic-scalability.md) |
+| Benchmark command and summary | `benchmark/ai12_benchmark.pl`, `summary.md` | [One Command for Every Benchmark](../flows/ai-preparation-scheduling/benchmark-command.md) |
 | Independent validator | `schedule_validator.pl` | [Independent Schedule Validator](../flows/ai-preparation-scheduling/schedule-validator.md) |
 
 ## 1. Main results
@@ -126,10 +127,9 @@ These rules come from the datasets above. With more than 9 pizzas no result says
 ```bash
 cd ai-scheduling
 ./run-tests.sh                                              # every PLUnit suite
-swipl benchmark/ai12_comparison.pl                          # quality, about 1 minute
-swipl benchmark/ai12_scalability.pl                         # time and feasibility, about 1.5 minutes
+swipl benchmark/ai12_benchmark.pl                           # every experiment, summary and plots, about 3 minutes
+swipl benchmark/ai12_benchmark.pl -- --quick                # small sizes, about 15 seconds, does not replace the results
 swipl -g "validate_file('fixtures/schedule-example.json')" -t halt schedule_validator.pl   # check one plan
-swipl -g write_plots -t halt benchmark/ai12_plots.pl        # plots of this report, from the CSV files
 ```
 
 | File in `ai-scheduling/benchmark/` | Content |
@@ -137,6 +137,7 @@ swipl -g write_plots -t halt benchmark/ai12_plots.pl        # plots of this repo
 | `datasets.csv` | Version, seed and SHA-1 of each dataset |
 | `comparison.md`, `comparison.csv`, `comparison-tables.csv` | Quality by method, dataset and table |
 | `scalability.md`, `scalability.csv` | Time and feasibility |
+| `summary.md`, `summary.csv` | Quality and time side by side, by number of pizzas and method |
 
 The objectives are the same on any computer. The times are not, so a new run changes them, and also the time plot. The tests check that the committed plots belong to the committed CSV files.
 

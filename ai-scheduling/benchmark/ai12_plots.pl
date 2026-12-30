@@ -2,11 +2,12 @@
 %
 % How to run (from ai-scheduling/, after ai12_comparison.pl and ai12_scalability.pl):
 %   swipl -g write_plots -t halt benchmark/ai12_plots.pl
+% ai12_benchmark.pl (AI12.12) also writes them.
 %
 % Output: docs/ai-report/images/ai12-quality.svg and ai12-time.svg. The same CSV files always give the
 % same images, and the tests compare them with the committed ones.
 
-:- module(ai12_plots, [ write_plots/0, plot/2, plot_file/2 ]).
+:- module(ai12_plots, [ write_plots/0, write_plots/2, plot/2, plot/3, plot_file/2 ]).
 
 :- use_module(library(aggregate)).
 :- use_module(library(apply)).
@@ -15,23 +16,31 @@
 
 here(Dir) :- module_property(ai12_plots, file(File)), file_directory_name(File, Dir).
 
-plot_file(Name, File) :-
-    here(Dir), member(Name, [quality, time]),
-    format(atom(File), "~w/../../docs/ai-report/images/ai12-~w.svg", [Dir, Name]).
+images(Dir) :- here(Here), atom_concat(Here, '/../../docs/ai-report/images', Dir).
 
-write_plots :-
-    forall(plot_file(Name, File),
-           ( plot(Name, Svg),
+plot_file(Name, File) :- images(Dir), plot_file(Dir, Name, File).
+
+plot_file(Dir, Name, File) :-
+    member(Name, [quality, time]), format(atom(File), "~w/ai12-~w.svg", [Dir, Name]).
+
+write_plots :- here(Here), images(Images), write_plots(Here, Images).
+
+% write_plots(+CsvDir, +ImageDir)
+write_plots(CsvDir, ImageDir) :-
+    forall(plot_file(ImageDir, Name, File),
+           ( plot(Name, CsvDir, Svg),
              setup_call_cleanup(open(File, write, S, [encoding(utf8), newline(posix)]),
                                 write(S, Svg), close(S)) )).
 
-% plot(+Name, -Svg)
-plot(quality, Svg) :- rows('comparison.csv', Rows), quality(Rows, Svg).
-plot(time, Svg) :-
-    rows('comparison.csv', Small), rows('scalability.csv', Large), time(Small, Large, Svg).
+% plot(+Name, -Svg): from the committed CSV files; plot(+Name, +CsvDir, -Svg): from others.
+plot(Name, Svg) :- here(Here), plot(Name, Here, Svg).
 
-rows(Name, Rows) :-
-    here(Dir), directory_file_path(Dir, Name, File),
+plot(quality, Dir, Svg) :- rows(Dir, 'comparison.csv', Rows), quality(Rows, Svg).
+plot(time, Dir, Svg) :-
+    rows(Dir, 'comparison.csv', Small), rows(Dir, 'scalability.csv', Large), time(Small, Large, Svg).
+
+rows(Dir, Name, Rows) :-
+    directory_file_path(Dir, Name, File),
     csv_read_file(File, [_|Rows], [functor(row)]).
 
 % method(?Name, -Title, -Color): the same color in both plots; the reference is gray.

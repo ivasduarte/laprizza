@@ -1,6 +1,6 @@
 # Heuristics against the exhaustive search (AI12.8)
 
-- Generated: 2026-12-30T18:03:50+00:00 by `swipl benchmark/ai12_comparison.pl`
+- Generated: 2026-12-30T18:33:43+00:00 by `swipl benchmark/ai12_comparison.pl`
 - Environment: SWI-Prolog 11.1.2, arm64-darwin, Apple M5 Pro
 - Datasets: version 1 (`datasets.csv`), families `ai10` and `small`
 - Times: median of 5 measurements after one warm-up run; limit of the enumeration: 600 s
@@ -21,12 +21,12 @@ Every size was enumerated completely: the sequences evaluated are N!. Times are 
 
 | Pizzas | Datasets | Sequences evaluated | Exhaustive (ms) | Acceptance order (ms) | Constructive (ms) | Insertion (ms) | Acceptance order (s) | Constructive (s) | Insertion (s) |
 |--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
-| 4 | 4 | 24 | 0.130 | 0.015 | 0.018 | 0.123 | 11.8 | 1.5 | 0.0 |
-| 5 | 4 | 120 | 0.600 | 0.017 | 0.021 | 0.207 | 4.5 | 39.2 | 0.0 |
-| 6 | 4 | 720 | 3.957 | 0.019 | 0.023 | 0.323 | 33.8 | 59.8 | 6.5 |
-| 7 | 4 | 5040 | 31.776 | 0.021 | 0.025 | 0.726 | 30.8 | 49.0 | 0.0 |
-| 8 | 4 | 40320 | 285.073 | 0.022 | 0.028 | 1.091 | 76.8 | 112.8 | 1.5 |
-| 9 | 3 | 362880 | 2915.772 | 0.024 | 0.030 | 1.695 | 113.3 | 59.7 | 6.0 |
+| 4 | 4 | 24 | 0.130 | 0.016 | 0.019 | 0.124 | 11.8 | 1.5 | 0.0 |
+| 5 | 4 | 120 | 0.607 | 0.017 | 0.021 | 0.210 | 4.5 | 39.2 | 0.0 |
+| 6 | 4 | 720 | 4.019 | 0.019 | 0.023 | 0.325 | 33.8 | 59.8 | 6.5 |
+| 7 | 4 | 5040 | 31.828 | 0.021 | 0.025 | 0.706 | 30.8 | 49.0 | 0.0 |
+| 8 | 4 | 40320 | 285.232 | 0.022 | 0.027 | 1.066 | 76.8 | 112.8 | 1.5 |
+| 9 | 3 | 362880 | 2950.547 | 0.026 | 0.031 | 1.692 | 113.3 | 59.7 | 6.0 |
 
 ## By dataset
 
