@@ -234,6 +234,8 @@ API errors are returned in a single JSON format, with an optional `details` fiel
 
 `npm run lint` checks the code style in `backend` and in `frontend`.
 
+`swipl benchmark/ai12_benchmark.pl`, in `ai-scheduling`, repeats the benchmarks of the scheduling heuristics in about 3 minutes and replaces the committed results and plots. Close other programs first, because they change the times. See [One Command for Every Benchmark](docs/flows/ai-preparation-scheduling/benchmark-command.md).
+
 ### Run the test flows in a temporary database
 
 `run-flows.sh` runs the `.http` test flows without the shared database. Each full run of the flows leaves unfinished orders, and the planner only plans the 200 oldest ones, so on a shared database the flows end up failing because their new pizzas are left out of the plan.
@@ -355,6 +357,6 @@ docs: add domain model diagram for users
 The current iteration covers the planning and the preparation of the orders:
 * Orders, kitchen resources and preparation definitions (BCK12, BCK13).
 * Preparation plans, their amendments and the execution of the preparation, with its progress and history (BCK14 to BCK18).
-* Preparation scheduling in Prolog, replanning when the kitchen changes and the study of the exhaustive search (AI07, AI08, AI10).
+* Preparation scheduling in Prolog, replanning when the kitchen changes, the study of the exhaustive search and the scheduling heuristics (AI07, AI08, AI10, AI12).
 * Order and planning pages, with the preparation plan played in the 3D viewer (WEB08, WEB10, WEB11, VIS08, VIS09).
 * Production backups, authenticated shared folder and Privacy Policy (SYS13, SYS17, GDP04).
