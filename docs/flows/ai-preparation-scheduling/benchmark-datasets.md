@@ -6,7 +6,7 @@
 | Code | `ai-scheduling/benchmark/benchmark_datasets.pl` |
 | Version | 1 (`dataset_version/1`) |
 | Versioned file | `ai-scheduling/benchmark/datasets.csv` |
-| Used by | The comparison with the exhaustive search (AI12.8) and the scalability runs (AI12.9), not implemented yet |
+| Used by | The [Comparison with the Exhaustive Search](./heuristic-comparison.md) (AI12.8) and the scalability runs (AI12.9), not implemented yet |
 
 A dataset is an instance of the shared scheduling model: tables, pizzas with their durations, employees and ovens. Every method receives the same instance.
 
@@ -79,7 +79,7 @@ swipl -g "benchmark_dataset('small-n4-s1', I), print_term(I, []), nl" -t halt be
 
 ## Why these sizes can be enumerated
 
-The exhaustive search evaluates N! sequences. The enumeration was completed once for every dataset of `ai10` and `small` (2026-12-30, Apple M5 Pro). These times only justify the choice of the sizes; the measurements of the comparison belong to AI12.8.
+The exhaustive search evaluates N! sequences. The enumeration was completed once for every dataset of `ai10` and `small` (2026-12-30, Apple M5 Pro). These times only justify the choice of the sizes; the repeated measurements are in the [comparison](./heuristic-comparison.md#why-each-size-can-be-enumerated).
 
 | Pizzas | Sequences | Time of one dataset |
 | -----: | --------: | ------------------- |

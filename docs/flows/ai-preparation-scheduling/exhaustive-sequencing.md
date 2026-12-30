@@ -31,7 +31,7 @@ The analysis, the results table and their discussion are in the [AI10 report](..
 | **AI10** (this document) | Exhaustive search over the benchmark instances | `exhaustive.pl`, `benchmark/` |
 | AI07 | The same search as the `exhaustive` algorithm of a plan, with a time limit ([UC3](./README.md#algorithms)) | `schedule_plan.pl` |
 | AI08 | Adds to the search the protection of started work (`accept/1`) and the count of blocked activities | `exhaustive.pl` |
-| AI12 | Must compare its heuristics on the same instances, decoder and objective | [Heuristic Interface](./heuristic-interface.md) (`schedule_heuristic.pl`), [Constructive Heuristic](./constructive-heuristic.md) (`constructive.pl`) and [Insertion with Local Search](./insertion-heuristic.md) (`insertion.pl`); these instances with 4 to 8 pizzas are the `ai10` family of the [Benchmark Datasets](./benchmark-datasets.md); the comparison is not implemented |
+| AI12 | Must compare its heuristics on the same instances, decoder and objective | [Heuristic Interface](./heuristic-interface.md) (`schedule_heuristic.pl`), [Constructive Heuristic](./constructive-heuristic.md) (`constructive.pl`) and [Insertion with Local Search](./insertion-heuristic.md) (`insertion.pl`); these instances with 4 to 8 pizzas are the `ai10` family of the [Benchmark Datasets](./benchmark-datasets.md); results in [Comparison with the Exhaustive Search](./heuristic-comparison.md) |
 
 ## States
 
