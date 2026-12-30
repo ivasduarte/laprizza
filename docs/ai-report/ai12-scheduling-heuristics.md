@@ -10,12 +10,13 @@ This section is part of the consolidated AI technical report (AI11, part 3). It 
 | Datasets | `benchmark/benchmark_datasets.pl`, `datasets.csv` | [Benchmark Datasets](../flows/ai-preparation-scheduling/benchmark-datasets.md) |
 | Quality | `benchmark/ai12_comparison.pl`, `comparison.md` | [Comparison with the Exhaustive Search](../flows/ai-preparation-scheduling/heuristic-comparison.md) |
 | Time and feasibility | `benchmark/ai12_scalability.pl`, `scalability.md` | [Scalability of the Heuristics](../flows/ai-preparation-scheduling/heuristic-scalability.md) |
+| Independent validator | `schedule_validator.pl` | [Independent Schedule Validator](../flows/ai-preparation-scheduling/schedule-validator.md) |
 
 ## 1. Main results
 
 - **Insertion with local search** finds the best enumerated sequence in 20 of 23 small datasets. On average its total waiting is 0.3% above it. It takes 1.7 ms with 9 pizzas, when the enumeration takes 2.9 s.
 - **The constructive rule** takes less than 1 ms with 200 pizzas, but its total waiting is on average 8.2% above the best enumerated, worse than the acceptance order (5.9%).
-- **Every schedule is feasible,** from 4 to 200 pizzas, and every repetition gives the same schedule.
+- **Every schedule is feasible,** from 4 to 200 pizzas, and every repetition gives the same schedule. A validator that shares no code with the planner accepts the plans of the 35 datasets too.
 - **From 50 pizzas on,** the default budget ends the insertion before a local optimum.
 
 ## 2. What the methods share
@@ -127,6 +128,7 @@ cd ai-scheduling
 ./run-tests.sh                                              # every PLUnit suite
 swipl benchmark/ai12_comparison.pl                          # quality, about 1 minute
 swipl benchmark/ai12_scalability.pl                         # time and feasibility, about 1.5 minutes
+swipl -g "validate_file('fixtures/schedule-example.json')" -t halt schedule_validator.pl   # check one plan
 swipl -g write_plots -t halt benchmark/ai12_plots.pl        # plots of this report, from the CSV files
 ```
 

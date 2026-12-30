@@ -12,6 +12,7 @@
 :- use_module('../schedule_plan').
 :- use_module('../schedule_snapshot').
 :- use_module('../schedule_model').
+:- use_module('../schedule_validator').
 
 scenario(Name, Doc) :-
     atomic_list_concat(['fixtures/scenario-', Name, '.json'], Path),
@@ -453,6 +454,13 @@ every_case_and_algorithm(Case, Algorithm) :-
     member(Algorithm, ["baseline", "exhaustive"]).
 
 :- begin_tests(replanning_scenarios).
+
+% AI12.11: the validator that shares no code with the planner accepts every case and every algorithm.
+test(the_independent_validator_accepts_every_case, [forall(( every_case_and_algorithm(Case, "baseline"),
+        member(Algorithm, ["baseline", "exhaustive", "constructive", "insertion-local-search"]) )), nondet]) :-
+    case_body(Case, Algorithm, Body), plan_schedule(Body, R),
+    validate_schedule(Body, R, Violations),
+    assertion(Violations == []).
 
 test(new_work_keeps_the_accepted_orders_and_goes_after_them) :-
     replanning(newWork, C), Exp = C.expected,
