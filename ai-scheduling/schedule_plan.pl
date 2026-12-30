@@ -206,7 +206,7 @@ algorithm_parameter(best_of_both, Key, Type, Default, Max) :-       % the budget
     algorithm_parameter(insertion_local_search, Key, Type, Default, Max).
 
 parameter_value(Known, Given, Key, Key-Value, Problems) :-
-    algorithm_parameter(Known, Key, Type, Default, Max),
+    once(algorithm_parameter(Known, Key, Type, Default, Max)),   % one clause for each key
     (   get_dict(Key, Given, V) -> Value = V ; Value = Default ),
     (   parameter_in_range(Type, Value, Max) -> Problems = []
     ;   Type == integer -> Problems = [invalid_parameter(Key, Value, integer_between(1, Max))]

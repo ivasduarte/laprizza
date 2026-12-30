@@ -1,5 +1,6 @@
 % Tests of the command that runs every AI12 benchmark and of its summary (AI12.12).
-% How to run:  swipl -q -g run_tests -t halt test/ai12_benchmark.plt  or ./run-tests.sh
+% How to run:  swipl -q -g "(run_tests -> halt(0) ; halt(1))" test/ai12_benchmark.plt  or ./run-tests.sh
+% Do not use "-g run_tests -t halt" here: after the tests it also runs the complete benchmark.
 
 :- use_module(library(plunit)).
 :- use_module(library(apply)).
@@ -111,6 +112,9 @@ test(every_file_is_written) :-
 % Without measurements the second experiment fails (its error is printed, as it should be), and what
 % was in the directory stays as it was.
 test(a_failed_run_replaces_nothing) :-
+    stream_property(Err, file_no(2)),   % PLUnit hides what a test that passes writes in user_error
+    format(Err, "~nThe next zero_divisor ERROR is expected: this test makes the benchmark fail on purpose.~n", []),
+    flush_output(Err),
     with_directory(Dir,
       ( write_text(Dir, 'comparison.csv', [before]),
         catch(silently(run(plan(all, [max_n-4, max_large-20, reps-0, limit-60], Dir, Dir))), error(E, _), true),
