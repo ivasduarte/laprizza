@@ -31,7 +31,7 @@ The analysis, the results table and their discussion are in the [AI10 report](..
 | **AI10** (this document) | Exhaustive search over the benchmark instances | `exhaustive.pl`, `benchmark/` |
 | AI07 | The same search as the `exhaustive` algorithm of a plan, with a time limit ([UC3](./README.md#algorithms)) | `schedule_plan.pl` |
 | AI08 | Adds to the search the protection of started work (`accept/1`) and the count of blocked activities | `exhaustive.pl` |
-| AI12 | Must compare its heuristics on the same instances, decoder and objective | Not implemented |
+| AI12 | Must compare its heuristics on the same instances, decoder and objective | [Heuristic Interface](./heuristic-interface.md) (`schedule_heuristic.pl`); the heuristics are not implemented |
 
 ## States
 
@@ -89,8 +89,8 @@ sequenceDiagram
                 loop Each permutation, one at a time
                     search->>model: decode_prepared(Prepared, Sequence, Schedule)
                     model-->>search: feasible schedule
-                    search->>model: objective_key(Groups, Schedule, Key)
-                    model-->>search: total waiting and total gap
+                    search->>model: schedule_key(Groups, Schedule, Key)
+                    model-->>search: blocked activities, total waiting and total gap
                     search->>search: count it, keep it only if strictly better
                 end
                 search-->>bench: complete with best, or timed_out with bestEvaluated

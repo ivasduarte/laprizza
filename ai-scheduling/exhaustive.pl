@@ -24,7 +24,6 @@
 :- use_module(schedule_model).
 :- use_module(library(apply)).
 :- use_module(library(lists)).
-:- use_module(library(aggregate)).
 :- use_module(library(option)).
 :- use_module(library(time)).
 :- use_module(library(yall)).
@@ -72,29 +71,15 @@ exhaustive_best(Instance, Result, Options) :-
 
 accept_all(_).
 
-% search_key(+Schedule, +Objective, -Key): Blocked-(Wait-Gap). Blocked work (AI08) makes the
-% waiting infinite, so plans that cannot be done are first compared by the number of blocked
-% activities (fewer is better); they are only counted when the waiting is infinite.
-search_key(Schedule, Wait-Gap, Blocked-(Wait-Gap)) :-
-    (   integer(Wait) -> Blocked = 0
-    ;   aggregate_all(count, ( member(Op, Schedule), op_blocked(Op, _) ), Blocked)
-    ).
-
-search_better(B1-K1, B2-K2) :-
-    (   B1 < B2 -> true
-    ;   B1 =:= B2, key_better(K1, K2)
-    ).
-
 % Failure-driven loop: one permutation at a time, nothing kept on backtracking.
 enumerate(Prepared, Groups, Pizzas, Accept, State) :-
     (   permutation(Pizzas, Seq),
         decode_prepared(Prepared, Seq, Schedule),
         arg(1, State, C0), C1 is C0 + 1, nb_setarg(1, State, C1),
         (   call(Accept, Schedule)
-        ->  objective_key(Groups, Schedule, Objective),
-            search_key(Schedule, Objective, Key),
+        ->  schedule_key(Groups, Schedule, Key),
             arg(2, State, Best),
-            (   Best == none -> true ; search_better(Key, Best) ),
+            (   Best == none -> true ; schedule_key_better(Key, Best) ),
             nb_setarg(2, State, Key),
             nb_setarg(3, State, Seq)
         ;   arg(4, State, R0), R1 is R0 + 1, nb_setarg(4, State, R1)

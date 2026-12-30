@@ -24,13 +24,21 @@
 %   invalid_algorithm(Ps)                          unknown algorithm or invalid parameters
 %   search_budget_exhausted(Seconds)               no sequence evaluated within the time limit
 %   invalid_replan(Ps)                             request.replan malformed (schedule_replan)
+%   heuristic_failure(Reason)                      internal: a heuristic gave no valid sequence
 %   infeasible_schedule(Ps)                        internal: the checker rejected the schedule
 %                                                  (or a D11 deadline was broken)
 %
 % Replanning (AI08, request.replan): the groups of the previous plan are protected by the
-% deadlines of schedule_replan.pl; both algorithms start from the stable sequence.
+% deadlines of schedule_replan.pl; baseline and exhaustive start from the stable sequence, and a
+% heuristic is replaced by it when its sequence would break a deadline.
+%
+% plan_with_heuristic(+Body, +Algorithm, :Heuristic, -Result)   (AI12.1)
+%   The same calculation and the same result, with the sequence decided by a heuristic of the
+%   common interface (schedule_heuristic.pl) instead of request.algorithm.
+%   Algorithm = _{ name, parameters, restriction }, reported in result.algorithm.
+%   No heuristic can be chosen by name in the request yet (AI12.4).
 
-:- module(schedule_plan, [plan_schedule/2]).
+:- module(schedule_plan, [plan_schedule/2, plan_with_heuristic/4]).
 
 :- use_module(library(apply)).
 :- use_module(library(lists)).
@@ -38,13 +46,25 @@
 :- use_module(schedule_model).
 :- use_module(schedule_snapshot).
 :- use_module(schedule_replan).
+:- use_module(schedule_heuristic).
 :- use_module(exhaustive).
+
+:- meta_predicate plan_with_heuristic(+, +, 3, -).
 
 default_time_limit(10).
 max_time_limit(300).
 
 plan_schedule(Body, Result) :-
     algorithm_request(Body, Name, Parameters),
+    plan_with(Body, Name, Parameters, Result).
+
+plan_with_heuristic(Body, Algorithm, Heuristic, Result) :-
+    plan_with(Body, heuristic(Algorithm.name, Algorithm.restriction, Heuristic),
+              Algorithm.parameters, Result).
+
+% plan_with(+Body, +Name, +Parameters, -Result)
+%   Name = baseline | exhaustive | heuristic(Name, Restriction, Closure)
+plan_with(Body, Name, Parameters, Result) :-
     instance_from_request(Body, Instance, Info0),
     replan_request(Body, Replan),
     protection(Instance, Replan, Protection),
@@ -174,6 +194,10 @@ run_algorithm(exhaustive, Params, Instance, Protection, Sequence, Schedule, Sear
     ->  Search = Search0.put(rejectedByProtection, Rejected)
     ;   Search = Search0
     ).
+% The problem gets the instance in acceptance order: ties never depend on the previous plan.
+run_algorithm(heuristic(_, _, Heuristic), _, Instance, Protection, Sequence, Schedule, Search) :-
+    heuristic_problem(Instance, Protection, Problem),
+    run_heuristic(Heuristic, Problem, solution(Sequence, Schedule, Search)).
 
 % --- result ---------------------------------------------------------------------------------
 
@@ -200,7 +224,7 @@ result_dict(Body, Name, Parameters, Info, Groups, FixedOps, Sequence, Schedule, 
     diagnostics_dict(Blocked, Warnings, Diagnostics),
     (   Info.deadlines == [] -> Protected = false ; Protected = true ),
     algorithm_dict(Name, Parameters, Search, Protected, Algorithm),
-    warnings(Info, Search, Warnings),
+    warnings(Name, Info, Search, Warnings),
     simulation_flag(Body, Simulation),
     Result = _{ status: "ok",
                 contractVersion: "1.1",
@@ -302,9 +326,17 @@ algorithm_dict(exhaustive, Parameters, Search, Protected,
     ;   Restriction = Base
     ).
 
-warnings(Info, Search, Warnings) :-
+algorithm_dict(heuristic(Name, Base, _), Parameters, Search, Protected,
+               _{ name: Name, parameters: Parameters, restriction: Restriction,
+                  search: Search }) :-
+    (   Protected == true
+    ->  string_concat(Base, "; sequences that delay an accepted order are rejected", Restriction)
+    ;   Restriction = Base
+    ).
+
+warnings(Name, Info, Search, Warnings) :-
     findall(W, ( member(N, Info.availabilityNotes), note_warning(N, W) ), NoteWarnings),
-    (   is_dict(Search), Search.status == timed_out
+    (   Name == exhaustive, Search.status == timed_out
     ->  SearchWarnings = [_{ code: exhaustive_timed_out, evaluated: Search.evaluated,
                              theoreticalPermutations: Search.theoreticalPermutations }]
     ;   SearchWarnings = []

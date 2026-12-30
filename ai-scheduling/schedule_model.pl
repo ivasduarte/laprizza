@@ -46,6 +46,7 @@
                             validate_instance/1, instance_pizzas/2,
                             prepare/2, decode/3, decode_prepared/3,
                             objective/3, objective_key/3, key_better/2,
+                            schedule_key/3, schedule_key_better/2,
                             schedule_metrics/3, check_schedule/3,
                             op_dict/2, group_parts/4, fixed_ops/2, op_blocked/2 ]).
 
@@ -534,6 +535,22 @@ objective(Instance, Schedule, Key) :-
 key_better(W1-G1, W2-G2) :-
     (   W1 < W2 -> true
     ;   W1 =:= W2, G1 < G2
+    ).
+
+% schedule_key(+Groups, +Schedule, -Key): Key = Blocked-(Wait-Gap), the comparison used by every
+% search (AI10, AI12). Blocked work (AI08) makes the waiting infinite, so plans that cannot be done
+% are first compared by the number of blocked activities (fewer is better); they are only counted
+% when the waiting is infinite.
+schedule_key(Groups, Schedule, Blocked-(Wait-Gap)) :-
+    objective_key(Groups, Schedule, Wait-Gap),
+    (   integer(Wait) -> Blocked = 0
+    ;   aggregate_all(count, ( member(Op, Schedule), op_blocked(Op, _) ), Blocked)
+    ).
+
+% schedule_key_better(+A, +B): A is strictly better than B.
+schedule_key_better(B1-K1, B2-K2) :-
+    (   B1 < B2 -> true
+    ;   B1 =:= B2, key_better(K1, K2)
     ).
 
 % schedule_metrics(+Instance, +Schedule, -Metrics): everything AI07 must report, in seconds.
