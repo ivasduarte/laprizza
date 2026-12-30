@@ -8,12 +8,17 @@
 import type { PostPlanningSchedule200AlgorithmSearchStatus } from './postPlanningSchedule200AlgorithmSearchStatus';
 
 /**
- * exhaustive only.
+ * How the search ended; not present for baseline. exhaustive: complete or timed_out. constructive: complete. insertion-local-search: local_optimum or budget_exhausted.
  */
 export type PostPlanningSchedule200AlgorithmSearch = {
   status?: PostPlanningSchedule200AlgorithmSearchStatus;
+  /** insertion-local-search only: replacements made by the local search. */
+  improvements?: number;
+  /** Heuristics only, when true: the sequence found delayed an accepted order, so the stable sequence was used. */
+  protectionFallback?: boolean;
+  /** exhaustive only. */
   theoreticalPermutations?: number;
   evaluated?: number;
-  /** false when the search timed out: the plan is the best sequence evaluated. */
+  /** exhaustive only: false when the search timed out: the plan is the best sequence evaluated. */
   bestOfAllPermutations?: boolean;
 };

@@ -73,7 +73,7 @@ The back end sends `{ request, snapshot }` (contract version 1.1, [Scheduling Co
 
 ## 4. Algorithms
 
-All algorithms use the same instance, durations, decoder and objective ("use the same model for exhaustive sequencing and the two heuristics"); AI12 adds the heuristics on top of the same model.
+All algorithms use the same instance, durations, decoder and objective ("use the same model for exhaustive sequencing and the two heuristics"); AI12 adds the heuristics `constructive` and `insertion-local-search` on top of the same model ([Heuristic Interface](../flows/ai-preparation-scheduling/heuristic-interface.md)).
 
 ### 4.1 Decoder (sequence → schedule)
 

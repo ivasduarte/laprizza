@@ -211,7 +211,39 @@ test(missing_algorithm) :-
 test(unknown_algorithm) :-
     body(B0), with_algorithm("simulated-annealing", _{}, B0, B),
     caught(B, invalid_algorithm(Ps)),
-    assertion(Ps == [unknown_algorithm("simulated-annealing", [baseline, exhaustive])]).
+    assertion(Ps == [unknown_algorithm("simulated-annealing",
+                                  [baseline, exhaustive, constructive, 'insertion-local-search'])]).
+
+% The name and the parameters are data: only the listed texts are accepted, whatever their type.
+test(request_text_is_never_a_goal_nor_an_internal_error) :-
+    body(B0),
+    forall(member(Name, ["insertion_local_search", "insertion_local_search([])", "halt", "Constructive",
+                         "constructive ", "", null, 5, ["constructive"], _{ a: 1 }]),
+           ( with_algorithm(Name, _{}, B0, B), caught(B, E),
+             assertion(E = invalid_algorithm([unknown_algorithm(_, _)])) )),
+    forall(member(Params, [null, "halt", [1], 5]),
+           ( with_algorithm("constructive", Params, B0, B), caught(B, E),
+             assertion(E == invalid_algorithm([parameters_not_an_object])) )).
+
+test(constructive_takes_no_parameters) :-
+    body(B0), with_algorithm("constructive", _{ maxEvaluations: 5 }, B0, B),
+    caught(B, invalid_algorithm(Ps)),
+    assertion(Ps == [unexpected_parameters([maxEvaluations])]).
+
+test(invalid_evaluation_budgets) :-
+    body(B0),
+    forall(member(M, [0, -1, 1.5, 1000001, "5", null]),
+           ( with_algorithm("insertion-local-search", _{ maxEvaluations: M }, B0, B),
+             caught(B, invalid_algorithm(Ps)),
+             assertion(Ps == [invalid_parameter(maxEvaluations, M, integer_between(1, 1000000))]) )).
+
+test(every_parameter_problem_together) :-
+    body(B0),
+    with_algorithm("insertion-local-search", _{ maxEvaluations: 0, timeLimitSeconds: 301, seed: 1 }, B0, B),
+    caught(B, invalid_algorithm(Ps)),
+    assertion(Ps == [ unexpected_parameters([seed]),
+                      invalid_parameter(timeLimitSeconds, 301, between(1, 300)),
+                      invalid_parameter(maxEvaluations, 0, integer_between(1, 1000000)) ]).
 
 test(baseline_takes_no_parameters) :-
     body(B0), with_algorithm("baseline", _{ timeLimitSeconds: 5 }, B0, B),
@@ -351,7 +383,7 @@ test(consecutive_cookings_in_one_slot_do_not_stop_the_planning) :-
     execution("ord-0001-1-0", "IN_PROGRESS",
               _{ assembly: _{ employeeId: "emp-2", startedAt: S2, endedAt: E2 },
                  cooking: _{ ovenId: "oven-1", slot: 1, startedAt: C2, endedAt: null } }, B1, B),
-    forall(member(Name, ["baseline", "exhaustive"]),
+    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search"]),
            ( with_algorithm(Name, _{}, B, BA), plan_schedule(BA, R),
              assertion(R.diagnostics.feasible == true),
              activity_of(R, 'ord-0001-0-0', A0), states_of(A0, States),
@@ -395,7 +427,7 @@ test(only_fixed_work_still_gives_a_plan) :-
     execution("ord-0002-0-0", "IN_PROGRESS",
               _{ assembly: _{ employeeId: "emp-1", startedAt: S, endedAt: E },
                  cooking: _{ ovenId: "oven-2", slot: 1, startedAt: C, endedAt: null } }, B2, B),
-    forall(member(Name, ["baseline", "exhaustive"]),
+    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search"]),
            ( with_algorithm(Name, _{}, B, BA), plan_schedule(BA, R),
              assertion(R.dispatchSequence == ['ord-0002-0-0']),
              assertion(R.objective.totalWaitingSeconds == 110),     % ends at 0, confirmed -110
@@ -417,6 +449,37 @@ test(result_with_fixed_work_is_json) :-
     assertion(sub_string(Json, _, _, _, "\"state\":\"in_progress\"")).
 
 :- end_tests(fixed_work_results).
+
+:- begin_tests(heuristic_selector).
+
+heuristic_plan(Name, Params, Plan) :-
+    body(B0), with_algorithm(Name, Params, B0, B), plan_schedule(B, Plan).
+
+test(constructive_by_name) :-
+    heuristic_plan("constructive", _{}, R),
+    assertion(R.algorithm.name == "constructive"),
+    ( dict_pairs(R.algorithm.parameters, _, Given), assertion(Given == []) ),
+    assertion(R.algorithm.search.evaluated == 1),
+    assertion(R.dispatchSequence = ['ord-0002-0-0'|_]).
+
+test(insertion_by_name_with_the_default_budget) :-
+    heuristic_plan("insertion-local-search", _{}, R),
+    P = R.algorithm.parameters,
+    assertion(P.maxEvaluations-P.timeLimitSeconds == 20000-10),
+    assertion(R.algorithm.search.status == local_optimum),
+    heuristic_plan("exhaustive", _{}, Best),
+    assertion(R.objective =@= Best.objective).
+
+test(the_budget_reaches_the_search) :-
+    heuristic_plan("insertion-local-search", _{ maxEvaluations: 1 }, R),
+    assertion(R.algorithm.search.status == budget_exhausted),
+    assertion(R.algorithm.search.evaluated == 1),
+    [W] = R.diagnostics.warnings,
+    assertion(W.code-W.evaluated == search_budget_exhausted-1),
+    heuristic_plan("baseline", _{}, Baseline),
+    assertion(R.dispatchSequence == Baseline.dispatchSequence).
+
+:- end_tests(heuristic_selector).
 
 % ---------------------------------------------------------------------------------------------
 % AI08 (#561): replanning protects the orders of the previous plan (D11)
@@ -469,7 +532,7 @@ test(baseline_starts_from_the_previous_plan_order) :-
     assertion(sub_string(R.algorithm.restriction, _, _, _, "previous plan order")).
 
 test(protection_holds_for_every_algorithm_and_previous_order) :-
-    forall(( member(Name, ["baseline", "exhaustive"]),
+    forall(( member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search"]),
              member(Prev, [["ord-0001-0-0", "ord-0001-1-0"], ["ord-0001-1-0", "ord-0001-0-0"],
                            ["ord-0002-0-0"], ["ord-0002-0-0", "ord-0001-0-0"]]),
              member(Off, [none, "emp-2", "oven-2"]) ),
@@ -656,7 +719,7 @@ test(exhaustive_blocks_as_little_work_as_possible) :-
     assertion(T.lastReadyOffset == 111).                       % released at 10, 41 + 60 s
 
 test(every_pizza_is_planned_or_blocked_exactly_once) :-
-    forall(member(Name, ["baseline", "exhaustive"]),
+    forall(member(Name, ["baseline", "exhaustive", "constructive", "insertion-local-search"]),
            ( body(B0), ovens_stop(B0, B1), with_algorithm(Name, _{}, B1, B),
              plan_schedule(B, R),
              activity_ids(R, Planned), blocked_ids(R, Blocked),

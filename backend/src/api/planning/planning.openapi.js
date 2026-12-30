@@ -1,3 +1,6 @@
+import { MAX_TIME_LIMIT_SECONDS } from '../../application/planning/schedule-algorithms.js';
+import { algorithmNameOpenApi, algorithmParametersOpenApi } from './schedule-algorithm.schema.js';
+
 // OpenAPI paths of the planning endpoints (AI05, AI07). Merged into openApiSpec.paths (openapi.js).
 
 const errorRef = { $ref: '#/components/schemas/Error' };
@@ -230,8 +233,6 @@ const objectIdQuery = (name, description) => ({
 });
 
 // AI07: preparation plan returned by POST /planning/schedule (contract version 1.0).
-const SCHEDULE_MAX_TIME_LIMIT_SECONDS = 300;
-
 const offset = (description) => ({ type: 'integer', description });
 
 const scheduleWarning = {
@@ -248,6 +249,7 @@ const scheduleWarning = {
         'future_change_not_supported',
         'blocking_interval_not_supported',
         'exhaustive_timed_out',
+        'search_budget_exhausted',
         'queue_truncated',
         'order_left_out',
       ],
@@ -323,7 +325,7 @@ const schedulePlanSchema = {
     algorithm: {
       type: 'object',
       properties: {
-        name: { type: 'string', enum: ['baseline', 'exhaustive'] },
+        name: algorithmNameOpenApi,
         parameters: { type: 'object', additionalProperties: true },
         restriction: {
           type: 'string',
@@ -332,15 +334,28 @@ const schedulePlanSchema = {
         },
         search: {
           type: 'object',
-          description: 'exhaustive only.',
+          description:
+            'How the search ended; not present for baseline. exhaustive: complete or timed_out. constructive: complete. insertion-local-search: local_optimum or budget_exhausted.',
           properties: {
-            status: { type: 'string', enum: ['complete', 'timed_out'] },
-            theoreticalPermutations: { type: 'integer' },
+            status: {
+              type: 'string',
+              enum: ['complete', 'timed_out', 'local_optimum', 'budget_exhausted'],
+            },
+            improvements: {
+              type: 'integer',
+              description: 'insertion-local-search only: replacements made by the local search.',
+            },
+            protectionFallback: {
+              type: 'boolean',
+              description:
+                'Heuristics only, when true: the sequence found delayed an accepted order, so the stable sequence was used.',
+            },
+            theoreticalPermutations: { type: 'integer', description: 'exhaustive only.' },
             evaluated: { type: 'integer' },
             bestOfAllPermutations: {
               type: 'boolean',
               description:
-                'false when the search timed out: the plan is the best sequence evaluated.',
+                'exhaustive only: false when the search timed out: the plan is the best sequence evaluated.',
             },
           },
         },
@@ -634,27 +649,11 @@ export const planningPaths = {
                   required: ['name'],
                   additionalProperties: false,
                   properties: {
-                    name: {
-                      type: 'string',
-                      enum: ['baseline', 'exhaustive'],
-                      description:
-                        'baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder.',
-                    },
-                    parameters: {
-                      type: 'object',
-                      additionalProperties: false,
-                      description:
-                        'baseline takes no parameters; exhaustive accepts timeLimitSeconds.',
-                      properties: {
-                        timeLimitSeconds: {
-                          type: 'number',
-                          minimum: 1,
-                          maximum: SCHEDULE_MAX_TIME_LIMIT_SECONDS,
-                          default: 10,
-                          description: 'exhaustive only: time budget of the search.',
-                        },
-                      },
-                    },
+                    name: algorithmNameOpenApi,
+                    parameters: algorithmParametersOpenApi({
+                      type: 'number',
+                      maximum: MAX_TIME_LIMIT_SECONDS,
+                    }),
                   },
                 },
               },
@@ -663,6 +662,15 @@ export const planningPaths = {
               baseline: { value: { algorithm: { name: 'baseline' } } },
               exhaustive: {
                 value: { algorithm: { name: 'exhaustive', parameters: { timeLimitSeconds: 30 } } },
+              },
+              constructive: { value: { algorithm: { name: 'constructive' } } },
+              insertionLocalSearch: {
+                value: {
+                  algorithm: {
+                    name: 'insertion-local-search',
+                    parameters: { maxEvaluations: 20000, timeLimitSeconds: 10 },
+                  },
+                },
               },
             },
           },
@@ -690,7 +698,8 @@ export const planningPaths = {
                   {
                     field: 'algorithm.name',
                     type: 'any.only',
-                    message: '"algorithm.name" must be one of [baseline, exhaustive]',
+                    message:
+                      '"algorithm.name" must be one of [baseline, exhaustive, constructive, insertion-local-search]',
                   },
                 ]),
               },
@@ -774,7 +783,7 @@ export const planningPaths = {
         503: commonErrors[503],
         504: {
           description:
-            'The AI service did not answer in time: AI_SERVICE_TIMEOUT_SECONDS, or timeLimitSeconds + 10 s for an exhaustive search when longer.',
+            'The AI service did not answer in time: AI_SERVICE_TIMEOUT_SECONDS, or timeLimitSeconds + 10 s when longer (exhaustive and insertion-local-search).',
           content: commonErrors[504].content,
         },
       },

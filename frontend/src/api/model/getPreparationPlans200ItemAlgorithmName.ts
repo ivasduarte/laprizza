@@ -6,10 +6,15 @@
  * OpenAPI spec version: 2.0.0
  */
 
+/**
+ * baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.
+ */
 export type GetPreparationPlans200ItemAlgorithmName = typeof GetPreparationPlans200ItemAlgorithmName[keyof typeof GetPreparationPlans200ItemAlgorithmName];
 
 
 export const GetPreparationPlans200ItemAlgorithmName = {
   baseline: 'baseline',
   exhaustive: 'exhaustive',
+  constructive: 'constructive',
+  'insertion-local-search': 'insertion-local-search',
 } as const;

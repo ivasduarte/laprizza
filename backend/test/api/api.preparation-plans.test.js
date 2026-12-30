@@ -598,6 +598,22 @@ test('BCK14 API: the Manager generates a plan with the chosen algorithm and hori
   assert.match(correlationId, /^[0-9a-f-]{36}$/);
 });
 
+test('AI12: a plan can be generated with each heuristic', async (t) => {
+  const generation = fakeGeneration();
+  const { send, close } = await startGeneration(generation);
+  t.after(close);
+  const algorithms = [
+    { name: 'constructive', parameters: {} },
+    { name: 'insertion-local-search', parameters: { maxEvaluations: 500, timeLimitSeconds: 30 } },
+  ];
+
+  for (const algorithm of algorithms) {
+    assert.equal((await send('POST', '', { body: { algorithm }, key: KEY })).status, 201);
+  }
+  const received = generation.generateManualPlan.mock.calls.map((c) => c.arguments[0].algorithm);
+  assert.deepEqual(received, algorithms);
+});
+
 test('BCK14 API: without options, a plan uses baseline and a 30 minute horizon', async (t) => {
   const generation = fakeGeneration();
   const { send, close } = await startGeneration(generation);
@@ -637,6 +653,9 @@ test('BCK14 API: an invalid generation is 400 and never reaches the service', as
     exhaustive(0),
     exhaustive(31), // more than the time reserved for the calculation
     exhaustive(1.5),
+    { algorithm: { name: 'constructive', parameters: { timeLimitSeconds: 5 } } },
+    { algorithm: { name: 'insertion-local-search', parameters: { timeLimitSeconds: 31 } } },
+    { algorithm: { name: 'insertion-local-search', parameters: { maxEvaluations: 0 } } },
     { horizonSeconds: 59 },
     { horizonSeconds: 14401 },
     { horizonSeconds: 90.5 },

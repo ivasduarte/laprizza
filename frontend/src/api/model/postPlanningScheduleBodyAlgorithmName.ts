@@ -7,7 +7,7 @@
  */
 
 /**
- * baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder.
+ * baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.
  */
 export type PostPlanningScheduleBodyAlgorithmName = typeof PostPlanningScheduleBodyAlgorithmName[keyof typeof PostPlanningScheduleBodyAlgorithmName];
 
@@ -15,4 +15,6 @@ export type PostPlanningScheduleBodyAlgorithmName = typeof PostPlanningScheduleB
 export const PostPlanningScheduleBodyAlgorithmName = {
   baseline: 'baseline',
   exhaustive: 'exhaustive',
+  constructive: 'constructive',
+  'insertion-local-search': 'insertion-local-search',
 } as const;

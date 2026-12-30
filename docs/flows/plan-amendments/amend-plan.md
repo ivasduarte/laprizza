@@ -21,7 +21,7 @@ A Manager asks for a revised plan, with or without availability changes. The bac
 | `expectedActivePlanId` | Required, `null` when there is no Active plan: the plan the Manager is looking at. |
 | `reason` | Required, at most 500 characters. |
 | `horizonSeconds` | Optional, 60 to 14400 (default 1800). |
-| `algorithm` | Optional: `baseline` (default) or `exhaustive` with `timeLimitSeconds` from 1 to 30. |
+| `algorithm` | Optional: `baseline` (default), `exhaustive` with `timeLimitSeconds` from 1 to 30, `constructive`, or `insertion-local-search` with the same `timeLimitSeconds` and `maxEvaluations` from 1 to 1000000. |
 | `availabilityChanges` | Optional, at most 20. Empty: the plan is only calculated again. |
 | Any other field | 400 `VALIDATION_ERROR`. |
 

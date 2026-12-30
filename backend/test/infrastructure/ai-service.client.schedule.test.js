@@ -67,6 +67,13 @@ describe('timeoutFor', () => {
     assert.equal(timeoutFor('schedule', exhaustive, 15_000), 70_000);
   });
 
+  it('AI12: waits for the time limit of the insertion heuristic too', () => {
+    const insertion = {
+      algorithm: { name: 'insertion-local-search', parameters: { maxEvaluations: 20_000, timeLimitSeconds: 10 } },
+    };
+    assert.equal(timeoutFor('schedule', insertion, 15_000), 20_000);
+  });
+
   it('never goes below the default', () => {
     const exhaustive = { algorithm: { name: 'exhaustive', parameters: { timeLimitSeconds: 1 } } };
     assert.equal(timeoutFor('schedule', exhaustive, 15_000), 15_000);

@@ -132,8 +132,8 @@ test('BCK14: the documented generation options match the API limits', () => {
 
   assert.equal(post.requestBody.required, false);
   assert.deepEqual(Object.keys(properties), ['algorithm', 'horizonSeconds']);
-  assert.deepEqual(name.enum, ['baseline', 'exhaustive']);
-  assert.deepEqual(Object.keys(parameters.properties), ['timeLimitSeconds']);
+  assert.deepEqual(name.enum, ['baseline', 'exhaustive', 'constructive', 'insertion-local-search']);
+  assert.deepEqual(Object.keys(parameters.properties), ['timeLimitSeconds', 'maxEvaluations']);
   assert.equal(parameters.properties.timeLimitSeconds.maximum, DEFAULT_COMPUTATION_BUDGET_SECONDS);
   assert.equal(properties.horizonSeconds.minimum, MIN_HORIZON_SECONDS);
   assert.equal(properties.horizonSeconds.maximum, MAX_HORIZON_SECONDS);

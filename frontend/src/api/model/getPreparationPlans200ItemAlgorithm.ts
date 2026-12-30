@@ -9,6 +9,7 @@ import type { GetPreparationPlans200ItemAlgorithmName } from './getPreparationPl
 import type { GetPreparationPlans200ItemAlgorithmParameters } from './getPreparationPlans200ItemAlgorithmParameters';
 
 export type GetPreparationPlans200ItemAlgorithm = {
+  /** baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. */
   name?: GetPreparationPlans200ItemAlgorithmName;
   parameters?: GetPreparationPlans200ItemAlgorithmParameters;
 };

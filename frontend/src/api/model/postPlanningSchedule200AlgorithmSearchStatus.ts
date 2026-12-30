@@ -12,4 +12,6 @@ export type PostPlanningSchedule200AlgorithmSearchStatus = typeof PostPlanningSc
 export const PostPlanningSchedule200AlgorithmSearchStatus = {
   complete: 'complete',
   timed_out: 'timed_out',
+  local_optimum: 'local_optimum',
+  budget_exhausted: 'budget_exhausted',
 } as const;

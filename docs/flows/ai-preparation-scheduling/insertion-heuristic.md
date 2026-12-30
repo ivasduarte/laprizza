@@ -6,10 +6,11 @@
 | Container | AI Scheduling Module |
 | Code | `ai-scheduling/insertion.pl`: `insertion_local_search/4`, `neighbour/2` |
 | Interface | [Heuristic Interface](./heuristic-interface.md): `run_heuristic(insertion_local_search(Options), Problem, Solution)` |
-| Options | `max_evaluations(N)`, default 20000; `time_limit(Seconds)`, none by default |
+| Name in the request | `insertion-local-search` |
+| Options | `max_evaluations(N)`, default 20000; `time_limit(Seconds)`, none by default. A request always sets both: `maxEvaluations` (default 20000) and `timeLimitSeconds` (default 10) |
 | Search report | `{ status: "local_optimum" \| "budget_exhausted", evaluated, improvements }` |
 
-The heuristic builds a sequence by inserting one pizza at a time and then improves it with small changes. It cannot be requested by name yet (AI12.4).
+The heuristic builds a sequence by inserting one pizza at a time and then improves it with small changes. It is requested with `algorithm.name: "insertion-local-search"` ([Selection by name](./heuristic-interface.md#selection-by-name)).
 
 ## Decision rule
 

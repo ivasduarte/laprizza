@@ -168,6 +168,52 @@ Content-Type: application/json
 ?? js (response.parsedBody.algorithm.search.status === 'complete' || response.parsedBody.diagnostics.warnings.some((w) => w.code === 'exhaustive_timed_out')) == true
 ?? js (response.parsedBody.algorithm.search.status !== 'complete' || response.parsedBody.objective.totalWaitingSeconds <= baseline.objective.totalWaitingSeconds) == true
 
+### 3.5 AI12 - Heurística construtiva: uma descodificação, sem parâmetros (200 OK)
+# @name constructive
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "constructive" }
+}
+?? status == 200
+?? js response.parsedBody.algorithm.name == constructive
+?? js Object.keys(response.parsedBody.algorithm.parameters).length == 0
+?? js response.parsedBody.algorithm.search.evaluated == 1
+?? js response.parsedBody.diagnostics.feasible == true
+?? js ([...response.parsedBody.dispatchSequence].sort().join() === [...baseline.dispatchSequence].sort().join()) == true
+
+### 3.6 AI12 - Inserção com pesquisa local: nunca pior do que o baseline (200 OK, budget por omissão explícito)
+# @name insertion
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "insertion-local-search", "parameters": { "timeLimitSeconds": 2 } }
+}
+?? status == 200
+?? js response.parsedBody.algorithm.name == insertion-local-search
+?? js response.parsedBody.algorithm.parameters.timeLimitSeconds == 2
+?? js response.parsedBody.algorithm.parameters.maxEvaluations == 20000
+?? js ['local_optimum', 'budget_exhausted'].includes(response.parsedBody.algorithm.search.status) == true
+?? js response.parsedBody.diagnostics.feasible == true
+?? js (response.parsedBody.objective.totalWaitingSeconds <= baseline.objective.totalWaitingSeconds) == true
+
+### 3.7 AI12 - Budget de 1 avaliação: devolve o ponto de partida e avisa que o budget acabou (200 OK)
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "insertion-local-search", "parameters": { "maxEvaluations": 1 } }
+}
+?? status == 200
+?? js response.parsedBody.algorithm.search.status == budget_exhausted
+?? js response.parsedBody.algorithm.search.evaluated == 1
+?? js response.parsedBody.diagnostics.warnings.some((w) => w.code === 'search_budget_exhausted') == true
+
 ### ==========================================
 ### 4: VALIDAÇÕES E ACESSO
 ### ==========================================
@@ -205,6 +251,30 @@ Content-Type: application/json
 }
 ?? status == 400
 ?? js response.parsedBody.error.code == VALIDATION_ERROR
+
+### 4.3.1 AI12 - A heurística construtiva não aceita parâmetros (400 VALIDATION_ERROR)
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "constructive", "parameters": { "maxEvaluations": 5 } }
+}
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+?? js response.parsedBody.error.details[0].field == algorithm.parameters.maxEvaluations
+
+### 4.3.2 AI12 - Budget de avaliações fora de 1..1000000 (400 VALIDATION_ERROR)
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "insertion-local-search", "parameters": { "maxEvaluations": 1000001 } }
+}
+?? status == 400
+?? js response.parsedBody.error.code == VALIDATION_ERROR
+?? js response.parsedBody.error.details[0].field == algorithm.parameters.maxEvaluations
 
 ### 4.4 Sem token (401)
 POST {{baseUrl}}/planning/schedule

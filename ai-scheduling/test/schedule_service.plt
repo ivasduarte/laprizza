@@ -112,4 +112,12 @@ test(exhaustive_is_selectable_over_http) :-
     get_dict(objective, R, O), get_dict(totalWaitingSeconds, O, 427),
     get_dict(algorithm, R, A), get_dict(search, A, S), get_dict(status, S, "complete").
 
+test(heuristics_are_selectable_over_http) :-
+    service_key(K), valid_body(B0),
+    forall(member(Name, ["constructive", "insertion-local-search"]),
+           ( B = B0.put(request/algorithm, _{ name: Name, parameters: _{} }),
+             post_schedule(post, key(K), B, 200, R),
+             get_dict(algorithm, R, A), get_dict(name, A, Got), assertion(Got == Name),
+             get_dict(search, A, S), get_dict(status, S, Status), assertion(string(Status)) )).
+
 :- end_tests(schedule_route).

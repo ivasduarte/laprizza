@@ -92,6 +92,13 @@ algorithm_detail(unknown_algorithm(_, Supported), D) :- !,
 algorithm_detail(unexpected_parameters(_), D) :- !,
     detail("request.algorithm.parameters", "object.unknown",
            "\"request.algorithm.parameters\" has parameters that this algorithm does not accept", D).
+algorithm_detail(parameters_not_an_object, D) :- !,
+    detail("request.algorithm.parameters", "object.base",
+           "\"request.algorithm.parameters\" must be of type object", D).
+algorithm_detail(invalid_parameter(Name, _, integer_between(Min, Max)), D) :- !,
+    format(string(Field), "request.algorithm.parameters.~w", [Name]),
+    format(string(M), "\"~w\" must be an integer between ~w and ~w", [Field, Min, Max]),
+    detail(Field, "number.range", M, D).
 algorithm_detail(invalid_parameter(Name, _, between(Min, Max)), D) :- !,
     format(string(Field), "request.algorithm.parameters.~w", [Name]),
     format(string(M), "\"~w\" must be a number between ~w and ~w", [Field, Min, Max]),

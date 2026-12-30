@@ -243,10 +243,4 @@ test(replanning_protects_the_accepted_orders) :-
     assertion(sub_string(Plan.algorithm.restriction, _, _, _, "delay an accepted order")),
     assertion(get_dict(comparison, Plan, _)).
 
-% Choosing a heuristic by name belongs to AI12.4: until then the request still rejects it.
-test(no_heuristic_name_is_accepted_yet, [throws(schedule_error(invalid_algorithm(_)))]) :-
-    waiting_body(B0),
-    B = B0.put(request/algorithm, _{ name: "constructive", parameters: _{} }),
-    plan_schedule(B, _).
-
 :- end_tests(heuristic_plan).

@@ -8,7 +8,7 @@
 import type { PostPreparationPlansBodyAlgorithm } from './postPreparationPlansBodyAlgorithm';
 
 export type PostPreparationPlansBody = {
-  /** baseline (default): acceptance order. exhaustive: the best order found within timeLimitSeconds, only for a few pizzas. */
+  /** baseline when it is not given. */
   algorithm?: PostPreparationPlansBodyAlgorithm;
   /**
      * Counted from planOrigin. Orders that finish later stay in the plan, with finishesAfterHorizon: true.

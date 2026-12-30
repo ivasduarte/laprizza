@@ -7,15 +7,15 @@ All bodies are JSON. **Times in the plan are integer seconds from `planOrigin`**
 | Version | Change |
 |---|---|
 | 1.0 | First version (AI07) |
-| 1.1 | AI07/WEB11 — result: `activities[].releaseOffset`; snapshot: `groups[].deliveryType` and `groups[].markerAssignment` (labels the AI service does not use). AI08 (same version, developed in parallel) — snapshot: `pizzas[].status` `IN_PROGRESS`/`COMPLETED` with `execution`, `request.replan`; result: `assembly.state` and `cooking.state` (`planned` \| `in_progress` \| `completed`), `tables[].protectedDeadlineOffset` and `completedPizzas`, blocked work and `comparison` (documented with AI08). Backward compatible: nothing removed or renamed |
+| 1.1 | AI07/WEB11 — result: `activities[].releaseOffset`; snapshot: `groups[].deliveryType` and `groups[].markerAssignment` (labels the AI service does not use). AI08 (same version, developed in parallel) — snapshot: `pizzas[].status` `IN_PROGRESS`/`COMPLETED` with `execution`, `request.replan`; result: `assembly.state` and `cooking.state` (`planned` \| `in_progress` \| `completed`), `tables[].protectedDeadlineOffset` and `completedPizzas`, blocked work and `comparison` (documented with AI08). AI12 (same version) — `algorithm.name` `constructive` and `insertion-local-search`, their `search` and the warning `search_budget_exhausted`. Backward compatible: nothing removed or renamed |
 
 ## 1. Request
 
 | Field | Type | Rules |
 |---|---|---|
 | `planOrigin` | ISO-8601 date-time with `Z` or `±hh:mm` | Required. Offset 0 of the plan. The back end uses the time the data was read |
-| `algorithm.name` | `"baseline"` \| `"exhaustive"` | Required |
-| `algorithm.parameters` | object | `baseline`: `{}` only. `exhaustive`: `{ timeLimitSeconds }`, a number from 1 to 300, default 10 |
+| `algorithm.name` | `"baseline"` \| `"exhaustive"` \| `"constructive"` \| `"insertion-local-search"` | Required |
+| `algorithm.parameters` | object | `baseline` and `constructive`: `{}` only. `exhaustive`: `{ timeLimitSeconds }`, a number from 1 to 300, default 10. `insertion-local-search`: `{ timeLimitSeconds, maxEvaluations }`, the same time limit and an integer from 1 to 1000000, default 20000 |
 | `simulation` | boolean | `false` from the back end; `true` in the fixtures. Copied to the result, default `false` |
 
 Back end (`POST /api/v2/planning/schedule`, Manager token) — only the algorithm is sent, the rest is built by the back end:
@@ -210,7 +210,7 @@ classDiagram
 | Field | Meaning |
 |---|---|
 | `versions` | The inputs used: `snapshotId`, `kitchenConfigurationId`, `resourceConfigVersion`, `ruleVersion` (all required in the snapshot) |
-| `algorithm` | `name`, effective `parameters` (defaults applied) and `restriction`. For `exhaustive`, also `search { status: "complete" \| "timed_out", theoreticalPermutations, evaluated, bestOfAllPermutations }` |
+| `algorithm` | `name`, effective `parameters` (defaults applied) and `restriction`. For `exhaustive`, also `search { status: "complete" \| "timed_out", theoreticalPermutations, evaluated, bestOfAllPermutations }`. For `constructive`, `search { status: "complete", evaluated: 1 }`; for `insertion-local-search`, `search { status: "local_optimum" \| "budget_exhausted", evaluated, improvements }`. Both add `protectionFallback: true` when the stable sequence replaced one that delayed an accepted order |
 | `dispatchSequence` | Order in which the pizzas get an employee and an oven slot |
 | `activities[]` | Per pizza: `releaseOffset`, assembly (`employeeId`, start, end, duration) and cooking (`ovenId`, `slot` from 1, start, end, duration, `dependsOn: "assembly"`) |
 | `releaseOffset` | Release of the pizza: `releaseAt` − `planOrigin`, rounded up. For a pizza whose assembly is still planned it is `0` when released before the origin, and assembly never starts earlier. Started work (AI08, assembly `in_progress` or `completed`) keeps its real offset, which may be negative like `confirmedOffset`. The absolute `releaseAt` stays in the snapshot, so a consumer converts offsets without recalculating them |
@@ -237,6 +237,7 @@ Exhaustive search, complete:
 | `activity_overrun` | AI service | `pizzaId`, `activity`, `overrunSeconds` | An open activity has already taken longer than calculated (section 2.1) |
 | `fixed_on_unavailable_resource` | AI service | `pizzaId`, `resourceId` | An open activity uses a resource or slot that is not available now (section 2.1) |
 | `exhaustive_timed_out` | AI service | `evaluated`, `theoreticalPermutations` | The search stopped at the time limit; the plan is the best sequence evaluated, not the best of all |
+| `search_budget_exhausted` | AI service (AI12) | `evaluated` | `insertion-local-search` used its whole budget; the plan is the best sequence found, not a local optimum |
 | `queue_truncated` | Back end | `maxOrders` | More than 200 orders were pending; the oldest were planned |
 | `order_left_out` | Back end | `groupId`, `orderId`, `deliveryMarker`, `pizzaIds`, `reason` (`work_already_started` \| `component_without_preparation_role` \| `size_without_preparation_rule`), `componentTypes` (second reason), `sizes` with `id` and `name` (third reason) | The order was not planned |
 
@@ -262,7 +263,7 @@ Exhaustive search, complete:
 | Status and code | When |
 |---|---|
 | 401 `SERVICE_UNAUTHORIZED` | No key configured, missing or wrong `X-Api-Key`, a user token |
-| 400 `VALIDATION_ERROR` | Body not an object; `request` or `snapshot` missing or not an object; algorithm missing, unknown (`any.only`), unexpected parameters (`object.unknown`), time limit outside 1..300 (`number.range`) |
+| 400 `VALIDATION_ERROR` | Body not an object; `request` or `snapshot` missing or not an object; algorithm missing, unknown (`any.only`), parameters that are not an object (`object.base`), unexpected parameters (`object.unknown`), time limit outside 1..300 or evaluations outside 1..1000000 (`number.range`) |
 | 422 `AI_INVALID_DATA`, `kind: "snapshot"` | For example `missing_field(Path)`, `invalid_plan_origin`, `not_a_list`, `invalid_override(Id, Field)`, `invalid_time(group(Id), confirmedAt)`, `invalid_acceptance_seq(Id)`, `duplicate_acceptance_seq(Seq, Ids)`, `pizza_timing(Id, missing_size_rule(Size) \| invalid_timing_rule(Fields) \| invalid_recipe(Problems))`, where a recipe problem is `component_without_known_role(Ids)`, `dough_entries(N)` or `invalid_dough_units(U)` |
 | 422 `AI_INVALID_DATA`, `kind: "instance"` | `validate_instance/1`: `no_employees` / `no_ovens` (none available, for example every resource left out by the overrides), `no_pizzas`, `empty_group(G)`, `unknown_group(P, G)`, `duplicate_ids(Kind, Ids)`, `release_before_confirmation(P, Release, Conf)`, `invalid_value(What, Field, Value)` (for example an oven with invalid `slots`) |
 | 422 `AI_SEARCH_BUDGET_EXHAUSTED` | The exhaustive search evaluated no sequence within `timeLimitSeconds`; `details { timeLimitSeconds }` |
@@ -286,7 +287,7 @@ Exhaustive search, complete:
 
 | Rule | Back end | AI Scheduling Module |
 |---|---|---|
-| Algorithm and parameters | `scheduleRequestSchema` | `algorithm_parameters/3` |
+| Algorithm and parameters | `scheduleAlgorithmSchema` | `algorithm_request/3`, `algorithm_parameters/3` |
 | Complete orders only, roles resolved, sizes with a timing rule | `splitPlannable` | `recipe_from_components/2` (rejects `null`) |
 | Versions present | `toSnapshotKitchenConfiguration` | `versions_problems/4` |
 | Times, durations, availability | - | `instance_from_request/3` |

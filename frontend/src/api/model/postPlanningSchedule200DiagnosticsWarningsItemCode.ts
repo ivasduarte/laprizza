@@ -16,6 +16,7 @@ export const PostPlanningSchedule200DiagnosticsWarningsItemCode = {
   future_change_not_supported: 'future_change_not_supported',
   blocking_interval_not_supported: 'blocking_interval_not_supported',
   exhaustive_timed_out: 'exhaustive_timed_out',
+  search_budget_exhausted: 'search_budget_exhausted',
   queue_truncated: 'queue_truncated',
   order_left_out: 'order_left_out',
 } as const;

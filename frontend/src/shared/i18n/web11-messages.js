@@ -120,6 +120,8 @@ export const web11Messages = {
             'Pizza {{pizzaId}} is being prepared on {{resourceId}}, which is now unavailable. That work was kept.',
           exhaustive_timed_out:
             'The search reached the time limit: this is the best of the {{evaluated}} orders it tried.',
+          search_budget_exhausted:
+            'The search used its whole budget: this is the best plan found in {{evaluated}} evaluations.',
         },
         details: {
           specialPizza: 'Special pizza',
@@ -489,6 +491,8 @@ export const web11Messages = {
             'A pizza {{pizzaId}} está a ser preparada em {{resourceId}}, que agora está indisponível. Esse trabalho foi mantido.',
           exhaustive_timed_out:
             'A pesquisa atingiu o limite de tempo: esta é a melhor das {{evaluated}} ordens que experimentou.',
+          search_budget_exhausted:
+            'A pesquisa gastou todo o budget: este é o melhor plano encontrado em {{evaluated}} avaliações.',
         },
         details: {
           specialPizza: 'Pizza especial',

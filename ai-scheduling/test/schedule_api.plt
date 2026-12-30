@@ -54,6 +54,38 @@ test(time_limit_out_of_range) :-
     assertion(D.type == "number.range"),
     assertion(\+ sub_string(D.message, _, _, _, "99999")).
 
+test(evaluation_budget_out_of_range) :-
+    body(B0),
+    B = B0.put(request/algorithm, _{ name: "insertion-local-search", parameters: _{ maxEvaluations: 7654321 } }),
+    schedule_response(B, Status, R),
+    assertion(Status == 400),
+    error_of(R, _, [D]),
+    assertion(D.field == "request.algorithm.parameters.maxEvaluations"),
+    assertion(D.type == "number.range"),
+    assertion(\+ sub_string(D.message, _, _, _, "7654321")).
+
+test(parameters_must_be_an_object) :-
+    body(B0), B = B0.put(request/algorithm, _{ name: "constructive", parameters: "halt" }),
+    schedule_response(B, Status, R),
+    assertion(Status == 400),
+    error_of(R, _, [D]),
+    assertion(D.field == "request.algorithm.parameters"), assertion(D.type == "object.base").
+
+% Work that no oven will ever cook is an infeasible plan (200, feasible false), not an error.
+test(infeasible_is_different_from_every_error) :-
+    body(B0),
+    findall(_{ id: Id, resourceId: Id, available: false, reason: "t",
+               effectiveAt: "2026-12-10T09:00:00+00:00" },
+            ( member(O, B0.snapshot.kitchenConfiguration.operationalResources),
+              get_dict(type, O, "OVEN"), get_dict(id, O, Id) ), Overrides),
+    B1 = B0.put(snapshot/kitchenConfiguration/resourceAvailabilityOverrides, Overrides),
+    forall(member(Name, ["constructive", "insertion-local-search"]),
+           ( B = B1.put(request/algorithm, _{ name: Name, parameters: _{} }),
+             schedule_response(B, Status, R),
+             assertion(Status == 200),
+             assertion(R.diagnostics.feasible == false),
+             assertion(R.diagnostics.blocked = [_|_]) )).
+
 test(missing_algorithm_name) :-
     body(B0), B = B0.put(request/algorithm, _{}),
     schedule_response(B, Status, R),

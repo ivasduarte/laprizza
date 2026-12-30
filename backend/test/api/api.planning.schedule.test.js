@@ -78,6 +78,62 @@ test('exhaustive accepts a time limit', async () => {
   assert.deepEqual(service.proposePlan.mock.calls[0].arguments[0].algorithm.parameters, { timeLimitSeconds: 30 });
 });
 
+test('AI12: the heuristics are chosen by name; the budget is only for insertion-local-search', async () => {
+  const accepted = [
+    [{ name: 'constructive' }, {}],
+    [{ name: 'insertion-local-search' }, {}],
+    [
+      { name: 'insertion-local-search', parameters: { maxEvaluations: 1_000_000, timeLimitSeconds: 300 } },
+      { maxEvaluations: 1_000_000, timeLimitSeconds: 300 },
+    ],
+  ];
+  for (const [algorithm, parameters] of accepted) {
+    service.proposePlan.mock.resetCalls();
+    assert.equal((await post({ algorithm }, Roles.MANAGER)).status, 200, JSON.stringify(algorithm));
+    assert.deepEqual(service.proposePlan.mock.calls[0].arguments[0].algorithm, { name: algorithm.name, parameters });
+  }
+});
+
+test('AI12: an algorithm or a budget outside the allow-list is 400, with the field', async () => {
+  const insertion = (parameters) => ({ name: 'insertion-local-search', parameters });
+  const invalid = [
+    [{ name: 'insertion_local_search' }, 'algorithm.name'],
+    [{ name: 'Constructive' }, 'algorithm.name'],
+    [{ name: 'halt.' }, 'algorithm.name'],
+    [{ name: 'constructive', parameters: { maxEvaluations: 5 } }, 'algorithm.parameters.maxEvaluations'],
+    [{ name: 'exhaustive', parameters: { maxEvaluations: 5 } }, 'algorithm.parameters.maxEvaluations'],
+    [insertion({ maxEvaluations: 0 }), 'algorithm.parameters.maxEvaluations'],
+    [insertion({ maxEvaluations: 1_000_001 }), 'algorithm.parameters.maxEvaluations'],
+    [insertion({ maxEvaluations: 1.5 }), 'algorithm.parameters.maxEvaluations'],
+    [insertion({ timeLimitSeconds: 301 }), 'algorithm.parameters.timeLimitSeconds'],
+    [insertion({ seed: 1 }), 'algorithm.parameters.seed'],
+    [insertion('halt'), 'algorithm.parameters'],
+  ];
+  for (const [algorithm, field] of invalid) {
+    const res = await post({ algorithm }, Roles.MANAGER);
+    assert.equal(res.status, 400, JSON.stringify(algorithm));
+    assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+    assert.deepEqual(res.body.error.details.map((d) => d.field), [field]);
+  }
+  assert.equal(service.proposePlan.mock.callCount(), 0);
+});
+
+test('AI12: infeasible, timeout and unavailable are different answers', async () => {
+  const constructive = { algorithm: { name: 'constructive' } };
+  service.proposePlan.mock.mockImplementationOnce(async () => ({ status: 'ok', diagnostics: { feasible: false } }));
+  const infeasible = await post(constructive, Roles.MANAGER);
+  assert.equal(infeasible.status, 200);
+  assert.equal(infeasible.body.diagnostics.feasible, false);
+
+  for (const [status, code] of [[504, 'AI_SERVICE_TIMEOUT'], [503, 'AI_SERVICE_UNAVAILABLE']]) {
+    service.proposePlan.mock.mockImplementationOnce(async () => {
+      throw new AppError('failed', status, null, code);
+    });
+    const res = await post(constructive, Roles.MANAGER);
+    assert.deepEqual([res.status, res.body.error.code], [status, code]);
+  }
+});
+
 test('invalid requests are 400 and never reach the use case', async () => {
   const invalid = [
     {},

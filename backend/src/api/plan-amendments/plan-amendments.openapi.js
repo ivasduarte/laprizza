@@ -1,3 +1,9 @@
+import { DEFAULT_COMPUTATION_BUDGET_SECONDS } from '../../domain/preparation-plan/preparation-plan.domain.js';
+import {
+  algorithmNameOpenApi,
+  algorithmParametersOpenApi,
+} from '../planning/schedule-algorithm.schema.js';
+
 const errorRef = { $ref: '#/components/schemas/Error' };
 const json = (schema, examples) => ({
   'application/json': { schema, ...(examples ? { examples } : {}) },
@@ -420,8 +426,11 @@ export const planAmendmentsPaths = {
             algorithm: {
               type: 'object',
               properties: {
-                name: { type: 'string', enum: ['baseline', 'exhaustive'] },
-                parameters: { type: 'object', additionalProperties: true },
+                name: algorithmNameOpenApi,
+                parameters: algorithmParametersOpenApi({
+                  type: 'integer',
+                  maximum: DEFAULT_COMPUTATION_BUDGET_SECONDS,
+                }),
               },
             },
             availabilityChanges: { type: 'array', maxItems: 20, items: availabilityChange },

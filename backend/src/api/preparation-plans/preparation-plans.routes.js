@@ -17,6 +17,7 @@ import {
 } from '../../domain/preparation-plan/preparation-plan.domain.js';
 import { requirePermission } from '../middleware/authorization.middleware.js';
 import { joiDetails } from '../middleware/joi-details.js';
+import { scheduleAlgorithmSchema } from '../planning/schedule-algorithm.schema.js';
 import * as controller from './preparation-plans.controller.js';
 
 /** Same header and error code as the order submissions. */
@@ -32,17 +33,13 @@ const listQuerySchema = Joi.object({
 export const MIN_HORIZON_SECONDS = 60;
 export const MAX_HORIZON_SECONDS = 14400; // 4 hours converted to seconds.
 
+/** The search has to fit in the time reserved for the calculation. Also used by the amendments. */
+export const generationAlgorithmSchema = scheduleAlgorithmSchema(
+  Joi.number().integer().min(1).max(DEFAULT_COMPUTATION_BUDGET_SECONDS),
+);
+
 const generateSchema = Joi.object({
-  algorithm: Joi.object({
-    name: Joi.string().valid('baseline', 'exhaustive').required(),
-    parameters: Joi.when('name', {
-      is: 'exhaustive',
-      then: Joi.object({
-        timeLimitSeconds: Joi.number().integer().min(1).max(DEFAULT_COMPUTATION_BUDGET_SECONDS),
-      }).default({}),
-      otherwise: Joi.object({}).default({}),
-    }),
-  }).default(DEFAULT_ALGORITHM),
+  algorithm: generationAlgorithmSchema.default(DEFAULT_ALGORITHM),
   horizonSeconds: Joi.number()
     .integer()
     .min(MIN_HORIZON_SECONDS)

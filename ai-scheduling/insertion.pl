@@ -28,7 +28,7 @@
 % the local search (N-1)(3N-4)/2 sequences (N >= 2). Evaluating a sequence is one decoding, O(N * R)
 % for R resources without busy periods, plus the objective, O(N log N).
 
-:- module(insertion, [insertion_local_search/4, neighbour/2]).
+:- module(insertion, [insertion_local_search/4, neighbour/2, default_max_evaluations/1]).
 
 :- use_module(library(lists)).
 :- use_module(library(option)).

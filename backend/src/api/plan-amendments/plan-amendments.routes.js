@@ -11,30 +11,18 @@ import {
 } from '../../application/preparation-plan/plan-generation.service.js';
 import { Permission } from '../../domain/auth/permissions.domain.js';
 import { AmendmentStatus } from '../../domain/plan-amendment/plan-amendment.domain.js';
-import { DEFAULT_COMPUTATION_BUDGET_SECONDS } from '../../domain/preparation-plan/preparation-plan.domain.js';
 import { requirePermission } from '../middleware/authorization.middleware.js';
 import { joiDetails } from '../middleware/joi-details.js';
 import {
   IDEMPOTENCY_HEADER,
   MAX_HORIZON_SECONDS,
   MIN_HORIZON_SECONDS,
+  generationAlgorithmSchema,
 } from '../preparation-plans/preparation-plans.routes.js';
 import * as controller from './plan-amendments.controller.js';
 
 const objectId = Joi.string().hex().length(24);
 const isoDate = Joi.string().isoDate();
-
-/** Same algorithm options as the BCK14 generation. */
-const algorithmSchema = Joi.object({
-  name: Joi.string().valid('baseline', 'exhaustive').required(),
-  parameters: Joi.when('name', {
-    is: 'exhaustive',
-    then: Joi.object({
-      timeLimitSeconds: Joi.number().integer().min(1).max(DEFAULT_COMPUTATION_BUDGET_SECONDS),
-    }).default({}),
-    otherwise: Joi.object({}).default({}),
-  }),
-});
 
 /** A BCK13 availability change: either effectiveAt, or a blocking interval (startAt + endAt). */
 const availabilityChangeSchema = Joi.object({
@@ -57,7 +45,7 @@ const createSchema = Joi.object({
     .min(MIN_HORIZON_SECONDS)
     .max(MAX_HORIZON_SECONDS)
     .default(DEFAULT_HORIZON_SECONDS),
-  algorithm: algorithmSchema.default(DEFAULT_ALGORITHM),
+  algorithm: generationAlgorithmSchema.default(DEFAULT_ALGORITHM),
   availabilityChanges: Joi.array()
     .items(availabilityChangeSchema)
     .max(MAX_AVAILABILITY_CHANGES)

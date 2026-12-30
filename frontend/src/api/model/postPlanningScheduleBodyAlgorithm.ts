@@ -9,8 +9,8 @@ import type { PostPlanningScheduleBodyAlgorithmName } from './postPlanningSchedu
 import type { PostPlanningScheduleBodyAlgorithmParameters } from './postPlanningScheduleBodyAlgorithmParameters';
 
 export type PostPlanningScheduleBodyAlgorithm = {
-  /** baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder. */
+  /** baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. */
   name: PostPlanningScheduleBodyAlgorithmName;
-  /** baseline takes no parameters; exhaustive accepts timeLimitSeconds. */
+  /** baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end. */
   parameters?: PostPlanningScheduleBodyAlgorithmParameters;
 };

@@ -13,7 +13,7 @@ export type PostPreparationPlansSpecialPizzaSimulationsBody = {
   pizza: PostPreparationPlansSpecialPizzaSimulationsBodyPizza;
   /** UUID v4 chosen by the client. The pizza is special-{requestId} and its group special-group-{requestId} in the result, also when the request is repeated. Without it the ids are new each time. */
   requestId?: string;
-  /** baseline (default): acceptance order. exhaustive: the best order found within timeLimitSeconds, only for a few pizzas. */
+  /** baseline when it is not given. */
   algorithm?: PostPreparationPlansSpecialPizzaSimulationsBodyAlgorithm;
   /**
      * Counted from planOrigin. Orders that finish later stay in the plan, with finishesAfterHorizon: true.

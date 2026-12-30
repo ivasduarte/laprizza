@@ -6197,21 +6197,30 @@
                         "type": "string",
                         "enum": [
                           "baseline",
-                          "exhaustive"
+                          "exhaustive",
+                          "constructive",
+                          "insertion-local-search"
                         ],
-                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder."
+                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget."
                       },
                       "parameters": {
                         "type": "object",
                         "additionalProperties": false,
-                        "description": "baseline takes no parameters; exhaustive accepts timeLimitSeconds.",
+                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end.",
                         "properties": {
                           "timeLimitSeconds": {
                             "type": "number",
                             "minimum": 1,
                             "maximum": 300,
                             "default": 10,
-                            "description": "exhaustive only: time budget of the search."
+                            "description": "exhaustive and insertion-local-search: time budget of the search."
+                          },
+                          "maxEvaluations": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000000,
+                            "default": 20000,
+                            "description": "insertion-local-search only: sequences evaluated at most."
                           }
                         }
                       }
@@ -6233,6 +6242,24 @@
                       "name": "exhaustive",
                       "parameters": {
                         "timeLimitSeconds": 30
+                      }
+                    }
+                  }
+                },
+                "constructive": {
+                  "value": {
+                    "algorithm": {
+                      "name": "constructive"
+                    }
+                  }
+                },
+                "insertionLocalSearch": {
+                  "value": {
+                    "algorithm": {
+                      "name": "insertion-local-search",
+                      "parameters": {
+                        "maxEvaluations": 20000,
+                        "timeLimitSeconds": 10
                       }
                     }
                   }
@@ -6313,8 +6340,11 @@
                           "type": "string",
                           "enum": [
                             "baseline",
-                            "exhaustive"
-                          ]
+                            "exhaustive",
+                            "constructive",
+                            "insertion-local-search"
+                          ],
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget."
                         },
                         "parameters": {
                           "type": "object",
@@ -6326,24 +6356,35 @@
                         },
                         "search": {
                           "type": "object",
-                          "description": "exhaustive only.",
+                          "description": "How the search ended; not present for baseline. exhaustive: complete or timed_out. constructive: complete. insertion-local-search: local_optimum or budget_exhausted.",
                           "properties": {
                             "status": {
                               "type": "string",
                               "enum": [
                                 "complete",
-                                "timed_out"
+                                "timed_out",
+                                "local_optimum",
+                                "budget_exhausted"
                               ]
                             },
+                            "improvements": {
+                              "type": "integer",
+                              "description": "insertion-local-search only: replacements made by the local search."
+                            },
+                            "protectionFallback": {
+                              "type": "boolean",
+                              "description": "Heuristics only, when true: the sequence found delayed an accepted order, so the stable sequence was used."
+                            },
                             "theoreticalPermutations": {
-                              "type": "integer"
+                              "type": "integer",
+                              "description": "exhaustive only."
                             },
                             "evaluated": {
                               "type": "integer"
                             },
                             "bestOfAllPermutations": {
                               "type": "boolean",
-                              "description": "false when the search timed out: the plan is the best sequence evaluated."
+                              "description": "exhaustive only: false when the search timed out: the plan is the best sequence evaluated."
                             }
                           }
                         }
@@ -6514,6 +6555,7 @@
                                   "future_change_not_supported",
                                   "blocking_interval_not_supported",
                                   "exhaustive_timed_out",
+                                  "search_budget_exhausted",
                                   "queue_truncated",
                                   "order_left_out"
                                 ]
@@ -6724,7 +6766,7 @@
                           {
                             "field": "algorithm.name",
                             "type": "any.only",
-                            "message": "\"algorithm.name\" must be one of [baseline, exhaustive]"
+                            "message": "\"algorithm.name\" must be one of [baseline, exhaustive, constructive, insertion-local-search]"
                           }
                         ]
                       }
@@ -6904,7 +6946,7 @@
             }
           },
           "504": {
-            "description": "The AI service did not answer in time: AI_SERVICE_TIMEOUT_SECONDS, or timeLimitSeconds + 10 s for an exhaustive search when longer.",
+            "description": "The AI service did not answer in time: AI_SERVICE_TIMEOUT_SECONDS, or timeLimitSeconds + 10 s when longer (exhaustive and insertion-local-search).",
             "content": {
               "application/json": {
                 "schema": {
@@ -11003,8 +11045,11 @@
                             "type": "string",
                             "enum": [
                               "baseline",
-                              "exhaustive"
+                              "exhaustive",
+                              "constructive",
+                              "insertion-local-search"
                             ],
+                            "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
                             "example": "baseline"
                           },
                           "parameters": {
@@ -11160,24 +11205,36 @@
                     "required": [
                       "name"
                     ],
-                    "description": "baseline (default): acceptance order. exhaustive: the best order found within timeLimitSeconds, only for a few pizzas.",
+                    "description": "baseline when it is not given.",
                     "properties": {
                       "name": {
                         "type": "string",
                         "enum": [
                           "baseline",
-                          "exhaustive"
-                        ]
+                          "exhaustive",
+                          "constructive",
+                          "insertion-local-search"
+                        ],
+                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget."
                       },
                       "parameters": {
                         "type": "object",
+                        "additionalProperties": false,
+                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end.",
                         "properties": {
                           "timeLimitSeconds": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 30,
                             "default": 10,
-                            "description": "Only for exhaustive."
+                            "description": "exhaustive and insertion-local-search: time budget of the search."
+                          },
+                          "maxEvaluations": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000000,
+                            "default": 20000,
+                            "description": "insertion-local-search only: sequences evaluated at most."
                           }
                         }
                       }
@@ -11280,8 +11337,11 @@
                           "type": "string",
                           "enum": [
                             "baseline",
-                            "exhaustive"
+                            "exhaustive",
+                            "constructive",
+                            "insertion-local-search"
                           ],
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
                           "example": "baseline"
                         },
                         "parameters": {
@@ -11452,8 +11512,11 @@
                           "type": "string",
                           "enum": [
                             "baseline",
-                            "exhaustive"
+                            "exhaustive",
+                            "constructive",
+                            "insertion-local-search"
                           ],
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
                           "example": "baseline"
                         },
                         "parameters": {
@@ -12136,24 +12199,36 @@
                     "required": [
                       "name"
                     ],
-                    "description": "baseline (default): acceptance order. exhaustive: the best order found within timeLimitSeconds, only for a few pizzas.",
+                    "description": "baseline when it is not given.",
                     "properties": {
                       "name": {
                         "type": "string",
                         "enum": [
                           "baseline",
-                          "exhaustive"
-                        ]
+                          "exhaustive",
+                          "constructive",
+                          "insertion-local-search"
+                        ],
+                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget."
                       },
                       "parameters": {
                         "type": "object",
+                        "additionalProperties": false,
+                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end.",
                         "properties": {
                           "timeLimitSeconds": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 30,
                             "default": 10,
-                            "description": "Only for exhaustive."
+                            "description": "exhaustive and insertion-local-search: time budget of the search."
+                          },
+                          "maxEvaluations": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000000,
+                            "default": 20000,
+                            "description": "insertion-local-search only: sequences evaluated at most."
                           }
                         }
                       }
@@ -12539,8 +12614,11 @@
                           "type": "string",
                           "enum": [
                             "baseline",
-                            "exhaustive"
+                            "exhaustive",
+                            "constructive",
+                            "insertion-local-search"
                           ],
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
                           "example": "baseline"
                         },
                         "parameters": {
@@ -12791,8 +12869,11 @@
                           "type": "string",
                           "enum": [
                             "baseline",
-                            "exhaustive"
+                            "exhaustive",
+                            "constructive",
+                            "insertion-local-search"
                           ],
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
                           "example": "baseline"
                         },
                         "parameters": {
@@ -13151,8 +13232,11 @@
                           "type": "string",
                           "enum": [
                             "baseline",
-                            "exhaustive"
+                            "exhaustive",
+                            "constructive",
+                            "insertion-local-search"
                           ],
+                          "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget.",
                           "example": "baseline"
                         },
                         "parameters": {
@@ -14289,12 +14373,32 @@
                         "type": "string",
                         "enum": [
                           "baseline",
-                          "exhaustive"
-                        ]
+                          "exhaustive",
+                          "constructive",
+                          "insertion-local-search"
+                        ],
+                        "description": "baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget."
                       },
                       "parameters": {
                         "type": "object",
-                        "additionalProperties": true
+                        "additionalProperties": false,
+                        "description": "baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end.",
+                        "properties": {
+                          "timeLimitSeconds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 30,
+                            "default": 10,
+                            "description": "exhaustive and insertion-local-search: time budget of the search."
+                          },
+                          "maxEvaluations": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000000,
+                            "default": 20000,
+                            "description": "insertion-local-search only: sequences evaluated at most."
+                          }
+                        }
                       }
                     }
                   },

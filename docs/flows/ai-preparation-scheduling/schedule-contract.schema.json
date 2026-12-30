@@ -40,7 +40,9 @@
         "name": {
           "enum": [
             "baseline",
-            "exhaustive"
+            "exhaustive",
+            "constructive",
+            "insertion-local-search"
           ]
         },
         "parameters": {

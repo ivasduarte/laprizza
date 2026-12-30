@@ -1,3 +1,9 @@
+import { DEFAULT_COMPUTATION_BUDGET_SECONDS } from '../../domain/preparation-plan/preparation-plan.domain.js';
+import {
+  algorithmNameOpenApi,
+  algorithmParametersOpenApi,
+} from '../planning/schedule-algorithm.schema.js';
+
 const errorRef = { $ref: '#/components/schemas/Error' };
 const json = (schema, examples) => ({
   'application/json': { schema, ...(examples ? { examples } : {}) },
@@ -61,7 +67,7 @@ const plan = {
     algorithm: {
       type: 'object',
       properties: {
-        name: { type: 'string', enum: ['baseline', 'exhaustive'], example: 'baseline' },
+        name: { ...algorithmNameOpenApi, example: 'baseline' },
         parameters: { type: 'object', additionalProperties: true },
       },
     },
@@ -199,22 +205,13 @@ const generationRequest = {
     algorithm: {
       type: 'object',
       required: ['name'],
-      description:
-        'baseline (default): acceptance order. exhaustive: the best order found within timeLimitSeconds, only for a few pizzas.',
+      description: 'baseline when it is not given.',
       properties: {
-        name: { type: 'string', enum: ['baseline', 'exhaustive'] },
-        parameters: {
-          type: 'object',
-          properties: {
-            timeLimitSeconds: {
-              type: 'integer',
-              minimum: 1,
-              maximum: 30,
-              default: 10,
-              description: 'Only for exhaustive.',
-            },
-          },
-        },
+        name: algorithmNameOpenApi,
+        parameters: algorithmParametersOpenApi({
+          type: 'integer',
+          maximum: DEFAULT_COMPUTATION_BUDGET_SECONDS,
+        }),
       },
     },
     horizonSeconds: {

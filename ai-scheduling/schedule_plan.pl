@@ -14,6 +14,10 @@
 %   exhaustive  every permutation, decoded with the same decoder (exhaustive.pl). Parameter
 %               timeLimitSeconds (default 10, maximum 300). Reports how many sequences were
 %               evaluated; a timed-out search returns the best sequence found so far and says so.
+%   constructive            table-priority rule, decoded once (constructive.pl, AI12). No parameters.
+%   insertion-local-search  insertion and local search (insertion.pl, AI12). Budget: maxEvaluations
+%               (default 20000, maximum 1000000) and timeLimitSeconds (default 10, maximum 300);
+%               the first one to end stops the search and the best sequence found is returned.
 %
 % Search restriction: "best" always means the best sequence under the fixed best-fit decoder,
 % not the global optimum of the multi-resource problem.
@@ -36,7 +40,7 @@
 %   The same calculation and the same result, with the sequence decided by a heuristic of the
 %   common interface (schedule_heuristic.pl) instead of request.algorithm.
 %   Algorithm = _{ name, parameters, restriction }, reported in result.algorithm.
-%   No heuristic can be chosen by name in the request yet (AI12.4).
+%   plan_schedule/2 uses the same path for the heuristics chosen by name.
 
 :- module(schedule_plan, [plan_schedule/2, plan_with_heuristic/4]).
 
@@ -47,12 +51,15 @@
 :- use_module(schedule_snapshot).
 :- use_module(schedule_replan).
 :- use_module(schedule_heuristic).
+:- use_module(constructive).
+:- use_module(insertion).
 :- use_module(exhaustive).
 
 :- meta_predicate plan_with_heuristic(+, +, 3, -).
 
 default_time_limit(10).
 max_time_limit(300).
+max_evaluations_limit(1000000).
 
 plan_schedule(Body, Result) :-
     algorithm_request(Body, Name, Parameters),
@@ -125,41 +132,75 @@ op_of(GroupIds, op(_, G, _, _, _, _, _, _, _)) :- memberchk(G, GroupIds).
 
 % --- algorithm selection --------------------------------------------------------------------
 
-algorithm_request(Body, Name, Parameters) :-
+% The name of the request is only compared with this list. It is never turned into an atom, a term
+% or a goal: the closures of the heuristics are written here, with the values already validated.
+known_algorithm("baseline", baseline).
+known_algorithm("exhaustive", exhaustive).
+known_algorithm("constructive", constructive).
+known_algorithm("insertion-local-search", insertion_local_search).
+
+% algorithm_request(+Body, -Algorithm, -Parameters)
+%   Algorithm = baseline | exhaustive | heuristic(Name, Restriction, Closure)
+algorithm_request(Body, Algorithm, Parameters) :-
     (   is_dict(Body), get_dict(request, Body, Req), is_dict(Req),
-        get_dict(algorithm, Req, Algorithm), is_dict(Algorithm), get_dict(name, Algorithm, Name0)
+        get_dict(algorithm, Req, Dict), is_dict(Dict), get_dict(name, Dict, Name)
     ->  true
     ;   throw(schedule_error(invalid_algorithm([missing_field([request, algorithm, name])])))
     ),
-    text_to_string(Name0, Name1),
-    (   get_dict(parameters, Algorithm, P0), is_dict(P0) -> Params = P0 ; Params = _{} ),
-    (   known_algorithm(Name1, Name)
-    ->  algorithm_parameters(Name, Params, Parameters)
-    ;   throw(schedule_error(invalid_algorithm([unknown_algorithm(Name1, [baseline, exhaustive])])))
-    ).
-
-known_algorithm("baseline", baseline).
-known_algorithm("exhaustive", exhaustive).
-
-% algorithm_parameters(+Name, +Dict, -Effective): effective values, defaults applied.
-algorithm_parameters(baseline, Params, _{}) :-
-    dict_keys(Params, Keys),
-    (   Keys == [] -> true
-    ;   throw(schedule_error(invalid_algorithm([unexpected_parameters(Keys)])))
-    ).
-algorithm_parameters(exhaustive, Params, _{timeLimitSeconds: Limit}) :-
-    dict_keys(Params, Keys),
-    subtract(Keys, [timeLimitSeconds], Unexpected),
-    default_time_limit(Default), max_time_limit(Max),
-    (   get_dict(timeLimitSeconds, Params, L) -> Limit = L ; Limit = Default ),
-    findall(P, ( member(P, [unexpected_parameters(Unexpected)]), Unexpected \== [] ), P1),
-    (   number(Limit), Limit > 0, Limit =< Max -> P2 = []
-    ;   P2 = [invalid_parameter(timeLimitSeconds, Limit, between(1, Max))]
+    (   ( string(Name) ; atom(Name) ), text_to_string(Name, Text), known_algorithm(Text, Known)
+    ->  true
+    ;   findall(S, ( known_algorithm(T, _), atom_string(S, T) ), Supported),
+        throw(schedule_error(invalid_algorithm([unknown_algorithm(Name, Supported)])))
     ),
-    append(P1, P2, Problems),
-    (   Problems == [] -> true
+    (   get_dict(parameters, Dict, Given) -> true ; Given = _{} ),
+    (   is_dict(Given)
+    ->  algorithm_parameters(Known, Given, Parameters)
+    ;   throw(schedule_error(invalid_algorithm([parameters_not_an_object])))
+    ),
+    algorithm_term(Known, Text, Parameters, Algorithm).
+
+algorithm_term(baseline, _, _, baseline).
+algorithm_term(exhaustive, _, _, exhaustive).
+algorithm_term(constructive, Name, _,
+               heuristic(Name, "tables by shortest remaining work, longest cooking first in each table, decoded once with the shared best-fit decoder; no guarantee of the best sequence",
+                         constructive)).
+algorithm_term(insertion_local_search, Name, Parameters,
+               heuristic(Name, "best insertion, then swaps and moves, decoded with the shared best-fit decoder; a local optimum or the best sequence within the budget, not the best of all sequences",
+                         insertion_local_search([ max_evaluations(Parameters.maxEvaluations),
+                                                  time_limit(Parameters.timeLimitSeconds) ]))).
+
+% algorithm_parameters(+Known, +Dict, -Effective): effective values, defaults applied. Every
+% problem is reported together.
+algorithm_parameters(Known, Given, Effective) :-
+    findall(Key, algorithm_parameter(Known, Key, _, _, _), Keys),
+    dict_keys(Given, GivenKeys),
+    subtract(GivenKeys, Keys, Unexpected),
+    (   Unexpected == [] -> P1 = [] ; P1 = [unexpected_parameters(Unexpected)] ),
+    maplist(parameter_value(Known, Given), Keys, Pairs, Problems0),
+    append([P1|Problems0], Problems),
+    (   Problems == [] -> dict_pairs(Effective, _, Pairs)
     ;   throw(schedule_error(invalid_algorithm(Problems)))
     ).
+
+% algorithm_parameter(?Algorithm, ?Key, -Type, -Default, -Max): the parameters each one accepts.
+algorithm_parameter(exhaustive, timeLimitSeconds, number, Default, Max) :-
+    default_time_limit(Default), max_time_limit(Max).
+algorithm_parameter(insertion_local_search, timeLimitSeconds, number, Default, Max) :-
+    default_time_limit(Default), max_time_limit(Max).
+algorithm_parameter(insertion_local_search, maxEvaluations, integer, Default, Max) :-
+    default_max_evaluations(Default), max_evaluations_limit(Max).
+
+parameter_value(Known, Given, Key, Key-Value, Problems) :-
+    algorithm_parameter(Known, Key, Type, Default, Max),
+    (   get_dict(Key, Given, V) -> Value = V ; Value = Default ),
+    (   parameter_in_range(Type, Value, Max) -> Problems = []
+    ;   Type == integer -> Problems = [invalid_parameter(Key, Value, integer_between(1, Max))]
+    ;   Problems = [invalid_parameter(Key, Value, between(1, Max))]
+    ).
+
+% A time limit under 1 s is accepted here and only rejected by the back end.
+parameter_in_range(number, V, Max) :- number(V), V > 0, V =< Max.
+parameter_in_range(integer, V, Max) :- integer(V), V >= 1, V =< Max.
 
 dict_keys(Dict, Keys) :-
     dict_pairs(Dict, _, Pairs),
@@ -339,6 +380,8 @@ warnings(Name, Info, Search, Warnings) :-
     (   Name == exhaustive, Search.status == timed_out
     ->  SearchWarnings = [_{ code: exhaustive_timed_out, evaluated: Search.evaluated,
                              theoreticalPermutations: Search.theoreticalPermutations }]
+    ;   Name = heuristic(_, _, _), get_dict(status, Search, budget_exhausted)
+    ->  SearchWarnings = [_{ code: search_budget_exhausted, evaluated: Search.evaluated }]
     ;   SearchWarnings = []
     ),
     append([NoteWarnings, Info.executionWarnings, SearchWarnings], Warnings).

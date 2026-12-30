@@ -9,9 +9,11 @@ import type { PostPreparationPlansBodyAlgorithmName } from './postPreparationPla
 import type { PostPreparationPlansBodyAlgorithmParameters } from './postPreparationPlansBodyAlgorithmParameters';
 
 /**
- * baseline (default): acceptance order. exhaustive: the best order found within timeLimitSeconds, only for a few pizzas.
+ * baseline when it is not given.
  */
 export type PostPreparationPlansBodyAlgorithm = {
+  /** baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. */
   name: PostPreparationPlansBodyAlgorithmName;
+  /** baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end. */
   parameters?: PostPreparationPlansBodyAlgorithmParameters;
 };

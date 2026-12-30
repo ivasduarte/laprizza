@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '../app-error.js';
 import { WorkItemStatus } from '../../domain/orders/order.domain.js';
+import { withEffectiveParameters } from './schedule-algorithms.js';
 
 const SCHEDULE = 'schedule';
-const DEFAULT_TIME_LIMIT_SECONDS = 10;
 
 const iso = (value) => new Date(value).toISOString();
 
@@ -210,10 +210,11 @@ export function createSchedulePlanningService({
   }
 
   /**
-   * @param {{algorithm: {name: 'baseline'|'exhaustive', parameters?: object},
+   * @param {{algorithm: {name: string, parameters?: object},
    *          planOriginFor?: (snapshotAt: Date) => Date, signal?: AbortSignal,
    *          replanFor?: (kitchenConfiguration: object) => object|null,
    *          simulatedPizzas?: {id: string, groupId: string, item: object}[]}} params
+   *          - algorithm: a name of ScheduleAlgorithm, already validated by the route.
    *          - By default, the plan starts when the data is read.
    *          - replanFor (AI08): given the kitchen read for this plan, the `request.replan` of
    *            the scheduling contract 1.1 (previous plan and reason), or null for a first plan.
@@ -265,14 +266,10 @@ export function createSchedulePlanningService({
 
     const snapshotAt = clock();
     const planOrigin = planOriginFor(snapshotAt);
-    const parameters =
-      algorithm.name === 'exhaustive'
-        ? { timeLimitSeconds: DEFAULT_TIME_LIMIT_SECONDS, ...algorithm.parameters }
-        : { ...algorithm.parameters };
     const replan = replanFor(kitchenConfiguration);
     const request = {
       planOrigin: planOrigin.toISOString(),
-      algorithm: { name: algorithm.name, parameters },
+      algorithm: withEffectiveParameters(algorithm),
       simulation: simulated,
       ...(replan ? { replan } : {}),
     };

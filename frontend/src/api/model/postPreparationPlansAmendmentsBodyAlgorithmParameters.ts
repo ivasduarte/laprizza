@@ -6,4 +6,20 @@
  * OpenAPI spec version: 2.0.0
  */
 
-export type PostPreparationPlansAmendmentsBodyAlgorithmParameters = { [key: string]: unknown };
+/**
+ * baseline and constructive take no parameters; exhaustive accepts timeLimitSeconds; insertion-local-search accepts timeLimitSeconds and maxEvaluations, and stops at the first one to end.
+ */
+export type PostPreparationPlansAmendmentsBodyAlgorithmParameters = {
+  /**
+     * exhaustive and insertion-local-search: time budget of the search.
+     * @minimum 1
+     * @maximum 30
+     */
+  timeLimitSeconds?: number;
+  /**
+     * insertion-local-search only: sequences evaluated at most.
+     * @minimum 1
+     * @maximum 1000000
+     */
+  maxEvaluations?: number;
+};

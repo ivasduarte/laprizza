@@ -43,6 +43,24 @@ Content-Type: application/json
   "algorithm": { "name": "exhaustive", "parameters": { "timeLimitSeconds": 30 } }
 }
 
+### 4.1 AI12 - Constructive heuristic (takes no parameters)
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "constructive" }
+}
+
+### 4.2 AI12 - Insertion with local search (maxEvaluations 1-1000000, default 20000; timeLimitSeconds 1-300, default 10)
+POST {{baseUrl}}/planning/schedule
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "algorithm": { "name": "insertion-local-search", "parameters": { "maxEvaluations": 20000, "timeLimitSeconds": 10 } }
+}
+
 ### 5. 400 - unknown algorithm
 POST {{baseUrl}}/planning/schedule
 Authorization: Bearer {{token}}

@@ -10,10 +10,11 @@ import type { PostPlanningSchedule200AlgorithmParameters } from './postPlanningS
 import type { PostPlanningSchedule200AlgorithmSearch } from './postPlanningSchedule200AlgorithmSearch';
 
 export type PostPlanningSchedule200Algorithm = {
+  /** baseline: pizzas in acceptance order, decoded once. exhaustive: every permutation with the same decoder, best under that decoder, only for a few pizzas. constructive: table-priority rule, decoded once. insertion-local-search: best insertion, then swaps and moves, within a budget. */
   name?: PostPlanningSchedule200AlgorithmName;
   parameters?: PostPlanningSchedule200AlgorithmParameters;
   /** Search space: the best sequence under the fixed best-fit decoder, not the global optimum. */
   restriction?: string;
-  /** exhaustive only. */
+  /** How the search ended; not present for baseline. exhaustive: complete or timed_out. constructive: complete. insertion-local-search: local_optimum or budget_exhausted. */
   search?: PostPlanningSchedule200AlgorithmSearch;
 };

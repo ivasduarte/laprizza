@@ -4,14 +4,14 @@
 | --------- | ----- |
 | C4 views | Component, Level 3 (Logical View) and Dynamic, Level 3 (Process View) |
 | Container | AI Scheduling Module |
-| Code | `ai-scheduling/schedule_heuristic.pl`; `plan_with_heuristic/4` in `schedule_plan.pl`; `schedule_key/3` and `schedule_key_better/2` in `schedule_model.pl` |
+| Code | `ai-scheduling/schedule_heuristic.pl`; `algorithm_request/3` and `plan_with_heuristic/4` in `schedule_plan.pl`; `schedule_key/3` and `schedule_key_better/2` in `schedule_model.pl` |
 | Input | The request of the [Scheduling Contract](./schedule-contract.md): snapshot and resources |
 | Output | The result of the same contract (version 1.1) |
 | Errors | Those of a plan, plus `heuristic_failure(Reason)`, an internal error |
 
 A heuristic only decides the order of the pizzas. The instance, the decoder, the objective and the ties are shared, so the heuristics and the exhaustive search are compared on the same rules.
 
-**Current state.** The [Constructive Heuristic](./constructive-heuristic.md) (AI12.2) and the [Insertion with Local Search](./insertion-heuristic.md) (AI12.3) use the interface. None can be requested by name yet (AI12.4). `POST /service/schedule` still accepts only `baseline` and `exhaustive`.
+**Current state.** The [Constructive Heuristic](./constructive-heuristic.md) (AI12.2) and the [Insertion with Local Search](./insertion-heuristic.md) (AI12.3) use the interface. Both can be requested by name (AI12.4) in `POST /service/schedule` and in the routes of the back end that calculate a plan. The page of the Web Application does not offer them yet (AI12.5).
 
 ## Components
 
@@ -25,12 +25,17 @@ skinparam shadowing false
 
 rectangle "AI Scheduling Module\n[Container: SWI-Prolog]" as ai {
   component "**Schedule Plan**\n[Component: schedule_plan.pl]" as plan
+  component "**Constructive Heuristic**\n[Component: constructive.pl]" as constructive
+  component "**Insertion Heuristic**\n[Component: insertion.pl]" as insertion
   component "**Heuristic Interface**\n[Component: schedule_heuristic.pl]" as heuristic
   component "**Exhaustive Search**\n[Component: exhaustive.pl]" as search
   component "**Schedule Snapshot**\n[Component: schedule_snapshot.pl]" as snapshot
   component "**Schedule Replan**\n[Component: schedule_replan.pl]" as replan
   component "**Schedule Model**\n[Component: schedule_model.pl]" as model
   interface " " as iHeuristic
+  interface " " as iConstructive
+  interface " " as iInsertion
+  interface " " as iShared
   interface " " as iSearch
   interface " " as iSnapshot
   interface " " as iProtection
@@ -40,6 +45,13 @@ rectangle "AI Scheduling Module\n[Container: SWI-Prolog]" as ai {
 
 plan --( iHeuristic
 iHeuristic -- heuristic : heuristic_problem,\nrun_heuristic
+plan --( iConstructive
+iConstructive -- constructive : constructive
+plan --( iInsertion
+iInsertion -- insertion : insertion_local_search,\ndefault_max_evaluations
+constructive --( iShared
+insertion --( iShared
+iShared -- heuristic : evaluate_sequence,\nbetter_evaluation, sort_pizzas
 plan --( iSearch
 iSearch -- search : exhaustive_best
 plan --( iSnapshot
@@ -87,8 +99,8 @@ The parameters of a heuristic, such as a budget, are the first arguments of the 
 @startuml
 title AI12.1 - Plan with a Heuristic - C4 Dynamic, Level 3 (Process View)
 autonumber
-participant "Caller\n[tests; Schedule API in AI12.4]" as caller
 box "AI Scheduling Module [Container: SWI-Prolog]"
+participant "Schedule API\n[Component: schedule_api.pl]" as caller
 participant "Schedule Plan\n[Component: schedule_plan.pl]" as plan
 participant "Schedule Snapshot\n[Component: schedule_snapshot.pl]" as snapshot
 participant "Schedule Replan\n[Component: schedule_replan.pl]" as replan
@@ -97,7 +109,8 @@ participant "Heuristic\n[Closure]" as heuristic
 participant "Schedule Model\n[Component: schedule_model.pl]" as model
 end box
 
-caller -> plan : plan_with_heuristic(Body, Algorithm, Heuristic, Result)
+caller -> plan : plan_schedule(Body, Result)
+plan -> plan : algorithm_request(Body, Algorithm, Parameters)
 plan -> snapshot : instance_from_request(Body, Instance, Info)
 snapshot --> plan : Instance, pizzas in acceptance order
 plan -> replan : replan_request/2, protection/3
@@ -128,6 +141,64 @@ model --> plan : no problems, metrics
 plan --> caller : Result (contract 1.1)
 @enduml
 ```
+
+`plan_with_heuristic/4` starts at step 3 with a closure given by the caller. Only the tests use it.
+
+## Selection by name
+
+`algorithm_request/3` compares the text of the request with a fixed list and takes the closure from the code. The text never becomes an atom, a term or a goal.
+
+| `algorithm.name` | `algorithm.parameters` | Closure |
+| ---------------- | ---------------------- | ------- |
+| `constructive` | None | `constructive` |
+| `insertion-local-search` | `maxEvaluations`: integer from 1 to 1,000,000, default 20,000. `timeLimitSeconds`: from 1 to 300, default 10 | `insertion_local_search([max_evaluations(M), time_limit(L)])` |
+
+- **Two budgets.** The first one to end stops the search. The time limit keeps the answer inside the timeout of the back end. With the evaluations alone, the result is reproducible; when the time ends first, it depends on the speed of the machine.
+- **Two validations.** The back end rejects the request before reading any data (`scheduleAlgorithmSchema`), and the AI Scheduling Module validates it again. The plans that are saved (`POST /preparation-plans` and the amendments) accept at most 30 s, the time reserved for the calculation.
+
+```plantuml
+@startuml
+title AI12.4 - Outcome of a Request with a Heuristic
+start
+if (Name and parameters in the allow-list?) then (no)
+  :400 VALIDATION_ERROR
+with every problem;
+  stop
+else (yes)
+endif
+if (AI Scheduling Module available?) then (no)
+  :503 AI_SERVICE_UNAVAILABLE;
+  stop
+else (yes)
+endif
+if (Snapshot valid and complete?) then (no)
+  :422 AI_INVALID_DATA;
+  stop
+else (yes)
+endif
+if (Answer before the timeout?) then (no)
+  :504 AI_SERVICE_TIMEOUT;
+  stop
+else (yes)
+endif
+if (Work without a resource?) then (yes)
+  :200 with feasible: false
+and the blocked work;
+  stop
+else (no)
+endif
+if (Budget ended first?) then (yes)
+  :200 with the best plan found and
+the warning search_budget_exhausted;
+  stop
+else (no)
+endif
+:200 with the plan;
+stop
+@enduml
+```
+
+A plan with blocked work can also carry the budget warning. A heuristic always evaluates at least one sequence, so it never answers 422 `AI_SEARCH_BUDGET_EXHAUSTED`, which belongs to `exhaustive`. An infeasible plan is shown but cannot be saved (`PLAN_INFEASIBLE`).
 
 ## Evaluation
 
@@ -193,6 +264,14 @@ stop
 | `heuristic_evaluator` | Hand-calculated objective, order of the criteria, blocked work, same minimum as the exhaustive search over 720 sequences |
 | `heuristic_ties` | The three fields of the tie, and every input order giving the same result |
 | `heuristic_run` | One pizza, nothing to sequence, repeated runs, invalid answers, protection of the accepted orders |
-| `heuristic_plan` | Whole result equal to the baseline for the same sequence, started work, replanning, heuristic names still rejected |
+| `heuristic_plan` | Whole result equal to the baseline for the same sequence, started work, replanning |
 
-There is no new HTTP behaviour, so the test flows and the E2E tests belong to AI12.4 and AI12.5.
+The selection by name is tested in:
+
+| Where | Checks |
+| ----- | ------ |
+| `ai-scheduling/test/schedule_plan.plt`, `schedule_api.plt`, `schedule_service.plt` | Allow-list, text that looks like a goal, limits, defaults, budget reaching the search, blocked work, both names over HTTP |
+| `backend/test` (Node.js with mocks) | Validation in the proposal and the generation, effective parameters, timeout, error mapping, OpenAPI |
+| `backend/test-flows/planning-schedule-test-flow.http` | Requests 3.5 to 3.7 (plans) and 4.3.1 and 4.3.2 (400) |
+
+The E2E tests of the page belong to AI12.5.

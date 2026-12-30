@@ -154,6 +154,19 @@ describe('proposePlan', () => {
     assert.deepEqual(b.aiServiceClient.calculate.mock.calls[0].arguments[1].algorithm.parameters, { timeLimitSeconds: 25 });
   });
 
+  it('AI12: sends the effective budget of each heuristic', async () => {
+    const sent = async (algorithm) => {
+      const { service, aiServiceClient } = build();
+      await service.proposePlan({ algorithm });
+      return aiServiceClient.calculate.mock.calls[0].arguments[1].algorithm;
+    };
+    assert.deepEqual(await sent({ name: 'constructive' }), { name: 'constructive', parameters: {} });
+    assert.deepEqual(await sent({ name: 'insertion-local-search', parameters: { maxEvaluations: 500 } }), {
+      name: 'insertion-local-search',
+      parameters: { maxEvaluations: 500, timeLimitSeconds: 10 },
+    });
+  });
+
   it('needs an active kitchen configuration and does not call the AI service without it', async () => {
     const { service, aiServiceClient } = build({ kitchen: null });
     await assert.rejects(

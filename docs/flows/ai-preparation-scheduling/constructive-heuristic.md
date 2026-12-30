@@ -6,10 +6,11 @@
 | Container | AI Scheduling Module |
 | Code | `ai-scheduling/constructive.pl`: `constructive/3` |
 | Interface | [Heuristic Interface](./heuristic-interface.md): `run_heuristic(constructive, Problem, Solution)` |
+| Name in the request | `constructive` |
 | Parameters | None |
 | Search report | `{ status: "complete", evaluated: 1 }` |
 
-The heuristic builds one sequence with a priority rule and never compares alternatives. It cannot be requested by name yet (AI12.4).
+The heuristic builds one sequence with a priority rule and never compares alternatives. It is requested with `algorithm.name: "constructive"` ([Selection by name](./heuristic-interface.md#selection-by-name)).
 
 ## Decision rule
 

@@ -6,6 +6,7 @@ import { requirePermission } from '../middleware/authorization.middleware.js';
 import { Permission } from '../../domain/auth/permissions.domain.js';
 import { createPlanningService } from '../../application/planning/planning.service.js';
 import { toPlanningKitchen } from '../../application/planning/planning-kitchen.js';
+import { MAX_TIME_LIMIT_SECONDS } from '../../application/planning/schedule-algorithms.js';
 import { createSchedulePlanningService } from '../../application/planning/schedule-planning.service.js';
 import { createListExecutions } from '../../application/preparation-execution/execution-port.js';
 import { createPizzaQueueService } from '../../application/orders/pizza-queue.service.js';
@@ -16,6 +17,7 @@ import * as defaultPlanningRunRepository from '../../infrastructure/planning-run
 import * as defaultOrderRepository from '../../infrastructure/orders/order.repository.js';
 import * as defaultTypeRepository from '../../infrastructure/pizza-component-type/pizza-component-type.repository.js';
 import * as controller from './planning.controller.js';
+import { scheduleAlgorithmSchema } from './schedule-algorithm.schema.js';
 
 /** Same permission as GET /ai-data/snapshot (granted to MANAGER in ROLE_PERMISSIONS). */
 export const PLANNING_PERMISSION = Permission.PLANNING_EXECUTE;
@@ -32,14 +34,7 @@ const planningRequestSchema = Joi.object({
 
 // AI07: the AI service validates the same request; a 400 from it is a contract mismatch (503).
 const scheduleRequestSchema = Joi.object({
-  algorithm: Joi.object({
-    name: Joi.string().valid('baseline', 'exhaustive').required(),
-    parameters: Joi.when('name', {
-      is: 'exhaustive',
-      then: Joi.object({ timeLimitSeconds: Joi.number().min(1).max(300) }).default({}),
-      otherwise: Joi.object({}).default({}),
-    }),
-  }).required(),
+  algorithm: scheduleAlgorithmSchema(Joi.number().min(1).max(MAX_TIME_LIMIT_SECONDS)).required(),
 });
 
 const objectId = Joi.string().hex().length(24);
