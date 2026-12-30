@@ -28,29 +28,25 @@ export function useKitchenConfiguration() {
    * Resolves the assembly line referenced by the kitchen (VIS03 / WEB06 "resolvable
    * back-end reference"). A failure is reported, never replaced by another layout.
    */
-  const loadAssemblyLine = useCallback(
-    async (config, signal) => {
-      setAssemblyLine(null);
-      setAssemblyLineError(null);
-      const placement = config?.content?.assemblyLine;
-      if (!placement?.configurationId) return;
+  const loadAssemblyLine = useCallback(async (config, signal) => {
+    setAssemblyLine(null);
+    setAssemblyLineError(null);
+    const placement = config?.content?.assemblyLine;
+    if (!placement?.configurationId) return;
 
-      try {
-        const line = await assemblyLineConfigurationApi.getById(
-          placement.configurationId,
-          {
-            feedback: 'silent',
-            signal,
-          }
-        );
-        setAssemblyLine({ ...line, placement });
-      } catch (err) {
-        if (!signal.aborted)
-          setAssemblyLineError(t(getAssemblyLineErrorKey(err)));
-      }
-    },
-    [t]
-  );
+    try {
+      const line = await assemblyLineConfigurationApi.getById(
+        placement.configurationId,
+        {
+          feedback: 'silent',
+          signal,
+        }
+      );
+      setAssemblyLine({ ...line, placement });
+    } catch (err) {
+      if (!signal.aborted) setAssemblyLineError(getAssemblyLineErrorKey(err));
+    }
+  }, []);
 
   const load = useCallback(
     async (fetchConfig) => {
@@ -68,7 +64,7 @@ export function useKitchenConfiguration() {
         return config;
       } catch (err) {
         if (signal.aborted) throw err;
-        setError(t(getKitchenConfigErrorKey(err)));
+        setError(getKitchenConfigErrorKey(err));
         setNotFound(err?.status === 404);
         setActiveConfig(null);
         setAssemblyLine(null);
@@ -77,7 +73,7 @@ export function useKitchenConfiguration() {
         if (!signal.aborted) setLoading(false);
       }
     },
-    [t, loadAssemblyLine]
+    [loadAssemblyLine]
   );
 
   /**
@@ -97,9 +93,10 @@ export function useKitchenConfiguration() {
   return {
     activeConfig,
     assemblyLine,
-    assemblyLineError,
+    // Translated here: another language must not load the kitchen again.
+    assemblyLineError: assemblyLineError && t(assemblyLineError),
     loading,
-    error,
+    error: error && t(error),
     /** The configuration does not exist: trying again does not help. */
     notFound,
     loadActive,

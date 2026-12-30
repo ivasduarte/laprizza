@@ -390,6 +390,8 @@ export const web11Messages = {
         INVALID_ACTIVITY: 'The plan has an incomplete activity.',
         DUPLICATE_PIZZA: 'Pizza {{pizzaId}} is planned twice.',
         UNKNOWN_PIZZA: 'The data of pizza {{pizzaId}} is missing.',
+        REJECTED_PIZZA:
+          'Pizza {{pizzaId}} cannot be shown: $t(viewerPlan.rejectReasons.{{reason}}).',
         DISPATCH_MISMATCH:
           'The sequence of the plan does not match its pizzas.',
         INVALID_INTERVAL: 'Pizza {{pizzaId}} has invalid times.',
@@ -409,6 +411,13 @@ export const web11Messages = {
         MISSING_LINE_PART:
           'This kitchen has no complete assembly line (dispenser, platform and conveyor).',
         NO_ROBOTIC_ARM: 'The assembly line has no robotic arm.',
+      },
+      rejectReasons: {
+        INVALID_ID: 'it has no valid id',
+        INVALID_GROUP: 'its order group is not valid',
+        INVALID_SIZE: 'its size is not valid',
+        INVALID_COMPONENTS: 'its ingredients are not valid',
+        KIND_CHANGED: 'it is both a regular and a special pizza',
       },
     },
     kitchenConfig: {
@@ -813,6 +822,8 @@ export const web11Messages = {
         INVALID_ACTIVITY: 'O plano tem uma atividade incompleta.',
         DUPLICATE_PIZZA: 'A pizza {{pizzaId}} está planeada duas vezes.',
         UNKNOWN_PIZZA: 'Faltam os dados da pizza {{pizzaId}}.',
+        REJECTED_PIZZA:
+          'A pizza {{pizzaId}} não pode ser mostrada: $t(viewerPlan.rejectReasons.{{reason}}).',
         DISPATCH_MISMATCH:
           'A sequência do plano não corresponde às suas pizzas.',
         INVALID_INTERVAL: 'A pizza {{pizzaId}} tem tempos inválidos.',
@@ -832,6 +843,13 @@ export const web11Messages = {
         MISSING_LINE_PART:
           'Esta cozinha não tem uma linha de montagem completa (dispensador, plataforma e passadeira).',
         NO_ROBOTIC_ARM: 'A linha de montagem não tem nenhum braço robótico.',
+      },
+      rejectReasons: {
+        INVALID_ID: 'não tem um id válido',
+        INVALID_GROUP: 'o grupo da encomenda não é válido',
+        INVALID_SIZE: 'o tamanho não é válido',
+        INVALID_COMPONENTS: 'os ingredientes não são válidos',
+        KIND_CHANGED: 'é ao mesmo tempo uma pizza normal e especial',
       },
     },
     kitchenConfig: {

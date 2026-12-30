@@ -8,8 +8,11 @@ import { createPizzaActors } from '../../src/features/visualization3d/playback/a
 import { attachBeltAnimation } from '../../src/features/visualization3d/playback/animations/belt-animation.js';
 import {
   MARKER_HEIGHT,
+  MARKER_ROWS,
+  MARKER_SIZE,
   attachEmployeeMarkers,
   canvasLabel,
+  labelOffsets,
 } from '../../src/features/visualization3d/playback/animations/employee-markers.js';
 import {
   EMPLOYEE_COLOURS,
@@ -17,7 +20,10 @@ import {
   shortPizzaId,
   timelineShare,
 } from '../../src/features/visualization3d/playback/timeline-model.js';
-import { waitingExample } from '../support/schedule-example.js';
+import {
+  assembledExample,
+  waitingExample,
+} from '../support/schedule-example.js';
 
 const readJson = (path) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -180,5 +186,42 @@ describe('employee markers (VIS08)', () => {
     detach();
     assert.equal(marker(actors, P1), null);
     assert.equal(canvasLabel('emp-1', '#fff', class {}), null);
+  });
+
+  it('keeps both labels apart when the belt is full and the crusts share the entry', () => {
+    const { playback, actors } = setup();
+    const { snapshot, result } = assembledExample(9);
+    playback.upsertPizzas(snapshot.queue.pizzas);
+    assert.equal(playback.loadPlan(result).ok, true);
+    playTo(playback, 25);
+    const [a, b] = [P1, P2].map((id) => actors.get(id).position);
+    assert.deepEqual([a.x, a.y], [b.x, b.y]); // both wait at the belt entry
+    const [m1, m2] = [P1, P2].map((id) => marker(actors, id));
+    assert.equal(m1.visible && m2.visible, true);
+    assert.equal(m1.position.y, MARKER_HEIGHT);
+    assert.ok(m2.position.y - m1.position.y >= MARKER_SIZE.height);
+  });
+
+  it('puts a label back over its crust when it no longer covers another', () => {
+    const apart = labelOffsets([
+      { x: 0, y: 1 },
+      { x: 1, y: 1 },
+    ]);
+    assert.deepEqual(apart, Array(2).fill({ x: 0, y: MARKER_HEIGHT }));
+  });
+
+  it('places any number of labels at one point without covering, in a few rows', () => {
+    const offsets = labelOffsets(Array(10).fill({ x: 0, y: 1 }));
+    offsets.forEach((a, i) =>
+      offsets
+        .slice(i + 1)
+        .forEach((b) =>
+          assert.ok(
+            Math.abs(a.x - b.x) >= MARKER_SIZE.width ||
+              Math.abs(a.y - b.y) >= MARKER_SIZE.height
+          )
+        )
+    );
+    assert.equal(new Set(offsets.map(({ y }) => y)).size, MARKER_ROWS);
   });
 });

@@ -46,8 +46,9 @@ This system follows a **modular**, **web-based architecture** to support the ope
 
 ## Diagram Conventions
 
-- **C4-style** diagrams for the views, written in **Mermaid** in `views.md`. Every box has the same format (name, `[Type: technology]` and description) and the same colours for persons, systems, containers and components. Elements have the same names in every view of a level.
-- **PlantUML** for the Level 3 views of the Web Application in `views.md` and for the WEB10 diagrams in `docs/flows` and `docs/analysis`, because Mermaid has no ball-and-socket notation. The other diagrams stay in Mermaid.
+- **C4-style** diagrams for the views in `views.md`. Every box has the same format (name, `[Type: technology]` and description) and the same colours for persons, systems, containers and components. Elements have the same names in every view of a level.
+- **Mermaid** for every diagram in `views.md`. The interfaces use the ball-and-socket notation: a full circle (`---o`) is a provided interface and a half circle (`---(`) a required one, drawn with a `themeCSS` block at the top of each diagram ([ADR-0076](../adr/0076-ball-and-socket-notation-in-mermaid.md)).
+- **PlantUML** only in the diagrams written before ADR-0076: WEB10, VIS09 and AI12 in `docs/flows`, and some in `docs/analysis` and `docs/adr`. New diagrams are in Mermaid.
 - **Mermaid** also for the user story documentation in `docs/flows` (sequence diagrams as C4 dynamic views) and for the domain models in `docs/analysis` ([ADR-0008](../adr/0008-migrate-architectural-documentation-from-plantuml-to-mermaid.md)).
 
 All diagrams are versioned in the repository. One abstraction level per diagram. Every diagram has a title (the heading of its section), type, scope and legend when needed. Every element has name, type, description and technology when relevant. Every arrow is labelled with a verb, correct direction and protocol when relevant.
@@ -98,5 +99,5 @@ Software and hardware platforms on which the system is built and deployed.
 | `SWI-Prolog 9`                            | AI planning: BOM and requirements (IARTI)             | System Specification (II.3.4), [ADR-0020](../adr/0020-planning-snapshot-as-the-data-contract-with-the-ai-service.md) |
 | `node:test`, `Testcontainers`, `Playwright` | Unit, integration and end-to-end tests              | [ADR-0033](../adr/0033-mock-based-unit-testing.md), [ADR-0014](../adr/0014-use-testcontainers-for-automated-integration-testing.md), [ADR-0036](<../adr/0036-frontend-end-to-end-(e2e)-testing-framework.md>) |
 | `Mermaid`                                 | Diagrams as text in the repository                    | [ADR-0008](../adr/0008-migrate-architectural-documentation-from-plantuml-to-mermaid.md) |
-| `PlantUML`                                | Diagrams as text that need the ball-and-socket notation | [Diagram Conventions](#diagram-conventions) |
+| `PlantUML`                                | Diagrams as text of some flows, use cases and ADRs    | [Diagram Conventions](#diagram-conventions) |
 | DEI VMs (Ubuntu 24.04), `nginx`, `systemd` | Deployment and operation (ASIST)                     | [ADR-0034](../adr/0034-pull-based-deployment-from-the-staging-vm.md), [ADR-0035](../adr/0035-release-directories-and-systemd-instead-of-containers.md), [ADR-0037](../adr/0037-network-restriction-at-the-nginx-reverse-proxy.md) |

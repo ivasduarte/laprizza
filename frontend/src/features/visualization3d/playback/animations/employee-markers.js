@@ -6,6 +6,41 @@ import { employeeColours } from '../timeline-model.js';
 export const MARKER_HEIGHT = 0.45;
 export const MARKER_SIZE = Object.freeze({ width: 0.6, height: 0.2 });
 
+/** Space (m) between labels that would cover each other. */
+export const MARKER_GAP = 0.02;
+/** Labels stacked over one point before another column starts beside them. */
+export const MARKER_ROWS = 4;
+
+/**
+ * Offsets (from the crust) that keep the labels of crusts at the same point
+ * apart: each label takes the first free place, up and then to the side, so a
+ * label on its own stays right over its crust.
+ * @param crusts positions { x, y } of the crusts, in employee order.
+ * @returns {{ x: number, y: number }[]} one offset per crust.
+ */
+export function labelOffsets(crusts) {
+  const width = MARKER_SIZE.width + MARKER_GAP;
+  const height = MARKER_SIZE.height + MARKER_GAP;
+  const placed = [];
+  return crusts.map((crust) => {
+    for (let place = 0; ; place += 1) {
+      const offset = {
+        x: Math.floor(place / MARKER_ROWS) * width,
+        y: MARKER_HEIGHT + (place % MARKER_ROWS) * height,
+      };
+      const x = crust.x + offset.x;
+      const y = crust.y + offset.y;
+      const covers = (other) =>
+        Math.abs(other.x - x) < MARKER_SIZE.width &&
+        Math.abs(other.y - y) < MARKER_SIZE.height;
+      if (!placed.some(covers)) {
+        placed.push({ x, y });
+        return offset;
+      }
+    }
+  });
+}
+
 /**
  * Canvas label for a marker, in the browser (returns null without a DOM, so
  * the marker is a plain coloured sprite).
@@ -30,7 +65,8 @@ export function canvasLabel(text, colour, CanvasTexture) {
  * Assembly employee markers (VIS08): no animated human models; a label with
  * the employee id, in the employee's colour, floats over the crust that the
  * employee is assembling, from the planned assembly start to its end.
- * Attach after the belt animation (which creates the crusts).
+ * Attach after the belt animation (which creates and moves the crusts). Labels
+ * of crusts standing at the same point are placed apart (see labelOffsets).
  *
  * @param options.makeLabel (text, colour) => Texture | null.
  * @returns detach function.
@@ -42,7 +78,8 @@ export function attachEmployeeMarkers({
 }) {
   const colours = employeeColours(playback.mapping);
   const materials = new Map(); // employee id -> SpriteMaterial (shared)
-  const markers = new Map(); // pizza id -> { sprite, start, end }
+  const markers = new Map(); // pizza id -> { sprite, employee, start, end }
+  const order = [...colours.keys()];
 
   const materialOf = (employeeId) => {
     if (!materials.has(employeeId)) {
@@ -78,6 +115,7 @@ export function attachEmployeeMarkers({
       actor.add(sprite);
       markers.set(pizzaId, {
         sprite,
+        employee: order.indexOf(assembly.employeeId),
         start: assembly.startOffset,
         end: assembly.endOffset,
       });
@@ -85,9 +123,18 @@ export function attachEmployeeMarkers({
   });
 
   const offFrame = playback.onFrame((simTime) => {
-    for (const { sprite, start, end } of markers.values()) {
-      sprite.visible = start <= simTime && simTime < end;
+    const shown = [];
+    for (const marker of markers.values()) {
+      const visible = marker.start <= simTime && simTime < marker.end;
+      marker.sprite.visible = visible;
+      if (visible) shown.push(marker);
     }
+    shown.sort((a, b) => a.employee - b.employee);
+    const offsets = labelOffsets(shown.map((m) => m.sprite.parent.position));
+    shown.forEach(({ sprite }, i) => {
+      sprite.position.x = offsets[i].x;
+      sprite.position.y = offsets[i].y;
+    });
   });
 
   return () => {

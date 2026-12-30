@@ -20,7 +20,7 @@ The project integrates four main technological areas:
 
 ## Architecture & Engineering Practices
 * **Architecture:** Domain-Driven Design (DDD). Domain and business rules are isolated from presentation and persistence mechanisms.
-* **Documentation:** Architecture follows the C4 model and its views. Most diagrams are in Mermaid ([ADR-0008](docs/adr/0008-migrate-architectural-documentation-from-plantuml-to-mermaid.md)); the most recent ones are in PlantUML. Decisions are recorded as ADRs in [`docs/adr`](docs/adr).
+* **Documentation:** Architecture follows the C4 model and its views. Most diagrams are in Mermaid ([ADR-0008](docs/adr/0008-migrate-architectural-documentation-from-plantuml-to-mermaid.md)); some of the most recent ones in `docs/flows`, `docs/analysis` and `docs/adr` are in PlantUML. Decisions are recorded as ADRs in [`docs/adr`](docs/adr).
 * **Testing:** Unit tests use the test runner and the mocks of Node.js (`node:test`), with no external mocking library ([ADR-0033](docs/adr/0033-mock-based-unit-testing.md)). There are also integration tests, `.http` test flows and Playwright E2E tests.
 * **API:** Business functionality is exposed via a versioned REST API, described in OpenAPI. The current version is `v2`; `v1` is deprecated but still available.
 
@@ -274,7 +274,7 @@ A User Story can enter a sprint only when:
 3. Unit tests strictly use the **Node.js mocks** (`node:test`), with no external mocking library ([ADR-0033](docs/adr/0033-mock-based-unit-testing.md)).
 4. Code reviewed by the designated peer tester before merging.
 5. No broken build — every commit leaves the system in a valid, compilable, and testable state.
-6. Documentation updated in `/docs`, matching the code, with the C4 views and new diagrams in **PlantUML**.
+6. Documentation updated in `/docs`, matching the code, with the C4 views and new diagrams in **Mermaid** ([ADR-0076](docs/adr/0076-ball-and-socket-notation-in-mermaid.md)).
 7. User story closed in GitHub Projects with linked issue, pull request, and commit references.
 8. No unresolved technical doubts related to the implementation.
 9. Bootstrap scripts updated if the US requires initial data (e.g., initial Pizza Component Types in `BCK07`).

@@ -153,7 +153,7 @@ Without any available employee or oven the instance is invalid (422 `AI_INVALID_
 | [ADR-0033](../../adr/0033-mock-based-unit-testing.md) | Mock-based unit testing with `node:test` | Accepted |
 | [ADR-0053](../../adr/0053-permission-based-authorization-matrix.md) | Permission-based authorization matrix (`planning:execute`) | Accepted |
 | [ADR-0068](../../adr/0068-streamed-exhaustive-enumeration-with-a-shared-decoder.md) | Streamed exhaustive enumeration with a shared decoder (AI10) | Proposed |
-| [ADR-0076](../../adr/0076-readiness-gap-post-optimization-in-every-evaluation.md) | Readiness-gap post-optimization in every evaluation (AI12) | Proposed |
+| [ADR-0077](../../adr/0077-readiness-gap-post-optimization-in-every-evaluation.md) | Readiness-gap post-optimization in every evaluation (AI12) | Proposed |
 
 ## Notation key
 

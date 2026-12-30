@@ -631,6 +631,7 @@ lost --> [*] : leave the page
 - **While the context is lost** nothing can be recorded in the operational mode, because the playback is paused.
 - **three.js** uploads the geometries and textures again. The reflections are drawn only once, so `SceneEnvironment` is mounted again.
 - **Reloading the view** keeps the plan and the camera position.
+- **Another language** only changes the texts: `useKitchenConfiguration` keeps the key of an error and translates it when it is shown, so the kitchen is not loaded again and the playback stays at its instant.
 
 ## Restore after a reload (WEB10)
 

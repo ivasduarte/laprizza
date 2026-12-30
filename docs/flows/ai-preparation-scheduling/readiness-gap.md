@@ -6,7 +6,7 @@
 | Container | AI Scheduling Module |
 | Code | `ai-scheduling/readiness_gap.pl`: `close_readiness_gaps/4`, `decode_closing_gaps/4`, `improving_schedule/6` |
 | Used by | Every method: `baseline`, `exhaustive`, `constructive`, `insertion-local-search`, `best-of-both` |
-| ADR | [ADR-0076](../../adr/0076-readiness-gap-post-optimization-in-every-evaluation.md) |
+| ADR | [ADR-0077](../../adr/0077-readiness-gap-post-optimization-in-every-evaluation.md) |
 
 The decoder starts every cooking as early as possible, so the first pizza of a table can be ready long before the last one. This step starts some cookings later, only when that makes the total readiness gap smaller. The total waiting stays the same.
 

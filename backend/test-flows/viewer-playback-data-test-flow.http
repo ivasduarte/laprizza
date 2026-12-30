@@ -1,0 +1,124 @@
+@baseUrl = http://localhost:3000/api/v2
+@devPassword = LaPrizzaDev_013DI!
+
+# VIS08 - Dados que a animação da linha de montagem lê da API
+# - a VIS08 não tem rotas próprias: a animação corre no browser, com dados da cozinha ativa, da sua linha, da fila e do plano;
+# - verifica o que a animação precisa: um elemento 3D (elementId) por funcionário e forno, uma linha com dispensador,
+#   plataforma, tapete e braços, e um plano no contrato 1.1 com tempos em segundos;
+# - o Employee lê tudo; Guest: 401; Customer: 403 (listas e fila: viewer-access-test-flow.http);
+# - o flow só faz leituras (além dos logins).
+#
+# Pré-requisitos: servidor com `npm run dev:flows`, contas de desenvolvimento (`npm run seed:dev-users`,
+# SEED_DEV_PASSWORD = @devPassword) e planning-viewer-test-flow.http, que ativa uma cozinha com linha e gera
+# um plano para ela. `npm run test:flows` corre-o antes deste.
+
+### ==========================================
+### 1: AUTENTICAÇÃO
+### ==========================================
+
+### 1.1 Login do Employee
+# @name loginEmployee
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "employee@laprizza.pt", "password": "{{devPassword}}" }
+?? status == 200
+
+### Variáveis
+@employeeToken = {{loginEmployee.accessToken}}
+
+### 1.2 Login do Customer
+# @name loginCustomer
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "customer@laprizza.pt", "password": "{{devPassword}}" }
+?? status == 200
+
+### Variáveis
+@customerToken = {{loginCustomer.accessToken}}
+
+### ==========================================
+### 2: O QUE A ANIMAÇÃO LÊ (Employee)
+### ==========================================
+
+### 2.1 Cozinha ativa: cada funcionário e cada forno tem o seu elemento 3D (200 OK)
+# @name activeKitchen
+GET {{baseUrl}}/kitchen-configurations/active
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js ['ASSEMBLY_EMPLOYEE', 'OVEN'].every((type) => response.parsedBody.content.operationalResources.some((r) => r.type === type)) == true
+?? js response.parsedBody.content.operationalResources.every((r) => Boolean(r.elementId)) == true
+?? js response.parsedBody.content.operationalResources.filter((r) => r.type === 'OVEN').every((r) => r.capacity >= 1) == true
+
+### 2.2 Linha de montagem dessa cozinha, com as peças que a animação move (200 OK)
+# @name line
+GET {{baseUrl}}/assembly-line-configurations/{{activeKitchen.content.assemblyLine.configurationId}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js ['crust-dispenser', 'receiving-platform', 'conveyor-belt', 'robotic-arm'].every((type) => response.parsedBody.content.elements.some((e) => e.type === type)) == true
+# Cada recurso aponta para um elemento que existe na cozinha ou na linha
+?? js activeKitchen.content.operationalResources.every((r) => [...activeKitchen.content.elements, ...response.parsedBody.content.elements].some((e) => e.id === r.elementId)) == true
+
+### 2.3 Fila de pizzas (200 OK)
+GET {{baseUrl}}/pizza-queue?status=QUEUED,IN_PROGRESS
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js response.parsedBody.every((row) => Boolean(row.workItemId) && ['QUEUED', 'IN_PROGRESS'].includes(row.status)) == true
+
+### 2.4 Planos guardados: o mais recente da cozinha ativa (200 OK)
+GET {{baseUrl}}/preparation-plans
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+{{
+  const latest = response.parsedBody.find((p) => p.inputVersions.kitchenConfigurationId === activeKitchen.id);
+  if (!latest) throw new Error('No plan for the active kitchen: run planning-viewer-test-flow.http first');
+  exports.planId = latest.id;
+}}
+
+### 2.5 Esse plano, no contrato que a animação aceita (200 OK)
+GET {{baseUrl}}/preparation-plans/{{planId}}
+Authorization: Bearer {{employeeToken}}
+?? status == 200
+?? js response.parsedBody.result.contractVersion == 1.1
+?? js response.parsedBody.result.timeUnit == seconds
+?? js response.parsedBody.result.activities.length > 0 == true
+# A animação recusa pizzas que não conhece: todas estão na fila com que o plano foi calculado
+?? js response.parsedBody.result.activities.every((a) => response.parsedBody.input.snapshot.queue.pizzas.some((p) => p.id === a.pizzaId)) == true
+# O trabalho por iniciar usa recursos do plano que têm elemento 3D
+?? js response.parsedBody.result.activities.filter((a) => a.assembly.state === 'planned').every((a) => [a.assembly.employeeId, a.cooking.ovenId].every((id) => response.parsedBody.input.snapshot.kitchenConfiguration.operationalResources.some((r) => r.id === id && r.elementId))) == true
+
+### ==========================================
+### 3: GUEST (401)
+### ==========================================
+
+### 3.1 Cozinha ativa
+GET {{baseUrl}}/kitchen-configurations/active
+?? status == 401
+
+### 3.2 Linha de montagem
+GET {{baseUrl}}/assembly-line-configurations/{{line.id}}
+?? status == 401
+
+### 3.3 Plano
+GET {{baseUrl}}/preparation-plans/{{planId}}
+?? status == 401
+
+### ==========================================
+### 4: CUSTOMER (403)
+### ==========================================
+
+### 4.1 Cozinha ativa
+GET {{baseUrl}}/kitchen-configurations/active
+Authorization: Bearer {{customerToken}}
+?? status == 403
+
+### 4.2 Linha de montagem
+GET {{baseUrl}}/assembly-line-configurations/{{line.id}}
+Authorization: Bearer {{customerToken}}
+?? status == 403
+
+### 4.3 Plano
+GET {{baseUrl}}/preparation-plans/{{planId}}
+Authorization: Bearer {{customerToken}}
+?? status == 403

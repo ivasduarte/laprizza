@@ -9,6 +9,7 @@ import {
   isKitchenViewer,
 } from '../../src/features/visualization3d/playback/kitchen-viewer-api.js';
 import { createKitchenPlayback } from '../../src/features/visualization3d/playback/kitchen-playback.js';
+import { toViewerInput } from '../../src/features/visualization3d/plan/plan-model.js';
 import { sharedExample, waitingExample } from '../support/schedule-example.js';
 
 const readJson = (path) =>
@@ -95,6 +96,39 @@ describe('kitchen playback: AI plan (VIS08)', () => {
       ViewerStatus.FINISHED,
     ]);
     assert.equal(viewer.getState().mode, ViewerMode.AI_PLAN);
+  });
+
+  it('plays a stored plan with components without stock control, whose units are null', () => {
+    const { snapshot, result } = waitingExample();
+    for (const { components } of snapshot.queue.pizzas)
+      for (const component of components)
+        if (component.role !== 'DOUGH') component.stockUnits = null;
+    const input = toViewerInput({ input: { snapshot }, result });
+    const { viewer, events } = setup();
+    assert.deepEqual(viewer.upsertPizzas(input.pizzas).rejected, []);
+    assert.deepEqual(viewer.loadPlan(input.result), { ok: true, problems: [] });
+    assert.equal(viewer.getState().status, ViewerStatus.RUNNING);
+    viewer.setSpeed(20);
+    playToEnd(viewer);
+    assert.deepEqual(ready(events), [
+      [153, 'ord-0001-0-0'],
+      [153, 'ord-0001-1-0'],
+      [156, 'ord-0002-0-0'],
+    ]);
+  });
+
+  it('blocks a plan with a rejected pizza and says why it was rejected', () => {
+    const pizzas = feed();
+    pizzas[0].components[1].stockUnits = 0;
+    const { viewer } = setup();
+    viewer.upsertPizzas(pizzas);
+    assert.equal(viewer.loadPlan(aiPlan()).ok, false);
+    const { status, problems } = viewer.getState();
+    assert.equal(status, ViewerStatus.BLOCKED);
+    assert.deepEqual(
+      problems.map(({ code, pizzaId, reason }) => [code, pizzaId, reason]),
+      [['REJECTED_PIZZA', 'ord-0001-0-0', 'INVALID_COMPONENTS']]
+    );
   });
 
   it('plays the complete example: the started order is joined, not replayed (WEB11)', () => {
